@@ -1,0 +1,247 @@
+---
+title: "Lab 3.2: Viết recipe đầu tiên — đưa chương trình của bạn vào image"
+description: Viết recipe hello từ mã nguồn C cục bộ, hiểu SRC_URI file://, do_compile, do_install, lỗi QA và đưa vào image.
+sidebar:
+  order: 2
+lab:
+  duration: 60 phút
+  level: Cơ bản
+  requires: [Lab 3.1, Lab 1.1]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết một recipe hoàn chỉnh build chương trình C của chính bạn.
+- Hiểu vì sao phải dùng `${CC}`, `${CFLAGS}`, `${LDFLAGS}` thay vì `gcc`.
+- Gặp và sửa một **lỗi QA** kinh điển.
+- Đưa chương trình vào image và chạy trong QEMU.
+
+## Lý thuyết cần biết
+
+Ở Lab 1.1 bạn tự gõ `aarch64-linux-gnu-gcc`. Trong Yocto, bạn **không bao giờ** ghi cứng tên trình biên
+dịch. BitBake đặt sẵn các biến:
+
+| Biến | Giá trị (ví dụ) | Vì sao quan trọng |
+| --- | --- | --- |
+| `CC` | `aarch64-poky-linux-gcc -mcpu=cortex-a57 --sysroot=...` | Đúng trình biên dịch, đúng CPU, đúng sysroot |
+| `CFLAGS` | `-O2 -pipe -g -feliminate-unused-debug-types ...` | Tối ưu + thông tin debug (để tách gói `-dbg`) |
+| `LDFLAGS` | `-Wl,-O1 -Wl,--hash-style=gnu -Wl,--as-needed ...` | Cờ linker theo chính sách của distro |
+
+Đổi `MACHINE` sang board khác → các biến tự đổi theo, recipe **không phải sửa một chữ**.
+Đó là lý do recipe tốt luôn dùng biến.
+
+Đường dẫn cài đặt cũng dùng biến: `${bindir}` = `/usr/bin`, `${sysconfdir}` = `/etc`,
+`${libdir}` = `/usr/lib`... (luôn ghép với `${D}` phía trước trong `do_install`).
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tạo cấu trúc thư mục**
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/recipes-mylab/hello/files
+   ```
+
+   <FileTree>
+   - meta-mylab/
+     - recipes-mylab/
+       - hello/
+         - files/
+           - hello.c
+         - hello_1.0.bb
+   </FileTree>
+
+   BitBake tự tìm file `file://...` trong các thư mục `hello-1.0/`, `hello/`, `files/` nằm cạnh recipe
+   (biến `FILESPATH`).
+
+2. **Viết mã nguồn**
+
+   ```c title="recipes-mylab/hello/files/hello.c"
+   #include <stdio.h>
+   #include <sys/utsname.h>
+
+   int main(void)
+   {
+       struct utsname u;
+       uname(&u);
+       printf("Xin chao tu meta-mylab! Dang chay tren %s, kernel %s\n",
+              u.machine, u.release);
+       return 0;
+   }
+   ```
+
+3. **Viết recipe**
+
+   ```bitbake title="recipes-mylab/hello/hello_1.0.bb"
+   SUMMARY = "Chuong trinh hello cho Embedded Lab"
+   DESCRIPTION = "Vi du recipe toi thieu: build mot file C cuc bo."
+   LICENSE = "MIT"
+   LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
+
+   SRC_URI = "file://hello.c"
+
+   # Mã nguồn được giải nén thẳng vào WORKDIR
+   S = "${WORKDIR}"
+
+   do_compile() {
+       ${CC} ${CFLAGS} ${LDFLAGS} hello.c -o hello
+   }
+
+   do_install() {
+       install -d ${D}${bindir}
+       install -m 0755 hello ${D}${bindir}/
+   }
+   ```
+
+   Từng dòng:
+   - Tên file `hello_1.0.bb` ⇒ `PN = "hello"`, `PV = "1.0"`.
+   - `LIC_FILES_CHKSUM` bắt buộc. Ở đây trỏ tới bản license MIT chung có sẵn trong OE-Core
+     (`COMMON_LICENSE_DIR`). Với dự án thật, trỏ tới file `LICENSE` trong mã nguồn.
+   - `do_compile` / `do_install` là **hàm shell**. Recipe không cần `do_configure` nên để trống.
+   - `install -d` tạo thư mục; `install -m 0755` copy kèm quyền thực thi.
+
+   <Aside type="note">
+   `S = "${WORKDIR}"` là cách viết của Scarthgap. Từ bản 5.1 trở đi, file cục bộ được giải nén vào
+   `${UNPACKDIR}` và cách viết này sẽ bị cảnh báo — khi nâng cấp, đọc *migration guide*.
+   </Aside>
+
+4. **Build recipe**
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake hello
+   ```
+
+   Kiểm tra kết quả: gói `hello` chứa đúng file mong muốn chưa?
+
+   ```bash
+   $ oe-pkgdata-util list-pkg-files hello
+   hello:
+           /usr/bin/hello
+   $ file tmp/work/cortexa57-poky-linux/hello/1.0-r0/image/usr/bin/hello
+   ```
+
+   *(Nếu `rm_work` đã xoá thư mục work, thêm `RM_WORK_EXCLUDE += "hello"` vào `local.conf`.)*
+
+5. **Cố tình gây lỗi QA — và hiểu nó**
+
+   Sửa `do_compile`, **bỏ** `${LDFLAGS}`:
+
+   ```bitbake
+   do_compile() {
+       ${CC} ${CFLAGS} hello.c -o hello
+   }
+   ```
+
+   ```bash
+   $ bitbake hello
+   ERROR: hello-1.0-r0 do_package_qa: QA Issue: File /usr/bin/hello in package hello
+   doesn't have GNU_HASH (didn't pass LDFLAGS?) [ldflags]
+   ```
+
+   Yocto có hệ thống **QA (insane.bbclass)** kiểm tra hàng chục lỗi phổ biến: binary không dùng LDFLAGS,
+   binary sai kiến trúc, đường dẫn host lọt vào binary, file cài nhưng không thuộc gói nào...
+   Mã trong ngoặc vuông (`[ldflags]`) là tên kiểm tra — dùng nó để tra tài liệu.
+
+   **Khôi phục lại `${LDFLAGS}`** rồi build lại cho chắc.
+
+6. **Đưa `hello` vào image**
+
+   Thêm vào cuối `conf/local.conf`:
+
+   ```bitbake
+   IMAGE_INSTALL:append = " hello"
+   ```
+
+   <Aside type="caution" title="Dấu cách trước 'hello' là bắt buộc">
+   `:append` nối chuỗi **nguyên văn**. Thiếu dấu cách, giá trị trở thành `...busyboxhello` và bạn sẽ
+   gặp lỗi `Nothing RPROVIDES '...hello'` (tên gói cuối cùng trong danh sách bị dính với hello).
+   </Aside>
+
+   ```bash
+   $ bitbake core-image-minimal
+   $ grep hello tmp/deploy/images/qemuarm64/core-image-minimal-qemuarm64.rootfs.manifest
+   hello cortexa57 1.0
+   ```
+
+7. **Chạy thử trong QEMU**
+
+   ```bash
+   $ runqemu qemuarm64 nographic slirp
+   ```
+
+   ```bash
+   root@qemuarm64:~# which hello
+   /usr/bin/hello
+   root@qemuarm64:~# hello
+   Xin chao tu meta-mylab! Dang chay tren aarch64, kernel 6.6.xx-yocto-standard
+   ```
+
+8. **Commit**
+
+   ```bash
+   $ cd ~/yocto/meta-mylab && git add . && git commit -m "hello: them recipe hello 1.0" && cd -
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `bitbake hello` thành công, không có cảnh báo QA.
+- File manifest của image có dòng `hello`.
+- Lệnh `hello` chạy được trong QEMU và in ra `aarch64`.
+- Bạn giải thích được thông báo lỗi `[ldflags]` ở bước 5 có nghĩa là gì.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Thông báo | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `Unable to get checksum for hello SRC_URI entry hello.c: file could not be found` | `hello.c` không nằm trong `files/` cạnh recipe | Kiểm tra cấu trúc thư mục ở bước 1 |
+| `QA Issue: ... installed but not shipped in any package [installed-vs-shipped]` | `do_install` cài file vào đường dẫn không gói nào nhận | Dùng đường dẫn chuẩn (`${bindir}`...) hoặc khai báo `FILES:${PN} += "..."` |
+| `Nothing RPROVIDES '...hello'` | Thiếu dấu cách trong `IMAGE_INSTALL:append` | `IMAGE_INSTALL:append = " hello"` |
+| Sửa `hello.c` nhưng image không đổi | (Hiếm) build cũ còn trong QEMU đang chạy | Tắt QEMU, `bitbake core-image-minimal` lại rồi boot |
+
+<Aside type="tip">
+Thay đổi `hello.c` sẽ tự động làm BitBake build lại recipe: checksum của file trong `SRC_URI` là
+một phần trong *hash* của task. Đây chính là cơ chế sstate bạn đã học ở Module 2.
+</Aside>
+
+## Bài tập mở rộng
+
+1. **Dùng Makefile**: thêm `files/Makefile` có quy tắc build `hello` dùng `$(CC) $(CFLAGS) $(LDFLAGS)`.
+   Trong recipe, thay `do_compile` bằng `oe_runmake`. *Gợi ý:* `oe_runmake` gọi `make` kèm các biến môi
+   trường của Yocto; có thể cần `EXTRA_OEMAKE`.
+2. **Dùng CMake**: viết `CMakeLists.txt`, trong recipe chỉ cần `inherit cmake` và xoá hẳn
+   `do_compile`/`do_install` (class cmake lo hết, với `install()` trong CMakeLists).
+3. **Lấy mã từ git**: đưa `hello.c` lên một repo git (GitHub/GitLab), viết `hello_git.bb` dùng
+   `SRC_URI = "git://...;protocol=https;branch=main"`, `SRCREV = "<commit>"`, `S = "${WORKDIR}/git"`.
+4. Thay vì sửa `local.conf`, tạo image riêng `recipes-mylab/images/mylab-image.bb` với
+   `require recipes-core/images/core-image-minimal.bb` và `IMAGE_INSTALL += "hello"`. Vì sao cách này
+   tốt hơn cho dự án thật?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao recipe nên dùng ${CC} thay vì ghi cứng aarch64-poky-linux-gcc?"
+  options={['Vì ${CC} chạy nhanh hơn', 'Vì ${CC} đã kèm đúng cờ CPU và --sysroot, và tự đổi khi đổi MACHINE', 'Vì aarch64-poky-linux-gcc không tồn tại', 'Chỉ là quy ước, không ảnh hưởng gì']}
+  answer={1}
+>
+`${CC}` chứa cả tên trình biên dịch lẫn cờ `-mcpu=...` và `--sysroot=...` đúng với MACHINE hiện tại.
+Ghi cứng thì recipe chỉ chạy cho một kiến trúc, và có thể link nhầm thư viện của host.
+</Quiz>
+
+<Quiz
+  q={'IMAGE_INSTALL:append = "hello" (không có dấu cách) gây ra chuyện gì?'}
+  options={['Không sao', 'Chuỗi hello bị dính vào tên gói cuối cùng trong danh sách, gây lỗi Nothing RPROVIDES', 'hello được cài hai lần', 'BitBake tự thêm dấu cách']}
+  answer={1}
+>
+`:append` nối chuỗi chính xác như viết. Luôn đặt dấu cách ở đầu: `" hello"`. (Toán tử `+=` thì tự
+thêm dấu cách, nhưng có thứ tự áp dụng khác với `:append` — sẽ học ở bài về cú pháp BitBake.)
+</Quiz>

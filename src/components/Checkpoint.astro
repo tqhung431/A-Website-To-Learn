@@ -1,0 +1,9 @@
+---
+/** Hộp "Kết quả mong đợi" — người học tự đối chiếu sau mỗi bước lab. */
+interface Props { title?: string }
+const { title = 'Checkpoint — kết quả mong đợi' } = Astro.props;
+---
+<div class="checkpoint">
+  <p class="checkpoint-title">✅ {title}</p>
+  <slot />
+</div>

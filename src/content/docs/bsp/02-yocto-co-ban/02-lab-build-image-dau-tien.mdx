@@ -1,0 +1,289 @@
+---
+title: "Lab 2.1: Build image Linux đầu tiên với Yocto và boot trên QEMU"
+description: Clone Poky (Scarthgap), cấu hình local.conf, build core-image-minimal cho qemuarm64 và boot bằng runqemu.
+sidebar:
+  order: 2
+lab:
+  duration: 2–5 giờ (phần lớn là chờ build)
+  level: Cơ bản
+  requires: [Lab 0, Bài "Kiến trúc Yocto"]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Lấy mã nguồn Poky bản **Scarthgap** và hiểu cấu trúc thư mục.
+- Khởi tạo môi trường build, chỉnh `local.conf` cho đúng cách (cache dùng chung, tiết kiệm đĩa).
+- Build `core-image-minimal` cho máy ảo **qemuarm64** (ARM 64-bit).
+- Boot image trong QEMU, đăng nhập và khám phá hệ thống vừa build.
+
+## Lý thuyết cần biết
+
+- `oe-init-build-env` là một script **phải được `source`** (không phải chạy): nó thêm công cụ
+  BitBake vào `PATH` của *shell hiện tại* và `cd` vào thư mục build. Mỗi terminal mới đều phải source lại.
+- `core-image-minimal` là image nhỏ nhất có thể boot: BusyBox, SysVinit, glibc, kernel — khoảng vài chục MB.
+- `qemuarm64` là một `MACHINE` có sẵn trong Poky, nhắm tới máy ảo QEMU `virt` với CPU Cortex-A57.
+  Bạn đã đọc device tree của chính máy ảo này ở Lab 1.2.
+
+<Aside type="caution" title="Hãy bắt đầu build trước khi đi ngủ / đi ăn">
+Lần build đầu tiên tải về vài GB mã nguồn và biên dịch hàng trăm gói (kể cả GCC). Trên máy 8 nhân,
+16 GB RAM thường mất **1,5–3 giờ**. Hãy làm xong bước 6 rồi để máy chạy.
+</Aside>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Clone Poky nhánh Scarthgap**
+
+   ```bash
+   $ cd ~/yocto
+   $ git clone -b scarthgap https://git.yoctoproject.org/poky
+   $ cd poky
+   $ git log --oneline -1
+   ```
+
+   Nhánh `scarthgap` luôn trỏ tới bản vá mới nhất của Yocto 5.0. Ở môi trường công ty, người ta
+   thường **ghim một tag/commit cố định** để build lặp lại được (ví dụ `git checkout yocto-5.0.x`).
+
+2. **Xem qua cấu trúc Poky**
+
+   <FileTree>
+   - poky/
+     - bitbake/ công cụ BitBake
+     - meta/ **OE-Core**: recipe lõi, class, cấu hình MACHINE qemu*
+     - meta-poky/ cấu hình distro "poky"
+     - meta-yocto-bsp/ BSP tham chiếu (BeagleBone, x86 generic)
+     - meta-skeleton/ ví dụ mẫu để học
+     - scripts/ runqemu, wic, devtool...
+     - oe-init-build-env script khởi tạo môi trường
+   </FileTree>
+
+   ```bash
+   $ ls meta/conf/machine/          # các MACHINE qemu có sẵn
+   $ ls meta/recipes-core/images/   # các image có sẵn
+   ```
+
+3. **Khởi tạo thư mục build**
+
+   Đặt thư mục build **ngoài** poky để poky luôn "sạch" và dễ cập nhật:
+
+   ```bash
+   $ cd ~/yocto/poky
+   $ source oe-init-build-env ../build-qemu
+   ```
+
+   Lần đầu, script tạo `~/yocto/build-qemu/conf/` với `local.conf` và `bblayers.conf` mẫu, rồi
+   chuyển bạn vào `~/yocto/build-qemu`. Dấu nhắc vẫn như cũ — nhưng giờ bạn đã gõ được `bitbake`.
+
+   ```bash
+   $ which bitbake
+   /home/<ban>/yocto/poky/bitbake/bin/bitbake
+   ```
+
+4. **Chỉnh `conf/local.conf`**
+
+   Mở `conf/local.conf` bằng trình soạn thảo. Tìm và sửa / thêm các dòng sau
+   (đặt cuối file cho dễ quản lý cũng được — dòng sau ghi đè dòng trước):
+
+   ```bitbake title="conf/local.conf (phần thêm vào cuối)"
+   # ---- Lab 2.1 ----
+   # Máy target: QEMU ARM 64-bit
+   MACHINE ?= "qemuarm64"
+
+   # Cache dùng chung cho MỌI thư mục build sau này
+   DL_DIR ?= "${HOME}/yocto/downloads"
+   SSTATE_DIR ?= "${HOME}/yocto/sstate-cache"
+
+   # Xoá thư mục work của recipe sau khi build xong -> tiết kiệm hàng chục GB
+   INHERIT += "rm_work"
+
+   # Máy ít RAM (<16 GB)? Bỏ comment 2 dòng dưới để giảm số việc chạy song song
+   #BB_NUMBER_THREADS = "4"
+   #PARALLEL_MAKE = "-j 4"
+   ```
+
+   Giải thích:
+   - `?=` nghĩa là "gán nếu chưa ai gán" — cho phép biến môi trường hoặc file khác ghi đè.
+   - `${HOME}` được BitBake mở rộng thành thư mục home của bạn.
+   - `rm_work` xoá `tmp/work/<recipe>` khi recipe build xong. Ở **Lab 2.2** ta sẽ tạm tắt nó cho
+     một recipe để xem bên trong.
+   - `BB_NUMBER_THREADS` = số **task** BitBake chạy cùng lúc; `PARALLEL_MAKE` = số luồng `make`
+     *trong mỗi task*. Hai số nhân với nhau có thể làm tràn RAM — lỗi hay gặp nhất là
+     `gcc: fatal error: Killed signal terminated program cc1plus` (bị OOM killer).
+
+5. **Kiểm tra cấu hình trước khi build**
+
+   ```bash
+   $ bitbake-layers show-layers
+   ```
+
+   Bạn thấy 3 layer: `meta`, `meta-poky`, `meta-yocto-bsp`. Sau đó kiểm tra biến MACHINE thực sự
+   có giá trị gì (cách này dùng được cho **mọi** biến):
+
+   ```bash
+   $ bitbake-getvar MACHINE
+   ```
+
+6. **Build!**
+
+   ```bash
+   $ bitbake core-image-minimal
+   ```
+
+   BitBake sẽ:
+   1. *Parse* hàng nghìn recipe (lần đầu mất 1–2 phút).
+   2. In ra bảng **Build Configuration** — chụp lại màn hình này, nó cho biết chính xác bạn đang build gì.
+   3. Chạy hàng nghìn task, hiển thị dạng `Currently N running tasks (1234 of 4321)`.
+
+   <Aside type="tip">
+   Nếu bị ngắt giữa chừng (tắt máy, mất mạng), **chỉ cần chạy lại đúng lệnh đó**. BitBake tiếp tục
+   từ chỗ dừng nhờ sstate và stamp. Nếu dùng SSH, hãy chạy trong `tmux` hoặc `screen`.
+   </Aside>
+
+7. **Xem kết quả**
+
+   ```bash
+   $ ls -1 tmp/deploy/images/qemuarm64/
+   ```
+
+   Những file quan trọng (tên có thể kèm timestamp; các tên không timestamp là symlink tới bản mới nhất):
+
+   | File | Là gì |
+   | --- | --- |
+   | `Image` | Kernel arm64 không nén |
+   | `core-image-minimal-qemuarm64.rootfs.ext4` | Rootfs dạng ext4 |
+   | `core-image-minimal-qemuarm64.rootfs.manifest` | **Danh sách mọi gói** trong image |
+   | `core-image-minimal-qemuarm64.rootfs.tar.bz2` | Rootfs dạng tar |
+   | `core-image-minimal-qemuarm64.qemuboot.conf` | Tham số để `runqemu` biết cách boot |
+
+   ```bash
+   $ wc -l tmp/deploy/images/qemuarm64/core-image-minimal-qemuarm64.rootfs.manifest
+   $ head tmp/deploy/images/qemuarm64/core-image-minimal-qemuarm64.rootfs.manifest
+   ```
+
+8. **Boot trong QEMU**
+
+   ```bash
+   $ runqemu qemuarm64 nographic slirp
+   ```
+
+   - `nographic`: không mở cửa sổ, console nối thẳng vào terminal (qua UART `ttyAMA0` — PL011 bạn đã thấy ở Lab 1.2).
+   - `slirp`: mạng user-mode, **không cần sudo**. (Bỏ `slirp` thì runqemu dùng TAP, cần quyền root.)
+
+   Theo dõi log boot. Bạn sẽ nhận ra các giai đoạn đã học:
+
+   ```
+   Booting Linux on physical CPU 0x0000000000 [0x411fd070]
+   Linux version 6.6.xx-yocto-standard (oe-user@oe-host) (aarch64-poky-linux-gcc ...)
+   Machine model: linux,dummy-virt                ← đọc từ device tree!
+   ...
+   Kernel command line: root=/dev/vda rw ... console=ttyAMA0 ...
+   ...
+   EXT4-fs (vda): mounted filesystem ...           ← rootfs đã được mount
+   Run /sbin/init as init process                  ← PID 1
+   ...
+   Poky (Yocto Project Reference Distro) 5.0.x qemuarm64 ttyAMA0
+
+   qemuarm64 login:
+   ```
+
+9. **Đăng nhập và khám phá**
+
+   Đăng nhập bằng `root`, **không cần mật khẩu** (do `EXTRA_IMAGE_FEATURES ?= "debug-tweaks"` trong
+   `local.conf` mặc định — tuyệt đối không dùng cho sản phẩm thật).
+
+   ```bash
+   root@qemuarm64:~# uname -a
+   root@qemuarm64:~# cat /etc/os-release
+   root@qemuarm64:~# cat /proc/cpuinfo | head
+   root@qemuarm64:~# cat /proc/cmdline
+   root@qemuarm64:~# ls -l /sbin/init /bin/ls      # BusyBox: rất nhiều lệnh là symlink tới 1 binary
+   root@qemuarm64:~# df -h /
+   root@qemuarm64:~# cat /proc/device-tree/model; echo
+   ```
+
+10. **Thoát QEMU**
+
+    Gõ `poweroff` trong máy ảo, hoặc bấm **Ctrl+A** rồi **X** để tắt QEMU ngay lập tức.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `bitbake core-image-minimal` kết thúc với dòng dạng
+  `NOTE: Tasks Summary: Attempted XXXX tasks of which ... didn't need to be rerun and all succeeded.`
+- `runqemu` boot tới dấu nhắc `qemuarm64 login:` và bạn đăng nhập được bằng `root`.
+- `uname -m` trong máy ảo in ra `aarch64`.
+- `cat /proc/device-tree/model` in ra `linux,dummy-virt` — **đúng giá trị bạn đã thấy trong `virt.dts` ở Lab 1.2**.
+</Checkpoint>
+
+## Thử ngay: lần build thứ hai nhanh thế nào?
+
+Thoát QEMU, rồi chạy lại:
+
+```bash
+$ time bitbake core-image-minimal
+```
+
+Gần như không có task nào phải chạy lại — mọi thứ đã có trong sstate. Giờ thử xoá **toàn bộ** thư mục `tmp`:
+
+```bash
+$ rm -rf tmp
+$ time bitbake core-image-minimal
+```
+
+Lần này mất vài phút thay vì vài giờ: BitBake lấy lại kết quả từ `~/yocto/sstate-cache` (nhớ là
+nó nằm *ngoài* thư mục build nhờ bước 4).
+
+## Gỡ lỗi thường gặp
+
+| Thông báo lỗi | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `User namespaces are not usable by BitBake, possibly due to AppArmor` | Ubuntu 24.04 | Làm bước 6 của Lab 0 |
+| `Please use a locale setting which supports UTF-8` | Thiếu locale | `sudo locale-gen en_US.UTF-8`, rồi mở terminal mới |
+| `Do not use Bitbake as root` | Đang chạy bằng root | Dùng user thường |
+| `Killed signal terminated program cc1plus` | Hết RAM | Giảm `BB_NUMBER_THREADS`, `PARALLEL_MAKE`; thêm swap |
+| `Fetcher failure for URL ...` | Mất mạng / server tạm lỗi | Chạy lại lệnh; kiểm tra proxy |
+| `No space left on device` | Hết đĩa | Bật `rm_work`; xoá `tmp/`; cần ~90 GB |
+| `bitbake: command not found` | Terminal mới, chưa source | `cd ~/yocto/poky && source oe-init-build-env ../build-qemu` |
+
+Khi một task lỗi, BitBake in đường dẫn **log** — luôn mở file đó đọc trước khi tìm Google:
+
+```
+ERROR: Logfile of failure stored in: .../tmp/work/.../temp/log.do_compile.12345
+```
+
+## Bài tập mở rộng
+
+1. Build `core-image-minimal` cho `MACHINE = "qemux86-64"` **trong cùng thư mục build**. Quan sát:
+   các gói không phụ thuộc kiến trúc (ví dụ script, dữ liệu) có phải build lại không? *Gợi ý:* để ý
+   số task được lấy từ sstate.
+2. So sánh kích thước rootfs của `core-image-minimal` và `core-image-base`. Dùng file `.manifest`
+   để tìm gói nào khiến chênh lệch. (`diff` hai file manifest.)
+3. Trong máy ảo, `cat /proc/cmdline` — tham số nào do `runqemu` thêm vào? Đối chiếu với file
+   `*.qemuboot.conf`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao phải 'source oe-init-build-env' chứ không chạy './oe-init-build-env'?"
+  options={['Vì script không có quyền thực thi', 'Vì script cần thay đổi PATH và thư mục hiện tại của chính shell đang dùng; chạy như chương trình con thì thay đổi sẽ mất khi script kết thúc', 'Vì nó là script Python', 'Không có khác biệt']}
+  answer={1}
+>
+Một chương trình con không thể thay đổi biến môi trường hay thư mục hiện tại của shell cha.
+`source` chạy script *trong* shell hiện tại, nên `PATH` và `cd` có hiệu lực sau đó.
+</Quiz>
+
+<Quiz
+  q="Bạn xoá thư mục tmp/ nhưng build lại chỉ mất vài phút. Điều gì đã giúp?"
+  options={['DL_DIR', 'SSTATE_DIR (shared state cache)', 'rm_work', 'BB_NUMBER_THREADS']}
+  answer={1}
+>
+`DL_DIR` chỉ giúp không phải *tải* lại mã nguồn. `SSTATE_DIR` chứa *kết quả* các task đã build; BitBake
+so hash và lấy lại kết quả thay vì biên dịch lại.
+</Quiz>

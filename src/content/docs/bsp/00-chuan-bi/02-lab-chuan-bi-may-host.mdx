@@ -1,0 +1,194 @@
+---
+title: "Lab 0: Chuẩn bị máy host"
+description: Cài Ubuntu và các gói cần thiết để build Yocto, cross-compile và chạy QEMU.
+sidebar:
+  order: 2
+lab:
+  duration: 30–60 phút
+  level: Cơ bản
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Có một máy Linux (thật, máy ảo, hoặc WSL2) đủ cấu hình để build Yocto.
+- Cài đủ gói cho **mọi lab** trong track: Yocto, cross-compiler ARM, QEMU, công cụ device tree.
+- Tạo thư mục làm việc `~/yocto`.
+
+## Lý thuyết cần biết
+
+**Máy host** (hay *build machine*) là máy bạn dùng để biên dịch. **Máy target** là thiết bị
+sẽ chạy phần mềm (board ARM, hoặc QEMU giả lập ARM). Hai máy thường khác kiến trúc CPU
+(x86_64 vs ARM), nên ta phải **cross-compile** — sẽ học kỹ ở Module 1.
+
+Yocto build *toàn bộ* hệ điều hành từ mã nguồn — kể cả trình biên dịch của chính nó — nên
+tốn rất nhiều tài nguyên:
+
+| Tài nguyên | Tối thiểu | Khuyến nghị |
+| --- | --- | --- |
+| CPU | 4 nhân | 8+ nhân |
+| RAM | 8 GB (+ swap 8 GB) | 16–32 GB |
+| Ổ đĩa trống | 90 GB | 200 GB+, **SSD** |
+| Hệ điều hành | Ubuntu 22.04 / 24.04 LTS (64-bit) | như trên |
+
+<Aside type="caution">
+Đừng build Yocto trên ổ USB, ổ mạng, hoặc thư mục Windows mount vào WSL (`/mnt/c/...`).
+Hàng trăm nghìn file nhỏ sẽ làm build chậm gấp nhiều lần và có thể lỗi quyền truy cập.
+Trên WSL2, hãy làm việc trong `~` (filesystem ext4 của Linux).
+</Aside>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chọn môi trường**
+
+   <Tabs>
+   <TabItem label="Ubuntu cài trực tiếp (tốt nhất)">
+   Không cần làm gì thêm. Kiểm tra phiên bản:
+   ```bash
+   $ lsb_release -a
+   ```
+   </TabItem>
+   <TabItem label="Máy ảo (VirtualBox / VMware)">
+   Tạo VM Ubuntu 22.04 hoặc 24.04, cấp **ít nhất 4 CPU, 8 GB RAM, ổ đĩa 150 GB** (dynamic).
+   Bật "Nested virtualization" nếu có để QEMU chạy nhanh hơn (không bắt buộc).
+   </TabItem>
+   <TabItem label="Windows + WSL2">
+   Trong PowerShell (quyền admin):
+   ```powershell
+   wsl --install -d Ubuntu-24.04
+   ```
+   Sau đó tạo file `%UserProfile%\.wslconfig` để WSL được dùng nhiều RAM hơn:
+   ```ini
+   [wsl2]
+   memory=12GB
+   swap=8GB
+   processors=8
+   ```
+   Chạy `wsl --shutdown` rồi mở lại Ubuntu để áp dụng.
+   </TabItem>
+   </Tabs>
+
+2. **Kiểm tra tài nguyên máy**
+
+   ```bash
+   $ nproc            # số nhân CPU
+   $ free -h          # RAM và swap
+   $ df -h ~          # dung lượng trống ở thư mục home
+   ```
+
+3. **Cài các gói Yocto yêu cầu**
+
+   Danh sách này lấy theo tài liệu *Yocto Project Reference Manual — Required Packages for the
+   Build Host* (bản Scarthgap):
+
+   ```bash
+   $ sudo apt update
+   $ sudo apt install -y gawk wget git diffstat unzip texinfo gcc build-essential \
+       chrpath socat cpio python3 python3-pip python3-pexpect xz-utils debianutils \
+       iputils-ping python3-git python3-jinja2 python3-subunit zstd liblz4-tool \
+       file locales libacl1
+   ```
+
+   <Aside type="note">
+   Trên Ubuntu 24.04, nếu `apt` báo không tìm thấy `liblz4-tool`, thay bằng `lz4`.
+   </Aside>
+
+4. **Cấu hình locale UTF-8** (BitBake bắt buộc)
+
+   ```bash
+   $ sudo locale-gen en_US.UTF-8
+   $ locale | grep LANG
+   ```
+
+5. **Cài công cụ cho các lab Module 1** (cross-compile, QEMU, device tree)
+
+   ```bash
+   $ sudo apt install -y gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+       qemu-user qemu-system-arm device-tree-compiler
+   ```
+
+6. **(Chỉ Ubuntu 24.04) Gỡ chặn user namespace của AppArmor**
+
+   Ubuntu 24.04 mặc định chặn *unprivileged user namespaces*, mà BitBake dùng tính năng này
+   để cách ly mạng cho các task. Nếu không xử lý, khi build bạn sẽ gặp lỗi:
+   `User namespaces are not usable by BitBake, possibly due to AppArmor.`
+
+   Cách đơn giản nhất cho máy cá nhân dùng để học:
+
+   ```bash
+   $ echo 'kernel.apparmor_restrict_unprivileged_userns = 0' | \
+       sudo tee /etc/sysctl.d/60-apparmor-namespace.conf
+   $ sudo sysctl --system
+   ```
+
+   <Aside type="caution">
+   Lệnh này nới lỏng một lớp bảo mật của Ubuntu. Với máy làm việc của công ty, hãy hỏi
+   bộ phận IT, hoặc build Yocto trong container (xem *Bài tập mở rộng*).
+   </Aside>
+
+7. **Tạo thư mục làm việc và cấu hình git**
+
+   ```bash
+   $ mkdir -p ~/yocto
+   $ git config --global user.name  "Ten Cua Ban"
+   $ git config --global user.email "ban@example.com"
+   ```
+
+   Thiếu cấu hình git, một số bước `do_patch` của Yocto sẽ báo lỗi khi áp patch.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+Chạy đoạn kiểm tra sau. Mọi dòng phải in ra phiên bản, không có dòng nào báo `not found`:
+
+```bash
+$ for t in git python3 gcc aarch64-linux-gnu-gcc qemu-aarch64 qemu-system-aarch64 dtc; do
+    printf '%-24s ' "$t"; command -v "$t" >/dev/null && echo OK || echo "THIẾU!"
+  done
+```
+
+Kết quả mong đợi:
+
+```
+git                      OK
+python3                  OK
+gcc                      OK
+aarch64-linux-gnu-gcc    OK
+qemu-aarch64             OK
+qemu-system-aarch64      OK
+dtc                      OK
+```
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `E: Unable to locate package ...` | Chưa `apt update` hoặc tên gói khác ở bản Ubuntu của bạn | Chạy `sudo apt update`; tìm tên gói với `apt search <tên>` |
+| `df -h` báo còn < 90 GB | Ổ đĩa nhỏ | Gắn thêm ổ / mở rộng ổ đĩa VM, hoặc đặt `~/yocto` trên ổ khác |
+| WSL chỉ thấy 50% RAM | Giới hạn mặc định của WSL2 | Tạo `.wslconfig` như bước 1 |
+
+## Bài tập mở rộng
+
+1. Thay vì cài gói lên máy, hãy thử dựng môi trường build Yocto bằng container
+   **CROPS** (`crops/poky`) của Yocto Project. *Gợi ý:* tìm "crops poky container" trên Docker Hub;
+   nhớ mount `~/yocto` vào container.
+2. Ghi lại cấu hình máy (`nproc`, `free -h`) — sau Lab 2.2 bạn sẽ so sánh với thời gian build thực tế.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao không nên đặt thư mục build Yocto trong /mnt/c/... khi dùng WSL2?"
+  options={['Windows không cho phép tạo file .bb', 'Filesystem Windows qua WSL rất chậm với hàng trăm nghìn file nhỏ và khác biệt về quyền/phân biệt hoa thường', 'Yocto chỉ chạy được trên ổ SSD', 'Vì /mnt/c chỉ đọc']}
+  answer={1}
+>
+Yocto tạo và đọc hàng trăm nghìn file nhỏ. Truy cập ổ Windows từ WSL2 đi qua một lớp chuyển đổi
+(9P), rất chậm, và không giữ đúng quyền Linux / phân biệt chữ hoa-thường. Luôn làm việc trong `~`.
+</Quiz>

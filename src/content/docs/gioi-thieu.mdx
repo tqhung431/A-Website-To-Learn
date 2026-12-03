@@ -1,0 +1,64 @@
+---
+title: Giới thiệu & lộ trình
+description: Trang web này dạy gì, học theo thứ tự nào, và một bài lab được tổ chức ra sao.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+## Trang này dành cho ai?
+
+- Bạn biết **C cơ bản** và dùng được **dòng lệnh Linux** (cd, ls, grep, sửa file bằng vim/nano).
+- Bạn muốn trở thành **BSP / firmware / embedded Linux developer**, hoặc đang làm mà muốn hiểu
+  "phía dưới" Yocto thực sự xảy ra chuyện gì.
+- Bạn **chưa cần có board**. Ta sẽ dùng QEMU (máy ảo giả lập ARM) cho đến khi bắt buộc phải có phần cứng.
+
+## Triết lý: lab trước, thuộc lòng sau
+
+Embedded Linux có rất nhiều khái niệm (bootloader, device tree, toolchain, sysroot, recipe, layer...).
+Đọc định nghĩa thì nhanh quên. Vì vậy mỗi khái niệm ở đây đều đi kèm một việc **bạn tự tay làm**
+và một **kết quả bạn nhìn thấy được** trên màn hình.
+
+## Cấu trúc một bài lab
+
+Mỗi bài lab đều theo cùng một khuôn:
+
+<Steps>
+
+1. **Mục tiêu** — học xong bài này bạn làm được gì.
+2. **Lý thuyết cần biết** — vừa đủ để hiểu các lệnh sắp gõ, không lan man.
+3. **Các bước thực hành** — đánh số, có lệnh để copy, có giải thích *vì sao* gõ lệnh đó.
+4. **Checkpoint** — kết quả mong đợi. Nếu màn hình của bạn khác, đọc phần *Gỡ lỗi*.
+5. **Bài tập mở rộng** — tự làm, không có lời giải từng bước (có gợi ý).
+6. **Câu hỏi tự kiểm tra** — bấm chọn đáp án, đúng thì hiện giải thích.
+
+</Steps>
+
+<Aside type="tip" title="Quy ước trong bài">
+- Lệnh bắt đầu bằng `$` chạy trên **máy host** (máy tính của bạn). Lệnh bắt đầu bằng `#` hoặc `root@qemuarm64:~#` chạy **bên trong máy ảo/board**.
+- Khi copy lệnh, **đừng copy ký tự `$`**.
+- `~/yocto` là thư mục làm việc chung cho mọi lab Yocto.
+</Aside>
+
+## Lộ trình track BSP & Firmware
+
+| Module | Nội dung | Trạng thái |
+| --- | --- | --- |
+| 0 | BSP là gì, chuẩn bị máy host | ✅ Có bài |
+| 1 | Nền tảng: quá trình boot, cross-compile, device tree | ✅ Có bài |
+| 2 | Yocto cơ bản: kiến trúc, build image đầu tiên, khám phá thư mục build | ✅ Có bài |
+| 3 | Viết layer, recipe, bbappend | ✅ Có bài |
+| 4 | Tuỳ biến image: packagegroup, user, systemd, rootfs | 🕒 Sắp có |
+| 5 | Linux kernel trong Yocto: defconfig, config fragment, patch | 🕒 Sắp có |
+| 6 | Device tree trong Yocto: sửa DTS, overlay | 🕒 Sắp có |
+| 7 | U-Boot: build, môi trường, boot script | 🕒 Sắp có |
+| 8 | Tạo BSP layer / MACHINE cho board thật | 🕒 Sắp có |
+| 9 | Viết driver kernel module & đóng gói bằng recipe | 🕒 Sắp có |
+| 10 | SDK, devtool, debug (gdb, strace, perf) | 🕒 Sắp có |
+| 11 | So sánh nhanh: Buildroot | 🕒 Sắp có |
+| 12 | Chủ đề nâng cao: OTA update, secure boot, giảm thời gian boot | 🕒 Sắp có |
+
+<Aside>
+Các lab Yocto trong trang này dùng bản **Scarthgap (Yocto 5.0, LTS)** — bản hỗ trợ dài hạn,
+tài liệu và layer bên ngoài hỗ trợ đầy đủ. Khi bạn đã thạo, chuyển sang bản LTS mới hơn
+chỉ cần đọc *migration guide* của Yocto.
+</Aside>

@@ -1,0 +1,102 @@
+---
+title: BSP là gì? Công việc của BSP engineer
+description: Hiểu BSP gồm những thành phần nào, vì sao cần Yocto/Buildroot, và người làm BSP thực sự làm gì hằng ngày.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Định nghĩa ngắn gọn
+
+**BSP (Board Support Package)** là tập hợp *mọi thứ phần mềm cần thiết để một hệ điều hành
+chạy được trên một board cụ thể*. Cùng một con chip (SoC) — ví dụ NXP i.MX8M — có thể nằm trên
+hàng chục board khác nhau: board này dùng RAM 1 GB, board kia 4 GB; board này có Ethernet,
+board kia có Wi-Fi; chân GPIO nối đèn LED cũng khác nhau. BSP chính là phần "dán" hệ điều hành
+vào đúng phần cứng của **board** đó.
+
+## Một BSP Embedded Linux gồm những gì?
+
+| Thành phần | Vai trò | Ví dụ |
+| --- | --- | --- |
+| **Bootloader** | Khởi tạo RAM, clock, nạp kernel vào bộ nhớ và nhảy vào kernel | U-Boot, (SPL), TF-A trên ARMv8 |
+| **Linux kernel** + cấu hình | Nhân hệ điều hành, đã bật đúng driver cho SoC/board | `linux-imx`, `linux-yocto` + defconfig |
+| **Device Tree (DTS)** | Mô tả phần cứng của board cho kernel: có thiết bị gì, ở địa chỉ nào, nối chân nào | `imx8mm-evk.dts` |
+| **Driver** riêng | Driver cho phần cứng đặc thù chưa có trong mainline | Driver cảm biến, FPGA... |
+| **Firmware nhị phân** | Blob do hãng cung cấp | Firmware DDR training, Wi-Fi, GPU |
+| **Root filesystem** | Thư viện, chương trình, script khởi động | glibc, busybox, systemd, ứng dụng |
+| **Công cụ build / tái tạo** | Để build lại *tất cả* những thứ trên một cách lặp lại được | Yocto layer (`meta-xxx`), Buildroot defconfig |
+
+<Aside type="note">
+Trong thế giới **Yocto**, khái niệm "BSP" thường được hiểu hẹp hơn: một **BSP layer**
+(ví dụ `meta-raspberrypi`, `meta-freescale`) chứa định nghĩa `MACHINE`, recipe kernel,
+bootloader và firmware cho một họ board. Ta sẽ tự viết một BSP layer ở Module 8.
+</Aside>
+
+## Firmware developer vs BSP developer vs Application developer
+
+- **Firmware (MCU / bare-metal / RTOS)**: viết code chạy trực tiếp trên vi điều khiển
+  (STM32, ESP32...), thường không có Linux. Làm việc với thanh ghi, ngắt, DMA, FreeRTOS/Zephyr.
+- **BSP / Embedded Linux**: đưa Linux lên board — bootloader, kernel, device tree, driver,
+  hệ thống build (Yocto), tối ưu boot, cập nhật OTA, bảo mật boot.
+- **Application**: viết ứng dụng chạy trên Linux đã có sẵn.
+
+Ranh giới giữa các vai trò không cứng. Một kỹ sư BSP giỏi thường hiểu cả phần firmware (để đọc
+datasheet, debug phần cứng) lẫn phần ứng dụng (để đóng gói và tối ưu hệ thống).
+
+## Một ngày làm việc điển hình của BSP engineer
+
+- Nhận board mới từ team phần cứng → sửa device tree để bật UART, Ethernet, eMMC.
+- Kernel không nhận một con chip cảm biến I²C → đọc datasheet, viết/port driver.
+- Khách hàng cần thêm thư viện X vào image → viết recipe Yocto.
+- Boot mất 25 giây, yêu cầu dưới 5 giây → phân tích và tối ưu.
+- Nâng cấp kernel từ 5.15 lên 6.6 → rebase patch, kiểm thử lại.
+- Debug "board thỉnh thoảng không boot" → cắm UART, đọc log, đo bằng oscilloscope cùng team phần cứng.
+
+## Vì sao cần Yocto (hay Buildroot)?
+
+Bạn *có thể* tự tay build từng thứ: cross-compile U-Boot, kernel, busybox, glibc... rồi ghép lại.
+Nhưng sẽ nhanh chóng gặp vấn đề:
+
+1. **Phụ thuộc chồng chéo**: openssl cần zlib, python cần openssl, ứng dụng cần python...
+2. **Lặp lại được (reproducible)**: 6 tháng sau, người khác có build ra *đúng* image đó không?
+3. **Quản lý license**: sản phẩm bán ra phải tuân thủ GPL, cần biết gói nào dùng license gì.
+4. **Nhiều sản phẩm / nhiều board** dùng chung phần lớn phần mềm.
+
+**Yocto Project** (với công cụ build **BitBake** và metadata **OpenEmbedded**) giải quyết các
+vấn đề đó: bạn mô tả *cần gì* bằng các file text (recipe, config), BitBake tự tải mã nguồn,
+cross-compile, đóng gói và tạo ra image hoàn chỉnh.
+
+| | **Yocto** | **Buildroot** |
+| --- | --- | --- |
+| Độ khó học | Cao hơn | Dễ hơn |
+| Đầu ra | Distribution có package manager (rpm/ipk/deb), SDK | Một rootfs "đóng băng" |
+| Tái sử dụng / mở rộng | Rất mạnh (layer) | Hạn chế hơn |
+| Dùng nhiều ở | Công ty lớn, hãng chip (NXP, TI, ST, Intel...) | Sản phẩm nhỏ, prototype |
+| Thời gian build lần đầu | Lâu (1–4 giờ) | Nhanh hơn |
+
+Vì phần lớn các hãng chip phát hành BSP dưới dạng Yocto layer, nên **Yocto là kỹ năng được
+tuyển dụng nhiều nhất** cho vị trí BSP. Trang này đi theo hướng Yocto, và có một bài so sánh
+Buildroot ở cuối.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Hai board khác nhau dùng cùng một SoC. Thành phần nào gần như CHẮC CHẮN phải khác nhau?"
+  options={['Mã nguồn glibc', 'File device tree (DTS) của board', 'Trình biên dịch GCC', 'BitBake']}
+  answer={1}
+>
+Device tree mô tả phần cứng *của board*: RAM bao nhiêu, thiết bị nào nối vào đâu, LED ở chân GPIO
+nào. SoC giống nhau nhưng board khác nhau ⇒ DTS khác nhau (thường cùng `#include` một file `.dtsi`
+chung của SoC).
+</Quiz>
+
+<Quiz
+  q="Lợi ích quan trọng nhất của Yocto so với việc tự build tay từng thành phần là gì?"
+  options={['Chạy nhanh hơn trên board', 'Build lặp lại được, tự quản lý phụ thuộc và license', 'Không cần cross-compile', 'Kernel nhỏ hơn']}
+  answer={1}
+>
+Yocto không làm code chạy nhanh hơn. Giá trị của nó là *quy trình*: mô tả hệ thống bằng metadata,
+build lại được y hệt, tự xử lý phụ thuộc và sinh báo cáo license.
+</Quiz>

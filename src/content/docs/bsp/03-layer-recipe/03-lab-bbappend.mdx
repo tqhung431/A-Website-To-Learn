@@ -1,0 +1,185 @@
+---
+title: "Lab 3.3: Sửa recipe của người khác bằng .bbappend"
+description: Tuỳ biến base-files (motd, hostname) từ layer của bạn bằng bbappend, FILESEXTRAPATHS và kiểm tra bằng show-appends.
+sidebar:
+  order: 3
+lab:
+  duration: 45 phút
+  level: Trung bình
+  requires: [Lab 3.2]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Thay đổi hành vi một recipe của OE-Core (**`base-files`**) **mà không sửa file nào trong poky**.
+- Hiểu `.bbappend`, ký tự đại diện `%` và `FILESEXTRAPATHS`.
+- Đổi lời chào khi đăng nhập (`/etc/motd`) và hostname của image.
+
+## Lý thuyết cần biết
+
+### `.bbappend` là gì?
+
+File `ten_phienban.bbappend` trong layer của bạn được BitBake **nối vào cuối** recipe `ten_phienban.bb`
+cùng tên, như thể bạn viết thêm vào recipe gốc. Ký tự `%` khớp với mọi phiên bản:
+`base-files_%.bbappend` áp dụng cho `base-files_3.0.14.bb` và cả các bản sau này.
+
+### Ghi đè file trong `SRC_URI`: `FILESEXTRAPATHS`
+
+Recipe `base-files` có `SRC_URI = "... file://motd ..."`. BitBake tìm file `motd` theo danh sách thư mục
+trong `FILESPATH`. Dòng sau **chèn thư mục của bạn lên đầu** danh sách:
+
+```bitbake
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+```
+
+- `${THISDIR}` = thư mục chứa file `.bbappend` (của bạn).
+- `:=` mở rộng biến **ngay lập tức**, để `THISDIR` mang giá trị lúc đọc file này (chứ không phải
+  thư mục của recipe gốc).
+- Dấu `:` ở cuối là dấu phân cách danh sách — đừng quên.
+
+Kết quả: BitBake tìm thấy `motd` của bạn **trước** bản gốc.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Xem recipe gốc**
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake-layers show-recipes base-files
+   $ ls ../poky/meta/recipes-core/base-files/base-files/
+   $ grep -n "motd\|hostname" ../poky/meta/recipes-core/base-files/base-files_*.bb
+   ```
+
+   Bạn sẽ thấy `file://motd` trong `SRC_URI` và dòng `hostname = "${MACHINE}"` — đó là lý do dấu nhắc
+   trong QEMU là `root@qemuarm64`.
+
+2. **Tạo cấu trúc thư mục bbappend**
+
+   Quy ước: đặt bbappend ở đường dẫn **giống** recipe gốc (`recipes-core/base-files/`) để dễ tìm.
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/recipes-core/base-files/files
+   ```
+
+   <FileTree>
+   - meta-mylab/
+     - recipes-core/
+       - base-files/
+         - base-files_%.bbappend
+         - files/
+           - motd
+     - recipes-mylab/
+       - hello/
+   </FileTree>
+
+3. **Viết file motd mới**
+
+   ```text title="recipes-core/base-files/files/motd"
+
+     ===========================================
+       Embedded Lab - meta-mylab
+       Image nay duoc build boi Yocto Scarthgap
+       Go 'hello' de chay chuong trinh mau
+     ===========================================
+
+   ```
+
+4. **Viết bbappend**
+
+   ```bitbake title="recipes-core/base-files/base-files_%.bbappend"
+   # Uu tien tim file trong thu muc files/ cua layer nay
+   FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+
+   # Doi hostname cua image
+   hostname = "mylab"
+   ```
+
+5. **Kiểm tra BitBake đã nhận bbappend**
+
+   ```bash
+   $ bitbake-layers show-appends base-files
+   ```
+
+   Kết quả phải có dòng chứa `meta-mylab/recipes-core/base-files/base-files_%.bbappend`.
+   Kiểm tra tiếp biến:
+
+   ```bash
+   $ bitbake-getvar -r base-files hostname
+   $ bitbake-getvar -r base-files FILESEXTRAPATHS
+   ```
+
+   Phần lịch sử gán sẽ chỉ rõ giá trị `mylab` đến từ file bbappend của bạn.
+
+6. **Build lại image và kiểm tra**
+
+   ```bash
+   $ bitbake core-image-minimal
+   $ runqemu qemuarm64 nographic slirp
+   ```
+
+   Lần này dấu nhắc login là `mylab login:`. Đăng nhập bằng `root` — bạn sẽ thấy motd mới.
+
+   ```bash
+   root@mylab:~# cat /etc/hostname
+   mylab
+   ```
+
+7. **Commit**
+
+   ```bash
+   $ cd ~/yocto/meta-mylab && git add . && git commit -m "base-files: motd va hostname rieng" && cd -
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `bitbake-layers show-appends base-files` liệt kê bbappend của bạn.
+- QEMU hiển thị `mylab login:` và motd mới sau khi đăng nhập.
+- Trong poky, `git -C ~/yocto/poky status` **không có thay đổi nào** — mọi thứ nằm trong `meta-mylab`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `No recipes available for: .../base-files_3.0.99.bbappend` | Ghi cứng phiên bản không tồn tại | Dùng `base-files_%.bbappend` |
+| motd không đổi | Thiếu `:` cuối trong `FILESEXTRAPATHS`, hoặc dùng `=` thay cho `:=` | Viết đúng `:prepend := "${THISDIR}/files:"` |
+| Hostname không đổi | Tên biến sai (`HOSTNAME` thay vì `hostname`) | Biến trong recipe gốc viết thường: `hostname` |
+
+## Bài tập mở rộng
+
+1. Không dùng bbappend, đạt cùng kết quả hostname chỉ bằng một dòng trong `local.conf`:
+   `hostname:pn-base-files = "mylab2"`. *Toán tử `:pn-<recipe>` giới hạn phép gán cho một recipe.*
+   Khi nào nên dùng cách nào?
+2. Viết bbappend cho `busybox` để thêm một applet (ví dụ bật `CONFIG_FEATURE_EDITING_SAVEHISTORY`) bằng
+   **config fragment** `.cfg`. *Gợi ý:* `SRC_URI += "file://myfeature.cfg"` — recipe busybox tự gộp
+   các file `.cfg` vào cấu hình. Đây chính là kỹ thuật bạn sẽ dùng cho kernel ở Module 5.
+3. Đặt `BBFILE_PRIORITY` của meta-mylab thấp hơn 5 rồi tạo một bbappend khác trong layer có priority cao hơn
+   cùng sửa `hostname`. Giá trị nào thắng? Vì sao?
+
+## Tự kiểm tra
+
+<Quiz
+  q={'Vì sao dùng := thay vì = trong FILESEXTRAPATHS:prepend := "${THISDIR}/files:"?'}
+  options={['Để gán nhanh hơn', 'Để THISDIR được mở rộng ngay khi đọc bbappend, mang giá trị thư mục của bbappend chứ không phải của recipe gốc', 'Vì = không hợp lệ với :prepend', 'Không có khác biệt']}
+  answer={1}
+>
+`=` mở rộng biến *muộn* — lúc dùng. Khi đó `THISDIR` đã đổi thành thư mục của file được đọc sau cùng.
+`:=` chốt giá trị ngay khi parse dòng đó.
+</Quiz>
+
+<Quiz
+  q="Đồng nghiệp sửa trực tiếp poky/meta/recipes-core/base-files/files/motd. Vấn đề là gì?"
+  options={['Không vấn đề gì', 'Thay đổi sẽ mất/xung đột khi cập nhật poky, và không nằm trong layer sản phẩm được quản lý bằng git của team', 'BitBake sẽ báo lỗi', 'Image sẽ lớn hơn']}
+  answer={1}
+>
+Layer upstream phải giữ nguyên để cập nhật dễ dàng. Mọi tuỳ biến đặt trong layer của bạn qua bbappend.
+</Quiz>

@@ -1,0 +1,216 @@
+---
+title: "Lab 2.2: Mổ xẻ một recipe — BitBake làm gì bên trong?"
+description: Liệt kê task, đọc biến bằng bitbake-getvar, đi qua thư mục work, đọc log và script của từng task, xem gói được chia thế nào.
+sidebar:
+  order: 3
+lab:
+  duration: 60 phút
+  level: Cơ bản
+  requires: [Lab 2.1]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+Lab 2.1 cho bạn một image chạy được nhưng mọi thứ còn là "hộp đen". Lab này mở hộp đó ra, dùng
+một recipe nhỏ có sẵn trong Poky — **`zlib`** (thư viện nén) — để:
+
+- Liệt kê các task và chạy từng task riêng lẻ.
+- Tra giá trị các biến `S`, `B`, `D`, `WORKDIR`, `SRC_URI`, `CC`...
+- Tìm hiểu cấu trúc thư mục `tmp/work/...` và **log của từng task** — kỹ năng debug số 1 với Yocto.
+- Xem một recipe được chia thành nhiều gói (`zlib`, `zlib-dev`, `zlib-dbg`...) như thế nào.
+
+<Aside type="note">
+Mọi lệnh trong lab này chạy trên host, trong thư mục build đã source môi trường:
+`cd ~/yocto/poky && source oe-init-build-env ../build-qemu`
+</Aside>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tạm tắt `rm_work` cho zlib**
+
+   Ở Lab 2.1 ta bật `rm_work` nên thư mục work bị xoá sau khi build. Thêm vào cuối `conf/local.conf`:
+
+   ```bitbake
+   RM_WORK_EXCLUDE += "zlib"
+   ```
+
+2. **Tìm recipe và đọc nó**
+
+   ```bash
+   $ bitbake-layers show-recipes zlib
+   $ find ../poky -name "zlib_*.bb"
+   $ cat ../poky/meta/recipes-core/zlib/zlib_*.bb
+   ```
+
+   Để ý: `SRC_URI` (tải từ đâu), `LIC_FILES_CHKSUM`, các hàm `do_configure`, `do_install`... và
+   dòng `BBCLASSEXTEND = "native nativesdk"` — cùng một recipe có thể build cho **target**, cho
+   **host** (`zlib-native`, dùng bởi công cụ build) và cho **SDK**.
+
+3. **Liệt kê các task**
+
+   ```bash
+   $ bitbake zlib -c listtasks
+   ```
+
+   Bạn thấy các task đã học (`do_fetch`, `do_unpack`, ...) cộng thêm nhiều task tiện ích:
+   `do_clean`, `do_cleansstate`, `do_devshell`, `do_populate_sysroot`...
+
+4. **Xoá sạch và chạy từng bước một**
+
+   ```bash
+   $ bitbake zlib -c cleansstate      # xoá kết quả build + sstate của riêng zlib
+   $ bitbake zlib -c fetch
+   $ bitbake zlib -c unpack
+   $ bitbake zlib -c compile          # tự chạy các task trước đó còn thiếu (patch, configure)
+   $ bitbake zlib                     # chạy hết tới do_build
+   ```
+
+   Sau mỗi lệnh, hãy nhìn vào thư mục work (bước 6) xem có gì mới xuất hiện.
+
+5. **Tra giá trị biến**
+
+   ```bash
+   $ bitbake-getvar -r zlib WORKDIR
+   $ bitbake-getvar -r zlib S
+   $ bitbake-getvar -r zlib D
+   $ bitbake-getvar -r zlib SRC_URI
+   $ bitbake-getvar -r zlib CC
+   ```
+
+   `bitbake-getvar` còn in ra **lịch sử gán** của biến: file nào, dòng nào đã đặt hoặc sửa nó.
+   Khi một biến "không ra giá trị như mong đợi", đây là công cụ đầu tiên cần dùng.
+
+   Xem `CC`: nó **không phải** `gcc` mà là `aarch64-poky-linux-gcc` kèm `--sysroot=...` và các cờ
+   như `-mcpu=cortex-a57`. Đây chính là cross-compile ở Lab 1.1 — nhưng được Yocto tự lo.
+
+   <Aside type="tip">
+   Cách "cổ điển" vẫn hay thấy trong tài liệu cũ: `bitbake -e zlib | grep ^S=` — in toàn bộ môi trường
+   (rất dài) rồi lọc.
+   </Aside>
+
+6. **Đi dạo trong thư mục work**
+
+   ```bash
+   $ cd $(bitbake-getvar -r zlib --value WORKDIR)
+   $ ls
+   ```
+
+   <FileTree>
+   - tmp/work/cortexa57-poky-linux/zlib/1.3.1-r0/
+     - zlib-1.3.1/ **S** — mã nguồn đã giải nén (và đã patch)
+     - build/ **B** — nếu recipe build tách thư mục (tuỳ recipe)
+     - image/ **D** — kết quả `do_install`: rootfs thu nhỏ của zlib
+     - package/ bản sao của image/ đã strip, tách debug
+     - packages-split/ **mỗi thư mục con là một gói**
+       - zlib/
+       - zlib-dev/
+       - zlib-dbg/
+       - zlib-staticdev/
+       - ...
+     - recipe-sysroot/ sysroot target riêng cho zlib (header, lib của các DEPENDS)
+     - recipe-sysroot-native/ công cụ chạy trên host dùng khi build
+     - temp/ **log và script của mọi task**
+   </FileTree>
+
+   Tên `cortexa57-poky-linux` là *package architecture*: gói được tối ưu cho Cortex-A57 và dùng chung
+   cho mọi MACHINE có CPU này. Gói phụ thuộc vào board (kernel, device tree) nằm ở `qemuarm64-poky-linux`.
+   Số phiên bản (`1.3.1`) có thể khác trên máy bạn.
+
+7. **Đọc log và script của task — kỹ năng quan trọng nhất**
+
+   ```bash
+   $ ls temp/ | head -30
+   $ less temp/log.do_compile
+   $ less temp/run.do_compile
+   ```
+
+   - `log.do_<task>` — toàn bộ output khi task chạy. Khi build lỗi, **đây là file cần mở đầu tiên**.
+   - `run.do_<task>` — script shell **đúng như BitBake đã chạy**, với mọi biến đã mở rộng. Bạn có thể
+     đọc để biết chính xác `CC`, `CFLAGS` nào đã được dùng.
+   - `log.task_order` — thứ tự các task đã chạy.
+
+8. **Xem gói được chia như thế nào**
+
+   ```bash
+   $ find packages-split/zlib packages-split/zlib-dev -type f -o -type l
+   ```
+
+   - `zlib` chỉ chứa `libz.so.1*` — thứ cần lúc **chạy**.
+   - `zlib-dev` chứa header `zlib.h`, `libz.so` (symlink), file `.pc` — thứ cần lúc **phát triển**.
+
+   Image sản phẩm chỉ cần gói `zlib`; SDK cho developer mới cần `zlib-dev`. Bạn cũng có thể hỏi
+   trực tiếp:
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ oe-pkgdata-util list-pkgs -p zlib
+   $ oe-pkgdata-util list-pkg-files zlib
+   $ oe-pkgdata-util find-path '*/libz.so.1'
+   ```
+
+9. **Ai cần zlib?** (đồ thị phụ thuộc)
+
+   ```bash
+   $ bitbake -g core-image-minimal
+   $ grep '"zlib.do_populate_sysroot"' task-depends.dot | grep -o '^"[^.]*' | sort -u | head
+   ```
+
+   `bitbake -g` sinh ra `task-depends.dot` (đồ thị phụ thuộc của mọi task). Dòng lọc trên liệt kê các
+   recipe cần zlib lúc build.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Bạn chỉ ra được đường dẫn tuyệt đối của `S`, `D`, `WORKDIR` của zlib trên máy mình.
+- Bạn mở được `temp/run.do_compile` và tìm thấy trình biên dịch `aarch64-poky-linux-gcc` trong đó.
+- Bạn giải thích được vì sao `zlib.h` **không** có trong image `core-image-minimal` (gợi ý: nó ở gói nào?).
+</Checkpoint>
+
+## Bộ lệnh "sống còn" (lưu lại)
+
+| Lệnh | Dùng khi |
+| --- | --- |
+| `bitbake <recipe> -c listtasks` | Xem recipe có những task gì |
+| `bitbake <recipe> -c <task> -f` | Ép chạy lại một task (ví dụ `-c compile -f`) |
+| `bitbake <recipe> -c cleansstate` | Xoá sạch kết quả của recipe, build lại từ đầu |
+| `bitbake <recipe> -c devshell` | Mở shell đã nạp sẵn môi trường cross-compile của recipe |
+| `bitbake-getvar -r <recipe> VAR` | Xem giá trị và lịch sử gán của biến |
+| `bitbake-layers show-layers / show-recipes / show-appends` | Xem layer, recipe, bbappend |
+| `oe-pkgdata-util list-pkg-files <pkg>` | Gói chứa những file nào |
+| `oe-pkgdata-util find-path <path>` | File này thuộc gói nào |
+
+## Bài tập mở rộng
+
+1. Chạy `bitbake zlib -c devshell`, trong shell mới gõ `echo $CC` và `make` — bạn đang build zlib
+   bằng tay với đúng môi trường Yocto. Gõ `exit` để thoát. *(Cần terminal hỗ trợ mở cửa sổ mới, hoặc
+   đặt `OE_TERMINAL = "screen"`/`"tmux"` trong `local.conf`.)*
+2. Thêm `INHERIT += "buildhistory"` và `BUILDHISTORY_COMMIT = "1"` vào `local.conf`, build lại image.
+   Khám phá thư mục `buildhistory/` — đây là cách các team theo dõi image thay đổi gì giữa hai lần build.
+3. Làm lại bài này với recipe `busybox`. Trong `WORKDIR` tìm file `.config` của busybox.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một recipe build lỗi ở do_compile. File nào cần mở ĐẦU TIÊN?"
+  options={['conf/local.conf', '${WORKDIR}/temp/log.do_compile', 'tmp/deploy/images/.../manifest', 'bblayers.conf']}
+  answer={1}
+>
+BitBake in sẵn đường dẫn của `log.do_compile` khi task lỗi. Log chứa toàn bộ output của trình biên dịch.
+Nếu cần biết chính xác lệnh nào được chạy, xem tiếp `run.do_compile` cùng thư mục.
+</Quiz>
+
+<Quiz
+  q="Vì sao Yocto chia zlib thành gói zlib và zlib-dev?"
+  options={['Để build nhanh hơn', 'Để image sản phẩm chỉ chứa thứ cần khi chạy, còn header/symlink phát triển tách riêng — image nhỏ hơn', 'Vì license khác nhau', 'Vì zlib-dev chạy trên host']}
+  answer={1}
+>
+Tách runtime và development giúp image gọn. Đây là quy ước của mọi distro (Debian cũng có `zlib1g` và `zlib1g-dev`).
+</Quiz>

@@ -1,0 +1,181 @@
+---
+title: "Lab 3.1: Tạo layer riêng của bạn"
+description: Dùng bitbake-layers để tạo meta-mylab, hiểu layer.conf, priority, LAYERSERIES_COMPAT và quản lý layer bằng git.
+sidebar:
+  order: 1
+lab:
+  duration: 30 phút
+  level: Cơ bản
+  requires: [Lab 2.1]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tạo layer `meta-mylab` — nơi chứa **mọi** thay đổi của bạn từ giờ trở đi.
+- Hiểu từng dòng trong `conf/layer.conf`.
+- Thêm layer vào build và kiểm tra bằng `bitbake-layers`.
+- Đưa layer vào git ngay từ đầu.
+
+## Lý thuyết cần biết
+
+Khi BitBake khởi động, nó đọc `conf/bblayers.conf` trong thư mục build để biết danh sách layer
+(biến `BBLAYERS`). Với mỗi layer, nó đọc `conf/layer.conf` — file này cho BitBake biết:
+
+- Recipe của layer nằm ở đâu (`BBFILES`).
+- Tên định danh (*collection*) và **độ ưu tiên** của layer (`BBFILE_PRIORITY`): khi hai layer cùng
+  có recipe trùng tên, recipe của layer có priority **cao hơn** thắng; `.bbappend` của các layer được
+  áp dụng theo thứ tự priority.
+- Layer tương thích với bản Yocto nào (`LAYERSERIES_COMPAT`) — sai là BitBake từ chối chạy.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Vào môi trường build**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   ```
+
+2. **Tạo layer**
+
+   ```bash
+   $ bitbake-layers create-layer ../meta-mylab
+   NOTE: Starting bitbake server...
+   Add your new layer with 'bitbake-layers add-layer ../meta-mylab'
+   ```
+
+   Layer được đặt ở `~/yocto/meta-mylab` — cạnh `poky`, **không nằm trong** poky.
+
+   <FileTree>
+   - ~/yocto/
+     - poky/
+     - build-qemu/
+     - downloads/
+     - sstate-cache/
+     - meta-mylab/
+       - conf/
+         - layer.conf
+       - COPYING.MIT
+       - README
+       - recipes-example/
+         - example/
+           - example_0.1.bb
+   </FileTree>
+
+3. **Đọc `conf/layer.conf`**
+
+   ```bash
+   $ cat ../meta-mylab/conf/layer.conf
+   ```
+
+   ```bitbake
+   # We have a conf and classes directory, add to BBPATH
+   BBPATH .= ":${LAYERDIR}"
+
+   # We have recipes-* directories, add to BBFILES
+   BBFILES += "${LAYERDIR}/recipes-*/*/*.bb \
+               ${LAYERDIR}/recipes-*/*/*.bbappend"
+
+   BBFILE_COLLECTIONS += "meta-mylab"
+   BBFILE_PATTERN_meta-mylab = "^${LAYERDIR}/"
+   BBFILE_PRIORITY_meta-mylab = "6"
+
+   LAYERDEPENDS_meta-mylab = "core"
+   LAYERSERIES_COMPAT_meta-mylab = "scarthgap"
+   ```
+
+   | Dòng | Ý nghĩa |
+   | --- | --- |
+   | `BBPATH .= ":${LAYERDIR}"` | Cho BitBake tìm `classes/` và `conf/` (ví dụ `conf/machine/`, `conf/distro/`) trong layer này |
+   | `BBFILES += ...` | Mẫu đường dẫn tới recipe: **đúng 2 cấp** dưới `recipes-*`. Đặt sai cấp thư mục ⇒ BitBake "không thấy" recipe |
+   | `BBFILE_COLLECTIONS` | Tên định danh của layer |
+   | `BBFILE_PRIORITY_...` | Độ ưu tiên (số lớn hơn thắng) |
+   | `LAYERDEPENDS_...` | Layer này cần layer nào (`core` = OE-Core) |
+   | `LAYERSERIES_COMPAT_...` | Bản Yocto được hỗ trợ |
+
+   Tên collection (`meta-mylab`) lấy đúng theo tên thư mục layer. Có thể đổi bằng tuỳ chọn
+   `--layerid` của `create-layer`; nếu sửa tay, nhớ đổi ở **mọi** dòng có hậu tố `_meta-mylab`.
+
+
+4. **Thêm layer vào build**
+
+   ```bash
+   $ bitbake-layers add-layer ../meta-mylab
+   $ bitbake-layers show-layers
+   ```
+
+   ```
+   layer                 path                                      priority
+   ===========================================================================
+   core                  /home/<ban>/yocto/poky/meta               5
+   yocto                 /home/<ban>/yocto/poky/meta-poky          5
+   yoctobsp              /home/<ban>/yocto/poky/meta-yocto-bsp     5
+   meta-mylab            /home/<ban>/yocto/meta-mylab              6
+   ```
+
+   Lệnh `add-layer` thực chất chỉ sửa `conf/bblayers.conf`. Mở file đó ra xem — bạn sẽ thấy đường dẫn
+   layer mới trong biến `BBLAYERS`. Bạn hoàn toàn có thể sửa tay file này.
+
+5. **Chạy recipe ví dụ**
+
+   ```bash
+   $ cat ../meta-mylab/recipes-example/example/example_0.1.bb
+   $ bitbake example
+   ```
+
+   Recipe mẫu định nghĩa một task Python tên `do_display_banner` in ra một banner — chứng tỏ BitBake
+   đã thấy và chạy recipe trong layer của bạn. Để ý thêm: recipe có thể chứa **hàm Python**, không chỉ shell.
+
+6. **Đưa layer vào git**
+
+   ```bash
+   $ cd ~/yocto/meta-mylab
+   $ git init
+   $ git add .
+   $ git commit -m "meta-mylab: khoi tao layer"
+   $ cd ~/yocto/build-qemu
+   ```
+
+   Từ giờ, mỗi lab là một (hoặc vài) commit. Đây là thói quen bắt buộc ở môi trường làm việc thật:
+   layer của bạn = mã nguồn sản phẩm.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `bitbake-layers show-layers` liệt kê `meta-mylab` với priority 6.
+- `bitbake example` in ra banner của recipe mẫu.
+- `git -C ~/yocto/meta-mylab log --oneline` có ít nhất một commit.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Thông báo | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `Layer meta-mylab is not compatible with the core layer which only supports these series: scarthgap` | `LAYERSERIES_COMPAT` sai | Sửa thành `"scarthgap"` |
+| `Nothing PROVIDES 'xxx'` | Recipe đặt sai cấp thư mục, hoặc layer chưa được add | Kiểm tra `recipes-*/<tên>/<tên>_<ver>.bb`; `show-layers` |
+| `ERROR: Layer directory '...' does not exist!` | Đường dẫn trong `bblayers.conf` sai | Sửa `bblayers.conf` |
+
+## Bài tập mở rộng
+
+1. Xoá thư mục `recipes-example` (không cần nữa), commit lại.
+2. Viết lại `README` của layer: mô tả layer làm gì, phụ thuộc layer nào, tương thích bản Yocto nào —
+   đây là phần mọi layer công khai đều phải có.
+3. Thử tạo một layer thứ hai `meta-mylab-priority-test` với priority 10, xem `show-layers` thay đổi ra sao, rồi `remove-layer` nó đi.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Recipe đặt ở meta-mylab/recipes-apps/hello.bb (thiếu một cấp thư mục). Chuyện gì xảy ra?"
+  options={['Build bình thường', 'BitBake không tìm thấy recipe vì BBFILES khớp mẫu recipes-*/*/*.bb', 'BitBake tự di chuyển file', 'Lỗi cú pháp']}
+  answer={1}
+>
+Mẫu trong `BBFILES` yêu cầu đúng hai cấp: `recipes-<nhóm>/<tên-recipe>/<file>.bb`. Đặt sai cấp, file
+đơn giản là không được nạp, và bạn sẽ gặp lỗi `Nothing PROVIDES 'hello'`.
+</Quiz>

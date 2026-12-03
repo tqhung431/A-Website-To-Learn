@@ -1,0 +1,211 @@
+---
+title: "Lab 1.1: Cross-compile chương trình đầu tiên cho ARM64"
+description: Biên dịch C trên máy x86 cho CPU ARM64, hiểu toolchain, sysroot, dynamic loader và chạy thử bằng QEMU user-mode.
+sidebar:
+  order: 2
+lab:
+  duration: 45 phút
+  level: Cơ bản
+  requires: [Lab 0]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Hiểu **cross-compile** là gì và tên toolchain như `aarch64-linux-gnu-gcc` nghĩa là gì.
+- Biên dịch một chương trình C cho ARM64, kiểm tra bằng `file` và `readelf`.
+- Hiểu vì sao binary ARM không chạy được trực tiếp trên PC, và chạy nó bằng **QEMU user-mode**.
+- Hiểu **dynamic loader** và **sysroot** — hai khái niệm bạn sẽ gặp lại liên tục trong Yocto.
+
+## Lý thuyết cần biết
+
+### Native compile vs cross compile
+
+- **Native**: build trên x86, chạy trên x86. Đây là `gcc` thông thường.
+- **Cross**: build trên x86 (*host/build*), chạy trên ARM (*target*). Cần một **cross toolchain**:
+  trình biên dịch, assembler, linker, và thư viện C *của target*.
+
+### Đọc tên toolchain: *target triplet*
+
+```
+aarch64 - linux - gnu - gcc
+   │        │       │     └── công cụ (gcc, ld, objdump, readelf, gdb...)
+   │        │       └──────── ABI / thư viện C (gnu = glibc; musl; gnueabihf cho ARM 32-bit hard-float)
+   │        └──────────────── hệ điều hành target (linux; "none" = bare-metal, ví dụ arm-none-eabi-gcc cho MCU)
+   └───────────────────────── kiến trúc CPU (aarch64 = ARM 64-bit, arm = ARM 32-bit, riscv64...)
+```
+
+Trong Yocto bạn sẽ thấy triplet dài hơn, ví dụ `aarch64-poky-linux-gcc` — chữ `poky` là tên *vendor*
+(distro tham chiếu của Yocto).
+
+### Sysroot
+
+Khi compile, trình biên dịch cần **header** (`stdio.h`...) và khi link cần **thư viện** (`libc.so`)
+— *của target*, không phải của host. Thư mục chứa các file đó gọi là **sysroot**. Ubuntu đặt sysroot
+của toolchain ARM64 ở `/usr/aarch64-linux-gnu/`. Yocto tự tạo sysroot riêng cho từng recipe
+(`recipe-sysroot`) — ta sẽ thấy ở Module 2.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tạo thư mục lab và viết chương trình**
+
+   ```bash
+   $ mkdir -p ~/labs/lab1-cross && cd ~/labs/lab1-cross
+   ```
+
+   Tạo file `hello.c`:
+
+   ```c title="hello.c"
+   #include <stdio.h>
+   #include <sys/utsname.h>
+
+   int main(void)
+   {
+       struct utsname u;
+       uname(&u);
+       printf("Xin chao tu %s (%s)!\n", u.machine, u.sysname);
+       printf("sizeof(long) = %zu bytes\n", sizeof(long));
+       return 0;
+   }
+   ```
+
+   `uname()` hỏi kernel "tôi đang chạy trên kiến trúc gì" — giúp ta *thấy* chương trình đang chạy ở đâu.
+
+2. **Build native và chạy để so sánh**
+
+   ```bash
+   $ gcc hello.c -o hello_x86
+   $ ./hello_x86
+   Xin chao tu x86_64 (Linux)!
+   sizeof(long) = 8 bytes
+   ```
+
+3. **Cross-compile cho ARM64**
+
+   ```bash
+   $ aarch64-linux-gnu-gcc -O2 hello.c -o hello_arm
+   $ file hello_arm
+   hello_arm: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked,
+   interpreter /lib/ld-linux-aarch64.so.1, ... for GNU/Linux 3.7.0, not stripped
+   ```
+
+   Đọc kết quả `file`:
+   - `ARM aarch64` — mã máy ARM 64-bit. ✅
+   - `dynamically linked` — cần thư viện chia sẻ (`libc.so.6`) lúc chạy.
+   - `interpreter /lib/ld-linux-aarch64.so.1` — chương trình nạp thư viện (*dynamic loader*) của ARM64.
+
+4. **Thử chạy trực tiếp — và quan sát lỗi**
+
+   ```bash
+   $ ./hello_arm
+   bash: ./hello_arm: cannot execute binary file: Exec format error
+   ```
+
+   CPU x86 không hiểu lệnh ARM. Đây là lỗi *đúng* và là thứ bạn sẽ gặp nếu lỡ copy nhầm binary.
+
+   <Aside type="note">
+   Nếu máy bạn có gói `qemu-user-binfmt` / `qemu-user-static`, kernel có thể tự chuyển binary ARM
+   cho QEMU và lệnh trên lại chạy được (nhưng có thể báo không tìm thấy loader). Đó là cơ chế
+   **binfmt_misc**; không sao cả, đi tiếp bước 5.
+   </Aside>
+
+5. **Chạy bằng QEMU user-mode, chỉ cho nó sysroot**
+
+   QEMU user-mode dịch lệnh ARM sang x86 *từng tiến trình một* (không giả lập cả máy).
+   Ta phải cho nó biết tìm `ld-linux-aarch64.so.1` và `libc.so.6` của ARM ở đâu (`-L` = sysroot):
+
+   ```bash
+   $ qemu-aarch64 -L /usr/aarch64-linux-gnu ./hello_arm
+   Xin chao tu aarch64 (Linux)!
+   sizeof(long) = 8 bytes
+   ```
+
+   `uname` giờ báo `aarch64` — chương trình "tin" rằng nó đang chạy trên máy ARM.
+
+6. **Xem binary cần gì để chạy**
+
+   ```bash
+   $ aarch64-linux-gnu-readelf -l hello_arm | grep interpreter
+         [Requesting program interpreter: /lib/ld-linux-aarch64.so.1]
+   $ aarch64-linux-gnu-readelf -d hello_arm | grep NEEDED
+    0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]
+   ```
+
+   Đây chính là danh sách thứ rootfs của board **bắt buộc phải có**. Thiếu một trong số đó → lỗi
+   `not found` rất khó hiểu dù file rõ ràng đang nằm đó (vì cái "not found" là *loader*, không phải
+   chương trình).
+
+7. **Link tĩnh (static) và so sánh**
+
+   ```bash
+   $ aarch64-linux-gnu-gcc -static hello.c -o hello_arm_static
+   $ file hello_arm_static
+   hello_arm_static: ELF 64-bit LSB executable, ARM aarch64, ... statically linked, ...
+   $ qemu-aarch64 ./hello_arm_static          # không cần -L nữa!
+   $ ls -lh hello_arm hello_arm_static
+   ```
+
+   Binary static to hơn gần 10 lần (~70 KB so với ~620 KB) nhưng không phụ thuộc thư viện nào.
+   Đây là đánh đổi bạn sẽ cân nhắc khi làm initramfs hoặc công cụ cứu hộ.
+
+8. **(Tò mò) Nhìn mã assembly ARM**
+
+   ```bash
+   $ aarch64-linux-gnu-gcc -O2 -S hello.c -o hello.s
+   $ less hello.s
+   ```
+
+   Tìm các lệnh `bl` (branch with link — gọi hàm) như `bl uname`, `bl printf` — đó là lệnh của ARM, không phải x86.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `file hello_arm` có chữ **ARM aarch64**.
+- `qemu-aarch64 -L /usr/aarch64-linux-gnu ./hello_arm` in ra **Xin chao tu aarch64 (Linux)!**
+- Bạn giải thích được vì sao `./hello_arm` báo *Exec format error* còn `qemu-aarch64 ./hello_arm_static` chạy được mà không cần `-L`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `qemu-aarch64-static: Could not open '/lib/ld-linux-aarch64.so.1'` | Thiếu `-L` (sysroot) | Thêm `-L /usr/aarch64-linux-gnu` hoặc link `-static` |
+| `aarch64-linux-gnu-gcc: command not found` | Chưa cài toolchain | `sudo apt install gcc-aarch64-linux-gnu` |
+| `fatal error: xxx.h: No such file or directory` khi cross-compile thư viện ngoài | Header của thư viện chưa có trong sysroot ARM | Đây chính là vấn đề Yocto giải quyết — xem Module 2 |
+
+## Bài tập mở rộng
+
+1. Cross-compile cho **ARM 32-bit**: cài `gcc-arm-linux-gnueabihf`, build lại, chạy bằng
+   `qemu-arm -L /usr/arm-linux-gnueabihf`. `sizeof(long)` in ra bao nhiêu? Vì sao?
+2. Viết một `Makefile` dùng biến `CC`, rồi build cho cả hai kiến trúc chỉ bằng
+   `make CC=gcc` và `make CC=aarch64-linux-gnu-gcc`. *Gợi ý:* đây đúng là cách Yocto truyền
+   trình biên dịch cho các dự án Makefile — qua biến môi trường `CC`, `CFLAGS`, `LDFLAGS`.
+3. Dùng `aarch64-linux-gnu-objdump -d hello_arm | less` và tìm hàm `main`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một chương trình chạy trên board báo '-sh: ./app: not found' dù 'ls' thấy rõ file app. Nguyên nhân phổ biến nhất?"
+  options={['File bị ẩn', 'Rootfs thiếu dynamic loader/thư viện mà app cần (ví dụ app build với glibc, rootfs dùng musl)', 'Thiếu quyền root', 'Kernel quá cũ']}
+  answer={1}
+>
+Thông báo `not found` ở đây là về *interpreter* (`/lib/ld-linux-...`) chứ không phải file app.
+Dùng `readelf -l app | grep interpreter` và `readelf -d app | grep NEEDED` để biết app cần gì,
+rồi kiểm tra rootfs có những file đó không.
+</Quiz>
+
+<Quiz
+  q="Trong tên 'arm-none-eabi-gcc', chữ 'none' cho biết điều gì?"
+  options={['Không có tối ưu', 'Target không có hệ điều hành (bare-metal), dùng cho vi điều khiển', 'Không có thư viện C', 'Không hỗ trợ dấu chấm động']}
+  answer={1}
+>
+Phần thứ hai của triplet là hệ điều hành target. `none` = bare-metal (STM32, nRF...). Toolchain
+này dùng cho firmware MCU, không dùng để build chương trình chạy trên Linux.
+</Quiz>

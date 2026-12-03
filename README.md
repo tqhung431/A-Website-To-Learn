@@ -1,0 +1,30 @@
+# Embedded Lab — học BSP & Yocto theo dạng lab (tiếng Việt)
+
+Website tĩnh xây bằng [Astro](https://astro.build) + [Starlight](https://starlight.astro.build).
+
+## Chạy trên máy
+
+```bash
+npm install
+npm run dev       # http://localhost:4321
+npm run build     # xuất ra thư mục dist/ (host được trên GitHub Pages, Netlify, Cloudflare Pages...)
+```
+
+## Nội dung hiện có
+
+| Module | Bài |
+| --- | --- |
+| 0 — Chuẩn bị | BSP là gì; Lab 0: chuẩn bị máy host |
+| 1 — Nền tảng | Quá trình boot; Lab 1.1 cross-compile; Lab 1.2 device tree |
+| 2 — Yocto cơ bản | Kiến trúc Yocto; Lab 2.1 build image + QEMU; Lab 2.2 mổ xẻ recipe |
+| 3 — Layer & Recipe | Lab 3.1 tạo layer; Lab 3.2 recipe hello; Lab 3.3 bbappend |
+| 4–12 | Đề cương (sắp có) |
+| DSA | Chừa chỗ sẵn (`src/content/docs/dsa/`) |
+
+Các lab Yocto dùng bản **Scarthgap (5.0 LTS)** và máy ảo **qemuarm64** — không cần board thật.
+
+## Viết thêm nội dung
+
+Xem trang `/dong-gop/` trên site (file `src/content/docs/dong-gop.mdx`).
+Component dùng trong bài: `Checkpoint`, `Quiz` (trong `src/components/`), và khung thông tin lab
+tự hiện khi frontmatter có khối `lab:`.

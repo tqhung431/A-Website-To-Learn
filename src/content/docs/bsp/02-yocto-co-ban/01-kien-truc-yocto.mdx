@@ -1,0 +1,188 @@
+---
+title: Kiến trúc Yocto — các khái niệm cốt lõi
+description: Poky, BitBake, OpenEmbedded-Core, layer, recipe, class, machine, distro, image, task và luồng build.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Yocto có nhiều thuật ngữ nghe na ná nhau. Bài này giải thích từng cái, *bằng một phép so sánh xuyên
+suốt*: **Yocto như một nhà bếp công nghiệp**.
+
+## Phép so sánh "nhà bếp"
+
+| Yocto | Nhà bếp | Ý nghĩa |
+| --- | --- | --- |
+| **BitBake** | Bếp trưởng | Công cụ đọc công thức và điều phối mọi việc, chạy song song |
+| **Recipe** (`.bb`) | Công thức một món | Cách tải, build, cài đặt *một* phần mềm |
+| **Layer** (`meta-*`) | Một cuốn sách công thức | Tập hợp recipe, config theo chủ đề |
+| **Class** (`.bbclass`) | Kỹ thuật nấu chung | Logic dùng lại: `autotools`, `cmake`, `kernel`... |
+| **Image** | Thực đơn một bữa tiệc | Danh sách gói đưa vào rootfs |
+| **MACHINE** | Loại bếp (gas/điện) | Phần cứng target |
+| **DISTRO** | Phong cách nhà hàng | Chính sách chung: libc, init system, tính năng |
+| **sstate-cache** | Đồ sơ chế sẵn trong tủ lạnh | Kết quả build cũ, dùng lại để khỏi làm lại |
+
+## Các thành phần chính
+
+### Yocto Project, OpenEmbedded, Poky — khác nhau thế nào?
+
+- **Yocto Project**: *dự án* của Linux Foundation, bao gồm công cụ, tài liệu, quy trình phát hành, kiểm thử.
+- **OpenEmbedded (OE)**: cộng đồng và *metadata*. **OpenEmbedded-Core** (`meta` / OE-Core) là layer lõi:
+  toolchain, glibc, busybox, systemd, các class cơ bản...
+- **BitBake**: *công cụ* thực thi — giống `make` nhưng hiểu recipe và layer.
+- **Poky**: *bản phân phối tham chiếu* — gói sẵn BitBake + OE-Core + `meta-poky` + `meta-yocto-bsp`
+  vào một repository để bạn bắt đầu nhanh. Poky **không phải** là sản phẩm cuối; công ty thường tạo distro riêng.
+
+### Layer
+
+Layer là thư mục tên `meta-xxx`, có file `conf/layer.conf`. Các layer được xếp chồng lên nhau,
+layer trên có thể **mở rộng hoặc ghi đè** layer dưới mà không sửa file gốc (bằng file `.bbappend`):
+
+```
+┌───────────────────────────────┐
+│ meta-mycompany  (sản phẩm)    │  ← code, config riêng của bạn
+├───────────────────────────────┤
+│ meta-raspberrypi (BSP)        │  ← MACHINE, kernel, bootloader cho board
+├───────────────────────────────┤
+│ meta-openembedded (phần mềm)  │  ← hàng nghìn gói bổ sung
+├───────────────────────────────┤
+│ meta-poky (distro)            │
+├───────────────────────────────┤
+│ meta / OE-Core (lõi)          │
+└───────────────────────────────┘
+```
+
+<Aside type="tip" title="Nguyên tắc vàng">
+**Không bao giờ sửa trực tiếp file trong layer của người khác** (poky, meta-openembedded, layer
+của hãng chip). Mọi thay đổi đặt trong layer của bạn bằng `.bbappend`. Nhờ vậy khi nâng cấp
+layer gốc, thay đổi của bạn không bị mất.
+</Aside>
+
+### Recipe — công thức
+
+Một recipe là file `ten_phienban.bb`, ví dụ `busybox_1.36.1.bb`. Tên file cho ra hai biến:
+`PN` (package name = `busybox`) và `PV` (package version = `1.36.1`). Recipe khai báo:
+
+```bitbake
+SUMMARY = "Mô tả ngắn"
+LICENSE = "MIT"
+LIC_FILES_CHKSUM = "file://LICENSE;md5=..."   # checksum file license — đổi license là build báo lỗi
+SRC_URI = "git://... ;branch=main;protocol=https"   # lấy mã nguồn từ đâu
+SRCREV = "a1b2c3..."                          # commit cụ thể (để build lặp lại được)
+DEPENDS = "zlib openssl"                      # cần lúc BUILD (header, thư viện để link)
+RDEPENDS:${PN} = "bash"                       # cần lúc CHẠY trên target
+inherit cmake                                 # dùng class cmake: tự có configure/compile/install
+```
+
+### Task — các bước của một recipe
+
+BitBake chia việc build mỗi recipe thành các **task** chạy theo thứ tự:
+
+```
+do_fetch → do_unpack → do_patch → do_configure → do_compile → do_install
+        → do_package → do_package_write_rpm → (image) do_rootfs → do_image
+```
+
+| Task | Làm gì | Kết quả ở đâu |
+| --- | --- | --- |
+| `do_fetch` | Tải mã nguồn theo `SRC_URI` | `DL_DIR` (thư mục downloads) |
+| `do_unpack` | Giải nén vào thư mục làm việc | `${S}` |
+| `do_patch` | Áp các file `.patch` trong `SRC_URI` | `${S}` |
+| `do_configure` | Chạy `./configure`, `cmake`... | `${B}` |
+| `do_compile` | Biên dịch bằng cross toolchain | `${B}` |
+| `do_install` | Cài vào một thư mục giả lập rootfs | `${D}` |
+| `do_package` | Chia file trong `${D}` thành các gói: `foo`, `foo-dev`, `foo-dbg`... | `packages-split/` |
+| `do_package_write_rpm` | Đóng gói `.rpm` (hoặc ipk/deb) | `tmp/deploy/rpm/` |
+| `do_rootfs` (image) | Cài các gói vào rootfs của image | |
+| `do_image_*` (image) | Tạo file ext4, wic, tar... | `tmp/deploy/images/<machine>/` |
+
+### Các biến đường dẫn quan trọng
+
+Mỗi recipe có thư mục làm việc riêng `WORKDIR`, ví dụ:
+`build/tmp/work/cortexa57-poky-linux/busybox/1.36.1-r0/`
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `WORKDIR` | Thư mục làm việc của recipe |
+| `S` | Thư mục **mã nguồn** sau khi giải nén |
+| `B` | Thư mục **build** (thường = `S`, hoặc tách riêng với cmake/meson) |
+| `D` | Thư mục **đích cài đặt** — "rootfs tạm" của riêng recipe này |
+| `DL_DIR` | Kho mã nguồn đã tải (dùng chung giữa các build) |
+| `SSTATE_DIR` | Kho kết quả build dùng lại được (shared state) |
+| `TMPDIR` | `build/tmp` — mọi thứ BitBake sinh ra |
+
+### Cấu hình: MACHINE, DISTRO, image
+
+Ba câu hỏi BitBake cần trả lời:
+
+1. **Build cho phần cứng nào?** → `MACHINE` (ví dụ `qemuarm64`, `raspberrypi4-64`). Định nghĩa trong
+   `conf/machine/<tên>.conf` của một BSP layer: kiến trúc CPU, kernel nào, bootloader nào, DTB nào.
+2. **Với chính sách nào?** → `DISTRO` (ví dụ `poky`): glibc hay musl, systemd hay sysvinit, bật
+   tính năng gì (wifi, bluetooth, x11, wayland...).
+3. **Đưa những gì vào rootfs?** → **image recipe** (ví dụ `core-image-minimal`), về bản chất
+   cũng là một recipe, với danh sách gói `IMAGE_INSTALL`.
+
+Các biến này nằm trong thư mục build:
+
+- `conf/local.conf` — cấu hình *cục bộ* của bạn (MACHINE, đường dẫn cache, số luồng...).
+- `conf/bblayers.conf` — danh sách layer đang dùng.
+
+### Shared state (sstate) — vì sao lần build thứ hai nhanh
+
+BitBake tính một **chữ ký (hash)** cho mỗi task từ: nội dung recipe, giá trị các biến liên quan,
+và hash của các task nó phụ thuộc. Nếu hash đã có trong `SSTATE_DIR`, BitBake lấy kết quả ra
+dùng ngay thay vì build lại. Vì vậy:
+
+- Lần build đầu: **1–4 giờ**. Lần sau (đổi ít): **vài phút**.
+- Chia sẻ `DL_DIR` và `SSTATE_DIR` giữa các thư mục build (và giữa các thành viên team) tiết kiệm rất nhiều thời gian.
+
+## Luồng build tổng thể
+
+```
+local.conf ┐
+bblayers   ├─▶ BitBake phân tích (parse) mọi recipe trong các layer
+MACHINE    ┘          │
+                      ▼
+            Lập đồ thị phụ thuộc giữa các task
+                      │
+                      ▼
+   Build toolchain cho host & target (gcc-cross, glibc...)  ◀── lần đầu tốn thời gian nhất
+                      │
+                      ▼
+   Với từng recipe: fetch → ... → install → package   (chạy song song, dùng sstate nếu có)
+                      │
+                      ▼
+   Image: do_rootfs (cài gói) → do_image (ext4/wic) → tmp/deploy/images/<MACHINE>/
+```
+
+## Tự kiểm tra
+
+<Quiz
+  q="Recipe app của bạn cần header của libcurl khi biên dịch, và cần libcurl.so khi chạy trên board. Khai báo đúng?"
+  options={['Chỉ cần RDEPENDS', 'Chỉ cần DEPENDS = "curl"; Yocto thường tự suy ra phụ thuộc runtime với thư viện chia sẻ', 'Thêm curl vào IMAGE_INSTALL là đủ', 'Đặt SRC_URI trỏ tới curl']}
+  answer={1}
+>
+`DEPENDS` đưa header/thư viện của curl vào sysroot lúc build. Với thư viện chia sẻ được link vào,
+bước `do_package` phân tích binary (`NEEDED`) và **tự động** thêm phụ thuộc runtime tới gói `libcurl`.
+`RDEPENDS` khai báo tay dành cho thứ không thể tự phát hiện, ví dụ app gọi lệnh `bash` hay script python.
+</Quiz>
+
+<Quiz
+  q="Bạn muốn đổi một tham số cấu hình của busybox (nằm trong layer poky). Cách đúng?"
+  options={['Sửa trực tiếp file busybox_*.bb trong poky', 'Tạo busybox_%.bbappend trong layer của bạn', 'Sửa trong tmp/work/.../busybox', 'Copy toàn bộ poky sang thư mục mới rồi sửa']}
+  answer={1}
+>
+`.bbappend` trong layer của bạn sẽ được BitBake nối vào recipe gốc. Sửa trong `tmp/` sẽ mất khi build lại;
+sửa trực tiếp poky sẽ mất khi cập nhật poky.
+</Quiz>
+
+<Quiz
+  q="Đường dẫn ${D} dùng để làm gì?"
+  options={['Thư mục chứa file đã tải về', 'Thư mục đích mà do_install cài file vào, như một rootfs thu nhỏ của riêng recipe', 'Thư mục chứa image cuối cùng', 'Thư mục chứa toolchain']}
+  answer={1}
+>
+`do_install` phải cài mọi thứ vào `${D}` (ví dụ `${D}${bindir}/app`). `do_package` sau đó đọc `${D}` để
+chia thành các gói.
+</Quiz>

@@ -1,0 +1,96 @@
+---
+title: Cách thêm bài học / thêm track mới
+description: Hướng dẫn cho người viết nội dung — cấu trúc thư mục, frontmatter, các component lab.
+---
+
+import { FileTree, Steps } from '@astrojs/starlight/components';
+
+## Cấu trúc thư mục
+
+<FileTree>
+- src/content/docs/
+  - index.mdx trang chủ
+  - gioi-thieu.mdx
+  - bsp/ **track BSP & Firmware**
+    - 00-chuan-bi/
+    - 01-nen-tang/
+    - 02-yocto-co-ban/
+    - 03-layer-recipe/
+    - 99-sap-ra-mat/
+  - dsa/ **track DSA** (đang trống)
+- src/components/
+  - Checkpoint.astro hộp "kết quả mong đợi"
+  - Quiz.astro câu hỏi tự kiểm tra
+  - LabPageTitle.astro khung thông tin lab + nút "đã hoàn thành"
+- astro.config.mjs menu bên trái (sidebar)
+</FileTree>
+
+## Thêm một bài vào module có sẵn
+
+<Steps>
+
+1. Tạo file `.mdx` trong thư mục module, ví dụ `src/content/docs/bsp/03-layer-recipe/04-lab-patch.mdx`.
+2. Viết frontmatter. Phần `lab` là tuỳ chọn — có nó thì đầu trang hiện khung thông tin lab:
+
+   ```yaml
+   ---
+   title: "Lab 3.4: Áp patch vào mã nguồn"
+   description: Mô tả ngắn, hiện trong kết quả tìm kiếm.
+   sidebar:
+     order: 4            # thứ tự trong module
+   lab:
+     duration: 45 phút
+     level: Trung bình   # Cơ bản | Trung bình | Nâng cao
+     requires: [Lab 3.2]
+   ---
+   ```
+
+3. Bài tự xuất hiện trong menu (menu module được sinh tự động từ thư mục).
+
+</Steps>
+
+## Khuôn mẫu một bài lab
+
+```mdx
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+## Lý thuyết cần biết
+## Các bước thực hành
+<Steps>
+1. ...
+</Steps>
+## Checkpoint
+<Checkpoint>...</Checkpoint>
+## Gỡ lỗi thường gặp
+## Bài tập mở rộng
+## Tự kiểm tra
+<Quiz q="Câu hỏi?" options={['A', 'B', 'C']} answer={1}>
+Giải thích hiện ra khi chọn đúng (answer tính từ 0).
+</Quiz>
+```
+
+Lưu ý khi viết MDX: trong đoạn văn thường, ký tự `{`, `}` và `<` có ý nghĩa đặc biệt. Hãy để
+`${VAR}` và các đoạn code trong dấu backtick (`` `...` ``) hoặc khối code.
+
+## Thêm một track mới (ví dụ DSA, RTOS, Linux driver...)
+
+<Steps>
+
+1. Tạo thư mục `src/content/docs/<ten-track>/` và các thư mục module bên trong.
+2. Mở `astro.config.mjs`, thêm một nhóm vào `sidebar`:
+
+   ```js
+   {
+     label: 'Tên track',
+     items: [
+       { label: 'Module 1 — ...', items: [{ autogenerate: { directory: '<ten-track>/01-...' } }] },
+     ],
+   },
+   ```
+
+3. Thêm một `Card` cho track ở trang chủ `src/content/docs/index.mdx`.
+
+</Steps>

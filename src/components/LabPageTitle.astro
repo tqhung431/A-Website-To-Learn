@@ -1,0 +1,40 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+const { entry, id } = Astro.locals.starlightRoute;
+const lab = entry.data.lab;
+---
+
+<Default />
+{
+  lab && (
+    <div class="lab-meta not-content">
+      <span class="lab-tag">🧪 LAB</span>
+      <span>⏱ {lab.duration}</span>
+      <span>📶 {lab.level}</span>
+      {lab.requires.length > 0 && <span>🔗 Cần trước: {lab.requires.join(', ')}</span>}
+      <button class="lab-done" data-lab-id={id} type="button">☐ Đánh dấu đã hoàn thành</button>
+    </div>
+  )
+}
+
+<script>
+  const KEY = 'embedded-lab:done';
+  const read = (): Record<string, boolean> => {
+    try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
+  };
+  for (const btn of document.querySelectorAll<HTMLButtonElement>('.lab-done')) {
+    const id = btn.dataset.labId!;
+    const render = () => {
+      const done = !!read()[id];
+      btn.textContent = done ? '✅ Đã hoàn thành' : '☐ Đánh dấu đã hoàn thành';
+      btn.classList.toggle('is-done', done);
+    };
+    btn.addEventListener('click', () => {
+      const s = read();
+      s[id] = !s[id];
+      localStorage.setItem(KEY, JSON.stringify(s));
+      render();
+    });
+    render();
+  }
+</script>

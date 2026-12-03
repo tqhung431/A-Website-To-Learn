@@ -1,0 +1,243 @@
+---
+title: "Lab 1.2: Device Tree nhập môn"
+description: Viết, biên dịch, dịch ngược device tree; đọc DTB thật của máy ảo QEMU virt.
+sidebar:
+  order: 3
+lab:
+  duration: 60 phút
+  level: Cơ bản
+  requires: [Lab 0, Bài "Quá trình boot"]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Hiểu **vì sao** ARM Linux cần device tree.
+- Đọc và viết được cú pháp DTS cơ bản: node, property, `reg`, `compatible`, label & phandle, `status`.
+- Dùng `dtc` để biên dịch `.dts → .dtb` và dịch ngược `.dtb → .dts`.
+- Trích DTB thật mà QEMU truyền cho kernel và tìm UART trong đó.
+
+## Lý thuyết cần biết
+
+### Vấn đề device tree giải quyết
+
+Trên PC, phần cứng tự "khai báo" mình: PCI/USB có cơ chế liệt kê (enumeration), BIOS/UEFI cung cấp
+bảng ACPI. Còn trên SoC ARM, UART, I²C, GPIO... chỉ là các vùng thanh ghi ở **địa chỉ cố định** —
+không có cách nào để kernel tự dò ra. Ngày xưa, thông tin này được *viết cứng trong mã C* của kernel
+cho từng board (`arch/arm/mach-xxx/board-yyy.c`) → kernel phình to, mỗi board một bản build.
+
+**Device tree** tách mô tả phần cứng ra khỏi kernel: một file dữ liệu dạng cây, được bootloader
+truyền cho kernel lúc boot. Cùng một kernel image có thể chạy trên nhiều board, chỉ cần đổi file DTB.
+
+### Ba dạng file
+
+| File | Là gì |
+| --- | --- |
+| `.dts` | *Device Tree Source* — mô tả một board, dạng text |
+| `.dtsi` | Phần dùng chung (thường là của SoC), được `#include` vào `.dts` |
+| `.dtb` | *Device Tree Blob* — bản nhị phân đã biên dịch, thứ bootloader thực sự nạp vào RAM |
+
+### Cú pháp cốt lõi
+
+```dts
+/dts-v1/;
+
+/ {                                  // node gốc
+    compatible = "hang,ten-board";   // property: chuỗi
+    #address-cells = <1>;            // địa chỉ con dùng 1 ô 32-bit
+    #size-cells = <1>;               // kích thước con dùng 1 ô 32-bit
+
+    uart0: serial@10001000 {         // label "uart0", tên node "serial", unit-address 10001000
+        compatible = "ns16550a";     // ⇒ kernel tìm driver khai báo cùng chuỗi này
+        reg = <0x10001000 0x100>;    // <địa chỉ  kích thước>
+        status = "okay";             // "disabled" ⇒ kernel bỏ qua node
+    };
+};
+```
+
+Ba property bạn phải thuộc:
+
+- **`compatible`** — "chìa khoá" để kernel ghép node với driver. Driver khai báo bảng `of_match_table`
+  chứa chuỗi tương ứng; khớp chuỗi ⇒ hàm `probe()` của driver được gọi.
+- **`reg`** — vùng thanh ghi. Số ô của địa chỉ/kích thước do `#address-cells`/`#size-cells` của **node cha** quyết định.
+- **`status`** — `"okay"` hoặc `"disabled"`. File `.dtsi` của SoC thường để mọi thiết bị `disabled`;
+  file `.dts` của board chỉ bật những gì board thực sự nối ra.
+
+**Label & phandle**: `gpio0: gpio@...` đặt label `gpio0`. Node khác tham chiếu tới nó bằng `&gpio0`;
+khi biên dịch, `dtc` thay tham chiếu này bằng một số nguyên gọi là **phandle**.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tạo thư mục lab**
+
+   ```bash
+   $ mkdir -p ~/labs/lab1-dt && cd ~/labs/lab1-dt
+   ```
+
+2. **Viết device tree cho một "board tưởng tượng"**
+
+   Board có 512 MiB RAM tại `0x8000_0000`, một bộ GPIO, một UART và một đèn LED nối vào chân GPIO số 5:
+
+   ```dts title="board.dts"
+   /dts-v1/;
+
+   / {
+       model = "Embedded Lab Board v1";
+       compatible = "elab,board-v1";
+       #address-cells = <1>;
+       #size-cells = <1>;
+
+       chosen {
+           bootargs = "console=ttyS0,115200 root=/dev/mmcblk0p2 rw";
+       };
+
+       memory@80000000 {
+           device_type = "memory";
+           reg = <0x80000000 0x20000000>;   /* 512 MiB */
+       };
+
+       gpio0: gpio@10000000 {
+           compatible = "elab,simple-gpio";
+           reg = <0x10000000 0x1000>;
+           gpio-controller;
+           #gpio-cells = <2>;               /* <số-chân  cờ> */
+       };
+
+       uart0: serial@10001000 {
+           compatible = "ns16550a";
+           reg = <0x10001000 0x100>;
+           clock-frequency = <1843200>;
+           status = "okay";
+       };
+
+       leds {
+           compatible = "gpio-leds";
+
+           led-status {
+               label = "status";
+               gpios = <&gpio0 5 0>;        /* bộ gpio0, chân 5, active-high */
+               default-state = "on";
+           };
+       };
+   };
+   ```
+
+   Lưu ý: node `leds` có `compatible = "gpio-leds"` — đây là driver **có thật** trong kernel
+   (`drivers/leds/leds-gpio.c`). Trên board thật, chỉ cần khai báo như trên là LED xuất hiện trong
+   `/sys/class/leds/status/` mà không phải viết dòng C nào.
+
+3. **Biên dịch DTS → DTB**
+
+   ```bash
+   $ dtc -I dts -O dtb -o board.dtb board.dts
+   $ ls -l board.dtb
+   ```
+
+   `-I` là định dạng vào, `-O` là định dạng ra. Không có lỗi ⇒ cú pháp đúng.
+
+4. **Dịch ngược DTB → DTS và quan sát phandle**
+
+   ```bash
+   $ dtc -I dtb -O dts board.dtb
+   ```
+
+   So sánh với file gốc, bạn sẽ thấy:
+   - Label (`gpio0:`, `uart0:`) và comment **biến mất** — DTB không lưu chúng.
+   - Node `gpio@10000000` có thêm `phandle = <0x01>;`
+   - `gpios = <&gpio0 5 0>` trở thành `gpios = <0x01 0x05 0x00>;` — tham chiếu đã thành số.
+
+5. **Đọc nhanh một property bằng `fdtget`**
+
+   ```bash
+   $ fdtget board.dtb / model
+   Embedded Lab Board v1
+   $ fdtget -t x board.dtb /memory@80000000 reg
+   80000000 20000000
+   ```
+
+   Công cụ này rất tiện trong script, hoặc để kiểm tra DTB do Yocto build ra.
+
+6. **Cố tình gây lỗi để làm quen thông báo của `dtc`**
+
+   Xoá dấu `;` ở cuối dòng `reg` của node `uart0`, biên dịch lại:
+
+   ```bash
+   $ dtc -I dts -O dtb -o board.dtb board.dts
+   Error: board.dts:<dòng>.<cột> syntax error
+   FATAL ERROR: Unable to parse input tree
+   ```
+
+   Sửa lại. Thử tiếp: đổi `&gpio0` thành `&gpio9` (label không tồn tại) và đọc lỗi `Reference to non-existent node or label`.
+
+7. **Trích DTB thật của máy ảo QEMU `virt`**
+
+   Đây là device tree mà QEMU sẽ đưa cho kernel trong các lab Yocto (`qemuarm64`):
+
+   ```bash
+   $ qemu-system-aarch64 -machine virt,dumpdtb=virt.dtb -cpu cortex-a57 -m 1G -nographic
+   qemu-system-aarch64: info: dtb dumped to virt.dtb. Exiting.
+   $ dtc -I dtb -O dts virt.dtb -o virt.dts 2>/dev/null
+   $ grep -n -A6 "pl011@" virt.dts
+   ```
+
+   Bạn sẽ thấy node UART:
+
+   ```dts
+   pl011@9000000 {
+       ...
+       interrupts = <0x00 0x01 0x04>;
+       reg = <0x00 0x9000000 0x00 0x1000>;
+       compatible = "arm,pl011\0arm,primecell";
+   };
+   ```
+
+   - `reg` có **4 ô** vì ở máy `virt`, `#address-cells = <2>` và `#size-cells = <2>` (địa chỉ 64-bit).
+     Vậy UART nằm ở địa chỉ `0x0_0900_0000`, dài `0x1000` byte.
+   - `compatible` là **danh sách** chuỗi (ngăn bởi `\0`), từ cụ thể nhất đến chung nhất.
+   - Driver `amba-pl011` của Linux tạo ra thiết bị **`/dev/ttyAMA0`** — vì thế ở Lab 2.2 console
+     của QEMU sẽ là `ttyAMA0`.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `board.dtb` được tạo không lỗi; `fdtget board.dtb / model` in ra `Embedded Lab Board v1`.
+- Bạn chỉ ra được trong DTS dịch ngược: phandle của `gpio0` là bao nhiêu và nó được dùng ở đâu.
+- Bạn tìm được địa chỉ UART PL011 trong `virt.dts` và giải thích vì sao `reg` có 4 số.
+</Checkpoint>
+
+## Bài tập mở rộng
+
+1. Thêm một node I²C controller `i2c@10002000` (`compatible = "elab,i2c"`, `#address-cells = <1>`,
+   `#size-cells = <0>`) và bên trong một cảm biến nhiệt độ `tmp102@48` (`compatible = "ti,tmp102"`,
+   `reg = <0x48>`). Vì sao `#size-cells` của bus I²C là 0?
+2. Tách phần "SoC" (gpio, uart, i2c — để `status = "disabled"`) sang `soc.dtsi`, rồi trong
+   `board.dts` dùng `/include/ "soc.dtsi"` và `&uart0 { status = "okay"; };` để bật lại.
+   Đây đúng là cách các DTS của board thật được tổ chức.
+3. Trong `virt.dts`, tìm node `chosen` — `stdout-path` trỏ tới đâu?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Kernel dựa vào property nào để quyết định driver nào điều khiển một node?"
+  options={['reg', 'status', 'compatible', 'label']}
+  answer={2}
+>
+`compatible` được so khớp với `of_match_table` của các driver. `status` chỉ quyết định node có được
+xét hay không; `reg` là vùng thanh ghi mà driver sẽ dùng sau khi đã được ghép.
+</Quiz>
+
+<Quiz
+  q={'File .dtsi của SoC để node uart2 ở status = "disabled". Board của bạn có dùng uart2. Cách làm chuẩn?'}
+  options={['Sửa trực tiếp file .dtsi của SoC', 'Trong .dts của board, ghi đè: &uart2 { status = "okay"; };', 'Xoá property status', 'Thêm uart2 vào bootargs']}
+  answer={1}
+>
+Không sửa file dùng chung của SoC. Board tham chiếu tới node qua label và ghi đè property — giữ
+được khả năng dùng lại `.dtsi` cho nhiều board.
+</Quiz>

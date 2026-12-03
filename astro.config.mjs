@@ -1,0 +1,40 @@
+// @ts-check
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+import bitbake from './src/langs/bitbake.mjs';
+import dts from './src/langs/dts.mjs';
+
+export default defineConfig({
+  // Đổi thành domain thật khi deploy (cần cho sitemap)
+  site: 'https://example.com',
+  integrations: [
+    starlight({
+      title: 'Embedded Lab',
+      description: 'Học BSP, Yocto và lập trình firmware theo dạng lab — bằng tiếng Việt.',
+      defaultLocale: 'root',
+      locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },
+      expressiveCode: { shiki: { langs: [bitbake, dts] } },
+      customCss: ['./src/styles/custom.css'],
+      components: {
+        // Hiển thị khung thông tin lab ở đầu mỗi bài có frontmatter `lab`
+        PageTitle: './src/components/LabPageTitle.astro',
+      },
+      sidebar: [
+        { label: 'Bắt đầu', items: [{ label: 'Giới thiệu & lộ trình', slug: 'gioi-thieu' }] },
+        {
+          label: 'BSP & Firmware (Yocto)',
+          items: [
+            { label: 'Module 0 — Chuẩn bị', items: [{ autogenerate: { directory: 'bsp/00-chuan-bi' } }] },
+            { label: 'Module 1 — Nền tảng Embedded Linux', items: [{ autogenerate: { directory: 'bsp/01-nen-tang' } }] },
+            { label: 'Module 2 — Yocto cơ bản', items: [{ autogenerate: { directory: 'bsp/02-yocto-co-ban' } }] },
+            { label: 'Module 3 — Layer & Recipe', items: [{ autogenerate: { directory: 'bsp/03-layer-recipe' } }] },
+            { label: 'Module 4+ — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
+          ],
+        },
+        // Track mới: tạo thư mục src/content/docs/<track>/ rồi thêm một nhóm như dưới đây.
+        { label: 'DSA (sắp có)', collapsed: true, items: [{ autogenerate: { directory: 'dsa' } }] },
+        { label: 'Đóng góp nội dung', items: [{ label: 'Cách thêm bài / thêm track', slug: 'dong-gop' }] },
+      ],
+    }),
+  ],
+});

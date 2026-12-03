@@ -1,0 +1,34 @@
+---
+/**
+ * Câu hỏi tự kiểm tra (chạy hoàn toàn phía trình duyệt).
+ * <Quiz q="..." options={['A','B','C']} answer={1}>Giải thích...</Quiz>
+ */
+interface Props { q: string; options: string[]; answer: number }
+const { q, options, answer } = Astro.props;
+---
+<div class="quiz not-content" data-answer={answer}>
+  <p class="quiz-q">❓ {q}</p>
+  <ol class="quiz-options">
+    {options.map((o, i) => (
+      <li><button type="button" data-idx={i}>{o}</button></li>
+    ))}
+  </ol>
+  <div class="quiz-explain" hidden><slot /></div>
+</div>
+
+<script>
+  for (const quiz of document.querySelectorAll<HTMLElement>('.quiz')) {
+    const answer = Number(quiz.dataset.answer);
+    const explain = quiz.querySelector<HTMLElement>('.quiz-explain')!;
+    quiz.querySelectorAll<HTMLButtonElement>('button[data-idx]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const ok = Number(b.dataset.idx) === answer;
+        b.classList.add(ok ? 'right' : 'wrong');
+        if (ok) {
+          quiz.querySelectorAll('button').forEach((x) => (x.disabled = true));
+          explain.hidden = false;
+        }
+      });
+    });
+  }
+</script>
