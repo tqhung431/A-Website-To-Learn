@@ -1,0 +1,156 @@
+---
+title: U-Boot — bootloader của thế giới embedded
+description: Cấu trúc mã nguồn, SPL, cấu hình Kconfig, biến môi trường, các cách boot (lệnh tay, boot.scr, extlinux, bootstd, FIT) và U-Boot trong Yocto.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Trong bài "Quá trình boot" bạn đã biết U-Boot đứng giữa Boot ROM và Linux. Đến giờ, các lab QEMU đều **bỏ qua**
+nó (QEMU nạp kernel trực tiếp). Module này đưa U-Boot trở lại đúng vị trí, vì trên board thật bạn sẽ làm việc
+với nó mỗi ngày: bring-up RAM, nạp kernel qua mạng khi debug, viết script boot, cập nhật firmware...
+
+## 1. U-Boot làm những gì?
+
+- **Khởi tạo phần cứng tối thiểu**: clock, DDR (thường trong SPL), UART để có console.
+- **Cung cấp shell**: lệnh đọc/ghi bộ nhớ, đọc thẻ nhớ/eMMC/USB, mạng (DHCP, TFTP), thao tác device tree...
+- **Nạp và khởi động hệ điều hành**: đưa kernel, DTB, initramfs vào RAM, chuẩn bị tham số và nhảy vào kernel.
+- **Cập nhật / phục hồi**: ghi image mới vào flash, chọn phân vùng A/B, xác thực chữ ký (verified boot).
+
+## 2. Mã nguồn U-Boot nhìn từ trên cao
+
+```
+u-boot/
+├── arch/arm/          ← code theo kiến trúc (khởi động CPU, MMU, cache)
+├── board/<hãng>/<board>/   ← code riêng của board (khởi tạo đặc thù)
+├── configs/           ← <board>_defconfig: hơn 1000 cấu hình có sẵn, ví dụ qemu_arm64_defconfig
+├── arch/arm/dts/      ← device tree mà chính U-Boot dùng (U-Boot cũng dùng DT + driver model!)
+├── drivers/           ← driver: mmc, net, serial, gpio, virtio...
+├── cmd/               ← các lệnh shell (mỗi lệnh một file)
+├── boot/              ← logic boot: bootm/booti, bootstd, FIT...
+└── tools/             ← công cụ chạy trên host: mkimage, mkenvimage...
+```
+
+Cấu hình dùng **Kconfig** giống hệt kernel: `make <board>_defconfig`, `make menuconfig`, file `.config`,
+và config fragment. Kiến thức Module 5 dùng lại được nguyên vẹn.
+
+### SPL, TPL và U-Boot proper
+
+Một lần build có thể sinh ra nhiều tầng:
+
+| Tầng | Chạy ở đâu | Việc chính |
+| --- | --- | --- |
+| **TPL** (tuỳ chip) | SRAM rất nhỏ | Khởi tạo tối thiểu để nạp SPL |
+| **SPL** | SRAM nội | Khởi tạo DDR, nạp U-Boot proper (và TF-A trên ARMv8) |
+| **U-Boot proper** | DRAM | Shell, driver đầy đủ, nạp hệ điều hành |
+
+Với QEMU `virt`, RAM đã dùng được ngay nên chỉ có U-Boot proper (`u-boot.bin`), nạp bằng tham số `-bios`.
+
+## 3. Biến môi trường (environment)
+
+U-Boot được điều khiển bởi các biến dạng `tên=giá-trị`. Quan trọng nhất:
+
+| Biến | Ý nghĩa |
+| --- | --- |
+| `bootcmd` | Lệnh chạy tự động khi hết thời gian đếm ngược |
+| `bootdelay` | Số giây đếm ngược trước khi chạy `bootcmd` (bấm phím bất kỳ để dừng) |
+| `bootargs` | Command line truyền cho kernel (`console=`, `root=`...) |
+| `kernel_addr_r`, `ramdisk_addr_r`, `fdt_addr_r`, `scriptaddr` | Địa chỉ RAM quy ước để nạp từng thứ |
+| `fdtcontroladdr` | Địa chỉ DTB mà chính U-Boot đang dùng |
+| `ethaddr`, `ipaddr`, `serverip` | Cấu hình mạng |
+
+Môi trường mặc định được biên dịch vào U-Boot; bản sửa đổi được lưu bằng `saveenv` vào một vùng lưu trữ do
+cấu hình quyết định (một offset trên eMMC, một file trên phân vùng FAT, SPI flash...). Lần boot sau, U-Boot đọc
+lại vùng đó; nếu checksum sai, nó báo `bad CRC, using default environment` và dùng bản mặc định.
+
+Trên Linux, công cụ `fw_printenv` / `fw_setenv` (gói `libubootenv-bin`) đọc/ghi cùng vùng đó — thường dùng
+trong cơ chế cập nhật A/B.
+
+## 4. Các cách boot — từ thủ công tới hiện đại
+
+| Cách | Mô tả | Khi nào gặp |
+| --- | --- | --- |
+| **Lệnh tay** | `load` kernel + DTB, `setenv bootargs`, `booti` | Debug, bring-up |
+| **`bootcmd` tự viết** | Chuỗi lệnh dài trong biến môi trường | Board cũ, sản phẩm đơn giản |
+| **`boot.scr`** | Script được đóng gói bằng `mkimage`, đặt trên phân vùng boot | Rất phổ biến, dễ cập nhật mà không cần build lại U-Boot |
+| **`extlinux.conf`** | File cấu hình kiểu syslinux: kernel, DTB, append | Distro chuẩn; Yocto có class `uboot-extlinux-config` |
+| **bootstd** (`bootflow`) | Khung boot mới (từ 2023): tự **quét** thiết bị (bootdev) và tìm cách boot (bootmeth: script, extlinux, EFI, PXE...) | U-Boot hiện đại, gồm bản 2024.01 của Scarthgap |
+| **FIT image** | Một file chứa kernel + DTB + initramfs (+ chữ ký số), chọn bằng "configuration" | Sản phẩm cần **verified boot** |
+| **UEFI** | U-Boot đóng vai firmware UEFI, boot GRUB/systemd-boot | Server ARM, distro lớn |
+
+Với `qemu_arm64_defconfig` bản 2024.01: `bootcmd=bootflow scan -lb` — quét mọi thiết bị, liệt kê (`-l`) và boot
+(`-b`) cái đầu tiên hợp lệ. Lab 7.3 sẽ cho bootstd tự tìm `boot.scr` của bạn.
+
+### Lệnh boot kernel
+
+| Lệnh | Định dạng kernel |
+| --- | --- |
+| `booti` | `Image` của arm64 (không nén) |
+| `bootz` | `zImage` của arm 32-bit |
+| `bootm` | uImage (định dạng cũ của U-Boot) hoặc FIT |
+
+Cú pháp: `booti <địa-chỉ-kernel> <địa-chỉ-initrd>[:<kích-thước>] <địa-chỉ-DTB>` — dùng `-` khi không có initrd.
+
+## 5. Các lệnh bạn sẽ dùng nhiều nhất
+
+| Lệnh | Tác dụng |
+| --- | --- |
+| `help`, `help <lệnh>` | Liệt kê lệnh / cú pháp |
+| `version`, `bdinfo` | Phiên bản; thông tin board (RAM, địa chỉ relocate, DTB) |
+| `printenv`, `setenv`, `saveenv`, `env default -a` | Làm việc với biến môi trường |
+| `md`, `mw`, `cmp`, `cp` | Đọc/ghi/so sánh/sao chép bộ nhớ |
+| `ls`, `load`, `size` | Đọc filesystem (ext4, FAT) trên thiết bị: `ls mmc 0:1 /` |
+| `mmc list`, `mmc dev`, `virtio scan`, `usb start` | Khởi tạo / chọn thiết bị lưu trữ |
+| `dhcp`, `tftpboot`, `ping` | Mạng — nạp kernel qua TFTP rất hay dùng khi phát triển driver |
+| `fdt addr`, `fdt print`, `fdt set` | Xem và sửa device tree **ngay trong bootloader** |
+| `bootflow scan`, `bootflow list` | bootstd: tìm các cách boot khả dụng |
+| `booti`, `bootz`, `bootm` | Khởi động kernel |
+
+## 6. U-Boot trong Yocto
+
+| Biến | Ý nghĩa | Ví dụ |
+| --- | --- | --- |
+| `PREFERRED_PROVIDER_virtual/bootloader` | Recipe bootloader dùng cho MACHINE | `u-boot`, `u-boot-imx`, `u-boot-ti-staging` |
+| `UBOOT_MACHINE` | Tên defconfig | `qemu_arm64_defconfig` (đặt sẵn trong `qemuarm64.conf`) |
+| `UBOOT_CONFIG` | Nhiều cấu hình trong một lần build (ví dụ SD và eMMC) | `UBOOT_CONFIG ??= "sd emmc"` |
+| `UBOOT_LOCALVERSION` | Hậu tố phiên bản hiện ở dòng `U-Boot 2024.01...` | `-mylab` |
+| `SPL_BINARY` | Tên file SPL cần deploy | `SPL`, `u-boot-spl.bin` |
+| `UBOOT_ENV` | Sinh `boot.scr` (hoặc file env) từ file trong `SRC_URI` và deploy cùng U-Boot | `boot` |
+| `UBOOT_EXTLINUX` | Class `uboot-extlinux-config` sinh `extlinux.conf` | `1` |
+
+Recipe `u-boot` của OE-Core (bản 2024.01 trong Scarthgap) hỗ trợ **config fragment** (`*.cfg` trong `SRC_URI`),
+`menuconfig`, `diffconfig` và `savedefconfig` — y như kernel. Công cụ phía host (`mkimage`) đến từ
+recipe `u-boot-tools` (`u-boot-mkimage-native` khi một recipe khác cần dùng lúc build).
+
+<Aside type="note" title="Board thật">
+Phần lớn board thương mại dùng **bản U-Boot của hãng chip** (ví dụ `u-boot-imx` trong `meta-freescale`), vì
+chứa driver và code DDR chưa lên mainline. Cách làm việc (bbappend, fragment, patch) hoàn toàn giống các lab dưới đây.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao boot.scr được ưa chuộng hơn việc nhét toàn bộ lệnh boot vào bootcmd mặc định?"
+  options={['boot.scr chạy nhanh hơn', 'boot.scr nằm trên phân vùng boot, đổi cách boot chỉ cần thay file mà không phải build lại/ghi lại bootloader', 'bootcmd không hỗ trợ booti', 'boot.scr được mã hoá']}
+  answer={1}
+>
+Ghi lại bootloader là thao tác rủi ro (hỏng là "gạch" board). Thay một file trên phân vùng boot thì an toàn và dễ cập nhật hơn nhiều.
+</Quiz>
+
+<Quiz
+  q="Lệnh nào dùng để khởi động một Image arm64 không nén?"
+  options={['bootz', 'booti', 'bootm', 'go']}
+  answer={1}
+>
+`booti` cho arm64 `Image`, `bootz` cho arm32 `zImage`, `bootm` cho uImage/FIT.
+</Quiz>
+
+<Quiz
+  q="U-Boot báo 'Loading Environment from ... bad CRC, using default environment'. Điều này có nghĩa gì?"
+  options={['Bộ nhớ RAM hỏng', 'Vùng lưu environment chưa có dữ liệu hợp lệ (chưa saveenv hoặc bị xoá), U-Boot dùng bản mặc định biên dịch sẵn', 'Kernel bị lỗi', 'Thiếu device tree']}
+  answer={1}
+>
+Đây là thông báo bình thường ở lần boot đầu tiên của board mới. Chỉ đáng lo nếu bạn đã `saveenv` mà vẫn gặp.
+</Quiz>

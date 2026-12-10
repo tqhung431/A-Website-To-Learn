@@ -1,0 +1,168 @@
+---
+title: "Lab 7.2: Tuỳ biến U-Boot bằng bbappend — fragment, phiên bản, menuconfig"
+description: Đổi dấu nhắc và thời gian chờ của U-Boot bằng config fragment, thêm hậu tố phiên bản, dùng menuconfig/diffconfig cho U-Boot.
+sidebar:
+  order: 3
+lab:
+  duration: 45 phút
+  level: Trung bình
+  requires: [Lab 7.1, Lab 5.1]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Áp dụng đúng quy trình của Module 5 (fragment, bbappend, menuconfig → diffconfig) cho **bootloader**.
+- Đổi dấu nhắc thành `mylab=> `, tăng `bootdelay` lên 5 giây, thêm hậu tố `-mylab` vào phiên bản.
+- Biết tìm `.config` của U-Boot và kiểm chứng thay đổi.
+
+<Aside type="tip">
+Lab này ngắn vì bạn đã có kỹ năng từ Module 5. Đó chính là điểm cần rút ra: **kernel và U-Boot dùng chung
+Kconfig**, và Yocto xử lý chúng theo cùng một cách.
+</Aside>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tìm thư mục build và trạng thái hiện tại**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   ```
+
+   Thêm `RM_WORK_EXCLUDE += "u-boot"` vào `local.conf` để giữ thư mục build, rồi:
+
+   ```bash
+   $ bitbake u-boot -c configure
+   $ UB=$(bitbake-getvar -r u-boot --value B)
+   $ grep -E "CONFIG_SYS_PROMPT=|CONFIG_BOOTDELAY=" $UB/.config
+   CONFIG_BOOTDELAY=2
+   CONFIG_SYS_PROMPT="=> "
+   ```
+
+2. **Viết config fragment và bbappend**
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/recipes-bsp/u-boot/files
+   ```
+
+   <FileTree>
+   - meta-mylab/recipes-bsp/
+     - mylab-dt/
+     - u-boot/
+       - u-boot_%.bbappend
+       - files/
+         - mylab-uboot.cfg
+   </FileTree>
+
+   ```text title="recipes-bsp/u-boot/files/mylab-uboot.cfg"
+   CONFIG_SYS_PROMPT="mylab=> "
+   CONFIG_BOOTDELAY=5
+   ```
+
+   ```bitbake title="recipes-bsp/u-boot/u-boot_%.bbappend"
+   FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+
+   # Config fragment: duoc merge_config.sh gop vao .config sau defconfig
+   SRC_URI += "file://mylab-uboot.cfg"
+
+   # Hau to phien ban: "U-Boot 2024.01-mylab"
+   UBOOT_LOCALVERSION = "-mylab"
+   ```
+
+   Khác với linux-yocto (nơi `CONFIG_LOCALVERSION` bị ghi đè), recipe U-Boot dùng biến riêng
+   `UBOOT_LOCALVERSION`: nó được ghi vào file `.scmversion` mà hệ thống build của U-Boot đọc khi tạo chuỗi phiên bản.
+
+3. **Build và kiểm tra cấu hình**
+
+   ```bash
+   $ bitbake-layers show-appends u-boot
+   $ bitbake u-boot
+   $ grep -E "CONFIG_SYS_PROMPT=|CONFIG_BOOTDELAY=" $UB/.config
+   CONFIG_BOOTDELAY=5
+   CONFIG_SYS_PROMPT="mylab=> "
+   ```
+
+4. **Chạy thử**
+
+   ```bash
+   $ qemu-system-aarch64 -machine virt -cpu cortex-a57 -smp 4 -m 512 -nographic \
+         -bios tmp/deploy/images/qemuarm64/u-boot.bin
+   ```
+
+   ```
+   U-Boot 2024.01-mylab (...)
+   ...
+   Hit any key to stop autoboot:  5
+   mylab=> version
+   U-Boot 2024.01-mylab (...)
+   ```
+
+5. **Dùng menuconfig + diffconfig cho U-Boot**
+
+   Cách "tìm tuỳ chọn bằng giao diện rồi xuất fragment" của Lab 5.1 áp dụng y hệt:
+
+   ```bash
+   $ bitbake u-boot -c menuconfig
+   ```
+
+   Ví dụ: vào **Command line interface** → bật một lệnh chưa có (bấm `/` để tìm, chẳng hạn `CMD_TIME` — lệnh `time`
+   đo thời gian chạy một lệnh khác, nếu nó đang tắt). Save, thoát, rồi:
+
+   ```bash
+   $ bitbake u-boot -c diffconfig
+   ```
+
+   Gộp các dòng trong `fragment.cfg` được in ra vào `mylab-uboot.cfg` (hoặc tạo fragment mới và thêm vào `SRC_URI`).
+   Chạy `bitbake u-boot -c cleansstate && bitbake u-boot` để chắc chắn thay đổi đến từ layer.
+
+6. **Commit**
+
+   ```bash
+   $ cd ~/yocto/meta-mylab && git add recipes-bsp/u-boot && git commit -m "u-boot: prompt, bootdelay, localversion" && cd -
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Dòng đầu khi boot là `U-Boot 2024.01-mylab`.
+- Đếm ngược bắt đầu từ 5; dấu nhắc là `mylab=> `.
+- Mọi thay đổi nằm trong `meta-mylab/recipes-bsp/u-boot/`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| Prompt không đổi | bbappend không được nạp (sai tên file, sai thư mục) | `bitbake-layers show-appends u-boot` |
+| Phiên bản không có `-mylab` | `.scmversion` cũ còn trong thư mục build | `bitbake u-boot -c cleansstate` rồi build lại |
+| `CONFIG_SYS_PROMPT` mất dấu cách cuối | Viết thiếu dấu ngoặc kép | Giá trị chuỗi trong fragment luôn để trong `"..."` |
+
+## Bài tập mở rộng
+
+1. Đặt sẵn biến môi trường mặc định mà không sửa mã nguồn: tìm hiểu `CONFIG_USE_DEFAULT_ENV_FILE` và
+   `CONFIG_DEFAULT_ENV_FILE` (một file text `tên=giá-trị` thay thế toàn bộ môi trường mặc định). Cẩn thận:
+   bạn phải giữ lại các biến địa chỉ như `kernel_addr_r`.
+2. **Thêm một lệnh U-Boot của riêng bạn** bằng patch (quy trình Lab 5.2): tạo `cmd/mylab.c` dùng macro
+   `U_BOOT_CMD(mylab, 1, 0, do_mylab, "in thong tin Embedded Lab", "")`, thêm mục `config CMD_MYLAB` vào
+   `cmd/Kconfig`, dòng `obj-$(CONFIG_CMD_MYLAB) += mylab.o` vào `cmd/Makefile`; bật bằng fragment
+   `CONFIG_CMD_MYLAB=y`. *Gợi ý:* mã nguồn U-Boot nằm ở `$(bitbake-getvar -r u-boot --value S)` và là repo git.
+3. Đọc `meta/recipes-bsp/u-boot/u-boot-configure.inc` trong poky: tìm dòng gọi `merge_config.sh`. Fragment được gộp
+   vào lúc nào so với `defconfig`?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn đã biết bật tuỳ chọn kernel bằng fragment. Với U-Boot trong Yocto (recipe u-boot của OE-Core), cách làm khác gì?"
+  options={['Hoàn toàn khác, phải sửa defconfig', 'Gần như giống hệt: file .cfg trong SRC_URI của bbappend, menuconfig/diffconfig để tạo fragment', 'U-Boot không hỗ trợ Kconfig', 'Phải sửa local.conf']}
+  answer={1}
+>
+Cả hai dùng Kconfig và `merge_config.sh`. Khác biệt nhỏ nằm ở biến riêng của từng recipe (ví dụ `UBOOT_LOCALVERSION`
+so với `LINUX_VERSION_EXTENSION`).
+</Quiz>

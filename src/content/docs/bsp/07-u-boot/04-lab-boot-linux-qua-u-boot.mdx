@@ -1,0 +1,365 @@
+---
+title: "Lab 7.3: Boot Linux qua U-Boot — lệnh tay, DTB sai phần cứng, và boot.scr"
+description: Tạo ảnh đĩa .wic có bảng phân vùng, đưa kernel vào /boot, boot thủ công bằng load/booti, debug một DTB không khớp phần cứng bằng earlycon, rồi tự động hoá bằng boot.scr.
+sidebar:
+  order: 4
+lab:
+  duration: 2 giờ
+  level: Nâng cao
+  requires: [Lab 6.2, Lab 7.2]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+Đây là lab "tổng duyệt" chuỗi boot hoàn chỉnh: **firmware (U-Boot) → kernel + DTB → rootfs → systemd**,
+giống hệt một board thật boot từ thẻ SD:
+
+- Tạo ảnh đĩa `.wic` có bảng phân vùng bằng file `.wks` của bạn; đưa kernel vào `/boot`.
+- Boot bằng tay trong U-Boot: `load` + `setenv bootargs` + `booti`.
+- **Debug một tình huống thật**: kernel im lặng sau `Starting kernel ...` vì DTB mô tả phần cứng không tồn tại.
+- Tự động hoá bằng recipe sinh `boot.scr` và để bootstd của U-Boot tự tìm.
+
+## Lý thuyết cần biết
+
+### Vì sao cần bảng phân vùng?
+
+Đến giờ, rootfs là file `.ext4` "trần" — cả đĩa là một filesystem. Board thật thì luôn có **bảng phân vùng**
+(MBR hoặc GPT): một hoặc nhiều phân vùng boot, rootfs, data... Cơ chế bootstd của U-Boot cũng quét theo
+**phân vùng** để tìm `boot.scr` / `extlinux.conf`, nên với đĩa không có bảng phân vùng, `bootflow scan` sẽ không thấy gì.
+
+Yocto tạo ảnh đĩa có phân vùng bằng công cụ **wic**, mô tả bởi file **`.wks`** (kickstart):
+
+```
+part / --source rootfs --fstype=ext4 --label root --align 1024 --active
+bootloader --ptable msdos
+```
+
+- `part /` : một phân vùng gắn vào `/`, nội dung lấy từ rootfs của image (`--source rootfs`).
+- `--align 1024`: bắt đầu ở mốc 1 MiB (chừa chỗ đầu đĩa, như mọi công cụ phân vùng hiện đại).
+- `--active`: đánh dấu "bootable" trong MBR.
+- `bootloader --ptable msdos`: dùng bảng phân vùng MBR (`gpt` cũng được).
+
+Board thật thường có thêm phân vùng FAT cho bootloader/kernel và các dòng nhúng SPL/U-Boot ở offset cố định —
+ta sẽ gặp ở Module 8.
+
+### Linux đánh tên ổ đĩa thế nào?
+
+Đĩa virtio đầu tiên là `/dev/vda`; phân vùng 1 là `/dev/vda1`. Vì đã có bảng phân vùng, `bootargs` giờ phải là
+`root=/dev/vda1` chứ không còn `root=/dev/vda`.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Viết file `.wks`**
+
+   wic tìm file `.wks` trong thư mục `wic/` của mọi layer:
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/wic
+   ```
+
+   ```text title="meta-mylab/wic/mylab-qemu.wks"
+   # Anh dia cho QEMU + U-Boot: MBR, 1 phan vung ext4 chua toan bo rootfs (ke ca /boot)
+   part / --source rootfs --fstype=ext4 --label root --align 1024 --active
+   bootloader --ptable msdos
+   ```
+
+2. **Recipe sinh `boot.scr`**
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/recipes-bsp/mylab-bootscript/files
+   ```
+
+   <FileTree>
+   - meta-mylab/
+     - wic/
+       - mylab-qemu.wks
+     - recipes-bsp/
+       - mylab-bootscript/
+         - mylab-bootscript.bb
+         - files/
+           - boot.cmd
+   </FileTree>
+
+   ```text title="files/boot.cmd"
+   echo "=== Embedded Lab: boot.scr dang chay tu ${devtype} ${devnum}:${distro_bootpart} ==="
+   setenv bootargs console=ttyAMA0 root=/dev/vda1 rw rootwait
+   load ${devtype} ${devnum}:${distro_bootpart} ${kernel_addr_r} /boot/Image
+   booti ${kernel_addr_r} - ${fdt_addr}
+   ```
+
+   - Khi bootstd chạy một script, nó đặt sẵn `devtype`, `devnum`, `distro_bootpart` = thiết bị/phân vùng nơi tìm thấy
+     script. Nhờ vậy script không ghi cứng `virtio 0:1` và chạy được cả khi đĩa đổi vị trí.
+   - `${fdt_addr}` = DTB mà QEMU đặt ở đầu RAM (Lab 7.1). Bước 6 sẽ giải thích vì sao ta dùng nó.
+
+   ```bitbake title="mylab-bootscript.bb"
+   SUMMARY = "U-Boot boot script cho QEMU cua Embedded Lab"
+   LICENSE = "MIT"
+   LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
+
+   COMPATIBLE_MACHINE = "qemuarm64"
+   PACKAGE_ARCH = "${MACHINE_ARCH}"
+
+   # mkimage chay tren host luc build
+   DEPENDS = "u-boot-mkimage-native"
+
+   SRC_URI = "file://boot.cmd"
+   S = "${WORKDIR}"
+
+   do_compile() {
+       mkimage -A arm64 -O linux -T script -C none -d ${S}/boot.cmd boot.scr
+   }
+
+   do_install() {
+       install -Dm 0644 boot.scr ${D}/boot/boot.scr
+   }
+
+   FILES:${PN} = "/boot/boot.scr"
+   ```
+
+   `mkimage -T script` bọc file text vào một header U-Boot (có checksum). Đây là định dạng mà lệnh `source` của
+   U-Boot chạy được.
+
+3. **Cập nhật image**
+
+   Thêm vào `recipes-mylab/images/mylab-image.bb`:
+
+   ```bitbake
+   # Lab 7.3: kernel nam trong /boot de bootloader nap duoc
+   IMAGE_INSTALL:append = " kernel-image"
+
+   # Lab 7.3: anh dia co phan vung + boot script cho QEMU + U-Boot
+   IMAGE_INSTALL:append:qemuarm64 = " mylab-bootscript mylab-dt"
+   IMAGE_FSTYPES:append:qemuarm64 = " wic"
+   WKS_FILE:qemuarm64 = "mylab-qemu.wks"
+   EXTRA_IMAGEDEPENDS:append:qemuarm64 = " u-boot"
+   ```
+
+   - `kernel-image` cài `/boot/Image-<phiên bản>` kèm symlink `/boot/Image`. (Mặc định các image QEMU **không**
+     có kernel trong rootfs, vì runqemu nạp kernel từ thư mục deploy.)
+   - `mylab-dt` (Lab 6.2) cài `/boot/devicetree/mylab-virt.dtb` — dùng cho bước 6.
+   - `EXTRA_IMAGEDEPENDS += "u-boot"` bảo đảm `u-boot.bin` luôn được build cùng image.
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake mylab-image
+   $ ls -lh tmp/deploy/images/qemuarm64/mylab-image-qemuarm64.rootfs.wic
+   ```
+
+4. **Chạy QEMU: U-Boot + đĩa `.wic`**
+
+   QEMU ghi thẳng vào file đĩa, nên làm việc trên **bản sao**:
+
+   ```bash
+   $ mkdir -p ~/labs/lab7 && cd ~/labs/lab7
+   $ DEPLOY=~/yocto/build-qemu/tmp/deploy/images/qemuarm64
+   $ cp $DEPLOY/mylab-image-qemuarm64.rootfs.wic disk.wic
+   $ qemu-system-aarch64 -machine virt -cpu cortex-a57 -smp 4 -m 512 -nographic \
+         -bios $DEPLOY/u-boot.bin \
+         -drive if=none,file=disk.wic,format=raw,id=hd0 \
+         -device virtio-blk-pci,drive=hd0 \
+         -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 \
+         -device virtio-net-pci,netdev=net0
+   ```
+
+   Bấm phím để dừng autoboot (5 giây nhờ Lab 7.2).
+
+5. **Boot bằng tay**
+
+   ```
+   mylab=> virtio scan
+   mylab=> part list virtio 0
+   Partition Map for VirtIO device 0  --   Partition Type: DOS
+     1	2048      	...    	...-01	83 Boot
+   mylab=> ls virtio 0:1 /boot
+   mylab=> load virtio 0:1 ${kernel_addr_r} /boot/Image
+   mylab=> setenv bootargs console=ttyAMA0 root=/dev/vda1 rw rootwait
+   mylab=> booti ${kernel_addr_r} - ${fdt_addr}
+   ## Flattened Device Tree blob at 40000000
+      Booting using the fdt blob at 0x40000000
+      Loading Device Tree to ..., end ... OK
+
+   Starting kernel ...
+
+   Booting Linux on physical CPU 0x0000000000 [0x411fd070]
+   Linux version 6.6.xx-mylab ...
+   ```
+
+   - `virtio 0:1` = thiết bị virtio số 0, phân vùng 1.
+   - `-` trong `booti` = không có initramfs.
+   - "Loading Device Tree to ..." : U-Boot **sao chép và sửa** DTB trước khi giao cho kernel — chèn `bootargs` vào
+     `/chosen`, cập nhật node `memory`...
+
+   Đăng nhập và kiểm tra:
+
+   ```bash
+   root@qemuarm64:~# cat /proc/cmdline
+   console=ttyAMA0 root=/dev/vda1 rw rootwait
+   root@qemuarm64:~# mount | grep " / "
+   root@qemuarm64:~# ls -l /boot
+   ```
+
+   `/proc/cmdline` chính là chuỗi bạn gõ trong U-Boot. Tắt máy: `poweroff`.
+
+6. **Tình huống debug: DTB không khớp phần cứng**
+
+   Ở Lab 6.2 bạn có `mylab-virt.dtb` với LED. Thử boot bằng DTB đó (chạy lại lệnh QEMU ở bước 4):
+
+   ```
+   mylab=> virtio scan
+   mylab=> load virtio 0:1 ${kernel_addr_r} /boot/Image
+   mylab=> setenv fdt_addr_r 0x48000000
+   mylab=> load virtio 0:1 ${fdt_addr_r} /boot/devicetree/mylab-virt.dtb
+   mylab=> setenv bootargs console=ttyAMA0 root=/dev/vda1 rw rootwait
+   mylab=> booti ${kernel_addr_r} - ${fdt_addr_r}
+   ...
+   Starting kernel ...
+
+   ```
+
+   ...và **không có gì nữa**. Đây đúng là dòng trong bảng "lỗi ở đâu thì nhìn gì" của bài *Quá trình boot*:
+   kernel đã chạy nhưng chết trước khi kịp bật console. Công cụ đầu tiên: **`earlycon`** — bảo kernel in log ra
+   UART từ những lệnh đầu tiên, dựa vào `stdout-path` trong DTB.
+
+   Tắt QEMU, chạy lại, làm lại các lệnh trên nhưng thêm `earlycon`:
+
+   ```
+   mylab=> setenv bootargs console=ttyAMA0 earlycon root=/dev/vda1 rw rootwait
+   mylab=> booti ${kernel_addr_r} - ${fdt_addr_r}
+   ...
+   Machine model: Embedded Lab QEMU virt board
+   earlycon: pl11 at MMIO 0x0000000009000000 (options '')
+   ...
+   Internal error: synchronous external abort: 0000000096000010 [#1] SMP
+   ...
+   pc : amba_read_periphid...
+   ...
+   Kernel panic - not syncing: Attempted to kill init! exitcode=0x0000000b
+   ```
+
+   Đọc call trace: kernel đang tạo thiết bị AMBA từ device tree (`of_platform_populate` → `amba_device_add`) và
+   **đọc thanh ghi ID của một thiết bị thì bus báo lỗi** — tức là ở địa chỉ đó *không có phần cứng*.
+   Thiết bị nào? So sánh DTB QEMU sinh ra trong hai chế độ:
+
+   ```bash
+   $ qemu-system-aarch64 -machine virt -cpu cortex-a57 -smp 4 -m 512 -nographic \
+         -machine dumpdtb=kernel-mode.dtb
+   $ qemu-system-aarch64 -machine virt -cpu cortex-a57 -smp 4 -m 512 -nographic \
+         -bios $DEPLOY/u-boot.bin -machine dumpdtb=firmware-mode.dtb
+   $ diff <(dtc -I dtb -O dts kernel-mode.dtb 2>/dev/null | grep -v seed) \
+          <(dtc -I dtb -O dts firmware-mode.dtb 2>/dev/null | grep -v seed)
+   ```
+
+   Kết quả: ở chế độ firmware (`-bios`), node `pl061@9030000` và `gpio-keys` **biến mất**. Khi có firmware, máy
+   `virt` mặc định bật ACPI và thay bộ GPIO PL061 bằng một thiết bị khác — PL061 thật sự không tồn tại. DTB của bạn
+   (lấy nền từ chế độ không firmware ở Lab 6.2) nói rằng nó có. Kernel tin DTB và đọc vào khoảng trống → crash.
+
+   <Aside type="caution" title="Bài học BSP">
+   **DTB phải mô tả đúng phần cứng thực tế.** Đây là lỗi kinh điển khi dùng DTB của "board gần giống" hoặc DTB
+   của revision phần cứng cũ: một node trỏ vào thiết bị không có, kernel treo im lặng ngay đầu boot.
+   Luôn thử `earlycon` trước khi nghi ngờ thứ khác.
+   </Aside>
+
+   **Sửa**: làm cho phần cứng khớp với DTB — tắt ACPI để QEMU giữ lại PL061:
+
+   ```bash
+   $ qemu-system-aarch64 -machine virt,acpi=off -cpu cortex-a57 -smp 4 -m 512 -nographic \
+         -bios $DEPLOY/u-boot.bin \
+         -drive if=none,file=disk.wic,format=raw,id=hd0 -device virtio-blk-pci,drive=hd0
+   ```
+
+   Lặp lại các lệnh U-Boot ở trên: kernel boot bình thường, `Machine model: Embedded Lab QEMU virt board`, và LED
+   `mylab:green:status` của Lab 6.2 lại xuất hiện trong `/sys/class/leds/`.
+
+7. **Boot tự động bằng `boot.scr`**
+
+   Chạy lại lệnh QEMU ở bước 4 và **không bấm phím** — để autoboot chạy:
+
+   ```
+   Scanning for bootflows in all bootdevs
+   Seq  Method       State   Uclass    Part  Name                      Filename
+   ---  -----------  ------  --------  ----  ------------------------  ----------------
+   ...
+   Scanning bootdev 'virtio-blk#33.bootdev':
+     0  script       ready   virtio       1  virtio-blk#33.bootdev.par /boot/boot.scr
+   ** Booting bootflow 'virtio-blk#33.bootdev.part_1' with script
+   === Embedded Lab: boot.scr dang chay tu virtio 0:1 ===
+   ...
+   Starting kernel ...
+   ```
+
+   `bootflow scan -lb` quét từng thiết bị, thấy phân vùng 1 có `/boot/boot.scr`, và chạy nó. Bạn vừa dựng xong
+   một chuỗi boot hoàn toàn tự động, đi qua đủ các tầng như board thật.
+
+8. **Commit**
+
+   ```bash
+   $ cd ~/yocto/meta-mylab && git add . && git commit -m "Boot qua U-Boot: wks, boot.scr, kernel trong /boot" && cd -
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Boot bằng tay thành công; `/proc/cmdline` trong Linux đúng bằng `bootargs` bạn đặt trong U-Boot.
+- Bạn tái hiện được tình huống "im lặng sau Starting kernel", dùng `earlycon` để thấy lỗi, và giải thích nguyên nhân
+  bằng `diff` hai DTB.
+- Autoboot tự tìm `/boot/boot.scr` trên `virtio 0:1` và boot tới dấu nhắc login mà không cần gõ lệnh nào.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `** File not found /boot/Image **` | Image chưa có `kernel-image` | Kiểm tra manifest: `grep kernel-image ...manifest` |
+| `Bad Linux ARM64 Image magic!` | Nạp nhầm file (ví dụ `zImage`, file nén, hoặc DTB) vào `kernel_addr_r` | Kiểm tra đường dẫn; arm64 dùng `Image` |
+| Kernel boot nhưng `VFS: Unable to mount root fs` | `root=/dev/vda` thay vì `/dev/vda1` | Đĩa giờ có bảng phân vùng: dùng `/dev/vda1` |
+| Im lặng sau `Starting kernel ...` | DTB không khớp phần cứng / sai `console=` | Thêm `earlycon`; đọc bước 6 |
+| `bootflow scan` không thấy `boot.scr` | Dùng file `.ext4` trần thay vì `.wic` | Dùng file `.wic` (có bảng phân vùng) |
+| `Wrong image format for "source" command` | `boot.scr` không qua `mkimage` | Kiểm tra `do_compile` của recipe |
+
+## Bài tập mở rộng
+
+1. Viết lại `boot.cmd` để dùng `mylab-virt.dtb` (và chạy QEMU với `acpi=off`). Thêm một nhánh dự phòng: nếu `load`
+   DTB thất bại thì dùng `${fdt_addr}`. *Gợi ý:* `if load ...; then ...; else ...; fi` chạy được trong script U-Boot.
+2. Thay `boot.scr` bằng **extlinux**: recipe `u-boot` đã kế thừa class `uboot-extlinux-config`. Trong
+   `u-boot_%.bbappend` đặt `UBOOT_EXTLINUX = "1"`, `UBOOT_EXTLINUX_ROOT = "root=/dev/vda1"`,
+   `UBOOT_EXTLINUX_CONSOLE = "console=ttyAMA0"`; cài gói `u-boot-extlinux` (chứa `/boot/extlinux/extlinux.conf`)
+   vào image thay cho `mylab-bootscript`, và xem bootstd chọn bootmeth `extlinux`. *Gợi ý:* đọc
+   `meta/classes-recipe/uboot-extlinux-config.bbclass` để biết các biến còn lại.
+3. Nạp kernel qua mạng bằng TFTP (cách debug driver cực nhanh trên board thật): QEMU user-network có sẵn TFTP server,
+   thêm `tftp=$DEPLOY` vào `-netdev user,...`, rồi trong U-Boot: `dhcp; tftpboot ${kernel_addr_r} Image`.
+4. Đo thời gian: dùng `bootdelay=0` và so sánh tổng thời gian từ lúc chạy QEMU tới dấu nhắc login, có và không có U-Boot.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Kernel im lặng ngay sau 'Starting kernel ...'. Bước đầu tiên hợp lý nhất là gì?"
+  options={['Build lại toàn bộ image', 'Thêm earlycon vào bootargs để kernel in log ra UART từ rất sớm', 'Thay U-Boot bằng bản khác', 'Tăng bootdelay']}
+  answer={1}
+>
+Không có log thì chỉ đoán mò. `earlycon` (dựa vào `stdout-path` trong DTB) cho thấy kernel chết ở đâu và vì sao.
+</Quiz>
+
+<Quiz
+  q="Vì sao mylab-virt.dtb chạy tốt với runqemu nhưng làm kernel crash khi boot qua U-Boot?"
+  options={['U-Boot làm hỏng DTB', 'Ở chế độ firmware, QEMU virt bật ACPI và bỏ PL061; DTB vẫn khai báo PL061 nên kernel đọc vào địa chỉ không có phần cứng', 'Vì kernel khác phiên bản', 'Vì thiếu boot.scr']}
+  answer={1}
+>
+Cùng là "máy virt" nhưng phần cứng khác nhau tuỳ cách khởi động. DTB phải khớp với phần cứng *thực tế*. Tắt ACPI
+(`virt,acpi=off`) làm PL061 xuất hiện trở lại.
+</Quiz>
+
+<Quiz
+  q="bootstd tìm thấy boot.scr trên phân vùng 1. Script làm sao biết nạp kernel từ thiết bị nào mà không ghi cứng?"
+  options={['Đọc từ bootargs', 'bootstd đặt sẵn biến devtype, devnum, distro_bootpart trước khi chạy script', 'Script luôn dùng mmc 0:1', 'U-Boot hỏi người dùng']}
+  answer={1}
+>
+Nhờ các biến này, cùng một `boot.scr` chạy được dù đĩa là `virtio`, `mmc` hay `usb`.
+</Quiz>

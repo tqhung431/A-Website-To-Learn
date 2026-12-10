@@ -1,0 +1,162 @@
+---
+title: Device tree trong Yocto và trong kernel thật
+description: DTS của board thật nằm ở đâu, chuỗi include và tiền xử lý cpp, binding, KERNEL_DEVICETREE, cách bootloader chọn DTB, overlay và các cách tuỳ biến DTB trong Yocto.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Ở Lab 1.2 bạn đã viết một device tree "đồ chơi" và biên dịch bằng `dtc`. Board thật phức tạp hơn nhiều:
+DTS của một board có thể kéo theo hàng chục file `.dtsi`, dùng macro C, và phải tuân theo **binding**.
+Bài này nối những gì bạn đã biết với cách mọi thứ vận hành trong kernel và trong Yocto.
+
+## 1. DTS của board thật nằm ở đâu?
+
+Trong cây mã nguồn kernel (ở Yocto: `tmp/work-shared/<MACHINE>/kernel-source`):
+
+```
+arch/arm64/boot/dts/<hãng>/   ← board 64-bit, ví dụ freescale/imx8mm-evk.dts, broadcom/bcm2711-rpi-4-b.dts
+arch/arm/boot/dts/<hãng>/     ← board 32-bit (từ kernel 6.5 được chia thư mục theo hãng)
+include/dt-bindings/          ← hằng số dùng chung: GPIO_ACTIVE_LOW, số IRQ, ID clock...
+Documentation/devicetree/bindings/   ← "hợp đồng": mỗi compatible được phép có property gì
+```
+
+Một DTS điển hình có **chuỗi include** từ chung tới riêng:
+
+```
+bcm2711-rpi-4-b.dts          ← board: Raspberry Pi 4 Model B
+ ├─ #include "bcm2711.dtsi"        ← SoC BCM2711
+ │    └─ #include "bcm283x.dtsi"   ← họ SoC BCM283x
+ ├─ #include "bcm2711-rpi.dtsi"    ← phần chung các board Pi dùng BCM2711
+ │    └─ #include "bcm2835-rpi.dtsi"
+ └─ ...
+```
+
+File `.dtsi` của SoC mô tả *mọi thứ có trong chip* (thường để `status = "disabled"`). File `.dts` của
+board tham chiếu tới các node đó bằng label (`&uart0 { status = "okay"; };`) để bật và cấu hình những gì
+board thực sự nối ra.
+
+## 2. DTS trong kernel đi qua bộ tiền xử lý C
+
+DTS của kernel dùng `#include` và macro **của C** (không phải `/include/` của dtc). Trước khi tới `dtc`,
+file được chạy qua `cpp`:
+
+```dts
+#include <dt-bindings/gpio/gpio.h>
+...
+gpios = <&gpio 42 GPIO_ACTIVE_HIGH>;    /* sau cpp: <&gpio 42 0> */
+```
+
+Đó là lý do bạn **không thể** chạy thẳng `dtc` lên một DTS của kernel — Lab 6.1 sẽ cho bạn tự làm các bước
+mà Makefile của kernel làm.
+
+## 3. Binding — hợp đồng giữa DTS và driver
+
+Driver chỉ hiểu những property mà nó được viết để đọc. Danh sách đó được tài liệu hoá trong
+`Documentation/devicetree/bindings/`, dạng **YAML schema** (dt-schema). Ví dụ binding của `gpio-leds`
+nói rằng mỗi node con phải có `gpios`, có thể có `label`, `linux,default-trigger`, `default-state`...
+
+- Viết DTS cho phần cứng mới: **luôn đọc binding trước**, đừng đoán property.
+- Kernel có `make dtbs_check` để kiểm DTS theo schema (cần cài `dtschema` trên host).
+
+## 4. Từ DTS tới DTB trong Yocto
+
+Mỗi MACHINE khai báo danh sách DTB cần build trong file `conf/machine/<tên>.conf`:
+
+```bitbake
+KERNEL_DEVICETREE = "freescale/imx8mm-evk.dtb freescale/imx8mm-evk-revb-qca-wifi.dtb"
+```
+
+- Đường dẫn tính từ `arch/<ARCH>/boot/dts/`.
+- Task `do_compile` của recipe kernel build các DTB này cùng kernel.
+- `do_deploy` copy chúng vào `tmp/deploy/images/<MACHINE>/`.
+- Gói `kernel-devicetree` cài chúng vào `/boot` nếu image cần.
+
+<Aside type="note" title="Còn QEMU thì sao?">
+`qemuarm64` **không** khai báo `KERNEL_DEVICETREE`: QEMU tự sinh DTB cho máy ảo `virt` mỗi lần chạy (bạn đã
+trích nó ra ở Lab 1.2). Lab 6.2 sẽ thay DTB đó bằng DTB của riêng bạn thông qua biến `QB_DTB` của `runqemu`.
+</Aside>
+
+## 5. Bootloader chọn DTB thế nào?
+
+| Cơ chế | Cách chọn DTB |
+| --- | --- |
+| U-Boot, lệnh tay / `boot.scr` | Bạn `load` file `.dtb` cụ thể rồi truyền địa chỉ cho `booti` |
+| U-Boot, `extlinux.conf` | Dòng `FDT /boot/xxx.dtb` hoặc `FDTDIR /boot` + biến `fdtfile` |
+| FIT image | DTB nằm *trong* file FIT, mỗi "configuration" một cặp kernel + DTB (có thể ký số) |
+| Raspberry Pi firmware | Tự chọn DTB theo mã phiên bản board, đọc `config.txt` |
+| QEMU | Tự sinh, hoặc dùng `-dtb <file>` |
+
+Module 7 sẽ thực hành cách U-Boot nạp DTB.
+
+## 6. Các cách tuỳ biến DTB trong Yocto
+
+| Cách | Khi nào dùng | Kỹ thuật |
+| --- | --- | --- |
+| **Patch DTS trong cây kernel** | Sửa board có sẵn (bật UART, đổi chân LED) | `git format-patch` + `SRC_URI` trong `linux-*.bbappend` (Lab 5.2) |
+| **Thêm DTS mới vào cây kernel** | Board mới dựa trên SoC có sẵn | Patch thêm file + dòng trong `Makefile` của thư mục dts, rồi `KERNEL_DEVICETREE += "..."` |
+| **Recipe riêng `inherit devicetree`** | DTB tách khỏi kernel, DTB cho máy ảo, overlay | `devicetree.bbclass` tiền xử lý với include của kernel, build, deploy (Lab 6.2) |
+| **Overlay `.dtbo`** | Phần cứng gắn thêm (HAT, cape, màn hình) | Bootloader "dán" overlay lên DTB gốc lúc boot |
+
+### Overlay trông thế nào?
+
+```dts
+/dts-v1/;
+/plugin/;
+
+&i2c1 {                     /* tham chiếu label trong DTB gốc */
+    status = "okay";
+    tmp102@48 {
+        compatible = "ti,tmp102";
+        reg = <0x48>;
+    };
+};
+```
+
+Overlay được biên dịch với `dtc -@`. DTB gốc cũng phải được build với `-@` (giữ lại bảng label `__symbols__`)
+thì overlay mới tìm được `&i2c1`. U-Boot áp overlay bằng `fdt apply`; Raspberry Pi dùng `dtoverlay=` trong `config.txt`.
+
+## 7. Nhìn device tree lúc chạy
+
+Kernel công bố cây đang dùng tại `/sys/firmware/devicetree/base` (`/proc/device-tree` là symlink tới đó):
+
+- Mỗi **node** là một thư mục, mỗi **property** là một file.
+- Chuỗi đọc được bằng `cat`; số nguyên là **big-endian 32-bit**, đọc bằng `hexdump -C`.
+- Có gói `dtc` trên target thì dịch ngược cả cây: `dtc -I fs -O dts /sys/firmware/devicetree/base`.
+
+Phía driver, kiểm tra một node đã được driver "nhận" chưa:
+
+```bash
+ls /sys/bus/platform/devices/              # thiết bị tạo từ DT
+ls -l /sys/bus/platform/devices/*/driver   # đã gắn với driver nào
+cat /sys/kernel/debug/devices_deferred     # thiết bị đang chờ (deferred probe) và lý do
+```
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao không chạy thẳng dtc lên arch/arm64/boot/dts/broadcom/bcm2711-rpi-4-b.dts được?"
+  options={['Vì file quá lớn', 'Vì DTS của kernel dùng #include và macro C (GPIO_ACTIVE_HIGH...), phải qua cpp trước', 'Vì dtc chỉ chạy trên board', 'Vì thiếu file .dtb']}
+  answer={1}
+>
+Makefile của kernel chạy `cpp` với các đường dẫn include (`include/`, `scripts/dtc/include-prefixes`) rồi mới
+gọi `dtc`. Lab 6.1 làm lại đúng quy trình đó bằng tay.
+</Quiz>
+
+<Quiz
+  q="Board i.MX của bạn có thêm một cảm biến I²C. Cách bền vững nhất để đưa nó vào DTB trong Yocto?"
+  options={['Sửa file .dts trong tmp/work-shared rồi build', 'Tạo patch cho DTS của board và thêm vào SRC_URI trong bbappend của recipe kernel', 'Sửa DTB bằng trình soạn thảo hex', 'Thêm vào local.conf']}
+  answer={1}
+>
+Giống mọi thay đổi mã nguồn kernel (Lab 5.2): sửa → commit → `git format-patch` → `SRC_URI` trong layer.
+</Quiz>
+
+<Quiz
+  q="Đọc /proc/device-tree/foo/reg bằng cat ra ký tự lạ. Vì sao?"
+  options={['File bị hỏng', 'reg là mảng số nguyên 32-bit big-endian, không phải chuỗi; dùng hexdump -C', 'Cần quyền root', 'Thiếu driver']}
+  answer={1}
+>
+Chỉ property kiểu chuỗi mới đọc được bằng `cat`. Số được lưu dạng nhị phân big-endian.
+</Quiz>

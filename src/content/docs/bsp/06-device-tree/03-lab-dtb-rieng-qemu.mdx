@@ -1,0 +1,322 @@
+---
+title: "Lab 6.2: DTB riêng cho QEMU — thêm một LED và một node của bạn"
+description: Trích DTB gốc của QEMU, viết DTS thêm LED gpio-leds trên PL061, đóng gói bằng devicetree.bbclass, bật driver bằng config fragment, cho runqemu dùng DTB mới và điều khiển LED từ sysfs.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5–2 giờ
+  level: Nâng cao
+  requires: [Lab 5.1, Lab 6.1]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+Lab này mô phỏng đúng việc bạn sẽ làm khi **bring-up một board mới**: phần cứng có một đèn LED nối vào chân
+GPIO; bạn phải (1) mô tả nó trong device tree, (2) bật driver trong kernel, (3) đóng gói mọi thứ trong layer,
+(4) kiểm tra trên thiết bị. Cụ thể:
+
+- Trích DTB mà QEMU tự sinh cho máy `virt`, dùng làm nền.
+- Viết `mylab-virt.dts`: đổi `model`, thêm một LED `gpio-leds` trên bộ GPIO **PL061** có sẵn của máy ảo, thêm một node riêng.
+- Đóng gói bằng recipe `inherit devicetree`.
+- Bật driver LED bằng config fragment (kỹ năng của Lab 5.1).
+- Cho `runqemu` dùng DTB mới qua `QB_DTB`, rồi điều khiển LED trong `/sys/class/leds`.
+
+## Lý thuyết cần biết
+
+Máy ảo `virt` của QEMU có sẵn một bộ điều khiển GPIO ARM **PL061** ở địa chỉ `0x0903_0000`. QEMU dùng chân 3
+của nó cho nút nguồn ảo (node `gpio-keys`). Các chân còn lại để trống — ta "nối" một LED tưởng tượng vào **chân 5**.
+LED không có thật, nhưng driver `leds-gpio` sẽ thật sự ghi vào thanh ghi của PL061 giả lập, và mọi thứ trong
+`/sys` hoạt động y như trên board thật.
+
+Vì sao không sửa DTS trong cây kernel như Lab 5.2? Vì `qemuarm64` **không có** DTS trong kernel — DTB do QEMU sinh.
+Trường hợp này (và các trường hợp DTB tách khỏi kernel, overlay) là lúc dùng `devicetree.bbclass`: một recipe chỉ để
+tiền xử lý + biên dịch + deploy DTB, có sẵn đường dẫn include của kernel.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Trích DTB gốc bằng chính `runqemu`**
+
+   Phải trích bằng `runqemu` (chứ không phải gọi QEMU tay như Lab 1.2) để DTB khớp đúng số CPU, bộ nhớ và phiên
+   bản QEMU mà Yocto dùng:
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   $ runqemu qemuarm64 mylab-image nographic slirp \
+         qemuparams="-machine dumpdtb=$HOME/labs/qemu-virt-base.dtb"
+   ...
+   qemu-system-aarch64: info: dtb dumped to /home/<ban>/labs/qemu-virt-base.dtb. Exiting.
+   ```
+
+   `-machine dumpdtb=...` bảo QEMU ghi DTB ra file rồi thoát ngay. (Tạo thư mục `~/labs` trước nếu chưa có.)
+
+2. **Dịch ngược và tìm PL061**
+
+   ```bash
+   $ cd ~/labs
+   $ dtc -I dtb -O dts -o qemu-virt-base.dtsi qemu-virt-base.dtb
+   $ grep -n -A9 "pl061@" qemu-virt-base.dtsi
+   	pl061@9030000 {
+   		phandle = <0x8007>;
+   		...
+   		gpio-controller;
+   		#gpio-cells = <0x02>;
+   		compatible = "arm,pl061\0arm,primecell";
+   		reg = <0x00 0x9030000 0x00 0x1000>;
+   	};
+   $ grep -n -A7 "gpio-keys" qemu-virt-base.dtsi
+   ```
+
+   - `#gpio-cells = <2>`: một tham chiếu GPIO tới bộ này gồm 2 ô — `<số-chân cờ>`.
+   - Node `gpio-keys` dùng `gpios = <0x8007 0x03 0x00>` — chân 3. Ta tránh chân này.
+   - Số phandle (`0x8007`) có thể khác trên máy bạn — vì vậy bên dưới ta **không** ghi cứng số này.
+
+3. **Tạo recipe DTB**
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/recipes-bsp/mylab-dt/files
+   $ cp ~/labs/qemu-virt-base.dtsi ~/yocto/meta-mylab/recipes-bsp/mylab-dt/files/
+   ```
+
+   <FileTree>
+   - meta-mylab/recipes-bsp/mylab-dt/
+     - mylab-dt.bb
+     - files/
+       - qemu-virt-base.dtsi DTB gốc của QEMU, đã dịch ngược
+       - mylab-virt.dts phần của bạn
+   </FileTree>
+
+4. **Viết DTS của bạn**
+
+   ```dts title="files/mylab-virt.dts"
+   /*
+    * Device tree cho QEMU virt (qemuarm64) cua Embedded Lab.
+    * Nen: DTB do QEMU sinh ra; ben duoi la phan bo sung cua chung ta.
+    */
+   #include "qemu-virt-base.dtsi"
+
+   / {
+   	model = "Embedded Lab QEMU virt board";
+
+   	leds {
+   		compatible = "gpio-leds";
+
+   		led-status {
+   			label = "mylab:green:status";
+   			gpios = <&{/pl061@9030000} 5 0>;	/* PL061, chan 5, active-high */
+   			linux,default-trigger = "heartbeat";
+   			default-state = "off";
+   		};
+   	};
+
+   	mylab-info {
+   		compatible = "elab,mylab-info";
+   		elab,author = "meta-mylab";
+   		elab,revision = <2>;
+   	};
+   };
+   ```
+
+   Điểm mới:
+   - Khối `/ { ... }` thứ hai được `dtc` **gộp** vào node gốc đã có: property trùng tên (`model`) bị ghi đè,
+     node mới (`leds`, `mylab-info`) được thêm vào.
+   - `&{/pl061@9030000}` là tham chiếu **theo đường dẫn** — dùng khi node không có label (DTB dịch ngược không còn label).
+     `dtc` sẽ thay bằng đúng phandle, dù số đó là bao nhiêu.
+   - Định dạng label LED `thiết-bị:màu:chức-năng` là quy ước của kernel.
+   - `linux,default-trigger = "heartbeat"`: LED tự nhấp nháy theo nhịp tim (nhanh dần khi CPU tải cao).
+   - Property riêng nên có tiền tố hãng (`elab,`) để không đụng tên chuẩn.
+
+5. **Viết recipe**
+
+   ```bitbake title="recipes-bsp/mylab-dt/mylab-dt.bb"
+   SUMMARY = "Device tree rieng cho QEMU virt cua Embedded Lab"
+
+   inherit devicetree
+
+   SRC_URI = "\
+       file://mylab-virt.dts \
+       file://qemu-virt-base.dtsi \
+   "
+
+   COMPATIBLE_MACHINE = "qemuarm64"
+
+   # Chi build file nay (file .dtsi duoc include)
+   DT_FILES = "mylab-virt.dts"
+
+   # DTB goc dich nguoc dung phandle dang so -> tat 2 canh bao lien quan
+   DTC_FLAGS:append = " -W no-clocks_property -W no-gpios_property"
+   ```
+
+   `devicetree.bbclass` lo phần còn lại: `LICENSE` mặc định, chạy `cpp` với các đường dẫn include của kernel
+   (bạn có thể `#include <dt-bindings/...>` như DTS thật), chạy `dtc` (kèm `-@` để hỗ trợ overlay), cài vào
+   `/boot/devicetree/` và deploy vào `tmp/deploy/images/qemuarm64/devicetree/`.
+
+   `COMPATIBLE_MACHINE` bắt buộc: DTB gắn với phần cứng, recipe sẽ bị bỏ qua với MACHINE khác.
+
+6. **Build và kiểm tra DTB**
+
+   ```bash
+   $ bitbake mylab-dt
+   $ DTB=tmp/deploy/images/qemuarm64/devicetree/mylab-virt.dtb
+   $ fdtget $DTB / model
+   Embedded Lab QEMU virt board
+   $ fdtget -t x $DTB /leds/led-status gpios
+   8007 5 0
+   ```
+
+   Số đầu tiên chính là phandle của PL061 mà `dtc` đã tự điền.
+
+7. **Bật driver trong kernel (config fragment)**
+
+   DTB chỉ *mô tả* phần cứng; kernel phải có driver tương ứng. Tạo fragment cạnh fragment ở Lab 5.1:
+
+   ```text title="recipes-kernel/linux/linux-yocto/mylab-leds.cfg"
+   CONFIG_GPIOLIB=y
+   CONFIG_GPIO_PL061=y
+   CONFIG_NEW_LEDS=y
+   CONFIG_LEDS_CLASS=y
+   CONFIG_LEDS_GPIO=y
+   CONFIG_LEDS_TRIGGERS=y
+   CONFIG_LEDS_TRIGGER_HEARTBEAT=y
+   ```
+
+   Thêm `file://mylab-leds.cfg` vào `SRC_URI` trong `linux-yocto_%.bbappend`. Một số dòng có thể đã bật sẵn —
+   không sao, fragment ghi rõ *ý định* của bạn.
+
+8. **Cho image dùng DTB mới khi chạy QEMU**
+
+   Thêm vào `recipes-mylab/images/mylab-image.bb`:
+
+   ```bitbake
+   # Lab 6.2: khi chay tren QEMU, dung DTB rieng thay cho DTB QEMU tu sinh
+   EXTRA_IMAGEDEPENDS:append:qemuarm64 = " mylab-dt:do_deploy"
+   QB_DTB:qemuarm64 = "devicetree/mylab-virt.dtb"
+   ```
+
+   - `QB_*` là các biến cấu hình `runqemu`. Image ghi chúng vào file `*.qemuboot.conf`; `runqemu` đọc `QB_DTB`
+     (đường dẫn tương đối với thư mục deploy) và thêm `-dtb <file>` vào lệnh QEMU.
+   - `EXTRA_IMAGEDEPENDS` bảo đảm DTB được build và deploy trước khi image hoàn tất.
+   - Cả hai dùng override `:qemuarm64` — với board thật, chúng không có tác dụng.
+
+9. **Build và boot**
+
+   ```bash
+   $ bitbake mylab-image
+   $ runqemu qemuarm64 mylab-image nographic slirp
+   ```
+
+   Trong phần tóm tắt cấu hình mà `runqemu` in ra trước khi khởi động, tìm dòng
+   `DTB: [.../devicetree/mylab-virt.dtb]`. Trong log kernel:
+
+   ```
+   Machine model: Embedded Lab QEMU virt board
+   ...
+   pl061_gpio 9030000.pl061: PL061 GPIO chip registered
+   ```
+
+10. **Kiểm tra từ user space**
+
+    ```bash
+    root@qemuarm64:~# cat /proc/device-tree/model; echo
+    Embedded Lab QEMU virt board
+    root@qemuarm64:~# ls /proc/device-tree/leds/led-status/
+    root@qemuarm64:~# cat /proc/device-tree/mylab-info/elab,author; echo
+    meta-mylab
+    root@qemuarm64:~# hexdump -C /proc/device-tree/mylab-info/elab,revision
+    00000000  00 00 00 02                                       |....|
+    ```
+
+    `elab,revision` là số 32-bit **big-endian** — đúng như bài lý thuyết.
+
+    Giờ đến LED:
+
+    ```bash
+    root@qemuarm64:~# ls /sys/class/leds/
+    mylab:green:status
+    root@qemuarm64:~# cd /sys/class/leds/mylab:green:status
+    root@qemuarm64:...# cat trigger          # trigger đang chọn nằm trong [ ]
+    none ... [heartbeat]
+    root@qemuarm64:...# cat /sys/kernel/debug/gpio
+    gpiochip0: GPIOs 512-519, parent: amba/9030000.pl061, 9030000.pl061:
+     gpio-517 (                    |mylab:green:status  ) out hi
+    ```
+
+    (Có thể có thêm dòng của chân 3 — nút nguồn ảo — nếu kernel bật driver `gpio-keys`.)
+    Chạy lệnh cuối vài lần: trạng thái `hi`/`lo` của `gpio-517` (chân 5 = 512 + 5) thay đổi theo nhịp heartbeat.
+    Giờ tự điều khiển:
+
+    ```bash
+    root@qemuarm64:...# echo none > trigger
+    root@qemuarm64:...# echo 1 > brightness ; grep mylab /sys/kernel/debug/gpio
+    root@qemuarm64:...# echo 0 > brightness ; grep mylab /sys/kernel/debug/gpio
+    ```
+
+    Trên board thật, đây chính là lúc đèn sáng/tắt.
+
+11. **Commit**
+
+    ```bash
+    $ cd ~/yocto/meta-mylab && git add . && git commit -m "mylab-dt: DTB rieng cho QEMU voi LED tren PL061" && cd -
+    ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Log boot có `Machine model: Embedded Lab QEMU virt board`.
+- `/sys/class/leds/mylab:green:status` tồn tại, trigger mặc định là `heartbeat`.
+- `echo 1 > brightness` làm dòng `mylab:green:status` trong `/sys/kernel/debug/gpio` chuyển `out hi`.
+- Toàn bộ thay đổi nằm trong `meta-mylab`: recipe `mylab-dt`, fragment `mylab-leds.cfg`, hai dòng trong image.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `mylab-dt was skipped: incompatible with machine` | `COMPATIBLE_MACHINE` không khớp | Kiểm tra `MACHINE` đang là `qemuarm64` |
+| `Reference to non-existent node or label "/pl061@9030000"` | Tên node trong DTB gốc khác (phiên bản QEMU khác) | `grep pl061 qemu-virt-base.dtsi` và sửa đường dẫn |
+| Log vẫn là `Machine model: linux,dummy-virt` | `runqemu` không dùng DTB mới | Tìm dòng `DTB:` trong output của runqemu; kiểm tra `QB_DTB` và file trong `deploy/images/qemuarm64/devicetree/` |
+| `/proc/device-tree/leds` có, nhưng không có `/sys/class/leds/...` | Thiếu driver `LEDS_GPIO` hoặc `GPIO_PL061` | Kiểm tra fragment; `zcat /proc/config.gz \| grep -E "LEDS_GPIO\|PL061"` (Lab 5.1) |
+| `/sys/kernel/debug/gpio` không tồn tại | debugfs chưa mount | `mount -t debugfs none /sys/kernel/debug` |
+
+## Bài tập mở rộng
+
+1. Thêm LED thứ hai `mylab:red:fault` trên chân 6, trigger `none`, `default-state = "on"`. Dùng
+   `#include <dt-bindings/gpio/gpio.h>` và viết `GPIO_ACTIVE_HIGH` thay cho số `0`.
+2. Đổi chân LED thành **active-low** (`GPIO_ACTIVE_LOW`). `echo 1 > brightness` giờ cho ra `out lo` hay `out hi`? Vì sao?
+3. Chuyển phần `leds` thành một **overlay** `mylab-leds-overlay.dts` (dòng `/plugin/;` phải nằm ở đầu dòng),
+   thêm vào `SRC_URI` và `DT_FILES` của cùng recipe — `devicetree.bbclass` tự nhận ra overlay và sinh `.dtbo`. Áp overlay lên DTB gốc trên host bằng `fdtoverlay -i base.dtb -o out.dtb mylab-leds.dtbo`.
+4. Cài `dtc` vào `mylab-image-dev` và chạy `dtc -I fs -O dts /sys/firmware/devicetree/base | less` trong máy ảo.
+
+## Tự kiểm tra
+
+<Quiz
+  q="DTB có node LED đúng nhưng /sys/class/leds trống. Nguyên nhân hợp lý nhất?"
+  options={['DTB sai cú pháp', 'Kernel thiếu driver (LEDS_GPIO hoặc driver của bộ GPIO) nên không có gì probe node đó', 'Thiếu quyền root', 'LED không có thật']}
+  answer={1}
+>
+Device tree chỉ mô tả phần cứng. Cần cả driver khớp `compatible` (`gpio-leds`) và driver của bộ điều khiển GPIO
+mà LED tham chiếu. Thiếu một trong hai là không có thiết bị.
+</Quiz>
+
+<Quiz
+  q="Vì sao dùng &{/pl061@9030000} thay vì ghi thẳng phandle 0x8007?"
+  options={['Vì 0x8007 không hợp lệ', 'Vì phandle là số do công cụ gán, có thể khác giữa các phiên bản QEMU; tham chiếu theo đường dẫn để dtc tự điền đúng số', 'Vì dtc không chấp nhận số hex', 'Không có lý do']}
+  answer={1}
+>
+Ghi cứng phandle làm DTS "gãy" âm thầm khi DTB gốc được sinh lại. Tham chiếu theo label hoặc đường dẫn luôn đúng.
+</Quiz>
+
+<Quiz
+  q="Vì sao phải trích DTB gốc bằng runqemu thay vì gọi qemu-system-aarch64 bằng tay với tham số tuỳ ý?"
+  options={['Vì runqemu nhanh hơn', 'Để DTB khớp đúng phiên bản QEMU, số CPU và cấu hình máy mà runqemu thực sự dùng khi boot', 'Vì qemu tay không có dumpdtb', 'Vì cần quyền root']}
+  answer={1}
+>
+Ví dụ số node `cpu@N` phụ thuộc `-smp`. DTB không khớp cấu hình máy ảo có thể khiến kernel thấy sai phần cứng.
+</Quiz>

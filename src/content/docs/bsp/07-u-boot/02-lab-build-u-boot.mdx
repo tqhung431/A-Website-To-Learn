@@ -1,0 +1,203 @@
+---
+title: "Lab 7.1: Build U-Boot bằng Yocto và khám phá shell U-Boot trên QEMU"
+description: Build u-boot cho qemuarm64, chạy bằng qemu-system-aarch64 -bios, dừng autoboot, đọc biến môi trường, xem bộ nhớ và device tree ngay trong bootloader.
+sidebar:
+  order: 2
+lab:
+  duration: 45 phút
+  level: Trung bình
+  requires: [Lab 2.1, Bài "U-Boot — bootloader của thế giới embedded"]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Build U-Boot cho `qemuarm64` bằng Yocto và biết kết quả nằm ở đâu.
+- Chạy QEMU với U-Boot làm firmware, dừng autoboot để vào shell.
+- Dùng các lệnh cơ bản: `version`, `bdinfo`, `printenv`, `md`, `fdt`, `bootflow`.
+- Tự kiểm chứng: QEMU đặt device tree ở đầu RAM, và U-Boot dùng chính DT đó để biết phần cứng.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Kiểm tra cấu hình U-Boot của MACHINE**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   $ bitbake-getvar -r u-boot UBOOT_MACHINE | tail -1
+   UBOOT_MACHINE="qemu_arm64_defconfig"
+   $ bitbake-layers show-recipes u-boot
+   ```
+
+   `qemuarm64.conf` đã đặt sẵn defconfig; Poky Scarthgap dùng U-Boot **2024.01**.
+
+2. **Build U-Boot**
+
+   ```bash
+   $ bitbake u-boot
+   $ ls -l tmp/deploy/images/qemuarm64/ | grep -i u-boot
+   ```
+
+   Bạn sẽ thấy file có tên đầy đủ (kèm phiên bản) và các symlink ngắn như `u-boot.bin`, `u-boot-qemuarm64.bin`,
+   cùng file `u-boot-initial-env*` — bản text của môi trường mặc định. Xem nó:
+
+   ```bash
+   $ cat tmp/deploy/images/qemuarm64/u-boot-initial-env* | head -30
+   ```
+
+3. **Chạy QEMU với U-Boot làm firmware**
+
+   Lần này ta gọi QEMU **bằng tay** (cài từ Lab 0) để thấy rõ từng tham số:
+
+   ```bash
+   $ qemu-system-aarch64 -machine virt -cpu cortex-a57 -smp 4 -m 512 -nographic \
+         -bios tmp/deploy/images/qemuarm64/u-boot.bin
+   ```
+
+   - `-bios <file>`: nạp file vào vùng flash ở địa chỉ 0 và CPU bắt đầu chạy từ đó — đóng vai "Boot ROM nhảy vào bootloader".
+   - Không có `-kernel`: QEMU không tự nạp Linux nữa, mọi việc giờ do U-Boot quyết định.
+
+4. **Dừng autoboot**
+
+   ```
+   U-Boot 2024.01 (...)
+
+   DRAM:  512 MiB
+   Core:  51 devices, 14 uclasses, devicetree: board
+   Flash: 64 MiB
+   Loading Environment from Flash... *** Warning - bad CRC, using default environment
+   ...
+   Hit any key to stop autoboot:  2
+   ```
+
+   Bấm một phím bất kỳ trong 2 giây. Dấu nhắc `=>` xuất hiện.
+
+   - `devicetree: board`: U-Boot lấy device tree từ "board" — ở đây chính là DTB QEMU cung cấp.
+   - `bad CRC, using default environment`: vùng lưu environment chưa có gì (bài lý thuyết mục 3).
+
+   > Lỡ để autoboot chạy? Không sao: nó quét thiết bị, thử DHCP/TFTP rồi quay về dấu nhắc `=>`.
+
+5. **Thông tin cơ bản**
+
+   ```
+   => version
+   => bdinfo
+   ```
+
+   Trong `bdinfo`, tìm:
+   - `DRAM bank ... start = 0x40000000, size = 0x20000000` — RAM 512 MiB bắt đầu ở `0x4000_0000`
+     (khớp node `memory@40000000` bạn đã thấy ở Lab 1.2).
+   - `relocaddr` — U-Boot tự **di chuyển** mình lên cuối RAM để chừa chỗ trống phía dưới cho kernel.
+
+6. **Biến môi trường**
+
+   ```
+   => printenv
+   => printenv bootcmd bootdelay kernel_addr_r ramdisk_addr_r fdt_addr fdtcontroladdr
+   bootcmd=bootflow scan -lb
+   bootdelay=2
+   kernel_addr_r=0x40400000
+   ramdisk_addr_r=0x44000000
+   fdt_addr=0x40000000
+   fdtcontroladdr=5e590d90
+   ```
+
+   Lưu ý: cấu hình QEMU này **không** định nghĩa `fdt_addr_r` (nhiều board khác có). Nếu cần nạp DTB từ đĩa,
+   bạn tự đặt, ví dụ `setenv fdt_addr_r 0x48000000`.
+
+   Thử thay đổi:
+
+   ```
+   => setenv bootdelay 10
+   => printenv bootdelay
+   => saveenv
+   ```
+
+   Thoát QEMU (**Ctrl+A** rồi **X**), chạy lại: `bootdelay` có còn là 10? Không — vì flash của QEMU ở đây
+   không được gắn với file nào trên host, nên mọi thứ ghi vào bị mất khi tắt máy. Trên board thật, `saveenv`
+   ghi vào eMMC/SPI flash và giữ lại.
+
+7. **Device tree nằm ở đầu RAM**
+
+   ```
+   => md.b ${fdt_addr} 8
+   40000000: d0 0d fe ed 00 10 00 00                          ........
+   ```
+
+   `d0 0d fe ed` là **magic number** của mọi file DTB (bạn đã thấy chữ `0xd00dfeed` khi chạy `fdtdump` ở Lab 1.2).
+   QEMU đặt DTB ở đầu RAM để firmware đọc.
+
+   ```
+   => fdt addr ${fdtcontroladdr}
+   => fdt print / model
+   => fdt print /pl011@9000000
+   ```
+
+   Bạn đang đọc device tree **ngay trong bootloader**, không cần Linux. Lệnh `fdt set` còn cho phép sửa trước
+   khi boot kernel — rất tiện khi debug.
+
+8. **Thử bootstd**
+
+   ```
+   => bootflow scan -l
+   ```
+
+   U-Boot quét lần lượt các thiết bị (fw-cfg, virtio, mạng...) và in bảng các "bootflow" tìm được. Hiện tại
+   chưa có đĩa nào nên kết quả `(0 bootflows, 0 valid)` — Lab 7.3 sẽ thay đổi điều đó.
+
+9. **Đọc hướng dẫn của một lệnh**
+
+   ```
+   => help
+   => help booti
+   => help load
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- QEMU khởi động vào U-Boot 2024.01 và bạn dừng được autoboot.
+- `md.b ${fdt_addr} 8` in ra `d0 0d fe ed` ở địa chỉ `0x40000000`.
+- `fdt print /pl011@9000000` in ra node UART.
+- Bạn giải thích được vì sao `saveenv` không giữ được giá trị trong lab này.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| QEMU chạy nhưng màn hình trống | Đường dẫn `-bios` sai hoặc file không phải `u-boot.bin` | `ls -l` đường dẫn; dùng symlink `u-boot.bin` |
+| Không kịp bấm phím | `bootdelay` chỉ 2 giây | Bấm liên tục ngay khi chạy lệnh; Lab 7.2 sẽ tăng thời gian chờ |
+| Bàn phím không phản hồi | Terminal không ở chế độ nhận phím của QEMU | Click vào cửa sổ terminal; tránh chạy trong IDE |
+
+## Bài tập mở rộng
+
+1. Gắn một file làm flash thứ hai để `saveenv` giữ được qua lần chạy sau. *Gợi ý:* tạo file 64 MiB bằng
+   `truncate -s 64M flash1.img` và thêm `-drive if=pflash,format=raw,index=1,file=flash1.img`. Kiểm chứng lại bước 6.
+2. Dùng `mw` và `md` để ghi một giá trị vào RAM (ví dụ `mw.l 0x50000000 0xcafebabe`) rồi đọc lại.
+   Vì sao không nên ghi vào vùng gần `relocaddr`?
+3. Chạy `dm tree` và tìm thiết bị `pl011`. Đây là **driver model** của U-Boot — giống ý tưởng của kernel.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao U-Boot tự relocate (di chuyển) mình lên cuối RAM?"
+  options={['Để chạy nhanh hơn', 'Để chừa vùng RAM thấp, liên tục cho kernel, initramfs và DTB được nạp vào', 'Vì Boot ROM yêu cầu', 'Để tiết kiệm điện']}
+  answer={1}
+>
+Kernel và dữ liệu đi kèm cần vùng nhớ lớn, liên tục ở các địa chỉ quy ước (`kernel_addr_r`...). U-Boot dọn mình lên cuối RAM để không chắn đường.
+</Quiz>
+
+<Quiz
+  q="4 byte d0 0d fe ed ở đầu một vùng nhớ cho bạn biết điều gì?"
+  options={['Đó là kernel arm64', 'Đó là một Device Tree Blob', 'Đó là boot.scr', 'Vùng nhớ bị hỏng']}
+  answer={1}
+>
+`0xd00dfeed` là magic number của định dạng FDT/DTB. Kernel arm64 `Image` có magic khác (`ARM\x64` ở offset 0x38).
+</Quiz>

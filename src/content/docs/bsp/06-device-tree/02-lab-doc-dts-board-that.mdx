@@ -1,0 +1,202 @@
+---
+title: "Lab 6.1: Đọc và tự biên dịch DTS của một board thật (Raspberry Pi 4)"
+description: Lần theo chuỗi include của bcm2711-rpi-4-b.dts, tiền xử lý bằng cpp, biên dịch bằng dtc và truy vết một node LED qua nhiều file.
+sidebar:
+  order: 2
+lab:
+  duration: 45 phút
+  level: Trung bình
+  requires: [Lab 1.2, Lab 5.2, Bài "Device tree trong Yocto"]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tìm DTS của một board thật trong cây kernel mà Yocto đã tải về.
+- Lần theo chuỗi `#include` và hiểu vì sao một node được "ghép" từ nhiều file.
+- Tự làm các bước mà Makefile kernel làm: `cpp` → `dtc` → `.dtb`.
+- Đối chiếu DTS gốc, file sau tiền xử lý và DTB dịch ngược.
+
+Lab này **không cần board** và không cần build gì mới: chỉ dùng mã nguồn kernel có sẵn từ Module 5 và
+`dtc`, `cpp` trên host. Ta chọn Raspberry Pi 4 vì đây là board phổ biến, DTS nằm sẵn trong mainline.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Vào cây mã nguồn kernel**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   $ bitbake linux-yocto -c patch        # đảm bảo mã nguồn có mặt
+   $ KSRC=$(bitbake-getvar -r linux-yocto --value S)
+   $ cd $KSRC
+   $ ls arch/arm64/boot/dts/
+   ```
+
+   Mỗi thư mục là một hãng: `freescale` (NXP), `ti`, `rockchip`, `allwinner`, `broadcom`... Hãy dạo một vòng —
+   đây là nơi bạn sẽ làm việc nhiều nhất khi bring-up board.
+
+2. **Mở DTS của Raspberry Pi 4**
+
+   ```bash
+   $ cat arch/arm64/boot/dts/broadcom/bcm2711-rpi-4-b.dts
+   // SPDX-License-Identifier: GPL-2.0
+   #include "arm/broadcom/bcm2711-rpi-4-b.dts"
+   ```
+
+   Bất ngờ: file arm64 chỉ có một dòng! Pi 4 chạy được cả 32-bit lẫn 64-bit, nên DTS thật nằm ở cây `arm`
+   và được dùng lại. Đường dẫn `arm/...` được tìm thấy nhờ thư mục `scripts/dtc/include-prefixes/` — một tập
+   symlink trỏ tới `arch/*/boot/dts` và `include/dt-bindings`:
+
+   ```bash
+   $ ls -l scripts/dtc/include-prefixes/
+   ```
+
+3. **Lần theo chuỗi include**
+
+   ```bash
+   $ cd arch/arm/boot/dts/broadcom
+   $ grep -n '#include' bcm2711-rpi-4-b.dts bcm2711.dtsi bcm2711-rpi.dtsi
+   ```
+
+   Vẽ ra giấy cây include bạn tìm được (board → SoC → họ SoC). Để ý có hai kiểu include:
+   - `#include "bcm2711.dtsi"` — file DTS khác, tìm cạnh file hiện tại.
+   - `#include <dt-bindings/...>` — file header chứa hằng số, tìm qua đường dẫn include.
+
+4. **Truy vết một node qua nhiều file: đèn LED "ACT"**
+
+   ```bash
+   $ grep -n -A3 "led_act" bcm2711-rpi-4-b.dts
+   &led_act {
+   	gpios = <&gpio 42 GPIO_ACTIVE_HIGH>;
+   };
+   $ grep -rn -A6 "led_act: led-act" .
+   ./bcm283x-rpi-led-deprecated.dtsi:12:		led_act: led-act {
+   			label = "ACT";
+   			default-state = "keep";
+   			linux,default-trigger = "heartbeat";
+   		};
+   ```
+
+   Node `led-act` được **khai báo** trong một file dùng chung (nhãn, trigger) nhưng **chân GPIO** lại do file
+   của board bổ sung — vì mỗi đời Pi nối LED vào chân khác nhau. Đây chính là mô hình "dtsi chung + dts ghi đè".
+
+   Tra hằng số:
+
+   ```bash
+   $ grep -n "GPIO_ACTIVE" $KSRC/include/dt-bindings/gpio/gpio.h
+   #define GPIO_ACTIVE_HIGH 0
+   #define GPIO_ACTIVE_LOW 1
+   ```
+
+5. **Tự tiền xử lý bằng `cpp`**
+
+   ```bash
+   $ mkdir -p ~/labs/lab6-dt && cd $KSRC
+   $ cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
+         -I include -I scripts/dtc/include-prefixes \
+         arch/arm64/boot/dts/broadcom/bcm2711-rpi-4-b.dts \
+         -o ~/labs/lab6-dt/rpi4.dts.pp
+   $ wc -l ~/labs/lab6-dt/rpi4.dts.pp
+   ```
+
+   Ý nghĩa các cờ:
+   - `-nostdinc`: không dùng header C của host (`/usr/include`) — DTS không phải chương trình C.
+   - `-undef`: bỏ các macro định nghĩa sẵn của trình biên dịch (như `linux`, `unix` — nếu không, chuỗi
+     `"linux,default-trigger"` sẽ bị thay thành `"1,default-trigger"`!).
+   - `-D__DTS__`: header trong `dt-bindings` dùng macro này để biết đang được include vào DTS.
+   - `-x assembler-with-cpp`: xử lý như file assembly, giữ nguyên các ký tự `#` đặc thù của DTS.
+
+   Mở file kết quả, tìm `led-act`:
+
+   ```bash
+   $ grep -n -A5 "led_act: led-act" ~/labs/lab6-dt/rpi4.dts.pp
+   ```
+
+   Toàn bộ các file đã được ghép thành **một** file khoảng 2000 dòng; các dòng `# 6 "..."` là dấu vết cho
+   biết đoạn đó đến từ file nào (giúp `dtc` báo lỗi đúng tên file).
+
+6. **Biên dịch bằng `dtc`**
+
+   ```bash
+   $ cd ~/labs/lab6-dt
+   $ dtc -I dts -O dtb -o rpi4.dtb rpi4.dts.pp
+   ```
+
+   Bạn sẽ thấy vài dòng `Warning (...)`. Kernel cũng gặp những cảnh báo này và tắt bớt bằng cờ `-W no-...`;
+   chúng không ngăn việc tạo DTB.
+
+   ```bash
+   $ ls -l rpi4.dtb
+   $ fdtget rpi4.dtb / model
+   Raspberry Pi 4 Model B
+   $ fdtget rpi4.dtb / compatible
+   raspberrypi,4-model-b brcm,bcm2711
+   ```
+
+7. **Đối chiếu kết quả cuối cùng**
+
+   ```bash
+   $ dtc -I dtb -O dts rpi4.dtb 2>/dev/null | grep -A7 "led-act {"
+   		led-act {
+   			label = "ACT";
+   			default-state = "keep";
+   			linux,default-trigger = "heartbeat";
+   			gpios = <0x06 0x2a 0x00>;
+   		};
+   ```
+
+   Node cuối cùng gộp property từ **hai file khác nhau**. `0x2a` = 42 (chân GPIO), `0x00` = `GPIO_ACTIVE_HIGH`,
+   còn `0x06` là phandle của bộ điều khiển `&gpio`.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Bạn vẽ được cây include của `bcm2711-rpi-4-b.dts` (ít nhất 3 cấp).
+- `rpi4.dtb` được tạo; `fdtget rpi4.dtb / model` in ra `Raspberry Pi 4 Model B`.
+- Bạn chỉ ra được: property `label` của `led-act` đến từ file nào, `gpios` đến từ file nào.
+- Bạn giải thích được vì sao phải có cờ `-undef` khi chạy `cpp`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `fatal error: dt-bindings/...: No such file or directory` | Thiếu `-I include` hoặc đang đứng sai thư mục | Chạy `cpp` từ `$KSRC` |
+| `fatal error: arm/broadcom/...: No such file` | Thiếu `-I scripts/dtc/include-prefixes` | Thêm cờ đó |
+| `Error: ... syntax error` ở chỗ có `1,default-trigger` | Thiếu `-undef` | Thêm `-undef` |
+| `$KSRC` rỗng | Chưa source môi trường build | `source oe-init-build-env ../build-qemu` |
+
+## Bài tập mở rộng
+
+1. Làm lại cho một board NXP: `arch/arm64/boot/dts/freescale/imx8mm-evk.dts`. Tìm node UART dùng làm
+   console (gợi ý: `stdout-path` trong node `chosen`), rồi lần theo label tới định nghĩa trong `imx8mm.dtsi`.
+   Thuộc tính `status` của nó ở `.dtsi` là gì, ở `.dts` là gì?
+2. Mở binding của `gpio-leds`: `Documentation/devicetree/bindings/leds/leds-gpio.yaml`. Liệt kê các property
+   bắt buộc và tuỳ chọn của một node LED con.
+3. Dùng `bitbake linux-yocto -c devshell`, rồi trong shell đó build DTB bằng chính Makefile của kernel:
+   `make broadcom/bcm2711-rpi-4-b.dtb`. So sánh với file bạn tự build (`dtc -I dtb -O dts` cả hai rồi `diff`).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bỏ cờ -undef khi chạy cpp lên DTS thì chuyện gì có thể xảy ra?"
+  options={['Không có gì khác', 'Các macro có sẵn như linux bị thay thành 1, làm hỏng chuỗi như "linux,default-trigger"', 'cpp chạy chậm hơn', 'Mất hết comment']}
+  answer={1}
+>
+GCC định nghĩa sẵn `linux=1` trên Linux. Không có `-undef`, mọi chữ `linux` đứng riêng trong DTS bị thay thế.
+</Quiz>
+
+<Quiz
+  q="Trong DTB cuối cùng, vì sao gpios = <0x06 0x2a 0x00> mà không phải <&gpio 42 GPIO_ACTIVE_HIGH>?"
+  options={['DTB bị lỗi', 'cpp thay macro thành số, dtc thay tham chiếu &gpio bằng phandle; DTB chỉ chứa số', 'Vì dịch ngược sai', 'Vì chân 42 không tồn tại']}
+  answer={1}
+>
+Label và macro chỉ tồn tại ở dạng nguồn. DTB chỉ lưu dữ liệu: số nguyên, chuỗi và phandle.
+</Quiz>

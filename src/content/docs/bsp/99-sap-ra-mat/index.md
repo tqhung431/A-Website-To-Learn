@@ -5,15 +5,6 @@ description: Đề cương chi tiết các module tiếp theo của track BSP & 
 
 Các module dưới đây đang được soạn. Đề cương được công bố trước để bạn biết mình sẽ đi tới đâu.
 
-## Module 6 — Device tree trong Yocto
-- DTS nằm ở đâu trong cây kernel, `KERNEL_DEVICETREE`
-- Sửa DTS bằng patch, device tree overlay
-- **Lab:** thêm một node vào DTB và đọc lại từ `/proc/device-tree`
-
-## Module 7 — U-Boot
-- Recipe `u-boot`, `UBOOT_MACHINE`, môi trường U-Boot, `boot.scr`
-- **Lab:** boot qemuarm64 qua U-Boot thay vì nạp kernel trực tiếp
-
 ## Module 8 — Tạo BSP layer cho board thật
 - `conf/machine/*.conf`: `TUNE`, `PREFERRED_PROVIDER`, `KERNEL_IMAGETYPE`, `WKS_FILE`
 - Dùng `meta-raspberrypi` (Raspberry Pi 4) / `meta-ti` (BeagleBone) làm ví dụ

@@ -20,7 +20,9 @@ npm run build     # xuất ra thư mục dist/ (host được trên GitHub Pages
 | 3 — Layer & Recipe | Lab 3.1 tạo layer; Lab 3.2 recipe hello; Lab 3.3 bbappend |
 | 4 — Tuỳ biến image | Cú pháp BitBake; Lab 4.1 image & packagegroup; Lab 4.2 systemd service; Lab 4.3 image production |
 | 5 — Linux kernel | Kernel trong Yocto; Lab 5.1 config fragment; Lab 5.2 patch kernel |
-| 6–12 | Đề cương (sắp có) |
+| 6 — Device tree | DT trong Yocto; Lab 6.1 đọc DTS Raspberry Pi 4; Lab 6.2 DTB riêng cho QEMU (LED trên PL061) |
+| 7 — U-Boot | U-Boot cơ bản; Lab 7.1 build & khám phá; Lab 7.2 tuỳ biến bằng bbappend; Lab 7.3 boot Linux qua U-Boot |
+| 8–12 | Đề cương (sắp có) |
 | DSA | Chừa chỗ sẵn (`src/content/docs/dsa/`) |
 
 Các lab Yocto dùng bản **Scarthgap (5.0 LTS)** và máy ảo **qemuarm64** — không cần board thật.

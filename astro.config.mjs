@@ -30,7 +30,9 @@ export default defineConfig({
             { label: 'Module 3 — Layer & Recipe', items: [{ autogenerate: { directory: 'bsp/03-layer-recipe' } }] },
             { label: 'Module 4 — Tuỳ biến image', items: [{ autogenerate: { directory: 'bsp/04-tuy-bien-image' } }] },
             { label: 'Module 5 — Linux kernel', items: [{ autogenerate: { directory: 'bsp/05-kernel' } }] },
-            { label: 'Module 6+ — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
+            { label: 'Module 6 — Device tree', items: [{ autogenerate: { directory: 'bsp/06-device-tree' } }] },
+            { label: 'Module 7 — U-Boot', items: [{ autogenerate: { directory: 'bsp/07-u-boot' } }] },
+            { label: 'Module 8+ — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
           ],
         },
         // Track mới: tạo thư mục src/content/docs/<track>/ rồi thêm một nhóm như dưới đây.
