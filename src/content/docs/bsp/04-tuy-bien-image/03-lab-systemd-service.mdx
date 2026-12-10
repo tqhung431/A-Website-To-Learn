@@ -1,0 +1,292 @@
+---
+title: "Lab 4.2: Chuyển sang systemd và chạy ứng dụng như một service"
+description: Đổi init system sang systemd, viết recipe cài unit file, tự khởi động khi boot, xem log bằng journalctl.
+sidebar:
+  order: 3
+lab:
+  duration: 1–2 giờ (có một lần build lại khá lâu)
+  level: Trung bình
+  requires: [Lab 4.1]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Hiểu init system là gì và vì sao sản phẩm hiện đại thường dùng **systemd**.
+- Chuyển distro sang systemd bằng `INIT_MANAGER`.
+- Viết recipe `mylab-heartbeat` cài một **systemd service**, tự chạy khi boot, tự khởi động lại khi bị lỗi.
+- Quản lý và xem log service bằng `systemctl`, `journalctl`.
+
+## Lý thuyết cần biết
+
+### Init system
+
+Bài "Quá trình boot" đã nói: kernel chạy **PID 1** rồi giao toàn bộ user space cho nó. PID 1 chính là
+*init system*. Poky mặc định dùng **SysVinit** (script trong `/etc/init.d/`, chạy tuần tự). Đa số
+sản phẩm hiện nay dùng **systemd** vì:
+
+- Khởi động dịch vụ **song song** theo phụ thuộc → boot nhanh hơn.
+- Giám sát tiến trình: tự khởi động lại khi crash (`Restart=`), watchdog.
+- Log tập trung (`journald`), giới hạn tài nguyên (cgroups), quản lý mạng, thời gian...
+
+Đổi lại: systemd lớn hơn (vài MB), phù hợp với thiết bị có bộ nhớ vài trăm MB trở lên.
+
+### `INIT_MANAGER` trong Scarthgap
+
+Chỉ một biến:
+
+```bitbake
+INIT_MANAGER = "systemd"
+```
+
+Biến này nạp `conf/distro/include/init-manager-systemd.inc`, trong đó thêm `systemd` (và `usrmerge`)
+vào `DISTRO_FEATURES` và đặt `VIRTUAL-RUNTIME_init_manager = "systemd"`. Vì `DISTRO_FEATURES` đổi, **rất
+nhiều gói phải build lại** — hãy chuẩn bị 30–90 phút.
+
+<Aside type="note">
+Trong dự án thật, dòng này nằm trong file **distro** của công ty (`conf/distro/mycompany.conf`), không
+phải `local.conf`. Ta sẽ tạo distro riêng ở module sau; tạm thời dùng `local.conf` cho nhanh.
+</Aside>
+
+### Unit file
+
+Một service systemd được mô tả bằng file `.service`:
+
+```ini
+[Unit]
+Description=...          # mô tả, hiện trong systemctl status
+
+[Service]
+ExecStart=/usr/bin/app   # lệnh chạy
+Restart=on-failure       # chết bất thường thì chạy lại
+
+[Install]
+WantedBy=multi-user.target   # "enable" = gắn vào target khởi động thông thường
+```
+
+`systemd.bbclass` của Yocto lo phần "enable": nó đọc biến `SYSTEMD_SERVICE`, tạo symlink cần thiết
+trong rootfs, và thêm phụ thuộc vào systemd cho gói.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Bật systemd**
+
+   Thêm vào cuối `conf/local.conf`:
+
+   ```bitbake
+   INIT_MANAGER = "systemd"
+   ```
+
+   Kiểm tra:
+
+   ```bash
+   $ bitbake-getvar DISTRO_FEATURES | tail -1
+   $ bitbake-getvar VIRTUAL-RUNTIME_init_manager | tail -1
+   ```
+
+2. **Bắt đầu build lại ngay** (trong lúc chờ, làm các bước tiếp theo)
+
+   ```bash
+   $ bitbake mylab-image
+   ```
+
+3. **Tạo recipe service**
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/recipes-mylab/mylab-heartbeat/files
+   ```
+
+   <FileTree>
+   - meta-mylab/recipes-mylab/mylab-heartbeat/
+     - mylab-heartbeat_1.0.bb
+     - files/
+       - mylab-heartbeat.sh
+       - mylab-heartbeat.service
+   </FileTree>
+
+   Chương trình: một script in ra một dòng mỗi 10 giây. Mọi thứ in ra stdout sẽ được systemd đưa vào journal.
+
+   ```sh title="files/mylab-heartbeat.sh"
+   #!/bin/sh
+   # In mot dong moi 10 giay. systemd tu dua stdout vao journal.
+   i=0
+   while true; do
+       i=$((i + 1))
+       echo "heartbeat #$i - uptime $(cut -d' ' -f1 /proc/uptime)s"
+       sleep 10
+   done
+   ```
+
+   ```ini title="files/mylab-heartbeat.service"
+   [Unit]
+   Description=Embedded Lab heartbeat service
+
+   [Service]
+   Type=simple
+   ExecStart=/usr/bin/mylab-heartbeat
+   Restart=on-failure
+   RestartSec=2
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+4. **Viết recipe**
+
+   ```bitbake title="mylab-heartbeat_1.0.bb"
+   SUMMARY = "Dich vu heartbeat - vi du systemd service"
+   LICENSE = "MIT"
+   LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
+
+   SRC_URI = "\
+       file://mylab-heartbeat.sh \
+       file://mylab-heartbeat.service \
+   "
+   S = "${WORKDIR}"
+
+   inherit systemd features_check
+
+   # Recipe nay chi co nghia khi distro dung systemd
+   REQUIRED_DISTRO_FEATURES = "systemd"
+
+   SYSTEMD_SERVICE:${PN} = "mylab-heartbeat.service"
+   SYSTEMD_AUTO_ENABLE = "enable"
+
+   # Script can /bin/sh, cut, sleep -> do busybox cung cap
+   RDEPENDS:${PN} += "${VIRTUAL-RUNTIME_base-utils}"
+
+   do_install() {
+       install -d ${D}${bindir}
+       install -m 0755 ${S}/mylab-heartbeat.sh ${D}${bindir}/mylab-heartbeat
+
+       install -d ${D}${systemd_system_unitdir}
+       install -m 0644 ${S}/mylab-heartbeat.service ${D}${systemd_system_unitdir}/
+   }
+   ```
+
+   Những điểm mới:
+   - `features_check` + `REQUIRED_DISTRO_FEATURES`: nếu distro không có systemd, BitBake **bỏ qua** recipe
+     kèm lý do rõ ràng, thay vì build ra thứ vô dụng.
+   - `SYSTEMD_SERVICE:${PN}`: gói nào chứa service nào. `SYSTEMD_AUTO_ENABLE = "enable"` (cũng là mặc định)
+     ⇒ service được enable sẵn trong rootfs.
+   - `${systemd_system_unitdir}` = `/usr/lib/systemd/system` — không ghi cứng đường dẫn.
+   - `RDEPENDS` khai báo trình thông dịch: nếu thiếu, kiểm tra QA `file-rdeps` có thể báo script cần
+     `/bin/sh` mà không gói nào trong `RDEPENDS` cung cấp. `VIRTUAL-RUNTIME_base-utils` mặc định là `busybox`.
+
+5. **Thêm vào packagegroup**
+
+   ```bitbake title="recipes-mylab/packagegroups/packagegroup-mylab.bb"
+   RDEPENDS:${PN} = "\
+       hello \
+       mylab-heartbeat \
+   "
+   ```
+
+6. **Build và kiểm tra gói**
+
+   ```bash
+   $ bitbake mylab-heartbeat
+   $ oe-pkgdata-util list-pkg-files mylab-heartbeat
+   mylab-heartbeat:
+           /usr/bin/mylab-heartbeat
+           /usr/lib/systemd/system/mylab-heartbeat.service
+   $ bitbake mylab-image
+   ```
+
+7. **Boot và quan sát**
+
+   ```bash
+   $ runqemu qemuarm64 mylab-image nographic slirp
+   ```
+
+   Log boot giờ khác hẳn: các dòng `[  OK  ] Started ...` của systemd. Tìm dòng của service bạn:
+
+   ```
+   [  OK  ] Started Embedded Lab heartbeat service.
+   ```
+
+8. **Quản lý service**
+
+   ```bash
+   root@qemuarm64:~# cat /proc/1/comm            # PID 1 giờ là systemd
+   root@qemuarm64:~# systemctl status mylab-heartbeat
+   root@qemuarm64:~# journalctl -u mylab-heartbeat -f      # Ctrl+C để thoát
+   root@qemuarm64:~# systemctl is-enabled mylab-heartbeat
+   root@qemuarm64:~# ls -l /etc/systemd/system/multi-user.target.wants/
+   ```
+
+   Symlink trong `multi-user.target.wants/` chính là kết quả của "enable" — được tạo **lúc build** bởi
+   `systemd.bbclass`, không phải lúc chạy.
+
+9. **Thử khả năng tự hồi phục**
+
+   ```bash
+   root@qemuarm64:~# systemctl show -p MainPID mylab-heartbeat
+   MainPID=245
+   root@qemuarm64:~# kill -9 245
+   root@qemuarm64:~# sleep 3; systemctl status mylab-heartbeat
+   ```
+
+   Service đã chạy lại với PID mới — nhờ `Restart=on-failure`. Còn nếu dừng "đàng hoàng" bằng
+   `systemctl stop mylab-heartbeat`, systemd **không** khởi động lại.
+
+10. **Commit**
+
+    ```bash
+    $ cd ~/yocto/meta-mylab && git add . && git commit -m "mylab-heartbeat: vi du systemd service" && cd -
+    ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `cat /proc/1/comm` in ra `systemd`.
+- `systemctl status mylab-heartbeat` hiện `active (running)` và vài dòng log `heartbeat #N`.
+- Sau `kill -9` tiến trình chính, service tự chạy lại sau ~2 giây.
+- Bạn chỉ ra được symlink "enable" trong rootfs và giải thích ai đã tạo nó.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `ERROR: Nothing RPROVIDES 'mylab-heartbeat'` kèm `was skipped: missing required distro feature 'systemd'` | Chưa đặt `INIT_MANAGER = "systemd"` | Bước 1 |
+| `QA Issue: ... requires /bin/sh, but no providers found in RDEPENDS [file-rdeps]` | Thiếu `RDEPENDS` cho script | Thêm dòng `RDEPENDS:${PN} += ...` như bước 4 |
+| Service `inactive (dead)` sau boot | Không được enable: sai tên trong `SYSTEMD_SERVICE` hoặc thiếu `[Install]` | So tên file `.service`; kiểm tra `systemctl is-enabled` |
+| `status=203/EXEC` | `ExecStart` sai đường dẫn hoặc file không có quyền thực thi | Đối chiếu với `list-pkg-files`; `install -m 0755` |
+| Build rất lâu | Đổi `DISTRO_FEATURES` ⇒ nhiều gói build lại | Bình thường, chỉ một lần |
+
+## Bài tập mở rộng
+
+1. Thêm `systemd-analyze` vào packagegroup, boot lại và chạy `systemd-analyze` và
+   `systemd-analyze blame`. Dịch vụ nào tốn thời gian boot nhiều nhất?
+2. Viết lại heartbeat bằng **C** (recipe giống Lab 3.2) và dùng `Type=notify` với `sd_notify()` của
+   libsystemd. *Gợi ý:* cần `DEPENDS += "systemd"` và link `-lsystemd`.
+3. Thêm `WatchdogSec=30` vào unit và gọi `sd_notify(0, "WATCHDOG=1")` định kỳ. Điều gì xảy ra nếu
+   chương trình ngừng gửi?
+4. Tạo một recipe có `SYSTEMD_AUTO_ENABLE = "disable"`. Service có trong rootfs không? Có tự chạy không?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Symlink trong /etc/systemd/system/multi-user.target.wants/ được tạo khi nào?"
+  options={['Lần boot đầu tiên, khi systemd quét thư mục', 'Lúc build image, do systemd.bbclass xử lý SYSTEMD_SERVICE và SYSTEMD_AUTO_ENABLE', 'Khi người dùng chạy systemctl enable', 'Bởi kernel']}
+  answer={1}
+>
+Yocto chạy `systemctl` trên rootfs (offline) lúc tạo image. Nhờ vậy rootfs có thể là read-only mà service
+vẫn được enable sẵn.
+</Quiz>
+
+<Quiz
+  q={'Vì sao dùng REQUIRED_DISTRO_FEATURES = "systemd" trong recipe service?'}
+  options={['Để build nhanh hơn', 'Để BitBake bỏ qua recipe kèm lý do rõ ràng khi distro không dùng systemd, tránh cài một service vô dụng', 'Để tự bật systemd', 'Bắt buộc với mọi recipe']}
+  answer={1}
+>
+`features_check` biến một lỗi khó hiểu lúc chạy thành một thông báo rõ ràng lúc build.
+</Quiz>

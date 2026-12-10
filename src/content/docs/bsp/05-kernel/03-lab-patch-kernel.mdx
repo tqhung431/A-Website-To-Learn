@@ -1,0 +1,258 @@
+---
+title: "Lab 5.2: Vá mã nguồn kernel và đưa patch vào layer"
+description: Sửa init/main.c, build thử nhanh, tạo patch bằng git format-patch, áp patch qua SRC_URI và kiểm chứng từ trạng thái sạch.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 5.1]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tìm và sửa mã nguồn kernel mà Yocto đang dùng.
+- Vòng lặp "sửa → build → thử" nhanh mà không phải build lại toàn bộ.
+- Biến chỉnh sửa thành **patch chuẩn** (`git format-patch`) và đưa vào layer.
+- Kiểm chứng patch được áp tự động khi build từ trạng thái sạch.
+
+Đây là quy trình bạn sẽ dùng hằng ngày khi làm BSP: sửa driver, backport một bản vá từ mainline, thêm
+log để debug... Ví dụ trong lab đơn giản nhưng đủ để thấy toàn bộ chu trình: kernel in thêm một dòng
+chào ngay khi khởi động.
+
+## Lý thuyết cần biết
+
+### Vì sao không sửa thẳng rồi để đó?
+
+Mã nguồn kernel nằm ở `tmp/work-shared/<MACHINE>/kernel-source` — thư mục **tạm** do BitBake quản lý.
+Nó bị dọn sạch mỗi khi `do_unpack` chạy lại hoặc khi `cleansstate`. Vì vậy mọi thay đổi muốn giữ đều phải
+nằm trong layer, dưới dạng **patch** được liệt kê trong `SRC_URI`.
+
+### Patch "chuẩn" trông thế nào?
+
+Một file do `git format-patch` sinh ra có: tác giả, ngày, tiêu đề, mô tả lý do, dòng `Signed-off-by`, và
+phần diff. Yocto (và cộng đồng kernel) coi trọng phần mô tả: sáu tháng sau, người nâng cấp kernel cần biết
+*vì sao* patch tồn tại để quyết định giữ hay bỏ. Yocto còn có quy ước thêm dòng **`Upstream-Status:`**
+(ví dụ `Pending`, `Submitted`, `Backport`, `Inappropriate [lý do]`) vào phần mô tả patch.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Vào thư mục mã nguồn kernel**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   $ bitbake linux-yocto -c patch          # đảm bảo mã nguồn đã được checkout và vá
+   $ KSRC=$(bitbake-getvar -r linux-yocto --value S)
+   $ echo $KSRC
+   /home/<ban>/yocto/build-qemu/tmp/work-shared/qemuarm64/kernel-source
+   $ cd $KSRC
+   $ git status
+   $ git log --oneline -5
+   ```
+
+   Đây là một repo git thật, đang ở nhánh tương ứng `KBRANCH`. Các patch Yocto áp vào (nếu có) xuất hiện
+   như những commit trên cùng.
+
+2. **Tìm chỗ cần sửa**
+
+   Hàm `start_kernel()` trong `init/main.c` là hàm C đầu tiên của kernel chạy sau phần khởi tạo bằng
+   assembly. Dòng in "Linux version ..." mà bạn thấy đầu log boot chính là:
+
+   ```bash
+   $ grep -n 'pr_notice("%s", linux_banner);' init/main.c
+   ```
+
+3. **Sửa mã nguồn**
+
+   Mở `init/main.c`, thêm **một dòng** ngay sau dòng vừa tìm được:
+
+   ```c title="init/main.c" ins={2}
+   	pr_notice("%s", linux_banner);
+   	pr_notice("Embedded Lab: kernel nay da duoc va boi meta-mylab!\n");
+   ```
+
+   `pr_notice()` là một biến thể của `printk()` với mức log `KERN_NOTICE`. Thụt lề kernel dùng **tab**.
+
+   ```bash
+   $ git diff
+   ```
+
+4. **Build thử nhanh**
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake linux-yocto -c compile -f
+   $ bitbake linux-yocto
+   ```
+
+   - `-c compile -f` ép chạy lại bước biên dịch (BitBake không tự biết bạn vừa sửa file trong `S`).
+     `make` của kernel chỉ biên dịch lại file thay đổi nên chỉ mất vài phút.
+   - Lệnh thứ hai chạy tiếp các bước còn lại (`do_install`, `do_deploy`) để `Image` mới được copy vào
+     `tmp/deploy/images/qemuarm64/`.
+   - BitBake sẽ cảnh báo task bị *tainted* do chạy ép (`-f`). Điều đó **bình thường** trong lúc thử nghiệm:
+     nó nhắc rằng kết quả hiện tại không tái tạo được từ metadata.
+
+5. **Thử trong QEMU**
+
+   Với QEMU, `runqemu` nạp kernel trực tiếp từ thư mục deploy, nên không cần build lại image:
+
+   ```bash
+   $ runqemu qemuarm64 mylab-image nographic slirp
+   ```
+
+   Ngay đầu log boot:
+
+   ```
+   Linux version 6.6.xx-mylab (oe-user@oe-host) (aarch64-poky-linux-gcc ...) ...
+   Embedded Lab: kernel nay da duoc va boi meta-mylab!
+   ```
+
+   Sau khi đăng nhập: `dmesg | grep "Embedded Lab"`.
+
+6. **Tạo patch bằng git**
+
+   ```bash
+   $ cd $KSRC
+   $ git add init/main.c
+   $ git commit -s
+   ```
+
+   Viết commit message theo khuôn sau (dòng đầu là tiêu đề, sau đó một dòng trống):
+
+   ```text
+   init: in loi chao cua Embedded Lab khi boot
+
+   Them mot dong log ngay sau banner "Linux version" de chung minh
+   kernel da duoc build tu layer meta-mylab. Dung cho muc dich hoc tap.
+
+   Upstream-Status: Inappropriate [lab only]
+   ```
+
+   `-s` tự thêm dòng `Signed-off-by:` từ cấu hình git (Lab 0). Giờ xuất commit thành file patch, thẳng vào layer:
+
+   ```bash
+   $ git format-patch -1 -o ~/yocto/meta-mylab/recipes-kernel/linux/linux-yocto/
+   /home/<ban>/yocto/meta-mylab/recipes-kernel/linux/linux-yocto/0001-init-in-loi-chao-cua-Embedded-Lab-khi-boot.patch
+   $ cat ~/yocto/meta-mylab/recipes-kernel/linux/linux-yocto/0001-*.patch
+   ```
+
+7. **Khai báo patch trong bbappend**
+
+   <FileTree>
+   - meta-mylab/recipes-kernel/linux/
+     - linux-yocto_%.bbappend
+     - linux-yocto/
+       - mylab-ikconfig.cfg
+       - 0001-init-in-loi-chao-cua-Embedded-Lab-khi-boot.patch
+   </FileTree>
+
+   ```bitbake title="recipes-kernel/linux/linux-yocto_%.bbappend"
+   FILESEXTRAPATHS:prepend := "${THISDIR}/${PN}:"
+
+   SRC_URI += "\
+       file://mylab-ikconfig.cfg \
+       file://0001-init-in-loi-chao-cua-Embedded-Lab-khi-boot.patch \
+   "
+
+   LINUX_VERSION_EXTENSION = "-mylab"
+   ```
+
+   File có đuôi `.patch` hoặc `.diff` trong `SRC_URI` được BitBake **tự động áp** ở bước patch;
+   file `.cfg` được coi là config fragment.
+
+8. **Kiểm chứng từ trạng thái sạch** (bước quan trọng nhất)
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake linux-yocto -c cleansstate
+   $ bitbake linux-yocto
+   ```
+
+   `cleansstate` xoá `kernel-source` — kể cả commit bạn tạo bằng tay. Lần build này, chỉnh sửa chỉ có thể đến
+   từ **patch trong layer**. Kiểm tra:
+
+   ```bash
+   $ git -C $KSRC log --oneline -3          # commit của patch nằm trên cùng
+   $ grep -n "Embedded Lab" $KSRC/init/main.c
+   ```
+
+   Rồi boot lại QEMU và xác nhận dòng chào vẫn xuất hiện. Cảnh báo *tainted* cũng đã biến mất.
+
+9. **Commit layer**
+
+   ```bash
+   $ cd ~/yocto/meta-mylab
+   $ git add recipes-kernel && git commit -m "linux-yocto: them patch in loi chao khi boot" && cd -
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Log boot trong QEMU có dòng `Embedded Lab: kernel nay da duoc va boi meta-mylab!` ngay sau `Linux version ...`.
+- File `.patch` trong layer có tiêu đề, mô tả, `Upstream-Status` và `Signed-off-by`.
+- Sau `cleansstate` + build lại, thay đổi vẫn có — chứng tỏ nó đến từ layer, không phải từ chỉnh sửa tay.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| Boot không thấy dòng mới sau bước 4 | Chưa chạy `bitbake linux-yocto` (deploy), QEMU dùng `Image` cũ | Chạy lệnh thứ hai ở bước 4 |
+| `do_patch` / `do_kernel_metadata` báo patch không áp được | Patch tạo trên mã nguồn khác phiên bản, hoặc file đã bị sửa | Tạo lại patch trên cây sạch (`cleansstate`, `-c patch`, sửa, commit) |
+| `git commit` báo thiếu tên/email | Chưa cấu hình git | `git config --global user.name/user.email` (Lab 0) |
+| Patch áp hai lần / "already applied" | Commit tay còn nằm trong `kernel-source` | `bitbake linux-yocto -c cleansstate` rồi build lại |
+| Lỗi biên dịch sau khi sửa | Lỗi cú pháp C | Đọc `log.do_compile`; sửa trong `KSRC`, chạy lại bước 4 |
+
+<Aside type="tip" title="Cách hiện đại hơn: devtool">
+`devtool modify linux-yocto` tạo một bản sao mã nguồn *không bị dọn* trong `workspace/`, build từ đó, và
+`devtool finish linux-yocto ../meta-mylab` tự sinh patch + bbappend cho bạn. Ta sẽ học kỹ ở Module 10.
+Làm tay một lần như lab này giúp bạn hiểu devtool làm gì phía sau.
+</Aside>
+
+## Bài tập mở rộng
+
+1. In thêm **tên MACHINE** trong dòng chào bằng cách đọc thuộc tính `model` của device tree. *Gợi ý:* trong
+   `start_kernel()`, device tree chưa được phân tích ở thời điểm in banner; tìm chỗ muộn hơn (ví dụ trong
+   `kernel_init()`), dùng `of_property_read_string(of_root, "model", &model)`.
+2. Tạo patch thứ hai sửa một file khác (ví dụ thêm `pr_info` vào `probe()` của driver `amba-pl011` —
+   `drivers/tty/serial/amba-pl011.c`). Dùng `git format-patch -2` để xuất cả chuỗi, chú ý thứ tự `0001`, `0002`
+   trong `SRC_URI`.
+3. Cố tình tạo một patch sai (sửa tay file `.patch` cho lệch dòng ngữ cảnh). Đọc thông báo lỗi khi build và
+   tìm log tương ứng trong `temp/`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Sau bước 4, BitBake cảnh báo task 'tainted'. Điều này có nghĩa là gì?"
+  options={['Mã nguồn kernel bị nhiễm virus', 'Một task đã bị ép chạy (-f) nên kết quả hiện tại có thể không tái tạo được từ metadata; sẽ hết sau khi build sạch', 'Patch bị lỗi', 'Kernel không boot được']}
+  answer={1}
+>
+"Tainted" là lời nhắc: build hiện tại chứa thứ BitBake không theo dõi được (chỉnh sửa tay + chạy ép). Sau khi
+mọi thứ nằm trong layer và build lại sạch, cảnh báo biến mất.
+</Quiz>
+
+<Quiz
+  q="Vì sao phải kiểm chứng lại bằng cleansstate ở bước 8?"
+  options={['Để build nhanh hơn lần sau', 'Để chắc chắn thay đổi đến từ patch trong layer chứ không phải từ chỉnh sửa tay còn sót trong kernel-source', 'Vì patch chỉ áp được sau cleansstate', 'Để xoá sstate của image']}
+  answer={1}
+>
+Nếu bỏ bước này, có thể layer của bạn thiếu patch (quên `SRC_URI`, sai tên file) mà bạn không biết — cho tới
+khi đồng nghiệp hoặc CI build và kết quả khác.
+</Quiz>
+
+<Quiz
+  q="Dòng Upstream-Status trong patch dùng để làm gì?"
+  options={['BitBake dùng để quyết định thứ tự áp', 'Ghi lại tình trạng patch so với dự án gốc (đã gửi, backport, không phù hợp...) để người bảo trì biết khi nâng cấp', 'Bắt buộc để kernel biên dịch', 'Chỉ dành cho patch U-Boot']}
+  answer={1}
+>
+Khi nâng cấp kernel, patch `Backport` có thể đã có sẵn trong bản mới và nên bỏ; patch `Inappropriate` thì phải
+mang theo. Yocto cũng có kiểm tra QA về trường này cho các layer lõi.
+</Quiz>

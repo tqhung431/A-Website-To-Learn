@@ -1,0 +1,254 @@
+---
+title: "Lab 5.1: Cấu hình kernel — menuconfig, diffconfig và config fragment"
+description: Bật /proc/config.gz bằng menuconfig, chuyển thay đổi thành fragment trong layer, đổi hậu tố uname -r và đọc cảnh báo configcheck.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 4.1, Bài "Linux kernel trong Yocto"]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tìm `.config` của kernel đang build và đọc trạng thái một tuỳ chọn.
+- Đổi cấu hình bằng `menuconfig`, rồi biến thay đổi đó thành **config fragment** bằng `diffconfig`.
+- Đưa fragment vào layer bằng `linux-yocto_%.bbappend`, đổi hậu tố phiên bản kernel.
+- Kiểm chứng trong QEMU: `uname -r` và `/proc/config.gz`.
+- Gây lỗi có chủ ý để đọc cảnh báo của `do_kernel_configcheck`.
+
+Tuỳ chọn ta sẽ bật là **`CONFIG_IKCONFIG`** và **`CONFIG_IKCONFIG_PROC`**: nhúng chính file `.config` vào
+kernel và cho đọc qua `/proc/config.gz`. Đây là tính năng rất hữu ích ngoài đời: cầm một board lạ, bạn biết
+ngay kernel của nó được cấu hình thế nào.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chuẩn bị**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   ```
+
+   Thêm vào `conf/local.conf` để thư mục build của kernel không bị `rm_work` xoá:
+
+   ```bitbake
+   RM_WORK_EXCLUDE += "linux-yocto"
+   ```
+
+   `menuconfig` cần thư viện ncurses trên host (`sudo apt install libncurses-dev`) và mở trong một
+   terminal mới. Nếu bạn làm qua SSH hoặc không có giao diện đồ hoạ, thêm vào `local.conf`:
+
+   ```bitbake
+   OE_TERMINAL = "screen"      # hoặc "tmux" — nhớ cài screen/tmux trên host
+   ```
+
+2. **Xác định recipe kernel và build nó**
+
+   ```bash
+   $ bitbake-getvar PREFERRED_PROVIDER_virtual/kernel | tail -1
+   PREFERRED_PROVIDER_virtual/kernel="linux-yocto"
+   $ bitbake linux-yocto
+   ```
+
+3. **Tìm `.config` và kiểm tra trạng thái hiện tại**
+
+   ```bash
+   $ KB=$(bitbake-getvar -r linux-yocto --value B)
+   $ echo $KB
+   .../tmp/work/qemuarm64-poky-linux/linux-yocto/<phiên-bản>/linux-qemuarm64-standard-build
+   $ grep -E "CONFIG_IKCONFIG|CONFIG_LOCALVERSION=" $KB/.config
+   ```
+
+   Ghi lại kết quả. Thông thường sẽ thấy `# CONFIG_IKCONFIG is not set`.
+
+   <Aside type="note">
+   Nếu trên máy bạn `CONFIG_IKCONFIG` **đã** bật sẵn, quy trình vẫn y hệt — hãy chọn một tuỳ chọn khác đang
+   tắt để làm, ví dụ `CONFIG_PRINTK_TIME` (in thời gian trước mỗi dòng log) hoặc một driver bất kỳ dạng `m`.
+   </Aside>
+
+   Đồng thời xem phiên bản kernel hiện tại trong máy ảo (nếu đã có image chạy):
+   `uname -r` → `6.6.xx-yocto-standard`.
+
+4. **Mở menuconfig**
+
+   ```bash
+   $ bitbake linux-yocto -c menuconfig
+   ```
+
+   Trong giao diện:
+   - Vào **General setup** → tìm **Kernel .config support** → bấm `Y` để bật `[*]`.
+   - Ngay bên dưới hiện ra **Enable access to .config through /proc/config.gz** → bấm `Y`.
+   - Bấm `?` trên một dòng bất kỳ để xem tên `CONFIG_*`, mô tả và `depends on` — thói quen rất nên có.
+   - Bấm `/` để tìm kiếm theo tên, ví dụ gõ `IKCONFIG`.
+   - **Save** → **Exit** cho tới khi thoát hẳn.
+
+5. **Sinh fragment bằng diffconfig**
+
+   ```bash
+   $ bitbake linux-yocto -c diffconfig
+   ...
+   Config fragment has been dumped into:
+    .../linux-yocto/<phiên-bản>/fragment.cfg
+   $ cat <đường dẫn ở trên>
+   CONFIG_IKCONFIG=y
+   CONFIG_IKCONFIG_PROC=y
+   ```
+
+   `diffconfig` so sánh `.config` trước và sau `menuconfig` và chỉ giữ lại phần khác. Nếu bạn tò mò bấm
+   thêm thứ khác trong menuconfig, chúng cũng sẽ xuất hiện ở đây — xoá những dòng không muốn giữ.
+
+   <Aside type="caution">
+   Đến lúc này thay đổi **chỉ nằm trong `tmp/`**. Một lần `cleansstate` hay đổi `SRC_URI` là mất. Bước tiếp
+   theo đưa nó vào layer.
+   </Aside>
+
+6. **Đưa fragment vào layer**
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/recipes-kernel/linux/linux-yocto
+   $ cp <đường dẫn fragment.cfg> ~/yocto/meta-mylab/recipes-kernel/linux/linux-yocto/mylab-ikconfig.cfg
+   ```
+
+   <FileTree>
+   - meta-mylab/recipes-kernel/linux/
+     - linux-yocto_%.bbappend
+     - linux-yocto/
+       - mylab-ikconfig.cfg
+   </FileTree>
+
+   ```bitbake title="recipes-kernel/linux/linux-yocto_%.bbappend"
+   FILESEXTRAPATHS:prepend := "${THISDIR}/${PN}:"
+
+   # Config fragment: moi file mot muc dich
+   SRC_URI += "file://mylab-ikconfig.cfg"
+
+   # Hau to cua 'uname -r' (linux-yocto dung bien nay de dat CONFIG_LOCALVERSION)
+   LINUX_VERSION_EXTENSION = "-mylab"
+   ```
+
+   - `${THISDIR}/${PN}` = thư mục `linux-yocto/` cạnh bbappend — đặt file theo tên recipe giúp layer gọn khi
+     sau này bbappend cho nhiều kernel khác nhau.
+   - Với linux-yocto, **đừng** đặt `CONFIG_LOCALVERSION` trong fragment: `kernel-yocto.bbclass` ghi đè nó bằng
+     `LINUX_VERSION_EXTENSION` (mặc định `-yocto-${LINUX_KERNEL_TYPE}`).
+
+7. **Build lại từ trạng thái sạch để chứng minh fragment hoạt động**
+
+   `.config` hiện tại vẫn mang thay đổi từ menuconfig — nếu build ngay, bạn không biết fragment có tác dụng
+   thật hay không. Xoá sạch rồi build lại:
+
+   ```bash
+   $ bitbake linux-yocto -c cleansstate
+   $ bitbake linux-yocto
+   $ grep -E "CONFIG_IKCONFIG|CONFIG_LOCALVERSION=" $KB/.config
+   CONFIG_LOCALVERSION="-mylab"
+   CONFIG_IKCONFIG=y
+   CONFIG_IKCONFIG_PROC=y
+   ```
+
+   (Build lại kernel từ đầu mất khoảng 10–30 phút tuỳ máy.)
+
+8. **Boot và kiểm chứng**
+
+   ```bash
+   $ bitbake mylab-image
+   $ runqemu qemuarm64 mylab-image nographic slirp
+   ```
+
+   ```bash
+   root@qemuarm64:~# uname -r
+   6.6.xx-mylab
+   root@qemuarm64:~# zcat /proc/config.gz | grep -E "IKCONFIG|LOCALVERSION="
+   CONFIG_LOCALVERSION="-mylab"
+   CONFIG_IKCONFIG=y
+   CONFIG_IKCONFIG_PROC=y
+   root@qemuarm64:~# zcat /proc/config.gz | wc -l
+   ```
+
+   Kernel đang chạy tự "khai" cấu hình của nó — và cấu hình đó được tạo hoàn toàn từ layer của bạn.
+
+9. **Gây lỗi có chủ ý: cảnh báo configcheck**
+
+   Tạo fragment thứ hai với một tuỳ chọn **không tồn tại**:
+
+   ```text title="recipes-kernel/linux/linux-yocto/mylab-broken.cfg"
+   CONFIG_MYLAB_KHONG_TON_TAI=y
+   ```
+
+   Thêm `file://mylab-broken.cfg` vào `SRC_URI` trong bbappend, rồi:
+
+   ```bash
+   $ bitbake linux-yocto -c kernel_configcheck -f
+   ```
+
+   BitBake in một `WARNING` gắn nhãn `[kernel config]` cho biết giá trị bạn yêu cầu không có trong cấu hình
+   cuối cùng. Đọc kỹ nội dung cảnh báo — nó liệt kê đúng tuỳ chọn có vấn đề. Sau đó **xoá fragment hỏng** khỏi
+   `SRC_URI` và khỏi thư mục.
+
+   <Aside type="tip">
+   Trong dự án thật, nhiều team bật chế độ coi cảnh báo này là lỗi để CI chặn lại. Tìm hiểu các biến
+   `KCONF_AUDIT_LEVEL` và `KMETA_CONFIG_FEATURES` trong *Yocto Kernel Development Manual*.
+   </Aside>
+
+10. **Commit**
+
+    ```bash
+    $ cd ~/yocto/meta-mylab
+    $ git add recipes-kernel && git commit -m "linux-yocto: bat IKCONFIG, hau to -mylab" && cd -
+    ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Trong QEMU, `uname -r` kết thúc bằng `-mylab`.
+- `zcat /proc/config.gz | grep IKCONFIG` cho thấy hai tuỳ chọn đều `=y`.
+- Thay đổi tồn tại **chỉ** trong `meta-mylab` (bbappend + `.cfg`), và vẫn đúng sau `cleansstate`.
+- Bạn đã thấy cảnh báo `[kernel config]` và giải thích được nó nghĩa là gì.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `menuconfig` báo không mở được terminal | Không có giao diện đồ hoạ / thiếu terminal | Đặt `OE_TERMINAL = "screen"` hoặc `"tmux"`, cài gói tương ứng |
+| `Unable to find the ncurses package` | Thiếu thư viện trên host | `sudo apt install libncurses-dev` |
+| `diffconfig` báo không có gì thay đổi | Đã lỡ chạy `configure` lại sau menuconfig, hoặc chưa Save | Chạy lại menuconfig rồi diffconfig ngay sau đó |
+| `uname -r` vẫn `-yocto-standard` | bbappend không được nạp, hoặc boot image cũ | `bitbake-layers show-appends linux-yocto`; build lại image |
+| `zcat: /proc/config.gz: No such file` | Mới bật `IKCONFIG` mà quên `IKCONFIG_PROC` | Thêm dòng còn thiếu vào fragment |
+
+## Bài tập mở rộng
+
+1. Tạo fragment `mylab-debug.cfg` bật `CONFIG_PRINTK_TIME=y`. Quan sát log boot trước/sau.
+2. Build một tính năng thành **module**: chọn một driver đang tắt, đặt `=m` trong fragment, rồi thêm gói
+   `kernel-module-<tên>` vào packagegroup. Trong máy ảo dùng `modprobe`, `lsmod`. *Gợi ý:* tên gói dùng gạch
+   ngang thay cho gạch dưới.
+3. Chạy `bitbake linux-yocto -c savedefconfig` — so sánh kích thước file `defconfig` sinh ra với fragment của bạn.
+   Lúc nào nên dùng defconfig đầy đủ? (Gợi ý: kernel của hãng chip không có kernel metadata.)
+4. Xem các phiên bản linux-yocto có sẵn: `bitbake-layers show-recipes linux-yocto`. Thử đặt
+   `PREFERRED_VERSION_linux-yocto` sang bản khác (nếu có) và quan sát bbappend `%` của bạn vẫn áp dụng.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao phải chạy cleansstate trước khi kiểm chứng fragment ở bước 7?"
+  options={['Vì fragment chỉ được đọc lúc fetch', 'Vì .config đang có sẵn thay đổi từ menuconfig; build sạch mới chứng minh được cấu hình đến từ fragment trong layer', 'Vì bbappend chỉ có hiệu lực sau cleansstate', 'Không cần thiết, chỉ để chắc chắn']}
+  answer={1}
+>
+Nếu không xoá sạch, kết quả đúng có thể chỉ là "dư âm" của menuconfig. Kiểm chứng từ trạng thái sạch là thói
+quen quan trọng: CI và đồng nghiệp luôn build từ trạng thái sạch.
+</Quiz>
+
+<Quiz
+  q={'Bạn đặt CONFIG_LOCALVERSION="-abc" trong fragment cho linux-yocto nhưng uname -r không đổi. Vì sao?'}
+  options={['Fragment không hỗ trợ chuỗi', 'kernel-yocto.bbclass ghi đè CONFIG_LOCALVERSION bằng giá trị của LINUX_VERSION_EXTENSION', 'Phải viết LOCALVERSION không có CONFIG_', 'Vì cần reboot hai lần']}
+  answer={1}
+>
+Với linux-yocto, hậu tố phiên bản được điều khiển bằng biến BitBake `LINUX_VERSION_EXTENSION`.
+</Quiz>

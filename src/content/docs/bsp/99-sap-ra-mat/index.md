@@ -5,19 +5,6 @@ description: Đề cương chi tiết các module tiếp theo của track BSP & 
 
 Các module dưới đây đang được soạn. Đề cương được công bố trước để bạn biết mình sẽ đi tới đâu.
 
-## Module 4 — Tuỳ biến image
-- Image recipe riêng (`mylab-image.bb`), `IMAGE_FEATURES` vs `IMAGE_INSTALL`
-- Packagegroup
-- Chuyển sang **systemd**, viết service cho ứng dụng
-- Thêm user, mật khẩu, bỏ `debug-tweaks` cho bản production
-- **Lab:** image sản phẩm tự khởi động ứng dụng `hello` dưới dạng service
-
-## Module 5 — Linux kernel trong Yocto
-- `virtual/kernel`, `linux-yocto` và các recipe kernel của hãng chip
-- `bitbake virtual/kernel -c menuconfig`, `diffconfig` và **config fragment**
-- Áp patch kernel từ layer của bạn
-- **Lab:** bật một tính năng kernel bằng fragment, thêm một patch in ra log khi boot
-
 ## Module 6 — Device tree trong Yocto
 - DTS nằm ở đâu trong cây kernel, `KERNEL_DEVICETREE`
 - Sửa DTS bằng patch, device tree overlay

@@ -1,0 +1,225 @@
+---
+title: "Lab 4.3: Image production — mật khẩu, user và tách bản dev"
+description: Bỏ debug-tweaks, đặt mật khẩu root bằng hash, tạo user thường với extrausers, tạo mylab-image-dev cho developer.
+sidebar:
+  order: 4
+lab:
+  duration: 45 phút
+  level: Trung bình
+  requires: [Lab 4.1]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Hiểu `debug-tweaks` thực sự làm gì và vì sao **không bao giờ** được có trong image bán ra.
+- Đặt mật khẩu root và tạo user thường lúc build bằng class `extrausers`.
+- Tạo hai image dùng chung một cơ sở: `mylab-image` (production) và `mylab-image-dev` (cho developer).
+
+## Lý thuyết cần biết
+
+### `debug-tweaks` là gì?
+
+Trong `local.conf` mặc định có dòng:
+
+```bitbake
+EXTRA_IMAGE_FEATURES ?= "debug-tweaks"
+```
+
+Trên Scarthgap, `debug-tweaks` tương đương bật cùng lúc nhiều tính năng nhỏ (được xử lý trong
+`rootfs-postcommands.bbclass`):
+
+| Tính năng con | Tác dụng |
+| --- | --- |
+| `empty-root-password` | Giữ root **không mật khẩu** (nếu thiếu, Yocto *khoá* mật khẩu rỗng của root) |
+| `allow-empty-password` | Cho phép SSH bằng tài khoản không mật khẩu |
+| `allow-root-login` | Cho phép SSH thẳng vào root |
+| `post-install-logging` | Ghi log các script cài đặt chạy lần đầu |
+
+Tiện cho phát triển, nhưng là **lỗ hổng nghiêm trọng** nếu lọt vào sản phẩm: ai cắm được dây mạng là vào
+được root. (Từ các bản Yocto sau Scarthgap, `debug-tweaks` bị loại bỏ, bạn phải liệt kê từng tính năng con —
+một lý do nữa để hiểu chúng.)
+
+### Mật khẩu trong image
+
+Linux không lưu mật khẩu, mà lưu **hash** của nó trong `/etc/shadow`. Ta tạo hash trên host và đưa
+hash (không phải mật khẩu) vào recipe:
+
+```bash
+$ openssl passwd -6 'matkhau'     # -6 = SHA-512 crypt
+$6$<salt>$<hash...>
+```
+
+Ký tự `$` có ý nghĩa đặc biệt với BitBake (mở rộng biến `${...}`) và với shell, nên trong recipe phải
+viết thành `\$`.
+
+<Aside type="caution">
+Đây là cách làm cho **lab**. Một hash cố định commit vào git vẫn có thể bị dò mật khẩu và giống nhau trên
+mọi thiết bị. Sản phẩm thật thường: khoá hẳn đăng nhập bằng mật khẩu, chỉ dùng SSH key; hoặc sinh mật khẩu
+riêng cho từng thiết bị lúc sản xuất (provisioning).
+</Aside>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tắt `debug-tweaks`**
+
+   Trong `conf/local.conf`, comment dòng:
+
+   ```bitbake
+   #EXTRA_IMAGE_FEATURES ?= "debug-tweaks"
+   ```
+
+   ```bash
+   $ bitbake-getvar -r mylab-image IMAGE_FEATURES | tail -1
+   ```
+
+   Giá trị cuối không còn `debug-tweaks`.
+
+2. **Thử ngay: điều gì xảy ra nếu chỉ tắt `debug-tweaks`?**
+
+   ```bash
+   $ bitbake mylab-image
+   $ runqemu qemuarm64 mylab-image nographic slirp
+   ```
+
+   Đăng nhập `root` → không được nữa: mật khẩu rỗng của root đã bị khoá và ta chưa đặt mật khẩu nào.
+   Image an toàn nhưng... không ai dùng được. Thoát QEMU (**Ctrl+A** rồi **X**).
+
+3. **Tạo hash mật khẩu**
+
+   Trong lab dùng mật khẩu `mylab123` cho root và `dev123` cho user `dev`:
+
+   ```bash
+   $ openssl passwd -6 'mylab123'
+   $ openssl passwd -6 'dev123'
+   ```
+
+   Mỗi lần chạy, salt ngẫu nhiên nên kết quả khác nhau — đó là điều bình thường.
+
+4. **Thêm user và mật khẩu vào image**
+
+   Sửa `recipes-mylab/images/mylab-image.bb`, thêm vào cuối (thay hash bằng kết quả **của bạn**,
+   nhớ đổi mọi `$` thành `\$`):
+
+   ```bitbake title="recipes-mylab/images/mylab-image.bb (thêm vào cuối)"
+   inherit extrausers
+
+   # Hash tao bang: openssl passwd -6 '<mat khau>'   (moi dau $ viet thanh \$)
+   MYLAB_ROOT_PW = "\$6\$xxxxxxxx\$yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+   MYLAB_DEV_PW  = "\$6\$zzzzzzzz\$wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww"
+
+   EXTRA_USERS_PARAMS = "\
+       usermod -p '${MYLAB_ROOT_PW}' root; \
+       useradd -m -s /bin/sh -p '${MYLAB_DEV_PW}' dev; \
+   "
+   ```
+
+   - `extrausers` chạy các lệnh `useradd`/`usermod`/`groupadd`... **trên rootfs lúc build**
+     (sau `do_rootfs`), mỗi lệnh kết thúc bằng `;`.
+   - Dấu nháy đơn quanh hash bảo vệ nó khỏi bị shell hiểu sai.
+
+5. **Build và kiểm tra**
+
+   ```bash
+   $ bitbake mylab-image
+   $ runqemu qemuarm64 mylab-image nographic slirp
+   ```
+
+   - Console: đăng nhập `root` / `mylab123` → **được**.
+   - Từ host, terminal thứ hai:
+
+   ```bash
+   $ ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@localhost
+   # → bị từ chối: không còn allow-root-login
+   $ ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null dev@localhost
+   # → mật khẩu dev123: vào được.
+   ```
+
+   Trong máy ảo:
+
+   ```bash
+   root@qemuarm64:~# grep -E '^(root|dev):' /etc/shadow
+   root@qemuarm64:~# id dev
+   ```
+
+6. **Tạo image dành cho developer**
+
+   Developer cần công cụ debug và đăng nhập root qua SSH cho nhanh — nhưng **không** được làm "bẩn" image
+   production. Tạo image thứ hai **kế thừa** image chính:
+
+   ```bitbake title="recipes-mylab/images/mylab-image-dev.bb"
+   require recipes-mylab/images/mylab-image.bb
+
+   SUMMARY = "Image Embedded Lab - ban cho developer"
+
+   IMAGE_FEATURES += "\
+       allow-root-login \
+       tools-debug \
+   "
+   ```
+
+   - `require` chèn nguyên nội dung `mylab-image.bb` (đường dẫn tính từ gốc layer, vì layer nằm trong `BBPATH`).
+   - `tools-debug` kéo theo `gdb`, `strace`... (xem `FEATURE_PACKAGES_tools-debug` trong `core-image.bbclass`).
+
+   ```bash
+   $ bitbake mylab-image-dev
+   $ runqemu qemuarm64 mylab-image-dev nographic slirp
+   ```
+
+   Lần này `ssh root@localhost -p 2222` vào được (vẫn cần mật khẩu `mylab123`), và có `strace`, `gdb`.
+
+7. **Commit** (lưu ý: đây là repo lab nên commit hash được; với sản phẩm thật, xem cảnh báo ở trên)
+
+   ```bash
+   $ cd ~/yocto/meta-mylab && git add . && git commit -m "mylab-image: user, mat khau; them mylab-image-dev" && cd -
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `mylab-image`: root đăng nhập console bằng mật khẩu; **không** SSH thẳng root được; user `dev` SSH được.
+- `mylab-image-dev`: SSH root được; `which strace gdb` có kết quả.
+- `local.conf` không còn `debug-tweaks`; hai image dùng chung một danh sách gói (`packagegroup-mylab`).
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| Đăng nhập báo `Login incorrect` dù gõ đúng | `$` trong hash chưa được escape thành `\$` | Kiểm tra `grep root /etc/shadow` trong máy ảo: hash bị cụt nghĩa là sai escape |
+| `ERROR: ... useradd: user 'dev' already exists` | Lệnh `useradd` chạy hai lần (ví dụ image dev cũng tự thêm) | Chỉ khai báo `EXTRA_USERS_PARAMS` ở image gốc |
+| `Could not inherit file classes/extrausers.bbclass` | Gõ sai tên class | `inherit extrausers` |
+
+## Bài tập mở rộng
+
+1. Thay mật khẩu của `dev` bằng **SSH key**: tạo recipe cài `~dev/.ssh/authorized_keys` (chủ sở hữu `dev`,
+   quyền 0600) rồi khoá mật khẩu của dev (`usermod -L dev` hoặc `-p '*'`).
+2. Thử `IMAGE_FEATURES += "read-only-rootfs"` cho `mylab-image`. Service heartbeat còn chạy không?
+   Lệnh `touch /test` báo gì? *Gợi ý:* tìm hiểu `volatile` và `/var/volatile`.
+3. Liệt kê sự khác nhau giữa hai manifest: `diff` file manifest của `mylab-image` và `mylab-image-dev`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn chỉ comment dòng debug-tweaks và build lại. Vì sao không đăng nhập root được nữa?"
+  options={['Vì root bị xoá', 'Vì Yocto khoá mật khẩu rỗng của root khi không có empty-root-password/debug-tweaks, mà ta chưa đặt mật khẩu nào', 'Vì SSH bị tắt', 'Vì systemd chặn root']}
+  answer={1}
+>
+`rootfs-postcommands.bbclass` chạy `zap_empty_root_password` khi image không có `debug-tweaks` hay
+`empty-root-password`. Cần đặt mật khẩu (hoặc SSH key) bằng `extrausers` hoặc recipe riêng.
+</Quiz>
+
+<Quiz
+  q="Vì sao viết \$6\$... thay vì $6$... trong recipe?"
+  options={['Vì Yocto không hỗ trợ SHA-512', 'Để BitBake và shell không hiểu $ là ký hiệu mở rộng biến, giữ nguyên hash', 'Để mã hoá thêm một lần', 'Chỉ là quy ước trình bày']}
+  answer={1}
+>
+Không escape, một phần hash sẽ bị coi như tên biến và bị thay bằng chuỗi rỗng — hash sai, không ai đăng nhập được.
+</Quiz>

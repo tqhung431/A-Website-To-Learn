@@ -1,0 +1,158 @@
+---
+title: Cú pháp BitBake & cách một image được ghép lại
+description: Toán tử gán, override, thứ tự parse; IMAGE_INSTALL vs IMAGE_FEATURES vs DISTRO_FEATURES; packagegroup.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Đến Module 3 bạn đã gặp `=`, `?=`, `+=`, `:append`, `:=` mà chưa cần hiểu kỹ. Từ Module 4 trở đi, khi
+cấu hình đến từ nhiều layer, **hiểu sai một toán tử là mất cả buổi debug**. Bài này giải thích đủ
+để bạn tự suy luận được "biến này cuối cùng có giá trị gì".
+
+## 1. Thứ tự BitBake đọc file
+
+Khi bạn chạy `bitbake mylab-image`, BitBake đọc cấu hình theo thứ tự (rút gọn):
+
+```
+1. conf/bblayers.conf          (danh sách layer)
+2. conf/layer.conf của mỗi layer
+3. conf/bitbake.conf  ─┐
+   ├─ conf/local.conf  │  ← cấu hình CHUNG, dùng cho mọi recipe
+   ├─ conf/machine/<MACHINE>.conf
+   └─ conf/distro/<DISTRO>.conf
+4. Các class global (base.bbclass, INHERIT += ...)
+───────────────────────────────────────────────
+5. Với TỪNG recipe: file .bb → các .bbappend → các class mà nó inherit
+6. Cuối cùng: áp dụng :append / :prepend / :remove và override
+```
+
+Hệ quả quan trọng nhất: **`local.conf` được đọc *trước* recipe.** Nếu recipe gán `VAR = "..."` bằng
+dấu `=`, nó sẽ **ghi đè** những gì bạn viết bằng `=` hoặc `+=` trong `local.conf`.
+
+## 2. Các toán tử gán
+
+| Toán tử | Tên | Khi nào áp dụng | Ví dụ & kết quả |
+| --- | --- | --- | --- |
+| `=` | Gán (mở rộng muộn) | Ngay; `${...}` được mở rộng *lúc dùng* | `A = "${B}"` — A theo giá trị **cuối cùng** của B |
+| `:=` | Gán mở rộng ngay | Ngay; `${...}` mở rộng *lúc đọc dòng này* | `A := "${B}"` — A chốt giá trị B tại thời điểm đó |
+| `?=` | Mặc định | Chỉ gán nếu biến **chưa có giá trị** tại thời điểm đọc | Hay dùng trong `local.conf`, recipe |
+| `??=` | Mặc định yếu | Chỉ áp dụng ở **cuối** quá trình parse nếu không ai gán gì | Giá trị "dự phòng" của class/distro |
+| `+=` / `=+` | Nối sau / trước **có dấu cách** | Ngay | `A = "x"` rồi `A += "y"` ⇒ `"x y"` |
+| `.=` / `=.` | Nối sau / trước **không dấu cách** | Ngay | `A = "x"` rồi `A .= "y"` ⇒ `"xy"` |
+| `:append` / `:prepend` | Nối sau / trước, **không** tự thêm dấu cách | **Trì hoãn** tới cuối | Luôn viết `" hello"` có dấu cách đầu |
+| `:remove` | Xoá mọi từ trùng khớp | **Trì hoãn** tới cuối | `IMAGE_FEATURES:remove = "debug-tweaks"` |
+
+### Ví dụ kinh điển: `+=` trong local.conf "không có tác dụng"
+
+```bitbake
+# conf/local.conf
+IMAGE_INSTALL += "htop"
+```
+
+```bitbake
+# recipes-mylab/images/mylab-image.bb
+IMAGE_INSTALL = "packagegroup-core-boot packagegroup-mylab"
+```
+
+`local.conf` đọc trước: `IMAGE_INSTALL = " htop"`. Sau đó recipe gán `=` ⇒ **htop bị xoá mất**.
+Còn nếu dùng `IMAGE_INSTALL:append = " htop"`, phép nối được *trì hoãn* tới sau khi recipe đọc xong
+⇒ htop vẫn có. Đó là lý do tài liệu Yocto khuyên dùng `:append` trong `local.conf`.
+
+<Aside type="tip" title="Không đoán — hãy hỏi BitBake">
+`bitbake-getvar -r <recipe> <BIẾN>` in giá trị cuối cùng **và** từng bước gán (file, dòng, toán tử).
+Mỗi khi kết quả "không như mong đợi", chạy lệnh này trước tiên.
+</Aside>
+
+## 3. Override — giá trị có điều kiện
+
+Hậu tố `:<tên>` sau tên biến là một **override**. Nó chỉ có hiệu lực khi `<tên>` nằm trong biến
+`OVERRIDES` của recipe đang xét. `OVERRIDES` chứa những thứ như:
+
+- tên MACHINE (`qemuarm64`), kiến trúc (`aarch64`), SoC family;
+- tên distro (`poky`), libc (`libc-glibc`);
+- `class-target`, `class-native` (recipe đang build cho target hay cho host);
+- `pn-<tên-recipe>` (ví dụ `pn-base-files`).
+
+```bitbake
+KERNEL_IMAGETYPE = "zImage"
+KERNEL_IMAGETYPE:qemuarm64 = "Image"          # thay thế, chỉ khi MACHINE là qemuarm64
+
+IMAGE_INSTALL:append:qemuarm64 = " foo"       # kết hợp: chỉ nối khi là qemuarm64
+hostname:pn-base-files = "mylab2"             # chỉ áp dụng cho recipe base-files
+```
+
+Đọc từ trái sang phải: `VAR:append:qemuarm64` = "với biến VAR, phép append, *nếu* là qemuarm64".
+
+<Aside type="note">
+Từ bản Honister (3.4), dấu phân cách override là **dấu hai chấm** `:`. Tài liệu/layer cũ dùng
+gạch dưới (`IMAGE_INSTALL_append`, `RDEPENDS_${PN}`) — cú pháp đó **không còn chạy** trên Scarthgap.
+Khi copy ví dụ trên mạng, hãy để ý điều này.
+</Aside>
+
+## 4. Ba loại "feature" — đừng nhầm lẫn
+
+| Biến | Phạm vi | Ảnh hưởng | Ví dụ giá trị |
+| --- | --- | --- | --- |
+| `DISTRO_FEATURES` | Toàn bộ distro | Cách **build** mọi gói (bật/tắt hỗ trợ). Đổi ⇒ build lại rất nhiều | `systemd`, `wifi`, `bluetooth`, `x11`, `wayland`, `ipv6` |
+| `MACHINE_FEATURES` | Phần cứng | Board *có* gì: gói nào đáng cài | `usbhost`, `wifi`, `alsa`, `screen` |
+| `IMAGE_FEATURES` | Một image | Thêm nhóm gói hoặc chỉnh rootfs. **Không** build lại gói | `ssh-server-dropbear`, `tools-debug`, `debug-tweaks`, `read-only-rootfs` |
+
+Ví dụ: muốn gói `bluez` được cài, *board* phải có bluetooth (`MACHINE_FEATURES`) **và** *distro* phải
+hỗ trợ bluetooth (`DISTRO_FEATURES`). Có một trong hai là chưa đủ.
+
+## 5. IMAGE_INSTALL vs IMAGE_FEATURES
+
+- **`IMAGE_INSTALL`**: danh sách **gói** (package) cụ thể cài vào rootfs: `hello`, `htop`, `packagegroup-mylab`.
+- **`IMAGE_FEATURES`**: danh sách **tên tính năng**. Mỗi tính năng hoặc:
+  - ánh xạ sang một nhóm gói qua `FEATURE_PACKAGES_<tên>`. Ví dụ trong `core-image.bbclass`:
+    `FEATURE_PACKAGES_ssh-server-dropbear = "packagegroup-core-ssh-dropbear"`;
+  - hoặc bật một bước xử lý rootfs: `debug-tweaks`, `read-only-rootfs`...
+
+Từ `local.conf` nên dùng `EXTRA_IMAGE_FEATURES` (được cộng vào `IMAGE_FEATURES` của mọi image).
+
+## 6. Packagegroup — "gói rỗng" để gom gói
+
+Một packagegroup là recipe **không có mã nguồn**, chỉ sinh ra một gói rỗng có danh sách phụ thuộc
+runtime (`RDEPENDS`). Cài packagegroup ⇒ kéo theo toàn bộ gói trong danh sách.
+
+```bitbake
+SUMMARY = "Cac ung dung cua san pham"
+inherit packagegroup
+
+RDEPENDS:${PN} = "hello htop"
+```
+
+Lợi ích: image recipe ngắn gọn, nhiều image (dev/production) dùng chung một danh sách, và
+thay đổi danh sách ở **một chỗ** duy nhất.
+
+## Tự kiểm tra
+
+<Quiz
+  q={'local.conf có IMAGE_INSTALL += "htop" nhưng image mylab-image.bb gán IMAGE_INSTALL = "...". Kết quả?'}
+  options={['htop được cài', 'htop KHÔNG được cài, vì recipe đọc sau và dùng = ghi đè giá trị từ local.conf', 'BitBake báo lỗi', 'htop được cài hai lần']}
+  answer={1}
+>
+`+=` áp dụng ngay khi đọc `local.conf`; sau đó recipe gán `=` thay toàn bộ giá trị. Dùng `:append`
+để phép nối được trì hoãn tới cuối.
+</Quiz>
+
+<Quiz
+  q="Bạn thêm 'systemd' vào DISTRO_FEATURES. Vì sao lần build sau rất lâu?"
+  options={['Vì phải tải systemd', 'Vì DISTRO_FEATURES ảnh hưởng cách build nhiều gói, chữ ký (hash) của chúng thay đổi nên sstate cũ không dùng được', 'Vì rm_work bị tắt', 'Vì kernel phải build lại từ đầu bằng tay']}
+  answer={1}
+>
+Nhiều recipe kiểm tra `DISTRO_FEATURES` để bật/tắt tính năng. Biến này nằm trong hash của rất nhiều task,
+nên thay đổi nó làm mất hiệu lực sstate của chúng.
+</Quiz>
+
+<Quiz
+  q="Dòng nào chỉ thêm gói foo khi build cho MACHINE qemuarm64?"
+  options={['IMAGE_INSTALL_append_qemuarm64 = " foo"', 'IMAGE_INSTALL:append:qemuarm64 = " foo"', 'IMAGE_INSTALL:qemuarm64 += "foo"', 'IMAGE_INSTALL:append = " foo:qemuarm64"']}
+  answer={1}
+>
+Cú pháp mới dùng `:`. Phương án C *thay thế* toàn bộ `IMAGE_INSTALL` bằng giá trị override (gần như
+chỉ còn `foo`) — một lỗi rất nguy hiểm.
+</Quiz>

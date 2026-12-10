@@ -28,7 +28,9 @@ export default defineConfig({
             { label: 'Module 1 — Nền tảng Embedded Linux', items: [{ autogenerate: { directory: 'bsp/01-nen-tang' } }] },
             { label: 'Module 2 — Yocto cơ bản', items: [{ autogenerate: { directory: 'bsp/02-yocto-co-ban' } }] },
             { label: 'Module 3 — Layer & Recipe', items: [{ autogenerate: { directory: 'bsp/03-layer-recipe' } }] },
-            { label: 'Module 4+ — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
+            { label: 'Module 4 — Tuỳ biến image', items: [{ autogenerate: { directory: 'bsp/04-tuy-bien-image' } }] },
+            { label: 'Module 5 — Linux kernel', items: [{ autogenerate: { directory: 'bsp/05-kernel' } }] },
+            { label: 'Module 6+ — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
           ],
         },
         // Track mới: tạo thư mục src/content/docs/<track>/ rồi thêm một nhóm như dưới đây.

@@ -1,0 +1,216 @@
+---
+title: "Lab 4.1: Image và packagegroup riêng cho sản phẩm"
+description: Viết packagegroup-mylab và mylab-image, bỏ tuỳ biến khỏi local.conf, thêm SSH server và đăng nhập SSH vào QEMU.
+sidebar:
+  order: 2
+lab:
+  duration: 60 phút
+  level: Trung bình
+  requires: [Lab 3.2, Bài "Cú pháp BitBake"]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Chuyển "danh sách gói của sản phẩm" từ `local.conf` vào **layer** (nơi được quản lý bằng git).
+- Viết `packagegroup-mylab` và image `mylab-image`.
+- Thêm SSH server bằng `IMAGE_FEATURES` và SSH từ host vào QEMU.
+- Tự kiểm chứng sự khác biệt giữa `+=` và `:append` trong `local.conf`.
+
+## Lý thuyết cần biết
+
+`local.conf` là cấu hình của **riêng máy bạn** (đường dẫn cache, số luồng). Nó *không* phải là nơi định
+nghĩa sản phẩm: đồng nghiệp clone layer của bạn sẽ không có `local.conf` của bạn. Quy tắc:
+
+> Cái gì quyết định **sản phẩm chứa gì** → đặt trong layer. Cái gì chỉ là **môi trường build** → `local.conf`.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Dọn `local.conf`**
+
+   Mở `~/yocto/build-qemu/conf/local.conf`, **xoá** (hoặc comment) dòng đã thêm ở Lab 3.2:
+
+   ```bitbake
+   #IMAGE_INSTALL:append = " hello"
+   ```
+
+2. **Tạo cấu trúc thư mục**
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/recipes-mylab/{images,packagegroups}
+   ```
+
+   <FileTree>
+   - meta-mylab/
+     - recipes-mylab/
+       - hello/
+       - images/
+         - mylab-image.bb
+       - packagegroups/
+         - packagegroup-mylab.bb
+   </FileTree>
+
+3. **Viết packagegroup**
+
+   ```bitbake title="recipes-mylab/packagegroups/packagegroup-mylab.bb"
+   SUMMARY = "Cac ung dung cua san pham Embedded Lab"
+
+   inherit packagegroup
+
+   RDEPENDS:${PN} = "\
+       hello \
+   "
+   ```
+
+   - `inherit packagegroup` tự đặt `LICENSE = "MIT"`, không cần `SRC_URI`, và đánh dấu gói là
+     *allarch* (không phụ thuộc kiến trúc — vì nó không chứa file nào).
+   - Viết mỗi gói một dòng, kết thúc bằng `\` — dễ đọc và dễ xem `git diff`.
+
+4. **Viết image recipe**
+
+   ```bitbake title="recipes-mylab/images/mylab-image.bb"
+   SUMMARY = "Image san pham cua Embedded Lab"
+   LICENSE = "MIT"
+
+   inherit core-image
+
+   IMAGE_INSTALL = "\
+       packagegroup-core-boot \
+       packagegroup-mylab \
+       ${CORE_IMAGE_EXTRA_INSTALL} \
+   "
+
+   # SSH server nhe (dropbear) - anh xa sang packagegroup-core-ssh-dropbear
+   IMAGE_FEATURES += "ssh-server-dropbear"
+
+   # Chi giu locale mac dinh (giam kich thuoc)
+   IMAGE_LINGUAS = " "
+
+   # Them 128 MiB trong (tinh bang KB) de con cho ghi file khi chay
+   IMAGE_ROOTFS_EXTRA_SPACE = "131072"
+   ```
+
+   Giải thích:
+   - `inherit core-image` cung cấp toàn bộ logic tạo image (`do_rootfs`, `do_image_*`) và bảng
+     `FEATURE_PACKAGES_*`.
+   - `packagegroup-core-boot` là bộ tối thiểu để boot (init, busybox, udev...). **Đừng bỏ nó**.
+   - `${CORE_IMAGE_EXTRA_INSTALL}` là "cửa sau" để `local.conf` thêm gói khi cần thử nghiệm mà không
+     sửa recipe.
+   - Mặc định image sinh ra gần như đầy; `IMAGE_ROOTFS_EXTRA_SPACE` thêm chỗ trống để thử nghiệm.
+
+5. **Build và kiểm tra nội dung**
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake-getvar -r mylab-image IMAGE_INSTALL
+   $ bitbake mylab-image
+   $ grep -E "hello|dropbear" tmp/deploy/images/qemuarm64/mylab-image-qemuarm64.rootfs.manifest
+   ```
+
+   Nhờ sstate, lần build này chỉ mất vài phút: phần lớn gói đã có sẵn từ `core-image-minimal`.
+
+6. **Boot image mới**
+
+   `runqemu` nhận tên image làm tham số:
+
+   ```bash
+   $ runqemu qemuarm64 mylab-image nographic slirp
+   ```
+
+   Đăng nhập `root` (vẫn chưa có mật khẩu do `debug-tweaks` — Lab 4.3 sẽ sửa), chạy `hello`.
+
+7. **SSH từ host vào QEMU**
+
+   Ở chế độ `slirp`, `runqemu` chuyển tiếp cổng **2222** trên host tới cổng 22 của máy ảo.
+   Mở **terminal thứ hai** trên host:
+
+   ```bash
+   $ ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@localhost
+   root@qemuarm64:~# ps | grep dropbear
+   ```
+
+   Hai tuỳ chọn `-o` tránh lỗi "host key changed" — mỗi lần build lại image, dropbear sinh khoá mới.
+   Từ giờ bạn có thể copy file vào máy ảo bằng `scp -P 2222 ...` — rất tiện cho các lab sau.
+
+8. **Thí nghiệm: `+=` và `:append` trong `local.conf`**
+
+   Thêm vào `local.conf`:
+
+   ```bitbake
+   IMAGE_INSTALL += "zlib"
+   ```
+
+   ```bash
+   $ bitbake-getvar -r mylab-image IMAGE_INSTALL | tail -5
+   ```
+
+   `zlib` **không có** trong giá trị cuối — phần lịch sử gán cho thấy recipe đã ghi đè bằng `=`.
+   Đổi thành:
+
+   ```bitbake
+   IMAGE_INSTALL:append = " zlib"
+   ```
+
+   Chạy lại `bitbake-getvar`: lần này `zlib` xuất hiện ở cuối. **Xoá dòng thí nghiệm** khi đã hiểu.
+
+9. **Commit**
+
+   ```bash
+   $ cd ~/yocto/meta-mylab
+   $ git add . && git commit -m "Them packagegroup-mylab va mylab-image" && cd -
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `local.conf` không còn dòng nào thêm gói của sản phẩm.
+- `bitbake mylab-image` thành công; manifest có `hello` và `dropbear`.
+- `ssh -p 2222 root@localhost` vào được máy ảo.
+- Bạn giải thích được (bằng output của `bitbake-getvar`) vì sao `IMAGE_INSTALL += "zlib"` trong
+  `local.conf` không có tác dụng với image này.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `Nothing RPROVIDES 'hello'` | Recipe hello không nằm trong layer đã add, hoặc gõ sai tên | `bitbake-layers show-recipes hello` |
+| `ssh: connect to host localhost port 2222: Connection refused` | Máy ảo chưa boot xong, hoặc chạy không có `slirp` | Đợi tới dấu nhắc login; kiểm tra lệnh `runqemu` |
+| SSH báo `Permission denied` | Image không có `debug-tweaks`/`allow-root-login` | Bình thường sau Lab 4.3 — đăng nhập bằng user thường |
+| `runqemu` boot nhầm `core-image-minimal` | Quên tham số tên image | `runqemu qemuarm64 mylab-image ...` |
+
+## Bài tập mở rộng
+
+1. Thêm `htop` vào packagegroup. Lỗi gì xảy ra? *Gợi ý:* `htop` nằm trong layer `meta-oe` của
+   **meta-openembedded**. Clone `meta-openembedded` nhánh `scarthgap` vào `~/yocto`, add layer
+   `meta-openembedded/meta-oe` rồi build lại. Nhớ cập nhật `LAYERDEPENDS` trong `layer.conf` của bạn.
+2. Dùng `bitbake -g mylab-image` và `oe-depends-dot` (hoặc đọc file `.dot`) để trả lời: ai kéo `libz` vào image?
+3. So sánh kích thước file `.ext4` của `core-image-minimal` và `mylab-image`. Phần chênh lệch đến từ đâu?
+   *(Gợi ý: `IMAGE_ROOTFS_EXTRA_SPACE` và dropbear.)*
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao nên đặt danh sách gói sản phẩm trong image/packagegroup của layer thay vì local.conf?"
+  options={['Vì local.conf không hỗ trợ IMAGE_INSTALL', 'Vì layer được quản lý bằng git và chia sẻ được; local.conf là cấu hình riêng của từng máy build', 'Vì build nhanh hơn', 'Vì local.conf chỉ đọc được một lần']}
+  answer={1}
+>
+Sản phẩm phải tái tạo được trên máy người khác và trên CI. Chỉ những gì nằm trong layer (và được commit)
+mới đảm bảo điều đó.
+</Quiz>
+
+<Quiz
+  q={'IMAGE_FEATURES += "ssh-server-dropbear" thực chất làm gì?'}
+  options={['Build lại dropbear với cờ đặc biệt', 'Thêm packagegroup-core-ssh-dropbear vào danh sách gói cài vào rootfs (qua FEATURE_PACKAGES_ssh-server-dropbear)', 'Bật systemd', 'Mở cổng 22 trên host']}
+  answer={1}
+>
+`core-image.bbclass` ánh xạ mỗi feature sang một nhóm gói qua `FEATURE_PACKAGES_<feature>`. Không có gói nào
+bị build lại vì thay đổi này.
+</Quiz>

@@ -1,0 +1,160 @@
+---
+title: Linux kernel trong Yocto
+description: virtual/kernel, linux-yocto và kernel của hãng chip, Kconfig, defconfig và config fragment, các task kernel, mã nguồn nằm ở đâu.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Kernel là phần "BSP nhất" của một hệ thống Linux: driver, device tree và cấu hình đều nằm ở đây.
+Trong công việc BSP, bạn sẽ thường xuyên phải: **bật/tắt một tính năng kernel**, **vá một driver**,
+**nâng phiên bản kernel**. Bài này giải thích cách Yocto tổ chức kernel để bạn làm ba việc đó đúng cách.
+
+## 1. `virtual/kernel` — ai là kernel?
+
+Image không phụ thuộc vào một recipe kernel cụ thể, mà vào một **tên ảo**: `virtual/kernel`.
+MACHINE (hoặc distro) chọn recipe thật bằng:
+
+```bitbake
+PREFERRED_PROVIDER_virtual/kernel = "linux-yocto"        # QEMU (meta/conf/machine/include/qemu.inc)
+PREFERRED_PROVIDER_virtual/kernel = "linux-imx"          # board NXP i.MX (meta-freescale)
+PREFERRED_PROVIDER_virtual/kernel = "linux-raspberrypi"  # Raspberry Pi (meta-raspberrypi)
+```
+
+Còn phiên bản chọn bằng `PREFERRED_VERSION_<recipe>`; distro poky (Scarthgap) đặt
+`PREFERRED_VERSION_linux-yocto ?= "6.6%"`.
+
+```bash
+$ bitbake-getvar PREFERRED_PROVIDER_virtual/kernel
+$ bitbake-layers show-recipes "linux-*"
+```
+
+## 2. Hai "trường phái" recipe kernel
+
+| | **linux-yocto** | **Kernel của hãng chip** (linux-imx, linux-ti-staging, linux-raspberrypi...) |
+| --- | --- | --- |
+| Mã nguồn | Cây `linux-yocto` do Yocto Project duy trì (mainline LTS + patch) | Cây của hãng, nhiều driver chưa lên mainline |
+| Cấu hình | **Kernel metadata** (`yocto-kernel-cache`): các file `.scc`/`.cfg` ghép lại theo MACHINE | Thường là một file `defconfig` (+ fragment nếu recipe hỗ trợ) |
+| Dùng cho | QEMU, board tham chiếu, sản phẩm muốn bám mainline | Hầu hết board thương mại |
+
+Dù trường phái nào, mọi recipe kernel đều `inherit kernel` nên các khái niệm dưới đây áp dụng chung.
+Riêng `linux-yocto` còn `inherit kernel-yocto`, cung cấp hệ thống **config fragment** và kiểm tra cấu hình
+rất tiện — nhiều kernel của hãng cũng kế thừa class này.
+
+Một số biến riêng của linux-yocto:
+
+| Biến | Ý nghĩa | Ví dụ (qemuarm64) |
+| --- | --- | --- |
+| `KBRANCH` | Nhánh git của cây linux-yocto dùng cho MACHINE | `v6.6/standard/qemuarm64` |
+| `LINUX_KERNEL_TYPE` | Kiểu kernel: `standard`, `tiny`, `preempt-rt` | `standard` |
+| `LINUX_VERSION_EXTENSION` | Hậu tố của `uname -r` | `-yocto-standard` |
+| `KERNEL_FEATURES` | Danh sách "tính năng" (file `.scc`) trong kernel metadata | `cfg/virtio.scc ...` |
+
+## 3. Kconfig, `.config`, defconfig và fragment
+
+Kernel có hàng chục nghìn tuỳ chọn (`CONFIG_*`) được mô tả bằng hệ thống **Kconfig**. Mỗi tuỳ chọn có kiểu:
+`y` (build vào kernel), `m` (build thành module `.ko`), hoặc không bật (`# CONFIG_X is not set`).
+Kết quả cuối cùng là file **`.config`** trong thư mục build.
+
+Có hai cách mô tả cấu hình:
+
+- **defconfig**: file *đầy đủ* (rút gọn những giá trị trùng mặc định). Đổi một dòng → phải lưu lại cả file.
+  Khó review: ai đã đổi gì, vì sao?
+- **Config fragment** (`.cfg`): chỉ chứa **phần thay đổi**, ví dụ:
+
+  ```
+  CONFIG_IKCONFIG=y
+  CONFIG_IKCONFIG_PROC=y
+  # CONFIG_DEBUG_INFO is not set
+  ```
+
+  Mỗi fragment một mục đích, đặt tên rõ ràng (`usb-gadget.cfg`, `debug.cfg`), review dễ dàng.
+
+Với `kernel-yocto`, quy trình ghép cấu hình là:
+
+```
+cấu hình nền (defconfig / kernel metadata của MACHINE)
+   + KERNEL_FEATURES (.scc)
+   + các file .cfg trong SRC_URI  (theo thứ tự)
+   ──▶ merge_config.sh ──▶ make olddefconfig ──▶ .config
+   ──▶ do_kernel_configcheck: cảnh báo nếu giá trị bạn yêu cầu không có trong .config cuối cùng
+```
+
+<Aside type="caution" title="Vì sao giá trị trong fragment có thể 'biến mất'?">
+Kconfig có **phụ thuộc**: `CONFIG_B` chỉ bật được khi `CONFIG_A` đã bật (`depends on A`). Nếu fragment
+chỉ ghi `CONFIG_B=y`, bước `olddefconfig` sẽ âm thầm bỏ nó. `do_kernel_configcheck` sẽ in cảnh báo
+`[kernel config]: specified values did not make it into the kernel's final configuration`. **Đừng bỏ qua cảnh báo này.**
+</Aside>
+
+## 4. Mã nguồn và thư mục build của kernel nằm ở đâu?
+
+Khác với recipe thường, mã nguồn kernel **không** nằm trong `WORKDIR`:
+
+| | Đường dẫn | Ghi chú |
+| --- | --- | --- |
+| `S` (mã nguồn) | `tmp/work-shared/<MACHINE>/kernel-source` | Dùng chung: các recipe build module ngoài cũng cần nó |
+| `B` (build) | `${WORKDIR}/linux-<MACHINE>-<type>-build` | Chứa `.config`, `vmlinux`, file `.o` |
+| Kết quả | `tmp/deploy/images/<MACHINE>/` | `Image`, `*.dtb`, `modules-*.tgz` |
+
+Với linux-yocto, `kernel-source` là một **repo git** thật (đã checkout đúng `KBRANCH`) — rất tiện để tạo patch.
+
+<Aside type="caution">
+Mọi chỉnh sửa tay trong `kernel-source` sẽ **bị xoá** khi task `do_unpack` hoặc `do_clean` chạy lại
+(ví dụ khi bạn đổi `SRC_URI`). Chỉnh sửa trực tiếp chỉ để *thử*; muốn giữ lại thì phải biến nó thành patch
+trong layer — chính là nội dung Lab 5.2.
+</Aside>
+
+## 5. Các task riêng của kernel
+
+| Task | Làm gì |
+| --- | --- |
+| `do_kernel_checkout` | Checkout nhánh `KBRANCH` vào `kernel-source` |
+| `do_kernel_metadata` | Xử lý kernel metadata, gom danh sách fragment và patch |
+| `do_patch` | Áp patch từ `SRC_URI` |
+| `do_kernel_configme` | Ghép cấu hình → `.config` |
+| `do_kernel_configcheck` | Kiểm tra `.config` cuối cùng có đúng yêu cầu không |
+| `do_compile`, `do_compile_kernelmodules` | Build kernel và module |
+| `do_deploy` | Copy `Image`, DTB... vào `tmp/deploy/images/` |
+| `do_menuconfig` | Mở giao diện `menuconfig` trên `.config` hiện tại |
+| `do_diffconfig` | Tạo fragment từ chênh lệch trước/sau `menuconfig` |
+| `do_savedefconfig` | Sinh `defconfig` từ `.config` hiện tại |
+
+## 6. Kernel được đóng gói thế nào?
+
+Như mọi recipe, kernel được chia thành nhiều gói:
+
+- `kernel-image-image` — file `Image` (cài vào `/boot` nếu image cần).
+- `kernel-modules` — gói "meta" kéo **tất cả** module.
+- `kernel-module-<tên>` — **từng module** riêng lẻ, ví dụ `kernel-module-nfsd`. Image sản phẩm nên cài
+  đúng module cần thiết thay vì `kernel-modules`.
+- `kernel-devicetree` — các file `.dtb`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn thêm CONFIG_B=y vào fragment nhưng uname/zcat config cho thấy B không bật. Nguyên nhân khả dĩ nhất?"
+  options={['Fragment phải có đuôi .config', 'CONFIG_B phụ thuộc một tuỳ chọn khác chưa bật nên bị olddefconfig loại bỏ (configcheck sẽ cảnh báo)', 'Kernel không hỗ trợ fragment', 'Phải chạy bitbake hai lần']}
+  answer={1}
+>
+Đọc cảnh báo `[kernel config]` của `do_kernel_configcheck`, rồi tra `depends on` của tuỳ chọn trong file
+`Kconfig` (hoặc bấm `?` trong menuconfig) và thêm các phụ thuộc vào fragment.
+</Quiz>
+
+<Quiz
+  q="Vì sao nên dùng config fragment thay vì sửa và lưu lại toàn bộ defconfig?"
+  options={['Fragment build nhanh hơn', 'Fragment chỉ chứa phần thay đổi, mỗi file một mục đích — dễ review, dễ mang sang phiên bản kernel mới', 'defconfig không dùng được với Yocto', 'Fragment không cần Kconfig']}
+  answer={1}
+>
+Khi nâng kernel, defconfig cũ thường không còn khớp; còn fragment nhỏ "ý định" (bật IKCONFIG, tắt DEBUG_INFO)
+thường áp dụng lại được nguyên vẹn.
+</Quiz>
+
+<Quiz
+  q="Bạn sửa init/main.c trong tmp/work-shared/qemuarm64/kernel-source rồi thêm một fragment mới vào SRC_URI. Chuyện gì xảy ra với chỉnh sửa tay?"
+  options={['Được giữ nguyên', 'Có thể bị xoá, vì đổi SRC_URI làm do_unpack chạy lại và dọn sạch thư mục mã nguồn', 'Được tự biến thành patch', 'Được commit vào layer']}
+  answer={1}
+>
+`kernel.bbclass` khai báo `do_unpack[cleandirs]` gồm cả `STAGING_KERNEL_DIR`. Chỉnh sửa muốn giữ phải nằm trong layer dưới dạng patch.
+</Quiz>
