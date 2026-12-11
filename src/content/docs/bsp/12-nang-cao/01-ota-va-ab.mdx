@@ -1,0 +1,158 @@
+---
+title: Cập nhật OTA và phân vùng A/B
+description: Vì sao cập nhật firmware là việc khó; ba chiến lược cập nhật; cơ chế A/B với bộ đếm số lần boot, xác nhận và quay lui; nơi lưu trạng thái; so sánh SWUpdate, RAUC và Mender.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Đến giờ, mỗi lần đổi phần mềm bạn đều **ghi lại toàn bộ ảnh đĩa** rồi boot lại. Với board trên bàn thì được. Với
+10.000 thiết bị đã bán, nằm trong tủ điện, trên xe hay ngoài đồng, thì không. Thiết bị phải tự cập nhật qua mạng
+(**OTA**, *over-the-air*), và quan trọng hơn: **không bao giờ được biến thành cục gạch** (*brick*).
+
+## Cập nhật firmware khó ở đâu?
+
+Hãy tưởng tượng những gì có thể xảy ra trong lúc cập nhật:
+
+| Sự cố | Hậu quả nếu thiết kế kém |
+| --- | --- |
+| Mất điện khi đang ghi rootfs | Rootfs ghi dở, không boot được nữa |
+| Bản mới có lỗi: kernel panic, ứng dụng crash, mất mạng | Thiết bị không boot được, hoặc boot được nhưng không ai cập nhật nó được nữa |
+| File cập nhật bị hỏng khi tải | Ghi dữ liệu rác vào flash |
+| Kẻ xấu gửi file cập nhật giả | Mất quyền kiểm soát toàn bộ đội thiết bị |
+| Cập nhật nhầm firmware của board khác | Board không chạy |
+| Cập nhật làm mất cấu hình, dữ liệu người dùng | Khách hàng mất dữ liệu |
+
+Một hệ thống cập nhật tốt phải trả lời được từng dòng trên. Phần lớn câu trả lời nằm ở **BSP**: bố cục phân vùng,
+bootloader, và cách bootloader nói chuyện với Linux. Vì vậy đây là việc của người làm BSP, không chỉ của đội ứng dụng.
+
+## Ba chiến lược cập nhật
+
+| | Theo gói (package) | Theo image | Theo file / delta |
+| --- | --- | --- | --- |
+| Cách làm | `opkg`/`apt` cài, gỡ từng gói trên rootfs đang chạy | Ghi đè **cả** một phân vùng rootfs bằng image mới | Đồng bộ cây file theo phiên bản, kiểu git (OSTree) |
+| Kích thước cập nhật | Nhỏ | Lớn (cả rootfs, có thể nén) | Nhỏ |
+| Trạng thái sau cập nhật | Mỗi thiết bị một kiểu, khó tái hiện lỗi | **Giống hệt** image đã test | Giống hệt phiên bản đã test |
+| Mất điện giữa chừng | Nguy hiểm: hệ thống nửa cũ nửa mới | An toàn nếu có A/B | An toàn (đổi phiên bản bằng một thao tác) |
+| Ví dụ | Máy tính để bàn, server | RAUC, SWUpdate, Mender | OSTree (meta-updater), Mender có delta |
+
+Thiết bị nhúng gần như luôn chọn **theo image**: thứ chạy trên thiết bị phải đúng là thứ đã qua kiểm thử, bit
+từng bit. Đây cũng là cách Yocto nhìn hệ thống: image là đơn vị phát hành.
+
+## Phân vùng A/B
+
+Ý tưởng: có **hai** phân vùng rootfs. Hệ thống chạy trên một bên, cập nhật ghi vào bên kia.
+
+```
+ vda1         vda2              vda3              vda4
+┌──────┬─────────────────┬─────────────────┬────────────┐
+│ boot │   rootfs A      │   rootfs B      │   data     │
+│ FAT  │  (đang chạy)    │ (ghi bản mới)   │ (giữ lại)  │
+└──────┴─────────────────┴─────────────────┴────────────┘
+  boot.scr  kernel + DTB     kernel + DTB       cấu hình,
+  uboot.env nằm trong rootfs nằm trong rootfs   log, dữ liệu
+```
+
+- **boot**: boot script và biến môi trường (env) của bootloader. Phân vùng này *không* bị cập nhật thường xuyên.
+- **rootfs A, B**: mỗi bên là một hệ thống hoàn chỉnh. **Kernel và DTB nằm trong rootfs** (`/boot/Image`), nên
+  cập nhật rootfs là cập nhật luôn kernel và DTB, chúng luôn khớp nhau.
+- **data**: dữ liệu cần giữ qua các lần cập nhật: cấu hình mạng, log, CSDL của ứng dụng. Cả A và B cùng mount nó.
+
+Quy trình cập nhật:
+
+```
+ 1. Đang chạy A                 BOOT_ORDER="A B"
+ 2. Ghi image mới vào B         (A không bị đụng tới; mất điện lúc này -> vẫn boot A)
+ 3. Đổi thứ tự boot             BOOT_ORDER="B A", BOOT_B_LEFT=3
+ 4. Reboot -> bootloader chọn B, giảm BOOT_B_LEFT còn 2
+ 5a. B chạy tốt, ứng dụng tự kiểm tra xong -> "mark-good": BOOT_B_LEFT=3. Xong.
+ 5b. B hỏng (panic, treo, ứng dụng lỗi) -> reboot (watchdog / panic=)
+     -> bootloader giảm tiếp... BOOT_B_LEFT=0 -> bỏ qua B, boot A.   (rollback)
+```
+
+Mấu chốt là **ai làm gì**:
+
+- **Bootloader** chọn slot và **trừ** bộ đếm *trước khi* boot. Nó không cần biết Linux có chạy tốt hay không:
+  cứ boot một lần là trừ một.
+- **Linux (userspace)** chỉ **xác nhận** khi chắc chắn mọi thứ ổn: dịch vụ quan trọng đã lên, kết nối được server...
+  Xác nhận nghĩa là đặt lại bộ đếm (`mark-good`). Có lỗi thì không xác nhận, hoặc đánh dấu hỏng (`mark-bad`).
+- **Watchdog** và tham số kernel `panic=5` bảo đảm máy bị treo hay panic thì **tự khởi động lại**. Thiếu chúng,
+  máy treo mãi ở bản lỗi và bộ đếm không bao giờ chạy tiếp.
+
+<Aside type="caution" title="Bộ đếm chạy cả với bản đang tốt">
+Bootloader trừ bộ đếm của **mọi** slot nó boot, kể cả slot cũ đã ổn định. Nếu hệ thống quên `mark-good` sau mỗi
+lần boot, slot tốt cũng sẽ cạn lượt sau vài lần khởi động lại. Vì vậy `mark-good` phải là một **dịch vụ chạy ở mỗi
+lần boot**, không chỉ sau khi cập nhật.
+</Aside>
+
+### Biến môi trường: nơi bootloader và Linux nói chuyện
+
+Thứ tự boot và bộ đếm phải nằm ở chỗ **cả U-Boot lẫn Linux** đọc, ghi được: **U-Boot environment**.
+
+- U-Boot lưu env ở nơi chọn bằng `CONFIG_ENV_IS_IN_*`: flash SPI, một offset trên eMMC, hoặc một file trong
+  phân vùng FAT (`CONFIG_ENV_IS_IN_FAT`).
+- Linux đọc, ghi env bằng `fw_printenv` / `fw_setenv` (gói `libubootenv-bin` trong Yocto). Chúng đọc file
+  `/etc/fw_env.config` để biết env nằm ở đâu và dài bao nhiêu byte. Kích thước phải **khớp** `CONFIG_ENV_SIZE`,
+  vì env có CRC tính trên toàn bộ vùng này.
+- Ghi env cũng có thể bị mất điện giữa chừng. Sản phẩm thật bật **env dự phòng** (`CONFIG_SYS_REDUNDAND_ENVIRONMENT`):
+  hai bản, ghi luân phiên, bản nào CRC đúng và mới hơn thì dùng.
+
+### Bảo mật và tính đúng đắn của gói cập nhật
+
+- **Ký số**: gói cập nhật được ký bằng khoá riêng của nhà sản xuất. Thiết bị chỉ giữ chứng chỉ (khoá công khai) để
+  kiểm tra. Không có chữ ký đúng thì không cài.
+- **Compatible**: gói ghi rõ dành cho loại board nào. Thiết bị so với giá trị của chính nó trước khi cài.
+- **Phiên bản**: có thể chặn hạ cấp (*downgrade*) xuống bản cũ có lỗ hổng.
+- **Toàn vẹn khi đọc**: định dạng như `verity` của RAUC kiểm tra từng khối dữ liệu lúc đọc. Cài thẳng từ mạng mà
+  không cần tải cả file về trước vẫn an toàn.
+
+## SWUpdate, RAUC, Mender
+
+Ba công cụ mã nguồn mở phổ biến nhất, đều có layer Yocto:
+
+| | SWUpdate | RAUC | Mender |
+| --- | --- | --- | --- |
+| Layer Yocto | `meta-swupdate` | `meta-rauc` | `meta-mender` |
+| Mô tả gói cập nhật | File `sw-description` (libconfig/JSON) trong gói `.swu` (cpio) | `manifest.raucm` trong bundle `.raucb` (squashfs + chữ ký) | Artifact `.mender` |
+| Mô tả hệ thống | Trong `sw-description` của từng gói | `system.conf` trên thiết bị: slot nào, thiết bị nào | Bố cục phân vùng do layer quy định |
+| Điểm mạnh | Rất linh hoạt: handler cho nhiều loại phần cứng, script Lua | Mô hình slot rõ ràng, tích hợp sẵn U-Boot, barebox, GRUB, EFI | Trọn gói: client + server quản lý đội thiết bị (có bản hosted) |
+| Server quản lý | hawkBit, hoặc web server tích hợp | hawkBit (qua `rauc-hawkbit-updater`) | Mender server |
+
+Cả ba đều làm được A/B. Khác biệt chủ yếu ở chỗ mô tả hệ thống và mức "trọn gói". Module này dùng **RAUC**, vì cơ
+chế của nó tách bạch đúng như sơ đồ trên. Học xong RAUC, chuyển sang công cụ khác chủ yếu là học cú pháp mới.
+
+<Aside type="note" title="Các lab tiếp theo">
+- **Lab 12.1** tự dựng A/B bằng tay: bố cục phân vùng, boot script U-Boot, env trong FAT, đổi slot và quay lui bằng
+  `fw_setenv`. Không có công cụ OTA nào, để bạn thấy rõ cơ chế.
+- **Lab 12.2** đặt RAUC lên trên: ký gói cập nhật, cài vào slot còn lại, `mark-good`/`mark-bad`.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Đang cập nhật thì mất điện, khi phần mềm đang ghi vào rootfs B. Hệ thống A/B xử lý thế nào?"
+  options={['Thiết bị hỏng, phải nạp lại bằng tay', 'Không sao: BOOT_ORDER vẫn là A B vì chỉ đổi sau khi ghi xong, nên lần sau bootloader vẫn boot A', 'Bootloader tự sửa B', 'Kernel tự chuyển về A']}
+  answer={1}
+>
+Thứ tự boot chỉ được đổi **sau khi** ghi và kiểm tra B xong. Trước thời điểm đó, B chỉ là một phân vùng không ai dùng.
+</Quiz>
+
+<Quiz
+  q="Bản mới trên B bị kernel panic ngay khi boot. Thành phần nào bảo đảm thiết bị tự quay về A?"
+  options={['Ứng dụng trên B gọi mark-bad', 'panic=/watchdog tự khởi động lại, và mỗi lần U-Boot trừ BOOT_B_LEFT; về 0 thì U-Boot chọn A', 'Server OTA gửi lệnh rollback', 'Người dùng bấm nút reset 3 lần']}
+  answer={1}
+>
+Khi kernel panic, userspace chưa chạy nên không ai gọi được `mark-bad`. Cơ chế phải nằm hoàn toàn ở bootloader
+(bộ đếm) cộng với cách tự khởi động lại (watchdog phần cứng, `panic=`).
+</Quiz>
+
+<Quiz
+  q="Vì sao kernel và DTB nên nằm trong rootfs của từng slot, thay vì nằm chung ở phân vùng boot?"
+  options={['Để phân vùng boot nhỏ hơn', 'Để kernel, DTB và module kernel luôn đi cùng phiên bản với rootfs; cập nhật và quay lui cả bộ một lúc', 'Vì U-Boot không đọc được FAT', 'Vì Yocto bắt buộc']}
+  answer={1}
+>
+Kernel mới với module cũ trong `/lib/modules`, hoặc DTB cũ với driver mới, là nguồn lỗi kinh điển. Gói chúng chung
+một slot thì quay lui là quay lui cả bộ.
+</Quiz>

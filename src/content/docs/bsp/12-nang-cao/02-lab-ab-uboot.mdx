@@ -1,0 +1,594 @@
+---
+title: "Lab 12.1: Tự dựng hệ thống A/B bằng U-Boot"
+description: Bố cục 4 phân vùng (boot, rootfs A, rootfs B, data), env U-Boot lưu trong FAT, boot script chọn slot có bộ đếm, đọc/ghi env từ Linux bằng fw_setenv, đổi slot và quay lui tự động khi slot hỏng.
+sidebar:
+  order: 2
+lab:
+  duration: 2,5 giờ
+  level: Nâng cao
+  requires: [Lab 7.3, Lab 8.1, Bài "Cập nhật OTA và phân vùng A/B"]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+Dựng cơ chế A/B **bằng tay**, chưa dùng công cụ OTA nào:
+
+- Ảnh đĩa 4 phân vùng: `boot` (FAT), `rootfs_a`, `rootfs_b`, `data`.
+- U-Boot lưu env trong file `uboot.env` trên phân vùng `boot`. Linux đọc, ghi file đó bằng `fw_printenv` / `fw_setenv`.
+- Boot script chọn slot theo `BOOT_ORDER`, trừ bộ đếm `BOOT_A_LEFT` / `BOOT_B_LEFT`, và tự khởi động lại khi slot
+  không boot được.
+- Tự tay đổi slot, rồi phá slot B và xem thiết bị **tự quay về A**.
+
+Lab 12.2 sẽ thay các lệnh `fw_setenv` bằng tay của lab này bằng RAUC. RAUC dùng **đúng** các biến này, nên
+mọi thứ dựng ở đây được giữ nguyên.
+
+## Lý thuyết cần biết
+
+### Vì sao env nằm trong FAT?
+
+U-Boot cho QEMU (`qemu_arm64_defconfig`) mặc định lưu env trong flash ảo của máy `virt`. Linux khó với tới chỗ đó.
+Ta chuyển env thành **file `uboot.env` trong phân vùng FAT** (`CONFIG_ENV_IS_IN_FAT`). U-Boot ghi được file này bằng
+driver FAT. Linux mount phân vùng ở `/uboot` và trỏ `fw_env.config` vào file. Raspberry Pi và nhiều board dùng thẻ SD
+cũng làm như vậy.
+
+### Một điểm riêng của QEMU
+
+Lúc U-Boot vừa khởi động và đọc env, nó **chưa dò bus virtio** (việc đó làm sau, trong `board_late_init`). Vì vậy
+bạn sẽ luôn thấy:
+
+```
+Loading Environment from FAT... ** Bad device specification virtio 0 **
+```
+
+U-Boot đành dùng env mặc định. Đến khi bootstd tìm thấy `boot.scr` thì đĩa đã sẵn sàng, nên dòng đầu tiên của script
+là **`env load`** để đọc lại env thật. Trên board thật với eMMC/SD, thiết bị được dò ngay khi cần, nên không có
+chuyện này. Lệnh `env load` không có sẵn trong cấu hình QEMU, phải bật `CONFIG_CMD_NVEDIT_LOAD`.
+
+### Bộ đếm hoạt động thế nào
+
+Boot script dựa trên `contrib/uboot.sh` trong mã nguồn RAUC:
+
+```
+BOOT_ORDER="A B"   BOOT_A_LEFT=3   BOOT_B_LEFT=3
+                 │
+     lần lượt xét từng slot trong BOOT_ORDER
+                 │
+   slot còn lượt (LEFT > 0)?  ──không──► xét slot kế tiếp
+                 │ có
+   LEFT = LEFT - 1, saveenv, boot slot đó
+                 │
+   không nạp được kernel?  ──► reset (thử lại, bộ đếm đã giảm)
+
+   Không slot nào còn lượt ──► đặt lại cả hai về 3, reset
+```
+
+Linux phải **đặt lại bộ đếm** của slot đang chạy sau mỗi lần boot thành công. Ở lab này bạn làm bằng tay
+(`fw_setenv BOOT_A_LEFT 3`). Lab 12.2 giao việc đó cho dịch vụ `rauc-mark-good`.
+
+## Các bước thực hành
+
+Các file cần tạo hoặc sửa, tất cả trong BSP layer (vì đây là chuyện của board):
+
+<FileTree>
+- meta-mylab-bsp/
+  - conf/machine/mylab-qemu.conf **sửa**
+  - wic/
+    - mylab-qemu-ab.wks **mới**
+  - recipes-bsp/
+    - u-boot/
+      - u-boot_%.bbappend **sửa**
+      - files/
+        - mylab-ota.cfg **mới**
+    - mylab-bootscript/
+      - mylab-bootscript.bb **sửa**
+      - files/
+        - boot.cmd **viết lại**
+    - mylab-ota-conf/ **mới**
+      - mylab-ota-conf.bb
+      - files/
+        - fw_env.config
+        - uboot.mount
+        - data.mount
+  - recipes-kernel/linux/
+    - linux-yocto_%.bbappend **sửa**
+    - linux-yocto/
+      - mylab-ota.cfg **mới**
+</FileTree>
+
+<Steps>
+
+1. **U-Boot: env trong FAT**
+
+   ```text title="recipes-bsp/u-boot/files/mylab-ota.cfg"
+   # Lab 12.1: env luu trong file uboot.env cua phan vung 1 (FAT) tren dia virtio 0
+   # CONFIG_ENV_IS_IN_FLASH is not set
+   CONFIG_ENV_IS_IN_FAT=y
+   CONFIG_ENV_FAT_INTERFACE="virtio"
+   CONFIG_ENV_FAT_DEVICE_AND_PART="0:1"
+   CONFIG_ENV_FAT_FILE="uboot.env"
+   # Lenh "env load": doc lai env sau khi dia virtio da duoc do
+   CONFIG_CMD_NVEDIT_LOAD=y
+   ```
+
+   Thêm fragment vào dòng `SRC_URI:append:mylab-qemu` có sẵn trong bbappend (Lab 8.1, Lab 10.2):
+
+   ```bitbake title="recipes-bsp/u-boot/u-boot_%.bbappend"
+   SRC_URI:append:mylab-qemu = " file://mylab-uboot.cfg file://0001-cmd-them-lenh-mylab-cho-Embedded-Lab.patch file://mylab-ota.cfg"
+   ```
+
+   - Phải **tắt** `ENV_IS_IN_FLASH`. Nếu bật cả hai, U-Boot đọc từ chỗ có ưu tiên cao hơn (flash) và env trong FAT
+     không bao giờ được dùng.
+   - `CONFIG_ENV_SIZE` giữ mặc định `0x40000` (256 KiB). Con số này sẽ xuất hiện lại trong `fw_env.config`.
+
+   Kiểm tra cấu hình cuối cùng:
+
+   ```bash
+   $ bitbake u-boot -c configure
+   $ grep -E "ENV_IS_IN|ENV_FAT|ENV_SIZE|NVEDIT_LOAD" \
+         $(find tmp/work/mylab_qemu-poky-linux/u-boot -maxdepth 3 -name .config)
+   ```
+
+2. **Viết lại boot script**
+
+   ```text title="recipes-bsp/mylab-bootscript/files/boot.cmd"
+   # boot.cmd - chon slot A/B cho mylab-qemu
+   # Dua tren contrib/uboot.sh cua RAUC. Bien duoc luu trong uboot.env (phan vung 1).
+
+   # QEMU: luc U-Boot khoi dong, dia virtio chua duoc do nen chua doc duoc env.
+   # Gio dia da san sang (bootstd vua tim thay script nay), doc lai env.
+   env load
+
+   test -n "${BOOT_ORDER}" || setenv BOOT_ORDER "A B"
+   test -n "${BOOT_A_LEFT}" || setenv BOOT_A_LEFT 3
+   test -n "${BOOT_B_LEFT}" || setenv BOOT_B_LEFT 3
+
+   setenv rootpart
+   for BOOT_SLOT in "${BOOT_ORDER}"; do
+     if test "x${rootpart}" != "x"; then
+       # da chon duoc slot: bo qua cac slot con lai
+     elif test "x${BOOT_SLOT}" = "xA"; then
+       if test 0x${BOOT_A_LEFT} -gt 0; then
+         setexpr BOOT_A_LEFT ${BOOT_A_LEFT} - 1
+         echo "=== mylab: chon slot A, con ${BOOT_A_LEFT} lan thu ==="
+         setenv rootpart 2
+         setenv raucslot A
+       fi
+     elif test "x${BOOT_SLOT}" = "xB"; then
+       if test 0x${BOOT_B_LEFT} -gt 0; then
+         setexpr BOOT_B_LEFT ${BOOT_B_LEFT} - 1
+         echo "=== mylab: chon slot B, con ${BOOT_B_LEFT} lan thu ==="
+         setenv rootpart 3
+         setenv raucslot B
+       fi
+     fi
+   done
+
+   if test -n "${rootpart}"; then
+     saveenv
+   else
+     echo "=== mylab: khong con slot nao hop le, dat lai bo dem ==="
+     setenv BOOT_A_LEFT 3
+     setenv BOOT_B_LEFT 3
+     saveenv
+     reset
+   fi
+
+   setenv bootargs "console=ttyAMA0 root=/dev/vda${rootpart} rw rootwait panic=5 rauc.slot=${raucslot}"
+   setenv fdt_addr_r 0x48000000
+   if load virtio 0:${rootpart} ${kernel_addr_r} /boot/Image; then
+     if load virtio 0:${rootpart} ${fdt_addr_r} /boot/devicetree/mylab-virt.dtb; then
+       booti ${kernel_addr_r} - ${fdt_addr_r}
+     else
+       echo "=== mylab: khong co DTB rieng, dung DTB cua QEMU ==="
+       booti ${kernel_addr_r} - ${fdt_addr}
+     fi
+   fi
+
+   # Chi toi day khi khong nap/boot duoc kernel cua slot nay
+   echo "=== mylab: slot ${raucslot} khong boot duoc, khoi dong lai ==="
+   reset
+   ```
+
+   Đọc kỹ từng khối:
+
+   - `for BOOT_SLOT in "${BOOT_ORDER}"`: shell của U-Boot tách `"A B"` thành hai vòng lặp. Nhánh `if` rỗng đầu tiên
+     bỏ qua các slot còn lại khi đã chọn được.
+   - `test 0x${BOOT_A_LEFT} -gt 0`: `setexpr` in kết quả ở dạng hex không có `0x`. Thêm `0x` để `test` luôn đọc đúng.
+   - `saveenv` **trước** khi boot: bộ đếm đã giảm được ghi xuống đĩa. Kernel có treo thì lần sau vẫn thấy số mới.
+   - Kernel và DTB nạp từ **slot đã chọn** (`virtio 0:2` hoặc `0:3`): cập nhật rootfs là cập nhật luôn kernel và DTB.
+   - `rauc.slot=A`: cho Linux (và RAUC ở Lab 12.2) biết mình đang chạy slot nào.
+   - `panic=5`: kernel panic thì 5 giây sau tự khởi động lại, để bộ đếm tiếp tục chạy.
+   - `reset` cuối script: slot hỏng tới mức không nạp được kernel thì khởi động lại ngay. Không có dòng này, U-Boot
+     sẽ đứng ở dấu nhắc lệnh và thiết bị treo ở đó mãi.
+
+3. **Đưa `boot.scr` vào phân vùng boot**
+
+   Trước đây (Lab 7.3) `boot.scr` nằm trong rootfs, ở `/boot/boot.scr`. Giờ nó thuộc về phân vùng boot chung của
+   cả hai slot. Recipe không cài vào rootfs nữa mà **deploy** ra thư mục image, để wic chép vào phân vùng FAT:
+
+   ```bitbake title="recipes-bsp/mylab-bootscript/mylab-bootscript.bb"
+   SUMMARY = "U-Boot boot script A/B cho board mylab-qemu"
+   LICENSE = "MIT"
+   LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
+
+   COMPATIBLE_MACHINE = "^mylab-qemu$"
+   PACKAGE_ARCH = "${MACHINE_ARCH}"
+
+   DEPENDS = "u-boot-mkimage-native"
+
+   SRC_URI = "file://boot.cmd"
+   S = "${WORKDIR}"
+
+   inherit deploy
+
+   do_compile() {
+       mkimage -A arm64 -O linux -T script -C none -d ${S}/boot.cmd boot.scr
+   }
+
+   # Lab 12.1: boot.scr nam o phan vung boot (FAT), khong nam trong rootfs
+   do_deploy() {
+       install -Dm 0644 ${B}/boot.scr ${DEPLOYDIR}/boot.scr
+   }
+   addtask deploy after do_compile before do_build
+   ```
+
+   Xoá `do_install` và dòng `FILES:${PN}` cũ.
+
+4. **Bố cục phân vùng A/B**
+
+   ```text title="wic/mylab-qemu-ab.wks"
+   # Anh dia A/B cho mylab-qemu: boot | rootfs A | rootfs B | data
+   part --source bootimg-partition --ondisk vda --fstype=vfat --label boot --active --align 1024 --fixed-size 32M
+   part / --source rootfs --ondisk vda --fstype=ext4 --label rootfs_a --align 1024 --fixed-size 1024M
+   part --ondisk vda --fstype=ext4 --label rootfs_b --align 1024 --fixed-size 1024M
+   part --ondisk vda --fstype=ext4 --label data --align 1024 --fixed-size 256M
+   bootloader --ptable msdos
+   ```
+
+   - `--source bootimg-partition` chép vào phân vùng FAT các file liệt kê trong `IMAGE_BOOT_FILES`, lấy từ thư mục
+     deploy.
+   - Hai dòng cuối **không có** `--source`: wic tạo phân vùng ext4 rỗng. Slot B rỗng lúc xuất xưởng; lần cập nhật
+     đầu tiên sẽ ghi vào nó.
+   - Chỉ phân vùng `/` có mountpoint. Nếu ghi `part /data ...`, wic sẽ thêm `/data` vào `/etc/fstab` của **riêng
+     rootfs A** trong file `.wic`. Bản rootfs dùng để cập nhật B sẽ không có dòng đó. Ta mount `boot` và `data` bằng
+     unit systemd nằm sẵn trong image (bước 5), nên A và B luôn giống nhau.
+   - `--fixed-size 1024M`: rootfs A và B phải **cùng** kích thước, đủ lớn cho cả các bản sau này. Kiểm tra cỡ rootfs
+     hiện tại: `ls -lhL tmp/deploy/images/mylab-qemu/mylab-image-dev-mylab-qemu.rootfs.ext4`.
+
+5. **Recipe cấu hình OTA của board**
+
+   ```text title="recipes-bsp/mylab-ota-conf/files/fw_env.config"
+   # Thiet bi/file          Offset   Kich thuoc (= CONFIG_ENV_SIZE cua U-Boot)
+   /uboot/uboot.env         0x0000   0x40000
+   ```
+
+   ```ini title="recipes-bsp/mylab-ota-conf/files/uboot.mount"
+   [Unit]
+   Description=Phan vung boot (boot.scr, uboot.env)
+
+   [Mount]
+   What=/dev/vda1
+   Where=/uboot
+   Type=vfat
+
+   [Install]
+   WantedBy=local-fs.target
+   ```
+
+   ```ini title="recipes-bsp/mylab-ota-conf/files/data.mount"
+   [Unit]
+   Description=Phan vung du lieu dung chung cho slot A va B
+
+   [Mount]
+   What=/dev/vda4
+   Where=/data
+   Type=ext4
+
+   [Install]
+   WantedBy=local-fs.target
+   ```
+
+   ```bitbake title="recipes-bsp/mylab-ota-conf/mylab-ota-conf.bb"
+   SUMMARY = "Cau hinh OTA cua board mylab-qemu: env U-Boot, mount boot va data"
+   LICENSE = "MIT"
+   LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/MIT;md5=0835ade698e0bcf8506ecda2f7b4f302"
+
+   COMPATIBLE_MACHINE = "^mylab-qemu$"
+   PACKAGE_ARCH = "${MACHINE_ARCH}"
+
+   SRC_URI = "file://fw_env.config file://uboot.mount file://data.mount"
+   S = "${WORKDIR}"
+
+   inherit systemd features_check
+   REQUIRED_DISTRO_FEATURES = "systemd"
+
+   SYSTEMD_SERVICE:${PN} = "uboot.mount data.mount"
+
+   do_install() {
+       install -Dm 0644 ${S}/fw_env.config ${D}${sysconfdir}/fw_env.config
+       install -d ${D}${systemd_system_unitdir}
+       install -m 0644 ${S}/uboot.mount ${S}/data.mount ${D}${systemd_system_unitdir}/
+   }
+
+   # fw_printenv / fw_setenv
+   RDEPENDS:${PN} = "libubootenv-bin"
+   ```
+
+   - Tên file unit `.mount` **bắt buộc** trùng với đường dẫn mount: `/uboot` ↔ `uboot.mount`, `/data` ↔ `data.mount`.
+   - `libubootenv-bin` là bản `fw_printenv`/`fw_setenv` hiện đại trong Poky (thay cho bản trong mã nguồn U-Boot).
+     Nó đọc được env nằm trong một file bình thường như `uboot.env`.
+
+6. **Kernel đọc được FAT**
+
+   ```text title="recipes-kernel/linux/linux-yocto/mylab-ota.cfg"
+   CONFIG_VFAT_FS=y
+   CONFIG_NLS_CODEPAGE_437=y
+   CONFIG_NLS_ISO8859_1=y
+   ```
+
+   Thêm `file://mylab-ota.cfg` vào dòng `SRC_URI:append:mylab-qemu` trong `linux-yocto_%.bbappend` của BSP layer.
+   Mount FAT mặc định dùng bảng mã 437 và iso8859-1. Thiếu hai `NLS` này thì mount báo lỗi dù đã có `VFAT_FS`.
+
+7. **Sửa file máy**
+
+   ```bitbake title="conf/machine/mylab-qemu.conf (sửa)"
+   # Lab 12.1: boot.scr chuyen sang phan vung boot -> bo mylab-bootscript khoi rootfs,
+   # them cau hinh OTA (fw_env.config, mount boot/data)
+   MACHINE_ESSENTIAL_EXTRA_RDEPENDS += "kernel-image mylab-dt mylab-ota-conf"
+
+   # Anh dia A/B
+   WKS_FILE = "mylab-qemu-ab.wks"
+   IMAGE_BOOT_FILES = "boot.scr"
+   # bootimg-partition can boot.scr trong thu muc deploy truoc khi tao .wic
+   do_image_wic[depends] += "mylab-bootscript:do_deploy"
+   ```
+
+   - Sửa **dòng `MACHINE_ESSENTIAL_EXTRA_RDEPENDS` có sẵn** (bỏ `mylab-bootscript`) chứ đừng thêm dòng mới.
+   - Vì sao không dùng `EXTRA_IMAGEDEPENDS`? Biến đó chỉ bắt `do_image_complete` chờ, mà `do_image_wic` chạy
+     **trước** `do_image_complete`. wic sẽ không thấy `boot.scr`. Phải gắn phụ thuộc thẳng vào `do_image_wic`.
+
+8. **Build**
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake mylab-image-dev
+   $ DEPLOY=tmp/deploy/images/mylab-qemu
+   $ ls -lh $DEPLOY/boot.scr $DEPLOY/mylab-image-dev-mylab-qemu.rootfs.{wic,ext4}
+   ```
+
+   U-Boot, kernel, `mylab-bootscript` và image đều được build lại.
+
+9. **Boot lần đầu**
+
+   ```bash
+   $ mkdir -p ~/labs/lab12 && cd ~/labs/lab12
+   $ DEPLOY=~/yocto/build-qemu/tmp/deploy/images/mylab-qemu
+   $ cp $DEPLOY/mylab-image-dev-mylab-qemu.rootfs.wic disk.wic
+   $ sfdisk -l disk.wic
+   ```
+
+   Tạo một script chạy QEMU để dùng suốt module:
+
+   ```bash title="~/labs/lab12/run.sh"
+   #!/bin/sh
+   DEPLOY=~/yocto/build-qemu/tmp/deploy/images/mylab-qemu
+   exec qemu-system-aarch64 -machine virt,acpi=off -cpu cortex-a57 -smp 4 -m 512 -nographic \
+       -bios $DEPLOY/u-boot.bin \
+       -drive if=none,file=disk.wic,format=raw,id=hd0 -device virtio-blk-pci,drive=hd0 \
+       -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-pci,netdev=net0 \
+       "$@"
+   ```
+
+   ```bash
+   $ chmod +x run.sh && ./run.sh
+   ```
+
+   `acpi=off` vì slot nạp `mylab-virt.dtb` (có PL061), xem bước 6 của Lab 7.3. Không bấm phím, để U-Boot tự boot:
+
+   ```
+   Loading Environment from FAT... ** Bad device specification virtio 0 **
+   ...
+   ** Booting bootflow 'virtio-blk#33.bootdev.part_1' with script
+   Loading Environment from FAT... Unable to read "uboot.env" from virtio0:1...
+   === mylab: chon slot A, con 2 lan thu ===
+   Saving Environment to FAT... OK
+   ...
+   Starting kernel ...
+   ```
+
+   - Dòng đầu: env chưa đọc được (giải thích ở phần lý thuyết).
+   - `Unable to read "uboot.env"`: lần đầu chưa có file. `saveenv` ngay sau đó tạo ra nó.
+   - Tên `virtio-blk#33` có thể khác trên máy bạn.
+
+10. **Khám phá trong Linux**
+
+    Đăng nhập `root` / `mylab123`:
+
+    ```bash
+    root@mylab:~# cat /proc/cmdline
+    console=ttyAMA0 root=/dev/vda2 rw rootwait panic=5 rauc.slot=A
+    root@mylab:~# findmnt -o TARGET,SOURCE,FSTYPE / /uboot /data
+    root@mylab:~# ls -l /uboot
+    root@mylab:~# fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT
+    BOOT_ORDER=A B
+    BOOT_A_LEFT=2
+    BOOT_B_LEFT=3
+    ```
+
+    `uboot.env` dài đúng 262144 byte (`0x40000`). Thử `reboot`, đăng nhập lại: `BOOT_A_LEFT=1`. Slot A **đang chạy tốt**
+    mà vẫn mất lượt, vì không ai xác nhận. "Mark good" bằng tay:
+
+    ```bash
+    root@mylab:~# fw_setenv BOOT_A_LEFT 3
+    root@mylab:~# fw_printenv BOOT_A_LEFT
+    BOOT_A_LEFT=3
+    ```
+
+    Từ giờ, **mỗi lần** boot xong trong lab này, chạy lại lệnh đó cho slot đang chạy. Lab 12.2 sẽ tự động hoá việc
+    này.
+
+    Ghi một file vào `/data` để kiểm tra nó còn đó sau khi đổi slot:
+
+    ```bash
+    root@mylab:~# echo "ghi tu slot A" > /data/ghichu.txt
+    root@mylab:~# poweroff
+    ```
+
+11. **Nạp rootfs vào slot B (từ host)**
+
+    Trong thực tế, công cụ OTA làm bước này. Ở đây ta dùng `dd` trên host, khi QEMU **đã tắt**:
+
+    ```bash
+    $ START_B=$(sfdisk -l -o Device,Start disk.wic | awk '$1 ~ /wic3$/ {print $2}')
+    $ echo $START_B
+    $ dd if=$DEPLOY/mylab-image-dev-mylab-qemu.rootfs.ext4 of=disk.wic \
+          bs=512 seek=$START_B conv=notrunc status=progress
+    ```
+
+    - `seek` tính bằng khối 512 byte, đúng đơn vị của cột `Start`.
+    - `conv=notrunc`: không cắt cụt file `disk.wic` sau chỗ ghi. Thiếu nó là mất phân vùng `data`.
+
+12. **Chuyển sang slot B**
+
+    ```bash
+    $ ./run.sh
+    root@mylab:~# fw_setenv BOOT_A_LEFT 3
+    root@mylab:~# fw_setenv BOOT_ORDER "B A"
+    root@mylab:~# reboot
+    ```
+
+    ```
+    === mylab: chon slot B, con 2 lan thu ===
+    ```
+
+    ```bash
+    root@mylab:~# cat /proc/cmdline
+    console=ttyAMA0 root=/dev/vda3 rw rootwait panic=5 rauc.slot=B
+    root@mylab:~# cat /data/ghichu.txt
+    ghi tu slot A
+    root@mylab:~# fw_setenv BOOT_B_LEFT 3
+    ```
+
+    Hệ thống chạy từ `vda3`, và dữ liệu trong `/data` vẫn còn. Đây chính là một lần cập nhật thành công.
+
+13. **Quay lui tự động: slot B bị hỏng**
+
+    Giả lập một bản cập nhật ghi hỏng. Quay về A trước, vì không thể phá rootfs đang chạy:
+
+    ```bash
+    root@mylab:~# fw_setenv BOOT_ORDER "A B"
+    root@mylab:~# reboot
+    ```
+
+    Trên A (kiểm tra `rauc.slot=A` trong `/proc/cmdline`):
+
+    ```bash
+    root@mylab:~# fw_setenv BOOT_A_LEFT 3
+    root@mylab:~# dd if=/dev/zero of=/dev/vda3 bs=1M count=8
+    root@mylab:~# fw_setenv BOOT_ORDER "B A"
+    root@mylab:~# fw_setenv BOOT_B_LEFT 3
+    root@mylab:~# reboot
+    ```
+
+    `dd` xoá 8 MiB đầu của B, gồm cả superblock ext4. Quan sát console, **không chạm vào bàn phím**:
+
+    ```
+    === mylab: chon slot B, con 2 lan thu ===
+    Saving Environment to FAT... OK
+    === mylab: slot B khong boot duoc, khoi dong lai ===
+    resetting ...
+    ...
+    === mylab: chon slot B, con 1 lan thu ===
+    ...
+    === mylab: chon slot B, con 0 lan thu ===
+    ...
+    resetting ...
+    ...
+    === mylab: chon slot A, con 2 lan thu ===
+    ```
+
+    Ba lần thử B, rồi U-Boot **tự** chọn A. Trong Linux:
+
+    ```bash
+    root@mylab:~# fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT
+    BOOT_ORDER=B A
+    BOOT_A_LEFT=2
+    BOOT_B_LEFT=0
+    root@mylab:~# fw_setenv BOOT_A_LEFT 3
+    ```
+
+    `BOOT_ORDER` vẫn là `B A` nhưng B đã hết lượt. Thiết bị sẽ chạy A cho tới khi có bản cập nhật mới cho B.
+
+14. **Commit**
+
+    ```bash
+    $ cd ~/yocto/meta-mylab-bsp && git add . && git commit -m "A/B: wks 4 phan vung, env trong FAT, boot.scr chon slot" && cd -
+    ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `fw_printenv` trong Linux thấy đúng các biến mà boot script đặt. `fw_setenv` đổi được thứ tự boot.
+- Boot được từ cả `vda2` (A) và `vda3` (B). `/data` giữ nguyên nội dung khi đổi slot.
+- Khi B bị phá, thiết bị tự thử B ba lần rồi về A mà không cần ai can thiệp.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| Mỗi lần boot bộ đếm lại là 2, như thể không lưu | Script thiếu `env load`, hoặc `CMD_NVEDIT_LOAD` chưa bật (U-Boot in hướng dẫn dùng lệnh `env` thay vì đọc env) | Kiểm tra `.config` của U-Boot ở bước 1 |
+| `Saving Environment to Flash...` | `ENV_IS_IN_FLASH` vẫn bật | Thêm dòng `# CONFIG_ENV_IS_IN_FLASH is not set` vào fragment |
+| `fw_printenv`: `Cannot read environment, using default` | Kích thước trong `fw_env.config` khác `CONFIG_ENV_SIZE` (CRC sai) | So `0x40000` với `.config` của U-Boot |
+| `fw_printenv`: `Cannot initialize environment` | `/uboot` chưa mount nên không có file `uboot.env` | `systemctl status uboot.mount`; `findmnt /uboot` |
+| `mount: unknown filesystem type 'vfat'` hoặc lỗi codepage | Thiếu fragment kernel ở bước 6 | `zcat /proc/config.gz \| grep -E "VFAT\|NLS_"` |
+| wic: `Actual rootfs size (... kB) is larger than allowed size ... kB` | Rootfs lớn hơn `--fixed-size` | Tăng kích thước rootfs A và B (bằng nhau) trong `.wks` |
+| Bootstd chạy `/boot/boot.scr` cũ thay vì script A/B | Rootfs vẫn còn gói `mylab-bootscript` cũ | Kiểm tra `MACHINE_ESSENTIAL_EXTRA_RDEPENDS` ở bước 7 |
+| `do_image_wic`: không tìm thấy `boot.scr` | Thiếu `do_image_wic[depends]` | Xem bước 7 |
+
+## Bài tập mở rộng
+
+1. **Env dự phòng.** Bật `CONFIG_SYS_REDUNDAND_ENVIRONMENT=y` và `CONFIG_ENV_FAT_FILE_REDUND="uboot-redund.env"`.
+   Thêm dòng thứ hai vào `fw_env.config` trỏ vào file dự phòng. Sau vài lần `fw_setenv`, so `ls -l /uboot` và giải
+   thích vì sao cách này chịu được mất điện khi đang ghi env.
+2. **Kernel panic trên B.** Thêm biến `${extra_bootargs}` vào cuối `bootargs` trong script. Từ Linux, chạy
+   `fw_setenv extra_bootargs init=/bin/false` rồi chuyển sang B. Kernel panic vì `init` thoát, `panic=5` khởi động
+   lại, và bộ đếm làm phần còn lại. Bỏ `panic=5` khỏi script thì chuyện gì xảy ra?
+3. **Bootcount có sẵn của U-Boot.** Đọc về `CONFIG_BOOTCOUNT_LIMIT`, các biến `bootlimit` và `altbootcmd`. Đây là
+   cơ chế dự phòng có sẵn trong U-Boot. So với cách dùng script ở lab này: ưu, nhược điểm?
+4. **Bảo vệ dấu nhắc U-Boot.** Hiện ai có console cũng bấm phím dừng autoboot rồi `setenv BOOT_ORDER` được. Tìm các
+   tuỳ chọn `CONFIG_AUTOBOOT_KEYED` / `CONFIG_BOOTDELAY=-2` và cân nhắc cho bản production.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao boot script gọi saveenv TRƯỚC khi nạp và boot kernel, chứ không phải sau?"
+  options={['Vì sau booti thì U-Boot không còn chạy để lưu được nữa; và nếu kernel treo, bộ đếm đã giảm phải được ghi lại từ trước', 'Để boot nhanh hơn', 'Vì saveenv xoá bộ nhớ', 'Không quan trọng thứ tự']}
+  answer={0}
+>
+`booti` không bao giờ quay lại nếu thành công. Muốn bộ đếm "nhớ" lần thử này dù kernel có treo, phải ghi xuống đĩa
+ngay khi quyết định boot.
+</Quiz>
+
+<Quiz
+  q="Bạn ghi 'part /data --fstype=ext4 ...' trong .wks. Cập nhật B bằng file rootfs .ext4, boot B thì /data không được mount. Vì sao?"
+  options={['Vì B hỏng', 'wic chỉ thêm /data vào /etc/fstab của rootfs A nằm trong file .wic; file .ext4 dùng để cập nhật không có dòng đó', 'Vì kernel B thiếu ext4', 'Vì U-Boot không truyền /data']}
+  answer={1}
+>
+Cấu hình mount phải nằm **trong image** (ở đây là unit `data.mount`), không được do công cụ tạo ảnh đĩa chèn vào.
+Mọi bản rootfs dùng cho slot nào cũng phải giống hệt nhau.
+</Quiz>
+
+<Quiz
+  q="Ứng dụng của bạn quên đặt lại bộ đếm sau mỗi lần boot. Thiết bị chạy slot A (ổn định), khởi động lại mỗi đêm. Chuyện gì xảy ra?"
+  options={['Không có gì', 'Sau vài đêm BOOT_A_LEFT về 0; U-Boot chuyển sang B (có thể là bản cũ hoặc rỗng) dù A không hề lỗi', 'U-Boot tự đặt lại bộ đếm mỗi đêm', 'Kernel panic']}
+  answer={1}
+>
+Đó là lý do "mark good" phải chạy ở **mỗi** lần boot thành công, không chỉ sau cập nhật.
+</Quiz>

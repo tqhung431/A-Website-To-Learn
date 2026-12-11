@@ -1,0 +1,387 @@
+---
+title: "Lab 12.3: Verified boot — FIT image có chữ ký"
+description: Tạo khoá RSA, viết file .its, ký FIT image chứa kernel và DTB, nhúng khoá công khai vào DTB của U-Boot, boot qua TFTP, rồi thử ba kiểu tấn công và tìm ra chỗ hở của gốc tin cậy trên QEMU.
+sidebar:
+  order: 5
+lab:
+  duration: 2 giờ
+  level: Nâng cao
+  requires: [Lab 12.1, Bài "Secure boot và chuỗi tin cậy"]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tự tay làm những gì `kernel-fitimage.bbclass` và `uboot-sign.bbclass` làm, để hiểu từng bước.
+- Ký một FIT image (kernel + `mylab-virt.dtb`), nhúng khoá công khai vào DTB điều khiển của U-Boot.
+- Xem U-Boot từ chối: FIT bị sửa dữ liệu, FIT ký bằng khoá lạ, FIT không ký.
+- Thấy tận mắt vì sao **gốc tin cậy** phải nằm ở chỗ kẻ tấn công không sửa được.
+
+## Lý thuyết cần biết
+
+### U-Boot trên QEMU lấy DTB ở đâu?
+
+U-Boot cần một device tree cho chính nó (*control DTB*) để biết phần cứng, và để tìm node `/signature` chứa khoá.
+Trên board thật, DTB này được build cùng U-Boot (`CONFIG_OF_SEPARATE`), nằm ngay sau `u-boot.bin`, và được ký cùng
+U-Boot.
+
+Bản U-Boot cho QEMU thì khác: nó dùng `CONFIG_OF_BOARD`, tức **lấy DTB do QEMU đưa vào** đầu RAM
+(`${fdtcontroladdr}`). File `arch/arm/dts/qemu-arm64.dts` trong mã nguồn U-Boot gần như rỗng. Hệ quả:
+
+- Muốn U-Boot có khoá, ta dump DTB của QEMU, nhúng khoá vào, rồi đưa lại cho QEMU bằng `-dtb`.
+- Ai sửa được dòng lệnh QEMU thì cũng bỏ được khoá. Bước 8 sẽ chứng minh điều đó. Đây chính là bài học của lab.
+
+### Vì sao không dùng thẳng Yocto?
+
+Yocto làm được hết: `kernel-fitimage` tạo và ký FIT, `uboot-sign` ghi khoá vào `u-boot.dtb`. Nhưng với QEMU,
+`u-boot.dtb` là DTB rỗng kia và U-Boot không dùng nó. Vì vậy lab này ký **bằng tay** từ các file Yocto đã build. Cách
+cấu hình Yocto cho board thật nằm ở cuối bài.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chuẩn bị**
+
+   ```bash
+   $ sudo apt install -y u-boot-tools device-tree-compiler openssl
+   $ mkdir -p ~/labs/lab12/fit && cd ~/labs/lab12/fit
+   $ DEPLOY=~/yocto/build-qemu/tmp/deploy/images/mylab-qemu
+   $ cp -L $DEPLOY/Image $DEPLOY/devicetree/mylab-virt.dtb .
+   $ ls -lh
+   ```
+
+   `mkimage` của Ubuntu hỗ trợ ký FIT. Dùng bản trong Yocto cũng được: nó nằm trong thư mục `build/tools/` của
+   recipe `u-boot`.
+
+2. **Tạo cặp khoá**
+
+   ```bash
+   $ mkdir -p keys
+   $ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/dev.key
+   $ openssl req -batch -new -x509 -key keys/dev.key -out keys/dev.crt -subj "/CN=mylab dev"
+   ```
+
+   `mkimage` tìm khoá theo tên: với `key-name-hint = "dev"`, nó đọc `keys/dev.key` (khoá riêng, để ký) và
+   `keys/dev.crt` (chứng chỉ, để lấy khoá công khai).
+
+3. **Mô tả FIT bằng file `.its`**
+
+   ```dts title="mylab.its"
+   /dts-v1/;
+
+   / {
+       description = "Kernel + DTB cho mylab-qemu";
+       #address-cells = <1>;
+
+       images {
+           kernel-1 {
+               description = "Linux kernel";
+               data = /incbin/("Image");
+               type = "kernel";
+               arch = "arm64";
+               os = "linux";
+               compression = "none";
+               load = <0x40400000>;
+               entry = <0x40400000>;
+               hash-1 {
+                   algo = "sha256";
+               };
+           };
+           fdt-1 {
+               description = "Device tree mylab-virt";
+               data = /incbin/("mylab-virt.dtb");
+               type = "flat_dt";
+               arch = "arm64";
+               compression = "none";
+               hash-1 {
+                   algo = "sha256";
+               };
+           };
+       };
+
+       configurations {
+           default = "conf-1";
+           conf-1 {
+               description = "mylab-qemu";
+               kernel = "kernel-1";
+               fdt = "fdt-1";
+               signature-1 {
+                   algo = "sha256,rsa2048";
+                   key-name-hint = "dev";
+                   sign-images = "kernel", "fdt";
+               };
+           };
+       };
+   };
+   ```
+
+   - Cú pháp giống hệt file `.dts` (Module 6). `/incbin/` nhúng nguyên một file nhị phân.
+   - `load` / `entry`: `bootm` chép kernel ra `0x40400000` rồi nhảy vào. Đây là `kernel_addr_r` của U-Boot QEMU.
+   - `signature-1` nằm trong **configuration** và ký lên cả kernel lẫn DTB (bài lý thuyết giải thích vì sao).
+
+4. **Lấy DTB điều khiển của U-Boot**
+
+   ```bash
+   $ qemu-system-aarch64 -machine virt,acpi=off -cpu cortex-a57 -smp 4 -m 512 -nographic \
+         -bios $DEPLOY/u-boot.bin -machine dumpdtb=uboot-ctrl.dtb
+   qemu-system-aarch64: info: dtb dumped to uboot-ctrl.dtb. Exiting.
+   ```
+
+   Dùng **đúng** các tham số máy (`acpi=off`, `-smp`, `-m`, `-bios`) sẽ dùng khi chạy. Lab 7.3 đã cho thấy DTB của
+   QEMU thay đổi theo các tham số này.
+
+5. **Ký FIT và nhúng khoá**
+
+   ```bash
+   $ mkimage -f mylab.its -k keys -K uboot-ctrl.dtb -r fitImage
+   ...
+    Configuration 0 (conf-1)
+     Description:  mylab-qemu
+     Kernel:       kernel-1
+     FDT:          fdt-1
+     Sign algo:    sha256,rsa2048:dev
+     Sign value:   57fc3a1d68c5...
+   Signature written to 'fitImage', node '/configurations/conf-1/signature-1'
+   Public key written to 'uboot-ctrl.dtb', node '/signature/key-dev'
+   ```
+
+   | Tuỳ chọn | Ý nghĩa |
+   | --- | --- |
+   | `-f mylab.its` | Tạo FIT từ file mô tả |
+   | `-k keys` | Thư mục chứa khoá để ký |
+   | `-K uboot-ctrl.dtb` | Ghi khoá công khai vào DTB này (DTB của U-Boot) |
+   | `-r` | Đánh dấu khoá là **bắt buộc** (`required`): mọi FIT đều phải có chữ ký đúng |
+
+   ```bash
+   $ fdtget -l uboot-ctrl.dtb /signature
+   key-dev
+   $ fdtget uboot-ctrl.dtb /signature/key-dev required
+   conf
+   $ fdtget -p uboot-ctrl.dtb /signature/key-dev
+   ```
+
+   Node `key-dev` chứa khoá công khai RSA (`rsa,modulus`, `rsa,exponent`...), **không** có khoá riêng.
+
+6. **Boot FIT qua TFTP**
+
+   QEMU có sẵn một TFTP server trong mạng user-mode. Dùng rootfs của Lab 12.1 (slot A, `vda2`):
+
+   ```bash title="~/labs/lab12/fit/fit.sh"
+   #!/bin/sh
+   DEPLOY=~/yocto/build-qemu/tmp/deploy/images/mylab-qemu
+   DTB=${DTB-uboot-ctrl.dtb}
+   exec qemu-system-aarch64 -machine virt,acpi=off -cpu cortex-a57 -smp 4 -m 512 -nographic \
+       -bios $DEPLOY/u-boot.bin ${DTB:+-dtb $DTB} \
+       -drive if=none,file=../disk.wic,format=raw,id=hd0 -device virtio-blk-pci,drive=hd0 \
+       -netdev user,id=net0,tftp=$PWD -device virtio-net-pci,netdev=net0
+   ```
+
+   ```bash
+   $ chmod +x fit.sh && ./fit.sh
+   ```
+
+   Biến `DTB` mặc định là `uboot-ctrl.dtb`. Bước 8 sẽ chạy `DTB= ./fit.sh` (để trống) để bỏ `-dtb`.
+
+   Bấm phím để dừng autoboot, rồi:
+
+   ```
+   mylab=> fdt addr ${fdtcontroladdr}
+   mylab=> fdt list /signature
+   signature {
+   	key-dev {
+   	};
+   };
+   mylab=> setenv autoload no
+   mylab=> dhcp
+   mylab=> tftpboot 0x50000000 fitImage
+   ...
+   Bytes transferred = ...
+   mylab=> setenv bootargs console=ttyAMA0 root=/dev/vda2 rw rootwait
+   mylab=> bootm 0x50000000
+   ## Loading kernel from FIT Image at 50000000 ...
+      Using 'conf-1' configuration
+      Verifying Hash Integrity ... sha256,rsa2048:dev+ OK
+      Trying 'kernel-1' kernel subimage
+      ...
+      Verifying Hash Integrity ... sha256+ OK
+   ## Loading fdt from FIT Image at 50000000 ...
+      Using 'conf-1' configuration
+      Verifying Hash Integrity ... sha256,rsa2048:dev+ OK
+      ...
+      Loading Kernel Image
+      Loading Device Tree to ... OK
+
+   Starting kernel ...
+   ```
+
+   - `fdt list /signature`: U-Boot thấy khoá trong DTB điều khiển.
+   - `setenv autoload no`: nếu không, `dhcp` tự tìm cách tải một file qua TFTP (và báo `File not found`).
+   - FIT nạp ở `0x50000000`, cách xa `0x40400000` nơi kernel được chép ra, để hai vùng không đè lên nhau.
+   - `sha256,rsa2048:dev+`: chữ ký configuration hợp lệ với khoá `dev`. `sha256+`: hash từng image khớp.
+
+   Kernel boot vào rootfs A. Tắt máy: `poweroff`.
+
+7. **Ba kiểu tấn công**
+
+   Tạo ba FIT "độc hại" ngay trong thư mục TFTP:
+
+   ```bash
+   # (a) Sua 1 byte trong du lieu kernel (vi du: cai ma doc vao)
+   $ python3 -c "d=bytearray(open('fitImage','rb').read()); d[0x100000]^=0xff; open('fitImage.bad','wb').write(d)"
+
+   # (b) Ky bang khoa cua ke tan cong, cung ten "dev"
+   $ mkdir -p evil && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out evil/dev.key
+   $ openssl req -batch -new -x509 -key evil/dev.key -out evil/dev.crt -subj "/CN=evil"
+   $ mkimage -f mylab.its -k evil -r fitImage.evil
+
+   # (c) Khong ky gi ca: bo node signature-1
+   $ sed '/signature-1 {/,/};/d' mylab.its > nosig.its
+   $ mkimage -f nosig.its fitImage.nosig
+   ```
+
+   Ở (b) **không** có `-K`: kẻ tấn công không sửa được DTB của U-Boot. Chạy `./fit.sh` và thử từng file:
+
+   ```
+   mylab=> setenv autoload no; dhcp
+   mylab=> tftpboot 0x50000000 fitImage.bad
+   mylab=> bootm 0x50000000
+      Verifying Hash Integrity ... sha256,rsa2048:dev+ OK
+      Trying 'kernel-1' kernel subimage
+      ...
+      Verifying Hash Integrity ... sha256 error!
+   Bad hash value for 'hash-1' hash node in 'kernel-1' image node
+   Bad Data Hash
+   ERROR: can't get kernel image!
+
+   mylab=> tftpboot 0x50000000 fitImage.evil
+   mylab=> bootm 0x50000000
+      Verifying Hash Integrity ... sha256,rsa2048:dev-  error!
+   Failed to verify required signature 'key-dev'
+   Bad Data Hash
+   ERROR: can't get kernel image!
+
+   mylab=> tftpboot 0x50000000 fitImage.nosig
+   mylab=> bootm 0x50000000
+      Verifying Hash Integrity ...  error!
+   Failed to verify required signature 'key-dev'
+   Bad Data Hash
+   ERROR: can't get kernel image!
+   ```
+
+   | FIT | Chữ ký configuration | Hash kernel | Kết quả |
+   | --- | --- | --- | --- |
+   | `fitImage.bad` | Đúng (`dev+`): chữ ký ký lên **hash**, mà hash trong FIT chưa bị sửa | **Sai**: dữ liệu không còn khớp hash | Từ chối |
+   | `fitImage.evil` | **Sai** (`dev-`): ký bằng khoá khác, chỉ trùng tên | Đúng | Từ chối |
+   | `fitImage.nosig` | **Không có**, mà khoá `required` | Đúng | Từ chối |
+
+   Kẻ tấn công ở (a) muốn qua được thì phải tính lại hash, và khi đó chữ ký sai. Hash và chữ ký phải đi cùng nhau.
+
+8. **Chỗ hở: gốc tin cậy trên QEMU**
+
+   Chạy QEMU **không** có `-dtb`, để U-Boot dùng DTB QEMU tự sinh:
+
+   ```bash
+   $ DTB= ./fit.sh
+   ```
+
+   ```
+   mylab=> fdt addr ${fdtcontroladdr}
+   mylab=> fdt list /signature
+   libfdt fdt_path_offset() returned FDT_ERR_NOTFOUND
+   mylab=> setenv autoload no; dhcp
+   mylab=> tftpboot 0x50000000 fitImage.nosig
+   mylab=> setenv bootargs console=ttyAMA0 root=/dev/vda2 rw rootwait
+   mylab=> bootm 0x50000000
+      Verifying Hash Integrity ... OK
+      ...
+      Verifying Hash Integrity ... sha256+ OK
+   ...
+   Starting kernel ...
+   ```
+
+   FIT không chữ ký **boot bình thường**. Không có khoá trong DTB điều khiển thì U-Boot chỉ kiểm hash (chống hỏng dữ
+   liệu, không chống giả mạo). Trên QEMU, "Boot ROM" chính là dòng lệnh QEMU, và ai cũng sửa được nó. Trên board thật:
+
+   - Khoá nằm trong `u-boot.dtb` được build **vào** `u-boot.bin`.
+   - `u-boot.bin` (hoặc SPL) được Boot ROM kiểm chữ ký bằng hash khoá trong eFuse.
+   - Muốn bỏ khoá thì phải sửa U-Boot, mà sửa U-Boot thì Boot ROM từ chối chạy.
+
+   Còn một cửa sau nữa: ngay cả khi có khoá, người có console vẫn gõ được `booti` với một `Image` thô, lệnh này không
+   kiểm gì. Bản production phải đóng dấu nhắc lệnh U-Boot (bài lý thuyết).
+
+</Steps>
+
+## Tự động hoá trong Yocto (board thật)
+
+Trên board mà U-Boot mang DTB của chính nó, toàn bộ lab trên gói gọn trong vài biến. Tham khảo
+`meta/classes-recipe/kernel-fitimage.bbclass`, `uboot-sign.bbclass` và `meta/conf/image-fitimage.conf` của Poky:
+
+```bitbake title="conf/machine/<board>.conf (ví dụ)"
+# Kernel duoc dong goi thanh FIT
+KERNEL_CLASSES += "kernel-fitimage"
+KERNEL_IMAGETYPES += "fitImage"
+
+# Ky FIT, va ghi khoa cong khai vao u-boot.dtb
+UBOOT_SIGN_ENABLE = "1"
+UBOOT_SIGN_KEYDIR = "${TOPDIR}/../keys/fit"
+UBOOT_SIGN_KEYNAME = "dev"
+# Chi dung khi phat trien: tu sinh khoa neu chua co
+FIT_GENERATE_KEYS = "1"
+
+# DTB rieng (recipe inherit devicetree, PROVIDES virtual/dtb) duoc dua vao FIT
+PREFERRED_PROVIDER_virtual/dtb = "mylab-dt"
+```
+
+- `FIT_HASH_ALG` (mặc định `sha256`) và `FIT_SIGN_ALG` (mặc định `rsa2048`) chọn thuật toán.
+- `FIT_SIGN_INDIVIDUAL = "1"` ký thêm từng image, bên cạnh chữ ký configuration.
+- Boot script khi đó dùng `bootm` với FIT thay cho `booti` với `Image` thô.
+
+## Checkpoint
+
+<Checkpoint>
+- `bootm` FIT hợp lệ in `sha256,rsa2048:dev+ OK` và boot tới dấu nhắc đăng nhập.
+- Cả ba FIT độc hại đều bị từ chối, và bạn giải thích được dòng lỗi của từng cái.
+- Bạn chỉ ra được: trên QEMU, bỏ `-dtb` là vô hiệu hoá được kiểm tra; trên board thật, điều gì ngăn chuyện đó.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `mkimage`: `Couldn't open RSA private key: 'keys/dev.key'` | Sai tên file khoá so với `key-name-hint` | File phải là `<thư mục>/<key-name-hint>.key` và `.crt` |
+| `fdt list /signature` báo `FDT_ERR_NOTFOUND` dù đã dùng `-dtb` | Quên `-K`, hoặc truyền DTB khác | `fdtget -l uboot-ctrl.dtb /signature` trên host |
+| U-Boot treo hoặc không thấy virtio sau khi thêm `-dtb` | DTB dump với tham số máy khác lúc chạy | Dump lại với đúng `-machine`, `-smp`, `-m`, `-bios` |
+| `TFTP error: 'File not found'` | Sai tên file, hoặc QEMU chạy ở thư mục khác `tftp=` | `tftp=$PWD` và chạy `fit.sh` trong thư mục chứa `fitImage` |
+| Kernel dừng sau `Starting kernel ...` | FIT dùng DTB có PL061 nhưng chạy QEMU không có `acpi=off` | Lab 7.3, bước 6 |
+
+## Bài tập mở rộng
+
+1. **Ký từng image.** Thêm `signature-1` vào `kernel-1` và `fdt-1` (như `FIT_SIGN_INDIVIDUAL`). Lệnh `iminfo` in ra gì?
+2. **Hai khoá.** Tạo khoá `prod`, ký thêm một configuration `conf-2` bằng nó. Ghi cả hai khoá vào DTB (`-K` hai lần với
+   hai lần `mkimage`). Thử bỏ `required` của một khoá. Cách này dùng để chuyển dần từ khoá cũ sang khoá mới.
+3. **Gắn vào A/B.** Sửa boot script của Lab 12.1: nạp `/boot/fitImage` từ slot và dùng `bootm` thay cho `booti`. Cần
+   đổi gì trong image để rootfs chứa `fitImage` (gợi ý: `KERNEL_IMAGETYPES`, gói `kernel-image-fitimage`)?
+4. **dm-verity.** Tìm hiểu class `dm-verity-img.bbclass` trong `meta-security` (`IMAGE_FSTYPES += "ext4.verity"`) và
+   cách đưa root hash vào initramfs nằm trong FIT.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong fitImage.bad, chữ ký configuration vẫn báo 'dev+ OK', nhưng U-Boot vẫn từ chối. Vì sao?"
+  options={['Vì chữ ký sai', 'Chữ ký chỉ ký lên các giá trị hash ghi trong FIT; hash đó vẫn nguyên nên chữ ký đúng, nhưng dữ liệu kernel không còn khớp hash nên bị từ chối ở bước kiểm hash', 'Vì thiếu khoá', 'Vì TFTP lỗi']}
+  answer={1}
+>
+Hai bước bổ sung cho nhau: chữ ký bảo đảm các hash là của bạn, hash bảo đảm dữ liệu đúng là dữ liệu đã được hash.
+</Quiz>
+
+<Quiz
+  q="Vì sao ở bước tấn công (b), kẻ tấn công không dùng được -K để ghi khoá của hắn vào DTB của U-Boot?"
+  options={['Vì mkimage cấm', 'Vì trên board thật DTB đó nằm trong U-Boot đã được Boot ROM kiểm chữ ký; sửa nó thì U-Boot không được chạy. (Trên QEMU thì hắn làm được, bước 8.)', 'Vì khoá RSA quá dài', 'Vì DTB chỉ đọc']}
+  answer={1}
+>
+Toàn bộ an ninh dựa vào việc khoá công khai nằm ở chỗ không sửa được. Đó là ý nghĩa của "gốc tin cậy".
+</Quiz>

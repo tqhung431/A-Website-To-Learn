@@ -1,0 +1,318 @@
+---
+title: "Lab 12.4: Đo và tối ưu thời gian boot"
+description: Chia thời gian boot thành từng chặng; đo toàn chuỗi bằng ts, U-Boot bằng bootstage, kernel bằng printk và initcall_debug, userspace bằng systemd-analyze; rồi tối ưu từng chặng và đo lại.
+sidebar:
+  order: 6
+lab:
+  duration: 2 giờ
+  level: Nâng cao
+  requires: [Lab 12.1]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Chia thời gian boot thành các chặng và đo **từng chặng** bằng đúng công cụ.
+- Tìm ra thứ tốn thời gian nhất ở mỗi chặng.
+- Tối ưu từng thứ một, đo lại sau mỗi thay đổi, ghi kết quả vào bảng.
+
+## Lý thuyết cần biết
+
+### Các chặng của một lần boot
+
+```
+ bật nguồn                                                                ứng dụng sẵn sàng
+    │ ROM/SPL │ U-Boot (+ bootdelay) │ kernel │ userspace (systemd → dịch vụ) │
+    ├─────────┼──────────────────────┼────────┼───────────────────────────────┤
+    công cụ:     ts, bootstage          dmesg,   systemd-analyze
+                                        initcall_debug
+```
+
+"Boot xong" là lúc **sản phẩm làm được việc của nó**: camera có hình, máy POS nhận thẻ, gateway gửi được dữ liệu.
+Không phải lúc hiện dấu nhắc đăng nhập. Hãy định nghĩa mốc này trước khi tối ưu.
+
+### Nguyên tắc
+
+1. **Đo trước, tối ưu sau.** Đoán thường sai: thứ chậm thường không phải thứ bạn nghĩ.
+2. **Mỗi lần một thay đổi**, đo lại, ghi lại. Đo vài lần lấy trung bình.
+3. **Không đo lần boot đầu tiên.** Lần đầu có nhiều việc chỉ chạy một lần: `run-postinsts`, tạo khoá SSH host, tạo
+   `machine-id`, cập nhật cache `ldconfig`... Hãy đo từ lần thứ hai.
+4. **Hiểu môi trường đo.** Trên QEMU, CPU được giả lập bằng phần mềm (chậm hơn phần cứng thật nhiều lần ở vài việc),
+   cổng serial ảo nhanh vô hạn, đĩa là một file trên SSD của host. Số tuyệt đối trong lab **không** có ý nghĩa với
+   board thật. Chỉ nên so tương đối, và học **phương pháp**.
+
+### Các hướng tối ưu thường gặp
+
+| Chặng | Hướng tối ưu |
+| --- | --- |
+| U-Boot | `bootdelay` = 0; bỏ driver và lệnh không dùng; không quét thiết bị không cần (USB, mạng); **Falcon mode**: SPL nạp thẳng kernel, bỏ qua U-Boot |
+| Kernel | `quiet` (in log ra UART **rất** chậm trên phần cứng thật); bỏ driver không dùng, built-in thay vì module cho driver cần sớm; chọn nén kernel hợp với tốc độ flash; tránh initramfs nếu không cần; `initcall_debug` để tìm driver chậm |
+| Userspace | Bỏ dịch vụ không cần; sửa chuỗi phụ thuộc để ứng dụng chính khởi động sớm; rootfs chỉ đọc (bỏ fsck, bỏ ghi); bỏ các việc "lần đầu" bằng cách làm sẵn lúc build |
+
+Về `quiet`: ở 115200 baud, UART truyền khoảng 11,5 KB/s. Kernel in 30 KB log là gần **3 giây** chỉ để in, vì
+`printk` ra console chạy đồng bộ. Trên QEMU bạn sẽ không thấy khác biệt lớn như vậy.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Đo toàn chuỗi từ host bằng `ts`**
+
+   ```bash
+   $ sudo apt install -y moreutils
+   $ cd ~/labs/lab12
+   $ ./run.sh 2>&1 | ts -s "%.s" | tee boot-1.log
+   ```
+
+   `ts -s` đặt trước mỗi dòng số giây tính từ lúc lệnh bắt đầu. Chờ tới dấu nhắc đăng nhập rồi thoát QEMU
+   (`Ctrl-A` rồi `X`). Chạy **thêm một lần** để có `boot-2.log` (lần đầu thường chậm hơn, xem nguyên tắc 3).
+
+   ```bash
+   $ grep -aE "U-Boot 20|Hit any key|Starting kernel|Run /sbin/init|Poky" boot-2.log
+   0.03 U-Boot 2024.01-mylab ...
+   5.2  Hit any key to stop autoboot:  5  4  3  2  1  0
+   5.6  Starting kernel ...
+   ...  [    x.xxxxxx] Run /sbin/init as init process
+   ...  Poky (Yocto Project Reference Distro) 5.0.x mylab ttyAMA0
+   ```
+
+   (Số liệu minh hoạ.) `ts` ghi thời điểm **kết thúc** dòng (lúc nhận ký tự xuống dòng). Dòng đếm ngược
+   `Hit any key` chỉ xong khi đếm xong, nên con số của nó đã bao gồm `bootdelay`. Dòng chào của Poky in ngay trước
+   `mylab login:`. Dùng nó làm mốc, vì bản thân dấu nhắc login không có ký tự xuống dòng.
+
+   Ghi vào bảng ở bước 8: thời điểm `Starting kernel`, và thời điểm dòng `Poky`.
+
+2. **U-Boot: bootstage**
+
+   Bật bootstage trong một fragment mới:
+
+   ```text title="meta-mylab-bsp/recipes-bsp/u-boot/files/mylab-boottime.cfg"
+   CONFIG_BOOTSTAGE=y
+   CONFIG_BOOTSTAGE_REPORT=y
+   CONFIG_CMD_BOOTSTAGE=y
+   ```
+
+   Thêm `file://mylab-boottime.cfg` vào `SRC_URI:append:mylab-qemu` của `u-boot_%.bbappend`, rồi
+   `bitbake mylab-image-dev`. U-Boot nằm ngoài ảnh đĩa (`-bios`), nên không cần chép lại `disk.wic`. Ngay trước
+   `Starting kernel ...`, U-Boot in:
+
+   ```
+   Timer summary in microseconds (13 records):
+          Mark    Elapsed  Stage
+             0          0  reset
+         1,921      1,921  board_init_f
+        39,104     37,183  board_init_r
+       196,613    157,509  eth_common_init
+       199,670      3,057  eth_initialize
+       200,983      1,313  main_loop
+       203,031      2,048  usb_start
+       ...
+       565,197      5,953  boot_jump_linux
+       565,203          6  start_kernel
+   ```
+
+   - `Mark`: thời điểm (µs) tính từ lúc U-Boot bắt đầu. `Elapsed`: thời gian từ mốc trước tới mốc này.
+   - Khoảng trước `eth_common_init` gồm dò PCI và các thiết bị trên đó.
+   - Các mốc sau `main_loop` gồm cả `bootdelay`, chạy `boot.scr`, nạp kernel từ đĩa.
+   - Dừng autoboot rồi gõ `bootstage report` để xem bảng bất cứ lúc nào.
+
+3. **Thêm chỗ truyền tham số kernel khi debug**
+
+   Boot script của Lab 12.1 tự đặt `bootargs`, nên không thêm tham số kernel bằng tay được. Sửa
+   `recipes-bsp/mylab-bootscript/files/boot.cmd`, thêm `${extra_bootargs}` vào cuối dòng `bootargs`:
+
+   ```text title="boot.cmd (sửa)"
+   setenv bootargs "console=ttyAMA0 root=/dev/vda${rootpart} rw rootwait panic=5 rauc.slot=${raucslot} ${extra_bootargs}"
+   ```
+
+   `boot.scr` nằm trong phân vùng boot, và **RAUC không cập nhật phân vùng đó** (nó chỉ ghi các slot rootfs). Build
+   lại rồi chép thẳng file vào phân vùng FAT trong `disk.wic`, khi QEMU đang tắt:
+
+   ```bash
+   $ cd ~/yocto/build-qemu && bitbake mylab-bootscript && cd ~/labs/lab12
+   $ START_BOOT=$(sfdisk -l -o Device,Start disk.wic | awk '$1 ~ /wic1$/ {print $2}')
+   $ mcopy -o -i disk.wic@@$((START_BOOT*512)) $DEPLOY/boot.scr ::boot.scr
+   $ mdir -i disk.wic@@$((START_BOOT*512)) ::/
+   ```
+
+   `mtools` đọc, ghi FAT trực tiếp trong file ảnh. `@@offset` chỉ ra phân vùng bắt đầu ở byte nào. Trên thiết bị
+   thật, cập nhật phân vùng boot là bài toán riêng (RAUC có loại slot `boot-*` cho việc này), vì hỏng nó là hỏng cả A
+   lẫn B.
+
+   <Aside type="caution">
+   `extra_bootargs` sửa được từ Linux bằng `fw_setenv`. Tiện cho debug, nhưng là cửa sau trong bản production
+   (ví dụ: `init=/bin/sh`). Bỏ nó đi, hoặc khoá env, trước khi phát hành.
+   </Aside>
+
+4. **Kernel: initcall nào chậm?**
+
+   ```bash
+   root@mylab:~# fw_setenv extra_bootargs initcall_debug
+   root@mylab:~# reboot
+   ```
+
+   Sau khi boot lại:
+
+   ```bash
+   root@mylab:~# cat /proc/cmdline
+   root@mylab:~# dmesg | grep -c "initcall"
+   root@mylab:~# dmesg | grep " returned " | awk '{print $(NF-1), $0}' | sort -rn | head -10
+   ```
+
+   Mỗi dòng có dạng:
+
+   ```
+   [    0.181024] initcall of_platform_default_populate_init+0x0/0xf0 returned 0 after 48000 usecs
+   [    0.340452] probe of virtio1 returned 0 after 33205 usecs
+   ```
+
+   - `initcall ... returned 0 after N usecs`: một hàm khởi tạo của kernel (thường là đăng ký driver) mất N µs.
+   - `probe of <thiết bị> returned ...`: driver gắn vào một thiết bị cụ thể mất bao lâu.
+   - `awk '{print $(NF-1), $0}'` đưa số µs (từ thứ hai từ cuối) lên đầu dòng để `sort -rn` xếp giảm dần.
+   - Các dòng này ở mức `KERN_DEBUG`. Chúng **không** hiện trên console với loglevel mặc định, nhưng có đủ trong
+     `dmesg`.
+
+   Thời điểm kernel giao cho userspace:
+
+   ```bash
+   root@mylab:~# dmesg | grep -E "Run /sbin/init|Freeing unused kernel"
+   ```
+
+   Xong thì bỏ tham số: `fw_setenv extra_bootargs` (không có giá trị là xoá biến).
+
+5. **Userspace: systemd-analyze**
+
+   ```bash
+   root@mylab:~# systemd-analyze
+   Startup finished in 3.512s (kernel) + 7.904s (userspace) = 11.416s
+   multi-user.target reached after 7.880s in userspace.
+   root@mylab:~# systemd-analyze blame | head -15
+   root@mylab:~# systemd-analyze critical-chain
+   ```
+
+   (Số liệu minh hoạ.)
+
+   - `(kernel)`: từ lúc kernel bắt đầu tới lúc systemd chạy. Thời gian của U-Boot **không** nằm ở đây (không có
+     firmware EFI báo cho systemd). Đó là lý do cần `ts` và bootstage.
+   - `blame`: thời gian **khởi động** của từng unit. Các unit chạy song song, nên cộng lại nhiều hơn tổng thời gian.
+     Unit đứng đầu `blame` chưa chắc làm chậm boot.
+   - `critical-chain`: chuỗi phụ thuộc **thật sự** quyết định lúc `multi-user.target` xong. `@` là thời điểm unit
+     hoạt động, `+` là thời gian nó tốn. Tối ưu thứ nằm trên chuỗi này mới rút ngắn được boot.
+
+   Vẽ biểu đồ và lấy ra host qua phân vùng FAT:
+
+   ```bash
+   root@mylab:~# systemd-analyze plot > /uboot/boot.svg
+   root@mylab:~# poweroff
+   ```
+
+   ```bash
+   $ mcopy -o -i disk.wic@@$((START_BOOT*512)) ::boot.svg .
+   $ xdg-open boot.svg
+   ```
+
+6. **Tối ưu U-Boot: `bootdelay`**
+
+   Sửa `CONFIG_BOOTDELAY=5` (Lab 7.2) trong `mylab-uboot.cfg` thành `0`, build lại, đo lại như bước 1.
+
+   - `0`: boot ngay, nhưng vẫn kiểm một lần xem có phím nào đang được bấm. Giữ một phím trong lúc khởi động là vào
+     được dấu nhắc lệnh.
+   - `-2`: boot ngay, không kiểm phím. Dùng cho production (cùng với các biện pháp ở bài *Secure boot*).
+   - Vì sao không `fw_setenv bootdelay 0` cho nhanh? Lúc U-Boot quyết định đếm ngược, nó **chưa đọc được** env trong
+     FAT (Lab 12.1, phần lý thuyết), nên đang dùng giá trị mặc định đã build vào U-Boot. Trên board mà env đọc được
+     ngay từ đầu thì đổi biến này là đủ.
+
+   Lab 12.3 cần dừng autoboot. Sau bước này, hãy giữ phím Enter trong lúc QEMU khởi động.
+
+7. **Tối ưu kernel và userspace**
+
+   Thử từng thay đổi, đo lại sau mỗi lần:
+
+   - **`quiet`**: `fw_setenv extra_bootargs quiet`. Kernel chỉ in cảnh báo và lỗi. So thời gian kernel trong
+     `systemd-analyze`. Trên QEMU chênh lệch nhỏ. Thử tính chênh lệch trên board thật ở 115200 baud với số byte
+     `dmesg | wc -c`.
+   - **Dịch vụ không cần**: chọn một dịch vụ trên `critical-chain` mà sản phẩm không cần. Thử nhanh bằng
+     `systemctl mask <tên>` rồi reboot và đo. Nếu đáng giá, làm vĩnh viễn trong Yocto: bỏ gói khỏi image, hoặc
+     bbappend đặt `SYSTEMD_AUTO_ENABLE:${PN} = "disable"` cho recipe đó. **Đừng** tắt `rauc-mark-good`: lab trước cho
+     thấy hậu quả.
+   - **Lần đầu so với các lần sau**: so `boot-1.log` với `boot-2.log`. Dùng `systemd-analyze blame` ở lần boot đầu
+     tiên của một `disk.wic` mới để thấy các việc chỉ chạy một lần.
+
+8. **Bảng kết quả**
+
+   Điền số đo **trên máy bạn** (trung bình 3 lần):
+
+   | Cấu hình | `Starting kernel` (s, theo `ts`) | Kernel (s, `systemd-analyze`) | Userspace (s) | Tới dòng `Poky` (s, theo `ts`) |
+   | --- | --- | --- | --- | --- |
+   | Ban đầu | | | | |
+   | `bootdelay=0` | | | | |
+   | + `quiet` | | | | |
+   | + bỏ dịch vụ `...` | | | | |
+
+   Chặng nào chiếm nhiều thời gian nhất sau khi đã bỏ `bootdelay`? Với board thật của bạn, bạn đoán thứ tự sẽ khác
+   thế nào?
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Có số đo cho từng chặng: U-Boot (bootstage), kernel (`dmesg`, `systemd-analyze`), userspace (`systemd-analyze`),
+  toàn chuỗi (`ts`).
+- Bạn chỉ ra được 3 initcall/probe chậm nhất và 3 unit trên `critical-chain`.
+- Bảng ở bước 8 có ít nhất ba dòng, và giải thích được vì sao mỗi thay đổi có (hoặc không có) tác dụng trên QEMU.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| Không thấy bảng `Timer summary` | Fragment chưa vào U-Boot, hoặc QEMU vẫn chạy `u-boot.bin` cũ | `strings $DEPLOY/u-boot.bin \| grep -i bootstage`; kiểm tra `SRC_URI` |
+| `dmesg` không có dòng `initcall` | `boot.scr` cũ chưa có `${extra_bootargs}` | `mdir` xem ngày giờ `boot.scr`; `cat /proc/cmdline` |
+| `fw_setenv bootdelay 0` không có tác dụng | Env trong FAT chưa đọc được lúc đếm ngược (riêng QEMU) | Đổi `CONFIG_BOOTDELAY` (bước 6) |
+| `ts: command not found` | Chưa cài `moreutils` | `sudo apt install moreutils` |
+| Không dừng được autoboot sau khi `bootdelay=0` | Đúng như thiết kế | Giữ một phím khi khởi động QEMU, hoặc đặt lại `1` khi cần |
+
+## Bài tập mở rộng
+
+1. **Kernel gọn hơn.** Từ `initcall_debug`, chọn vài driver không dùng trên board (ví dụ hỗ trợ phần cứng không có
+   trong máy `virt`), tắt bằng fragment kernel. Đo kích thước `Image` và thời gian kernel trước và sau.
+2. **Ứng dụng lên sớm.** Viết một service "ứng dụng chính" (ví dụ `mylab-heartbeat` của Lab 4.2) với
+   `DefaultDependencies=no` và chỉ phụ thuộc vào những gì nó thật sự cần. Đo thời điểm nó bắt đầu bằng
+   `systemd-analyze critical-chain mylab-heartbeat.service`.
+3. **Rootfs chỉ đọc.** Thêm `read-only-rootfs` vào `IMAGE_FEATURES` của một image thử nghiệm. Dịch vụ nào thay đổi?
+   Kết hợp thế nào với `/data`?
+4. **Falcon mode.** Đọc `doc/develop/falcon.rst` trong mã nguồn U-Boot. Board nào hỗ trợ? Bỏ qua U-Boot thì mất gì
+   (gợi ý: boot script A/B của Lab 12.1)?
+
+## Tự kiểm tra
+
+<Quiz
+  q="systemd-analyze blame cho thấy dịch vụ X mất 3 giây, nhưng tắt X đi thì thời gian boot gần như không đổi. Vì sao?"
+  options={['Đo sai', 'X chạy song song và không nằm trên critical-chain; multi-user.target không chờ nó', 'blame tính bằng ms', 'Vì QEMU chậm']}
+  answer={1}
+>
+`blame` liệt kê thời gian từng unit, không cho biết ai chờ ai. Chỉ thứ nằm trên `critical-chain` mới quyết định thời
+điểm boot xong.
+</Quiz>
+
+<Quiz
+  q="Trên QEMU, thêm 'quiet' gần như không đổi thời gian boot. Trên board thật với console 115200 baud, kết quả có giống vậy không?"
+  options={['Giống, quiet không có tác dụng', 'Không: UART thật chỉ khoảng 11,5 KB/s và printk ra console là đồng bộ, nên vài chục KB log tốn vài giây', 'Chỉ khác nếu dùng systemd', 'Chỉ khác với kernel nén']}
+  answer={1}
+>
+Cổng serial ảo của QEMU gần như không tốn thời gian. Đây là ví dụ điển hình vì sao số đo trên QEMU không thay được
+số đo trên phần cứng thật.
+</Quiz>
+
+<Quiz
+  q="Vì sao không nên đo thời gian boot ở lần boot đầu tiên sau khi ghi ảnh đĩa?"
+  options={['Vì kernel chưa nóng', 'Vì lần đầu có các việc chỉ chạy một lần (postinst, tạo khoá SSH, machine-id, ldconfig...) làm số đo lớn hơn bình thường', 'Vì U-Boot chưa có env', 'Không có lý do']}
+  answer={1}
+>
+Nhưng đừng bỏ qua lần đầu: với một số sản phẩm (kiểm tra ở nhà máy, máy thuê theo lượt), chính lần boot đầu lại quan
+trọng. Đo riêng và biết nó tốn vào việc gì.
+</Quiz>

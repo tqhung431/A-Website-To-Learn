@@ -37,7 +37,7 @@ export default defineConfig({
             { label: 'Module 9 — Driver', items: [{ autogenerate: { directory: 'bsp/09-driver' } }] },
             { label: 'Module 10 — SDK, devtool, debug', items: [{ autogenerate: { directory: 'bsp/10-sdk-devtool-debug' } }] },
             { label: 'Module 11 — Buildroot', items: [{ autogenerate: { directory: 'bsp/11-buildroot' } }] },
-            { label: 'Module 12 — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
+            { label: 'Module 12 — Nâng cao: OTA, secure boot, boot time', items: [{ autogenerate: { directory: 'bsp/12-nang-cao' } }] },
           ],
         },
         // Track mới: tạo thư mục src/content/docs/<track>/ rồi thêm một nhóm như dưới đây.

@@ -26,7 +26,7 @@ npm run build     # xuất ra thư mục dist/ (host được trên GitHub Pages
 | 9 — Driver | Kernel module & driver; Lab 9.1 module đầu tiên (inherit module); Lab 9.2 platform driver + DT, /dev/mylab |
 | 10 — SDK, devtool, debug | SDK, devtool & debug; Lab 10.1 SDK + mylab-ctl; Lab 10.2 devtool modify U-Boot; Lab 10.3 gdb/strace/perf |
 | 11 — Buildroot | Buildroot vs Yocto; Lab 11.1 build cho QEMU; Lab 11.2 cây BR2_EXTERNAL |
-| 12 | Đề cương (sắp có) |
+| 12 — Nâng cao | OTA & A/B; Lab 12.1 A/B bằng U-Boot; Lab 12.2 RAUC; Secure boot; Lab 12.3 FIT ký số; Lab 12.4 tối ưu thời gian boot |
 | DSA | Chừa chỗ sẵn (`src/content/docs/dsa/`) |
 
 Các lab Yocto dùng bản **Scarthgap (5.0 LTS)** và máy ảo **qemuarm64** — không cần board thật.

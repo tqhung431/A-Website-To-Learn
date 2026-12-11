@@ -1,0 +1,130 @@
+---
+title: Secure boot và chuỗi tin cậy
+description: Chuỗi tin cậy từ Boot ROM tới rootfs; mỗi tầng kiểm tra chữ ký của tầng sau; FIT image có chữ ký trong U-Boot; dm-verity; quản lý khoá; những gì secure boot không bảo vệ được.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Lab 12.2 bảo vệ **đường cập nhật**: thiết bị chỉ cài bundle có chữ ký. Nhưng nếu kẻ tấn công rút thẻ nhớ ra, ghi một
+kernel khác vào rồi cắm lại thì sao? Chữ ký của bundle không giúp gì: U-Boot vẫn vui vẻ nạp `/boot/Image` nào nó
+thấy. **Secure boot** giải bài toán này: mỗi đoạn mã chỉ chạy nếu đã được kiểm tra là do bạn phát hành.
+
+## Chuỗi tin cậy
+
+```
+ ┌───────────┐  kiểm   ┌───────────┐  kiểm   ┌───────────┐  kiểm   ┌───────────┐  kiểm   ┌───────────┐
+ │ Boot ROM  │ ──────► │ SPL / TF-A│ ──────► │  U-Boot   │ ──────► │ kernel+DTB│ ──────► │  rootfs   │
+ │ (mask ROM)│  chữ ký │           │  chữ ký │           │  chữ ký │  (FIT)    │ dm-verity│ (read-only)│
+ └───────────┘         └───────────┘         └───────────┘         └───────────┘         └───────────┘
+   hash khoá             khoá công khai        khoá công khai        root hash
+   nằm trong eFuse       nằm trong SPL         nằm trong DTB         nằm trong phần
+   (OTP, ghi 1 lần)      (đã được ký)          của U-Boot (đã ký)    đã được ký
+```
+
+- Mắt xích đầu tiên là **Boot ROM**: mã nằm cứng trong chip, không sửa được. Nó so khoá công khai đi kèm SPL với
+  **hash khoá** đã nạp vào **eFuse/OTP** của chip lúc sản xuất. Đây là **gốc tin cậy** (*root of trust*).
+- Mỗi tầng chứa sẵn **khoá công khai** để kiểm tra tầng sau. Khoá đó nằm **bên trong** tầng hiện tại, tức là cũng
+  đã được tầng trước kiểm chữ ký. Muốn thay khoá thì phải sửa tầng hiện tại, mà sửa thì chữ ký sai.
+- Một mắt xích không kiểm thì cả chuỗi vô nghĩa. U-Boot kiểm kernel kỹ đến đâu cũng vô ích nếu kẻ tấn công thay
+  được chính U-Boot.
+
+Cơ chế ở tầng ROM tuỳ hãng chip: **HAB/AHAB** của NXP i.MX, secure boot của TI, ST (STM32MP qua TF-A), Rockchip,
+Raspberry Pi 4/5 (qua EEPROM bootloader)... Tên gọi và công cụ ký khác nhau, nguyên lý thì giống nhau. Từ U-Boot
+trở đi, cơ chế gần như chung cho mọi board: **FIT image có chữ ký**.
+
+<Aside type="caution" title="eFuse là một chiều">
+Ghi hash khoá vào eFuse và bật chế độ "chỉ boot mã có chữ ký" là thao tác **không đảo ngược được**. Ghi nhầm khoá
+là board thành cục gạch vĩnh viễn. Luôn tập trên vài board hy sinh, theo đúng tài liệu của hãng.
+</Aside>
+
+## FIT image có chữ ký
+
+**FIT** (*Flattened Image Tree*) là định dạng ảnh của U-Boot, dùng chính cú pháp device tree. Một file FIT chứa
+nhiều "image" (kernel, DTB, initramfs...) và nhiều "configuration" (kernel này đi với DTB kia):
+
+```
+fitImage
+├── images
+│   ├── kernel-1   data, hash-1 (sha256)
+│   └── fdt-1      data, hash-1 (sha256)
+└── configurations
+    └── conf-1     kernel = "kernel-1", fdt = "fdt-1"
+        └── signature-1   ký lên: hash của kernel-1 + fdt-1 + chính conf-1
+```
+
+- Mỗi image có **hash** của dữ liệu.
+- **Chữ ký** đặt ở **configuration**, ký lên các hash đó. Ký configuration chứ không ký từng image, để kẻ tấn công
+  không ghép được kernel A (có chữ ký hợp lệ) với DTB B (cũng hợp lệ) thành một tổ hợp chưa ai kiểm thử.
+- Công cụ `mkimage -k <thư mục khoá> -K <u-boot.dtb> -r` vừa ký FIT vừa ghi **khoá công khai** vào node
+  `/signature` trong DTB của U-Boot, với `required = "conf"`: mọi configuration **bắt buộc** phải có chữ ký đúng.
+- Lúc boot, `bootm` kiểm chữ ký configuration rồi kiểm hash từng image. Sai bất cứ chỗ nào thì dừng.
+
+Ở board thật, DTB đó được build **vào** U-Boot (`u-boot.dtb` ghép vào `u-boot.bin`), và U-Boot được Boot ROM kiểm.
+Yocto tự động hoá toàn bộ việc này bằng `kernel-fitimage.bbclass` và `uboot-sign.bbclass`.
+
+## Sau kernel: rootfs
+
+Kernel đã được kiểm, nhưng rootfs thì sao? Hai cách phổ biến:
+
+- **dm-verity**: rootfs **chỉ đọc**, kèm một cây hash. Hash gốc (*root hash*) nằm trong phần đã được ký: dòng lệnh
+  kernel hoặc initramfs bên trong FIT. Kernel kiểm từng khối khi đọc. Sửa một byte trên đĩa thì đọc khối đó sẽ lỗi.
+  Đây cũng là cơ chế mà bundle `verity` của RAUC dùng.
+- **IMA/EVM**: kiểm chữ ký từng file. Linh hoạt hơn, nhưng phức tạp hơn nhiều.
+
+Kèm theo đó: `CONFIG_MODULE_SIG_FORCE` để kernel chỉ nạp module có chữ ký, và dữ liệu cần ghi (`/data`) tách riêng,
+tốt nhất là mã hoá.
+
+## Secure boot không bảo vệ được gì?
+
+| Secure boot bảo đảm | Secure boot **không** bảo đảm |
+| --- | --- |
+| Mã chạy lúc boot là mã bạn đã ký | Mã đó không có lỗ hổng. Lỗi trong ứng dụng vẫn bị khai thác lúc chạy |
+| Không thay được kernel/rootfs trên đĩa | Bí mật được giữ kín: ký **không phải** mã hoá, ai đọc được flash vẫn đọc được firmware |
+| | Chống tấn công vật lý: JTAG còn mở, glitch điện áp, đọc trộm RAM |
+| | Khoá của bạn an toàn: lộ khoá ký là mất tất cả |
+
+Cái cuối cùng là quan trọng nhất trong thực tế:
+
+- Khoá **phát triển** và khoá **sản xuất** phải tách riêng. Board dev không bao giờ nhận khoá sản xuất.
+- Khoá sản xuất nằm trong **HSM** hoặc dịch vụ ký riêng. Máy build gửi hash đi ký, không bao giờ cầm khoá.
+- Lên kế hoạch **thu hồi khoá** từ đầu: nhiều chip có vài khe eFuse cho nhiều khoá, cho phép vô hiệu hoá một khoá đã lộ.
+
+<Aside type="note" title="Đóng cửa sau của U-Boot">
+Bật kiểm chữ ký FIT là chưa đủ nếu ai cũng dừng được autoboot và gõ `booti` với một `Image` thô (lệnh này không kiểm
+gì cả), hoặc sửa `bootargs` để bỏ qua dm-verity. Bản production còn phải tắt dấu nhắc lệnh (hoặc bảo vệ bằng mật
+khẩu), khoá các biến môi trường quan trọng, và bỏ các lệnh boot không kiểm chữ ký.
+</Aside>
+
+Lab 12.3 tự tay ký một FIT image, cho U-Boot trên QEMU kiểm, rồi thử ba kiểu tấn công. Lab cũng chỉ ra chỗ hở
+lớn nhất khi làm trên QEMU: gốc tin cậy nằm ở đâu.
+
+## Tự kiểm tra
+
+<Quiz
+  q="U-Boot kiểm chữ ký kernel rất chặt, nhưng SPL không kiểm chữ ký U-Boot. Kẻ tấn công làm gì?"
+  options={['Không làm gì được', 'Thay U-Boot bằng bản đã sửa (bỏ kiểm tra, hoặc nhúng khoá của hắn), sau đó nạp kernel nào cũng được', 'Chỉ đọc được log', 'Phải phá eFuse']}
+  answer={1}
+>
+Chuỗi tin cậy chỉ mạnh bằng mắt xích yếu nhất. Mỗi tầng phải kiểm tầng **ngay sau** nó, bắt đầu từ Boot ROM.
+</Quiz>
+
+<Quiz
+  q="Vì sao FIT ký lên configuration (kernel + DTB) thay vì ký riêng từng image?"
+  options={['Để file nhỏ hơn', 'Để không ghép được hai image cùng có chữ ký hợp lệ thành một tổ hợp chưa từng được phát hành', 'Vì U-Boot không đọc được chữ ký trên image', 'Để boot nhanh hơn']}
+  answer={1}
+>
+Kernel bản 1.0 với DTB bản 2.0, cả hai đều "hợp lệ", có thể tạo ra một hệ thống có lỗ hổng. Ký cả tổ hợp ngăn
+được kiểu tấn công này.
+</Quiz>
+
+<Quiz
+  q="Thiết bị bật secure boot đầy đủ. Có người tháo flash, đọc toàn bộ firmware và tìm thấy mật khẩu cơ sở dữ liệu trong một file cấu hình. Secure boot có ngăn được việc này không?"
+  options={['Có, vì firmware đã được ký', 'Không: ký số bảo đảm tính toàn vẹn, không bảo đảm tính bí mật. Cần mã hoá (và không nên để bí mật dạng rõ trong firmware)', 'Có, nếu dùng RSA 4096', 'Có, nếu bật dm-verity']}
+  answer={1}
+>
+Toàn vẹn (*integrity*) và bí mật (*confidentiality*) là hai bài toán khác nhau. Bí mật cần mã hoá với khoá giữ trong
+phần cứng (OP-TEE, TPM, khoá của chip).
+</Quiz>

@@ -1,0 +1,445 @@
+---
+title: "Lab 12.2: Cập nhật OTA bằng RAUC"
+description: Thêm meta-rauc, viết system.conf cho board, tạo khoá ký, đóng gói bundle có chữ ký, cài bản cập nhật vào slot còn lại, rồi thử mark-good, mark-bad và quay lui.
+sidebar:
+  order: 3
+lab:
+  duration: 2,5 giờ (chưa kể thời gian build)
+  level: Nâng cao
+  requires: [Lab 12.1]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tích hợp **RAUC** vào hệ thống A/B của Lab 12.1, giữ nguyên bố cục phân vùng và boot script.
+- Viết `system.conf`: mô tả board từ góc nhìn của RAUC.
+- Tạo khoá và chứng chỉ, đóng gói rootfs mới thành **bundle** `.raucb` có chữ ký.
+- Cài bản 1.1 lên thiết bị đang chạy 1.0, boot sang slot mới, và quay lui về bản cũ.
+
+## Lý thuyết cần biết
+
+### RAUC làm gì, không làm gì
+
+RAUC **không** tự chọn slot lúc boot: việc đó vẫn là của boot script U-Boot ở Lab 12.1. RAUC làm phần trên Linux:
+
+| Bạn làm bằng tay ở Lab 12.1 | RAUC làm |
+| --- | --- |
+| `dd` rootfs vào `vda3` từ host | `rauc install`: kiểm tra chữ ký và `compatible`, chọn slot **không** đang chạy, ghi image vào |
+| `fw_setenv BOOT_ORDER "B A"`, `BOOT_B_LEFT 3` | Sau khi ghi xong: đưa slot mới lên đầu `BOOT_ORDER` và đặt lượt thử |
+| `fw_setenv BOOT_A_LEFT 3` sau mỗi lần boot | Dịch vụ `rauc-mark-good` chạy `rauc status mark-good` |
+| `fw_setenv BOOT_B_LEFT 0` | `rauc status mark-bad`: đặt lượt về 0 **và** bỏ slot khỏi `BOOT_ORDER` |
+
+RAUC dùng đúng các biến `BOOT_ORDER` và `BOOT_<bootname>_LEFT`, và gọi `fw_printenv` / `fw_setenv`. Vì thế hạ tầng
+của Lab 12.1 dùng được ngay. Trong lúc ghi image, RAUC còn **tạm đánh dấu slot đích là hỏng**: mất điện giữa
+chừng thì U-Boot không bao giờ boot vào slot ghi dở.
+
+### Bundle
+
+Bundle `.raucb` là một ảnh **squashfs** chứa image rootfs và file `manifest.raucm` (dành cho board nào, phiên bản
+nào, image nào vào slot nào), cộng với **chữ ký CMS** ở cuối file. Với định dạng `verity`, chữ ký bao gồm cả cây
+hash dm-verity của squashfs. Kernel kiểm tra từng khối khi đọc, nên bundle bị sửa dù một byte cũng bị phát hiện.
+
+### Chuỗi chứng chỉ
+
+```
+ CA (ca.cert.pem) ── ký ──► chứng chỉ development-1 (development-1.cert.pem + .key.pem)
+       │                                │
+  nằm trên thiết bị                 nằm trên máy build
+  /etc/rauc/ca.cert.pem             dùng để ký bundle
+  (keyring)
+```
+
+Thiết bị chỉ tin bundle được ký bằng một chứng chỉ do CA trong keyring cấp. Khoá **riêng** không bao giờ lên thiết
+bị.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Lấy meta-rauc**
+
+   ```bash
+   $ cd ~/yocto
+   $ git clone -b scarthgap https://github.com/rauc/meta-rauc.git
+   $ cd build-qemu
+   $ bitbake-layers add-layer ../meta-rauc
+   ```
+
+   Dùng đúng nhánh `scarthgap`, giống Poky. Chỉ thêm layer thôi thì có cảnh báo
+   `You have included the meta-rauc layer, but 'rauc' has not been enabled in your DISTRO_FEATURES`. Bước sau sẽ
+   xử lý.
+
+2. **Bật tính năng `rauc` và đặt phiên bản**
+
+   ```bitbake title="conf/local.conf (thêm)"
+   # Lab 12.2: bat RAUC
+   DISTRO_FEATURES:append = " rauc"
+   # Phien ban phan mem; bundle va /etc/mylab-version deu dung bien nay
+   MYLAB_VERSION = "1.0"
+   ```
+
+   Khi `rauc` có trong `DISTRO_FEATURES`, meta-rauc tự thêm fragment kernel (loop, squashfs, dm-verity) và một
+   fragment BusyBox. Như mọi lần đổi `DISTRO_FEATURES` (Lab 4.2), lần build sau sẽ lâu.
+
+3. **Tạo khoá và chứng chỉ**
+
+   ```bash
+   $ mkdir -p ~/yocto/keys && cd ~/yocto/keys
+   $ ../meta-rauc/scripts/openssl-ca.sh
+   $ ls openssl-ca/dev openssl-ca/dev/private
+   ```
+
+   Script tạo một CA và một chứng chỉ "development-1". Những file sẽ dùng:
+
+   | File | Dùng ở đâu |
+   | --- | --- |
+   | `openssl-ca/dev/ca.cert.pem` | Keyring trên thiết bị |
+   | `openssl-ca/dev/development-1.cert.pem` | Ký bundle (máy build) |
+   | `openssl-ca/dev/private/development-1.key.pem` | Ký bundle (máy build), **bí mật** |
+
+   <Aside type="caution">
+   Thư mục `keys` nằm **ngoài** mọi layer và không được commit. Sản phẩm thật giữ khoá ký trong HSM hoặc dịch vụ ký
+   riêng (RAUC hỗ trợ PKCS#11), không bao giờ để trên máy build chung.
+   </Aside>
+
+4. **`system.conf` và keyring cho board**
+
+   meta-rauc tách cấu hình ra recipe `rauc-conf`. Ta viết bbappend cho nó trong BSP layer:
+
+   <FileTree>
+   - meta-mylab-bsp/recipes-core/rauc/
+     - rauc-conf.bbappend
+     - files/
+       - mylab-qemu/
+         - system.conf
+         - ca.cert.pem
+   </FileTree>
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab-bsp/recipes-core/rauc/files/mylab-qemu
+   $ cp ~/yocto/keys/openssl-ca/dev/ca.cert.pem ~/yocto/meta-mylab-bsp/recipes-core/rauc/files/mylab-qemu/
+   ```
+
+   ```bitbake title="recipes-core/rauc/rauc-conf.bbappend"
+   FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+   ```
+
+   ```ini title="recipes-core/rauc/files/mylab-qemu/system.conf"
+   [system]
+   compatible=mylab-qemu
+   bootloader=uboot
+   bundle-formats=-plain
+   data-directory=/data/rauc
+
+   [keyring]
+   path=/etc/rauc/ca.cert.pem
+
+   [slot.rootfs.0]
+   device=/dev/vda2
+   type=ext4
+   bootname=A
+   resize=true
+
+   [slot.rootfs.1]
+   device=/dev/vda3
+   type=ext4
+   bootname=B
+   resize=true
+   ```
+
+   - File nằm trong thư mục con `mylab-qemu/`: BitBake tìm `files/<MACHINE>/` trước `files/`. Máy khác vẫn dùng file
+     mẫu của meta-rauc, nên bbappend không cần override máy.
+   - `bootname=A` / `B` phải khớp với tên trong boot script (`BOOT_A_LEFT`, `rauc.slot=A`).
+   - `bundle-formats=-plain`: từ chối định dạng cũ `plain`, chỉ nhận `verity`.
+   - `data-directory=/data/rauc`: RAUC ghi trạng thái slot vào phân vùng `data` (không bị cập nhật đè). RAUC tự tạo
+     thư mục này.
+   - `resize=true`: image ext4 nhỏ hơn phân vùng 1024M, RAUC nới filesystem ra hết phân vùng sau khi ghi.
+
+5. **Báo cho RAUC biết board dùng U-Boot**
+
+   ```bitbake title="conf/machine/mylab-qemu.conf (thêm)"
+   PREFERRED_PROVIDER_virtual/bootloader = "u-boot"
+   ```
+
+   Recipe `rauc` đọc biến này. Thấy `u-boot`, nó thêm phụ thuộc vào `u-boot-fw-utils`, chính là `libubootenv-bin`
+   mà Lab 12.1 đã cài.
+
+6. **Thêm RAUC và file phiên bản vào image**
+
+   ```bitbake title="recipes-mylab/images/mylab-image.bb (thêm)"
+   # Lab 12.2: cap nhat OTA
+   IMAGE_INSTALL:append = " rauc"
+
+   # Ghi phien ban phan mem vao rootfs
+   mylab_write_version() {
+       echo "${MYLAB_VERSION}" > ${IMAGE_ROOTFS}${sysconfdir}/mylab-version
+   }
+   ROOTFS_POSTPROCESS_COMMAND += "mylab_write_version"
+   ```
+
+   - Thêm vào `mylab-image.bb` (không phải bản dev): bản production cũng phải cập nhật được.
+   - `rauc` kéo theo `rauc-service` (dịch vụ D-Bus mà lệnh `rauc` gọi tới), `rauc-mark-good` và `rauc-conf`.
+   - BitBake biết `mylab_write_version` dùng `MYLAB_VERSION`. Đổi phiên bản là `do_rootfs` chạy lại.
+
+7. **Recipe bundle**
+
+   ```bitbake title="meta-mylab/recipes-mylab/bundles/mylab-bundle.bb"
+   SUMMARY = "Goi cap nhat RAUC cho mylab"
+
+   inherit bundle
+
+   RAUC_BUNDLE_COMPATIBLE = "mylab-qemu"
+   RAUC_BUNDLE_VERSION = "${MYLAB_VERSION}"
+   RAUC_BUNDLE_FORMAT = "verity"
+
+   RAUC_BUNDLE_SLOTS = "rootfs"
+   RAUC_SLOT_rootfs = "mylab-image-dev"
+   RAUC_SLOT_rootfs[fstype] = "ext4"
+
+   RAUC_KEY_FILE = "${TOPDIR}/../keys/openssl-ca/dev/private/development-1.key.pem"
+   RAUC_CERT_FILE = "${TOPDIR}/../keys/openssl-ca/dev/development-1.cert.pem"
+   ```
+
+   - `RAUC_SLOT_rootfs[fstype] = "ext4"`: mặc định class lấy phần tử **đầu tiên** của `IMAGE_FSTYPES`, mà với máy
+     dựa trên `qemuarm64` đó là `tar.bz2`. RAUC vẫn cài được file tar (định dạng lại slot rồi giải nén), nhưng như vậy
+     slot không còn là bản sao từng bit của image đã test, cài chậm hơn, và `resize` không có tác dụng. Ghi rõ `ext4`.
+   - `RAUC_BUNDLE_COMPATIBLE` phải khớp `compatible=` trong `system.conf`.
+   - `${TOPDIR}` là thư mục build (`~/yocto/build-qemu`), nên `${TOPDIR}/../keys` là `~/yocto/keys`.
+
+8. **Build bản 1.0 và nạp vào "nhà máy"**
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake mylab-image-dev
+   $ cd ~/labs/lab12
+   $ cp $DEPLOY/mylab-image-dev-mylab-qemu.rootfs.wic disk.wic
+   $ ./run.sh
+   ```
+
+   Lần này slot B rỗng, đúng như thiết bị vừa xuất xưởng. Đăng nhập rồi xem:
+
+   ```bash
+   root@mylab:~# cat /etc/mylab-version
+   1.0
+   root@mylab:~# rauc status
+   === System Info ===
+   Compatible:  mylab-qemu
+   ...
+   Booted from: rootfs.0 (A)
+
+   === Bootloader ===
+   Activated: rootfs.0 (A)
+
+   === Slot States ===
+   ⏺ [rootfs.0] (/dev/vda2, ext4, booted)
+         bootname: A
+         ...
+         boot status: good
+
+   ○ [rootfs.1] (/dev/vda3, ext4, inactive)
+         bootname: B
+         boot status: good
+   root@mylab:~# systemctl status rauc-mark-good
+   root@mylab:~# fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT
+   BOOT_ORDER=A B
+   BOOT_A_LEFT=3
+   BOOT_B_LEFT=3
+   ```
+
+   - `Booted from: ... (A)`: RAUC đọc `rauc.slot=A` trên dòng lệnh kernel.
+   - `BOOT_A_LEFT=3` dù U-Boot vừa trừ còn 2: `rauc-mark-good` đã chạy. Bạn không còn phải `fw_setenv` bằng tay.
+   - `boot status` chỉ cho biết slot **còn lượt** hay không, không phải slot có nội dung. B rỗng mà vẫn `good`.
+
+   Tắt máy: `poweroff`.
+
+9. **Build bản 1.1 thành bundle**
+
+   ```bitbake title="conf/local.conf (sửa)"
+   MYLAB_VERSION = "1.1"
+   ```
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake mylab-bundle
+   $ ls -lh $DEPLOY/*.raucb
+   ```
+
+   Bundle phụ thuộc image, nên `mylab-image-dev` được build lại với `/etc/mylab-version` = `1.1` (kéo theo cả file
+   `.wic` mới trong deploy, không ảnh hưởng `disk.wic` bạn đã chép). Xem nội dung bundle bằng `rauc` chạy trên host:
+
+   ```bash
+   $ bitbake rauc-native -c addto_recipe_sysroot
+   $ oe-run-native rauc-native rauc info \
+         --keyring=$HOME/yocto/keys/openssl-ca/dev/ca.cert.pem \
+         $DEPLOY/mylab-bundle-mylab-qemu.raucb
+   ...
+   Compatible:     'mylab-qemu'
+   Version:        '1.1'
+   ...
+   Bundle Format:  verity
+   ...
+   1 Image:
+     [rootfs]
+       Filename:  mylab-image-dev-mylab-qemu.rootfs.ext4
+       ...
+   ```
+
+   `rauc info` cũng kiểm tra chữ ký với keyring. Thử với một keyring khác: lệnh từ chối.
+
+10. **Đưa bundle vào thiết bị qua "USB"**
+
+    Giả lập một chiếc USB: một ảnh đĩa ext4 chứa bundle, gắn vào QEMU như ổ thứ hai.
+
+    ```bash
+    $ cd ~/labs/lab12
+    $ mkdir -p usb && cp -L $DEPLOY/mylab-bundle-mylab-qemu.raucb usb/
+    $ rm -f usb.img && mkfs.ext4 -q -d usb usb.img 512M
+    $ ./run.sh -drive if=none,file=usb.img,format=raw,id=hd1 -device virtio-blk-pci,drive=hd1
+    ```
+
+    - `cp -L`: file trong deploy là symlink. Thiếu `-L`, `mkfs.ext4 -d` chép symlink chứ không chép bundle.
+    - Ổ thứ hai là `/dev/vdb` trong Linux. U-Boot vẫn lấy env từ `virtio 0`, tức đĩa hệ thống.
+    - Cách khác là chép qua mạng: `scp -O -P 2222 ... root@localhost:/data/`.
+
+11. **Cài bản cập nhật**
+
+    ```bash
+    root@mylab:~# mount /dev/vdb /mnt
+    root@mylab:~# rauc install /mnt/mylab-bundle-mylab-qemu.raucb
+    ...
+    Installing `/mnt/mylab-bundle-mylab-qemu.raucb` succeeded
+    root@mylab:~# fw_printenv BOOT_ORDER BOOT_A_LEFT BOOT_B_LEFT
+    BOOT_ORDER=B A
+    BOOT_A_LEFT=3
+    BOOT_B_LEFT=3
+    root@mylab:~# rauc status
+    ```
+
+    RAUC tự chọn `rootfs.1` (slot không đang chạy), ghi image, nới filesystem, rồi đưa `B` lên đầu `BOOT_ORDER`.
+    `rauc status` giờ báo `Activated: rootfs.1 (B)`. Hệ thống **vẫn chạy 1.0** cho tới khi khởi động lại:
+
+    ```bash
+    root@mylab:~# umount /mnt
+    root@mylab:~# reboot
+    ```
+
+    ```
+    === mylab: chon slot B, con 2 lan thu ===
+    ```
+
+    ```bash
+    root@mylab:~# cat /etc/mylab-version
+    1.1
+    root@mylab:~# rauc status
+    root@mylab:~# fw_printenv BOOT_B_LEFT
+    BOOT_B_LEFT=3
+    root@mylab:~# ls /data
+    ```
+
+    Bản 1.1 chạy từ `vda3`, đã được `rauc-mark-good` xác nhận. `/data/rauc/central.raucs` lưu lịch sử cài đặt.
+
+12. **Quay lui: kiểm tra sức khoẻ thất bại**
+
+    Giả sử ứng dụng của bản 1.1 tự kiểm tra và thấy lỗi (mất kết nối server, cảm biến không đọc được...). Nó báo cho
+    RAUC:
+
+    ```bash
+    root@mylab:~# rauc status mark-bad
+    rauc status: marked slot(s) rootfs.1 as bad
+    root@mylab:~# fw_printenv BOOT_ORDER BOOT_B_LEFT
+    BOOT_ORDER=A
+    BOOT_B_LEFT=0
+    root@mylab:~# reboot
+    ```
+
+    `mark-bad` vừa đặt lượt về 0 **vừa** bỏ B khỏi `BOOT_ORDER`. Sau reboot:
+
+    ```bash
+    root@mylab:~# cat /etc/mylab-version
+    1.0
+    root@mylab:~# rauc status
+    ```
+
+    Thiết bị chạy lại bản 1.0 trên A. `rauc status` báo B `boot status: bad`. Muốn thử lại bản 1.1 mà không cài lại:
+
+    ```bash
+    root@mylab:~# rauc status mark-active other
+    root@mylab:~# reboot
+    ```
+
+13. **Commit**
+
+    ```bash
+    $ cd ~/yocto/meta-mylab-bsp && git add . && git commit -m "RAUC: system.conf, keyring, bootloader u-boot" && cd -
+    $ cd ~/yocto/meta-mylab && git add . && git commit -m "RAUC: rauc trong image, mylab-bundle, /etc/mylab-version" && cd -
+    ```
+
+    Kiểm tra lại: không có file nào trong `~/yocto/keys` bị commit.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `rauc status` trên thiết bị nhận đúng slot đang chạy; `BOOT_x_LEFT` của slot đó tự về 3 sau mỗi lần boot.
+- `rauc install` từ 1.0 lên 1.1 thành công; sau reboot `/etc/mylab-version` là `1.1` và hệ thống chạy từ `vda3`.
+- `rauc status mark-bad` + reboot đưa thiết bị về 1.0; `mark-active other` đưa về 1.1.
+- `/data` giữ nguyên nội dung qua mọi lần cập nhật và quay lui.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `rauc info` báo `Filename: ...rootfs.tar.bz2` | Thiếu `RAUC_SLOT_rootfs[fstype] = "ext4"` | Xem bước 7 |
+| `'RAUC_KEY_FILE' not set` hoặc không tìm thấy file khoá | Sai đường dẫn khoá | `ls` đúng đường dẫn; nhớ `${TOPDIR}` là thư mục build |
+| `rauc status`: lỗi tạo proxy D-Bus | Dịch vụ RAUC không chạy được, thường do `system.conf` sai | `journalctl -u rauc` để xem dòng lỗi cụ thể |
+| Cài báo sai `compatible` | `RAUC_BUNDLE_COMPATIBLE` khác `compatible=` trong `system.conf` | Sửa cho khớp |
+| Cài báo lỗi chữ ký | Bundle ký bằng chứng chỉ không do CA trong keyring cấp, hoặc `ca.cert.pem` trong bbappend là bản cũ | Chép lại `ca.cert.pem` từ `~/yocto/keys`, build lại image |
+| Lỗi mount bundle (loop, squashfs, verity) | Kernel thiếu fragment của meta-rauc | Kiểm tra `rauc` có trong `DISTRO_FEATURES`; `zcat /proc/config.gz \| grep -E "SQUASHFS\|DM_VERITY"` |
+| `BOOT_A_LEFT` vẫn giảm sau mỗi lần boot | `rauc-mark-good` không chạy | `systemctl status rauc-mark-good`; kiểm tra `rauc.slot=` có trên dòng lệnh kernel |
+
+## Bài tập mở rộng
+
+1. **Bundle bị sửa.** Chép bundle, đổi một byte ở giữa file (`printf '\xff' | dd of=b.raucb bs=1 seek=1000000 conv=notrunc`),
+   rồi thử cài. RAUC phát hiện ở bước nào?
+2. **Sai board.** Build một bundle với `RAUC_BUNDLE_COMPATIBLE = "board-khac"` và thử cài.
+3. **Chặn hạ cấp.** Đọc về `min-bundle-version` trong `system.conf`. Làm sao để bản 1.1 không cho cài lại 1.0? Nó
+   có xung đột với quay lui bằng A/B không?
+4. **Kiểm tra sức khoẻ thật.** Viết một service systemd chạy `mylab-ctl status` (Module 10). Thành công thì
+   `rauc status mark-good`, thất bại thì `mark-bad` và `reboot`. Sửa `rauc-mark-good.service` (qua bbappend) để chờ
+   service của bạn.
+5. **Cập nhật qua mạng.** Đọc về hawkBit và `rauc-hawkbit-updater` (có sẵn trong meta-rauc). Hoặc cài thẳng từ một
+   web server: `rauc install http://...` (định dạng `verity` cho phép đọc bundle trực tiếp qua HTTP).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Đang cài bundle vào slot B thì mất điện. Lần boot sau U-Boot chọn slot nào, vì sao?"
+  options={['B, vì BOOT_ORDER đã là B A', 'A: trước khi ghi, RAUC đánh dấu B hỏng (bỏ khỏi BOOT_ORDER, lượt = 0); chỉ sau khi ghi xong mới đưa B lên đầu', 'Không boot được', 'Ngẫu nhiên']}
+  answer={1}
+>
+Thứ tự "đánh dấu hỏng → ghi → kích hoạt" làm cho mọi thời điểm mất điện đều để lại một trạng thái boot được.
+</Quiz>
+
+<Quiz
+  q="Bundle build ra không có lỗi, nhưng thiết bị từ chối cài và báo lỗi chữ ký. Bạn vừa chạy lại openssl-ca.sh trong một thư mục mới. Nguyên nhân?"
+  options={['Bundle quá lớn', 'Bundle được ký bằng chứng chỉ của CA mới, còn thiết bị vẫn giữ ca.cert.pem của CA cũ trong keyring', 'Thiếu dm-verity', 'Sai compatible']}
+  answer={1}
+>
+Thiết bị chỉ tin CA trong keyring của nó. Đổi CA nghĩa là phải đưa CA mới lên thiết bị **trước**, bằng một bản cập
+nhật được ký bởi CA cũ. Vì vậy sản phẩm thật lên kế hoạch xoay vòng khoá từ đầu.
+</Quiz>
+
+<Quiz
+  q={'Vì sao RAUC_SLOT_rootfs[fstype] = "ext4" là cần thiết trong lab này?'}
+  options={['Vì RAUC chỉ hỗ trợ ext4', 'Vì mặc định class lấy định dạng đầu tiên trong IMAGE_FSTYPES (tar.bz2 với máy qemuarm64); slot sẽ được định dạng lại và giải nén thay vì ghi đúng image ext4 đã test', 'Vì wic không tạo ext4', 'Vì bundle phải nhỏ']}
+  answer={1}
+>
+Biến `RAUC_IMAGE_FSTYPE` mặc định là phần tử đầu của `IMAGE_FSTYPES`. Cài từ tar vẫn chạy, nhưng mất tính "giống
+hệt từng bit". Luôn ghi rõ định dạng cho từng slot.
+</Quiz>
