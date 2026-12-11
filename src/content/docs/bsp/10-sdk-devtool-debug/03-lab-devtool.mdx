@@ -1,0 +1,267 @@
+---
+title: "Lab 10.2: devtool — thêm lệnh mới vào U-Boot và biến nó thành patch"
+description: Dùng devtool modify để lấy mã U-Boot ra workspace, thêm lệnh mylab, build và thử trên QEMU, rồi devtool finish để tạo patch trong BSP layer.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Nâng cao
+  requires: [Lab 7.2, Lab 8.1, Bài "SDK, devtool và công cụ debug"]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+Ở Lab 7.2 bạn tuỳ biến U-Boot bằng **cấu hình** (fragment). Lần này bạn sửa **mã nguồn**: thêm một lệnh shell
+`mylab`. Đây là việc kỹ sư BSP làm thường xuyên (sửa driver, thêm lệnh kiểm tra phần cứng, sửa board file), và
+devtool là cách làm chuẩn:
+
+- `devtool modify u-boot`: lấy mã ra workspace dưới dạng repo git.
+- Thêm lệnh, commit, build, thử trên QEMU. Lặp lại bao nhiêu lần tuỳ ý.
+- `devtool finish`: biến commit thành patch trong `meta-mylab-bsp`.
+- Kiểm tra lại từ trạng thái sạch.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Đưa U-Boot vào workspace**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   $ devtool modify u-boot
+   ...
+   INFO: Source tree extracted to /home/<ban>/yocto/build-qemu/workspace/sources/u-boot
+   INFO: Recipe u-boot now set up to build from /home/<ban>/yocto/build-qemu/workspace/sources/u-boot
+   $ devtool status
+   u-boot: /home/<ban>/yocto/build-qemu/workspace/sources/u-boot
+   $ cat conf/bblayers.conf | grep workspace
+   ```
+
+   Lần đầu chạy, devtool tạo layer `workspace/` và thêm vào `bblayers.conf`. Xem bên trong:
+
+   ```bash
+   $ cat workspace/appends/u-boot_*.bbappend
+   ```
+
+   File đó `inherit externalsrc` và đặt `EXTERNALSRC` trỏ tới thư mục mã nguồn của bạn. Đây chính là cơ chế
+   "chuyển hướng" trong bài lý thuyết.
+
+2. **Xem repo git mà devtool tạo**
+
+   ```bash
+   $ cd workspace/sources/u-boot
+   $ git branch
+   * devtool
+   $ git log --oneline -3
+   $ git tag | grep devtool
+   devtool-base
+   ```
+
+   - Nhánh `devtool` bắt đầu từ thẻ `devtool-base` (mã gốc trong `SRC_URI`). Nếu recipe có patch, mỗi patch
+     là một commit phía trên thẻ đó.
+   - Thư mục `oe-local-files/` (nếu có) chứa các file cục bộ trong `SRC_URI` không phải patch, ví dụ fragment
+     `mylab-uboot.cfg` của Lab 7.2.
+
+3. **Thêm lệnh `mylab`**
+
+   ```c title="workspace/sources/u-boot/cmd/mylab.c"
+   // SPDX-License-Identifier: GPL-2.0+
+   /*
+    * Lenh "mylab" cua Embedded Lab: in thong tin board ngay trong U-Boot.
+    */
+   #include <command.h>
+   #include <env.h>
+   #include <vsprintf.h>
+
+   static int do_mylab(struct cmd_tbl *cmdtp, int flag, int argc,
+   		    char *const argv[])
+   {
+   	printf("Embedded Lab: xin chao tu U-Boot!\n");
+   	printf("  bootcmd = %s\n", env_get("bootcmd") ?: "(chua dat)");
+   	if (argc > 1)
+   		printf("  tham so dau tien: %s\n", argv[1]);
+   	return CMD_RET_SUCCESS;
+   }
+
+   U_BOOT_CMD(mylab, 2, 0, do_mylab,
+   	   "lenh rieng cua Embedded Lab",
+   	   "[chuoi]\n    - in loi chao, bootcmd va tham so (neu co)");
+   ```
+
+   - `U_BOOT_CMD(tên, số tham số tối đa, có lặp lại khi bấm Enter, hàm, mô tả ngắn, hướng dẫn)` đăng ký lệnh vào
+     bảng lệnh của U-Boot.
+   - `env_get()` đọc biến môi trường (Lab 7.1).
+
+   Thêm vào `cmd/Makefile`, ngay sau dòng `obj-y += version.o`:
+
+   ```make title="cmd/Makefile (thêm)"
+   obj-y += mylab.o
+   ```
+
+   (Dự án thật nên thêm một tuỳ chọn `CONFIG_CMD_MYLAB` trong `cmd/Kconfig` rồi dùng `obj-$(CONFIG_CMD_MYLAB)`. Xem
+   bài tập 1.)
+
+   Commit, vì devtool tạo patch **từ commit**:
+
+   ```bash
+   $ git add cmd/mylab.c cmd/Makefile
+   $ git commit -m "cmd: them lenh mylab cho Embedded Lab"
+   $ cd ~/yocto/build-qemu
+   ```
+
+4. **Build và thử**
+
+   ```bash
+   $ devtool build u-boot
+   $ bitbake u-boot
+   $ ls -l tmp/deploy/images/mylab-qemu/u-boot.bin
+   ```
+
+   `devtool build` chạy đến bước đóng gói, đủ để biết mã có biên dịch không. `bitbake u-boot` chạy tiếp `do_deploy`
+   và chép `u-boot.bin` vào thư mục deploy. Nó build từ mã của bạn vì recipe đang ở trong workspace.
+
+   Chạy như Lab 7.1, bấm phím bất kỳ để dừng autoboot:
+
+   ```bash
+   $ qemu-system-aarch64 -machine virt -cpu cortex-a57 -smp 4 -m 512 -nographic \
+         -bios tmp/deploy/images/mylab-qemu/u-boot.bin
+   ```
+
+   ```
+   mylab=> help mylab
+   mylab - lenh rieng cua Embedded Lab
+
+   Usage:
+   mylab [chuoi]
+       - in loi chao, bootcmd va tham so (neu co)
+   mylab=> mylab
+   Embedded Lab: xin chao tu U-Boot!
+     bootcmd = bootflow scan -lb
+   mylab=> mylab xin-chao
+   Embedded Lab: xin chao tu U-Boot!
+     bootcmd = bootflow scan -lb
+     tham so dau tien: xin-chao
+   ```
+
+   Dấu nhắc `mylab=>` và dòng `U-Boot 2024.01-mylab` vẫn còn: fragment của Lab 7.2 vẫn được áp dụng khi build từ
+   workspace. Thoát QEMU: `Ctrl-A` rồi `X`.
+
+5. **Vòng lặp sửa–thử**
+
+   Thêm một dòng in `bootdelay` vào `do_mylab`, rồi:
+
+   ```bash
+   $ bitbake u-boot && qemu-system-aarch64 ... -bios tmp/deploy/images/mylab-qemu/u-boot.bin
+   ```
+
+   Chưa cần commit khi đang thử: bitbake build từ **thư mục làm việc**, kể cả thay đổi chưa commit. Chỉ commit khi
+   đã hài lòng. Có thể dùng `git commit --amend` để gộp vào commit trước.
+
+6. **Kết thúc: tạo patch trong BSP layer**
+
+   ```bash
+   $ cd workspace/sources/u-boot && git status --short && git log --oneline devtool-base..HEAD && cd -
+   $ devtool finish u-boot ../meta-mylab-bsp
+   ...
+   INFO: Adding new patch 0001-cmd-them-lenh-mylab-cho-Embedded-Lab.patch
+   ...
+   $ devtool status
+   $ git -C ../meta-mylab-bsp status --short
+   $ git -C ../meta-mylab-bsp diff
+   ```
+
+   - `devtool finish` chạy `git format-patch devtool-base..HEAD`, chép patch vào layer, thêm vào `SRC_URI` trong
+     bbappend. Vì `meta-mylab-bsp` đã có `recipes-bsp/u-boot/u-boot_%.bbappend` (Lab 8.1), devtool **cập nhật**
+     file đó, không tạo file mới.
+   - Recipe ra khỏi workspace. Thư mục mã nguồn được giữ lại; xoá bằng tay khi không cần.
+   - `finish` từ chối chạy nếu còn thay đổi chưa commit, để bạn không mất việc.
+
+7. **Sửa bbappend cho "lịch sự"**
+
+   Đọc kỹ diff. devtool thường thêm `SRC_URI += "file://0001-....patch"` **không có override máy**. Theo quy tắc
+   ở Lab 8.1, mọi thay đổi trong BSP layer phải giới hạn cho board. Sửa thành:
+
+   ```bitbake title="recipes-bsp/u-boot/u-boot_%.bbappend"
+   FILESEXTRAPATHS:prepend := "${THISDIR}/files:${THISDIR}/u-boot:"
+   SRC_URI:append:mylab-qemu = " file://mylab-uboot.cfg file://0001-cmd-them-lenh-mylab-cho-Embedded-Lab.patch"
+   UBOOT_LOCALVERSION:mylab-qemu = "-mylab"
+   ```
+
+   Thư mục chứa patch (`u-boot/` hay `files/`) tuỳ devtool chọn. Xem `git status` ở bước trước và chỉnh
+   `FILESEXTRAPATHS` cho khớp. Mở file patch xem: đó là một patch git chuẩn, có tác giả, ngày, mô tả, sẵn sàng
+   gửi lên upstream.
+
+8. **Kiểm tra từ trạng thái sạch**
+
+   Bước quan trọng nhất: chứng minh layer tự đủ, không còn phụ thuộc gì vào workspace.
+
+   ```bash
+   $ bitbake u-boot -c cleansstate
+   $ bitbake u-boot
+   $ bitbake-getvar -r u-boot SRC_URI | tail -1
+   ```
+
+   Chạy lại QEMU: lệnh `mylab` vẫn có, lần này được build từ **patch** trong layer.
+
+9. **Commit layer**
+
+   ```bash
+   $ cd ~/yocto/meta-mylab-bsp && git add -A && git commit -m "u-boot: them lenh mylab (patch tao bang devtool)" && cd -
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `devtool status` không còn liệt kê `u-boot`.
+- `meta-mylab-bsp` có file patch `0001-cmd-them-lenh-mylab-...patch`, và bbappend tham chiếu nó với override `:mylab-qemu`.
+- Sau `cleansstate` và build lại, `help mylab` trong U-Boot vẫn hoạt động.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `devtool modify` báo recipe đã có trong workspace | Lần trước chưa `finish`/`reset` | `devtool status`; `devtool reset u-boot` nếu muốn bỏ |
+| Lệnh `mylab` không có sau khi build | Quên thêm vào `cmd/Makefile`, hoặc chạy nhầm `u-boot.bin` cũ | `grep mylab cmd/Makefile`; kiểm tra thời gian file trong deploy |
+| `finish` báo có thay đổi chưa commit | Còn file sửa dở | `git status` trong thư mục mã; commit hoặc `git stash` |
+| Patch tạo ra nhưng build sạch báo không áp được | Commit dựa trên mã khác `devtool-base` (ví dụ `git rebase` nhầm) | `git log devtool-base..HEAD` chỉ nên có commit của bạn |
+| Sau `finish`, bitbake vẫn build từ workspace | Recipe vẫn trong workspace (finish thất bại giữa chừng) | Đọc lại output của `finish`; `devtool status` |
+| `do_unpack` báo không tìm thấy file patch | `FILESEXTRAPATHS` không trỏ tới thư mục chứa patch | Bước 7 |
+
+## Bài tập mở rộng
+
+1. Làm cho lệnh có thể tắt/bật: thêm `config CMD_MYLAB` (bool, mặc định `y`) vào `cmd/Kconfig`, đổi Makefile
+   thành `obj-$(CONFIG_CMD_MYLAB) += mylab.o`. Thêm `# CONFIG_CMD_MYLAB is not set` vào fragment và kiểm tra lệnh biến mất.
+2. Làm lại Lab 5.2 (sửa `init/main.c` của kernel) bằng `devtool modify linux-yocto`. So sánh số bước với cách làm
+   tay ở Lab 5.2. Lưu ý mã kernel rất lớn: lần `modify` đầu tiên khá lâu.
+3. Dùng `devtool add mylab-ctl ~/labs/mylab-ctl` để devtool tự tạo recipe cho ứng dụng của Lab 10.1. Mở recipe
+   sinh ra: nó đoán được `inherit cmake` không? Thử `devtool deploy-target mylab-ctl root@localhost -P 2222 -c`
+   (cần `openssh-sftp-server` trên image, Lab 10.1 bước 1), rồi `devtool undeploy-target`.
+4. Dùng `devtool upgrade` (đọc `devtool upgrade --help`) trên một recipe đơn giản trong layer của bạn: devtool hỗ trợ
+   nâng phiên bản và tự rebase patch.
+
+## Tự kiểm tra
+
+<Quiz
+  q="devtool finish tạo patch từ đâu?"
+  options={['Từ diff giữa thư mục làm việc và tmp/work', 'Từ các commit git nằm giữa thẻ devtool-base và HEAD trong workspace/sources/<recipe>', 'Từ lịch sử bash', 'Từ sstate']}
+  answer={1}
+>
+`devtool-base` đánh dấu mã gốc. Mỗi commit của bạn phía trên thẻ đó thành một file patch. Thay đổi chưa commit không
+được tính, nên `finish` từ chối chạy khi còn thay đổi chưa commit.
+</Quiz>
+
+<Quiz
+  q="Vì sao bước 8 chạy bitbake u-boot -c cleansstate rồi build lại?"
+  options={['Để build nhanh hơn', 'Để chứng minh mọi thay đổi đã nằm trong layer (patch + bbappend), không còn dựa vào workspace hay kết quả build cũ', 'Vì devtool yêu cầu', 'Để xoá workspace']}
+  answer={1}
+>
+Một đồng nghiệp clone layer của bạn chỉ có những gì trong layer. Build sạch từ layer là cách duy nhất chắc chắn
+họ nhận được đúng kết quả.
+</Quiz>

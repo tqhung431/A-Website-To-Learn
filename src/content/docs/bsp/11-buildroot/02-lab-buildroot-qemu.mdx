@@ -1,0 +1,233 @@
+---
+title: "Lab 11.1: Build hệ thống đầu tiên bằng Buildroot cho QEMU"
+description: Lấy Buildroot 2024.02 LTS, nạp qemu_aarch64_virt_defconfig, khám phá menuconfig, build, chạy trên QEMU, đo thời gian và kích thước, và tự thấy cách Buildroot build lại (và không build lại).
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ (chưa kể thời gian build)
+  level: Cơ bản
+  requires: [Lab 2.1, Bài "Buildroot — so sánh với Yocto"]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Build một hệ thống Linux hoàn chỉnh (toolchain, kernel, rootfs) bằng Buildroot cho cùng loại máy ảo ARM64 như
+  các module trước.
+- Đọc defconfig và cấu trúc `output/`.
+- Đo **thời gian build** và **kích thước rootfs**, đặt cạnh số liệu Yocto của bạn (Lab 2.1).
+- Tự kiểm chứng hai hành vi quan trọng: thêm package thì build nhanh, **bỏ** package thì không xoá được.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Cài gói cần thiết trên host**
+
+   ```bash
+   $ sudo apt install -y build-essential git rsync bc cpio unzip file wget \
+         python3 libncurses-dev qemu-system-arm
+   ```
+
+   Buildroot cần ít gói hơn Yocto: phần lớn công cụ được build từ mã nguồn trong `output/host/`.
+
+2. **Lấy Buildroot bản LTS**
+
+   ```bash
+   $ cd ~ && git clone -b 2024.02.x https://gitlab.com/buildroot.org/buildroot.git
+   $ cd buildroot && git describe
+   2024.02.xx
+   ```
+
+   Nhánh `2024.02.x` là bản hỗ trợ dài hạn, cùng thời với Yocto Scarthgap, nhận bản sửa lỗi và bảo mật trong một
+   năm. (Bản sao trên GitHub: `github.com/buildroot/buildroot`.)
+
+3. **Nạp cấu hình mẫu**
+
+   ```bash
+   $ make list-defconfigs | grep qemu_aarch64
+   $ make qemu_aarch64_virt_defconfig
+   $ cat configs/qemu_aarch64_virt_defconfig
+   ```
+
+   File defconfig chỉ khoảng 20 dòng. Vài dòng đáng chú ý:
+
+   ```text
+   BR2_aarch64=y
+   BR2_cortex_a53=y
+   BR2_TARGET_ROOTFS_EXT2=y
+   BR2_TARGET_ROOTFS_EXT2_4=y
+   BR2_ROOTFS_POST_IMAGE_SCRIPT="board/qemu/post-image.sh"
+   BR2_LINUX_KERNEL=y
+   BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.1.44"
+   BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE="board/qemu/aarch64-virt/linux.config"
+   BR2_PACKAGE_HOST_QEMU=y
+   ```
+
+   So với Yocto: kiến trúc, kernel, định dạng rootfs (việc của file máy) và danh sách package (việc của image) nằm
+   chung một chỗ. Mọi thứ khác lấy giá trị mặc định, ví dụ toolchain tự build với glibc, init là BusyBox.
+
+4. **Khám phá menuconfig, tắt thứ không cần**
+
+   ```bash
+   $ make menuconfig
+   ```
+
+   Đi qua các menu chính: *Target options*, *Toolchain*, *System configuration*, *Kernel*, *Target packages*,
+   *Filesystem images*, *Bootloaders*, *Host utilities*. Bấm `?` trên một mục để xem tên biến `BR2_*` và phần giải thích.
+
+   Hai thay đổi để build nhanh hơn:
+   - *Host utilities* → bỏ chọn **host qemu**. Defconfig build cả QEMU để phục vụ kiểm thử tự động. Bạn đã có
+     QEMU của Ubuntu.
+   - (Tuỳ chọn) *Toolchain* → *Toolchain type* → **External toolchain** → *Bootlin toolchains*, chọn bản
+     `aarch64 glibc stable`. Buildroot tải toolchain dựng sẵn thay vì tự build gcc. Cách này tiết kiệm nhiều thời gian
+     nhất. Muốn so sánh công bằng với Yocto (tự build toolchain), giữ mặc định.
+
+   Thoát, chọn lưu. Xem phần thay đổi so với defconfig gốc:
+
+   ```bash
+   $ make savedefconfig BR2_DEFCONFIG=/tmp/my_defconfig && diff configs/qemu_aarch64_virt_defconfig /tmp/my_defconfig
+   ```
+
+5. **Build và đo thời gian**
+
+   ```bash
+   $ time make 2>&1 | tee build.log
+   ```
+
+   Không dùng `-j` (bài lý thuyết). Trong lúc chờ, mở terminal khác và xem `ls output/build/`: mỗi package hiện ra
+   một thư mục `<tên>-<phiên bản>` khi tới lượt. Ghi lại thời gian `real` vào bảng ở bước 9.
+
+6. **Xem kết quả**
+
+   ```bash
+   $ ls -lh output/images/
+   Image  rootfs.ext2  rootfs.ext4  start-qemu.sh
+   $ ls output/target/
+   $ ls -l output/target/bin | head
+   $ ls output/host/bin | grep aarch64 | head -3
+   ```
+
+   - `output/images/`: kernel `Image`, rootfs `ext4`, và `start-qemu.sh` do `post-image.sh` sinh từ
+     `board/qemu/aarch64-virt/readme.txt`.
+   - `output/target/bin/`: gần như mọi lệnh là **symlink tới `busybox`**.
+   - `output/host/bin/aarch64-buildroot-linux-gnu-gcc`: toolchain do Buildroot build. Có thể dùng trực tiếp như một
+     SDK (hoặc `make sdk` để đóng gói).
+
+7. **Chạy trên QEMU**
+
+   ```bash
+   $ output/images/start-qemu.sh --use-system-qemu
+   ...
+   Welcome to Buildroot
+   buildroot login: root
+   # uname -a
+   # cat /proc/cpuinfo | head
+   # ps
+   # free -m
+   # df -h /
+   ```
+
+   - Đăng nhập `root`, không mật khẩu (mặc định `BR2_TARGET_GENERIC_ROOT_PASSWD` rỗng).
+   - `ps` chỉ có vài tiến trình: init của BusyBox, `syslogd`, `klogd`, shell... Không có systemd, không có udev.
+   - Thoát QEMU: `poweroff`, hoặc `Ctrl-A` rồi `X`.
+
+   Mở `output/images/start-qemu.sh` ra đọc: đó là một lệnh `qemu-system-aarch64` bình thường, tương tự lệnh bạn
+   tự viết ở Lab 1.2.
+
+8. **Build lại: thêm thì nhanh, bỏ thì không sạch**
+
+   Thêm một package:
+
+   ```bash
+   $ make menuconfig     # Target packages → System tools → htop
+   $ time make
+   $ ls output/target/usr/bin/htop
+   ```
+
+   Chỉ `ncurses` (nếu chưa có) và `htop` được build, rồi rootfs được tạo lại. Giờ **bỏ** `htop`:
+
+   ```bash
+   $ make menuconfig     # bỏ chọn htop
+   $ make
+   $ ls output/target/usr/bin/htop
+   output/target/usr/bin/htop
+   ```
+
+   `htop` **vẫn còn**. Muốn image sạch:
+
+   ```bash
+   $ make clean && time make
+   ```
+
+   `make clean` xoá toàn bộ `output/` (giữ `.config` và `dl/`). Lần build này lâu gần bằng lần đầu, vì không có cơ
+   chế nào giống sstate. Đổi hostname, thêm file overlay... thì chỉ cần `make`: Buildroot luôn tạo lại image từ
+   `target/`.
+
+9. **So sánh với Yocto**
+
+   Điền bảng bằng số liệu **trên máy bạn**:
+
+   | | Yocto (`core-image-minimal`, Lab 2.1) | Buildroot (`qemu_aarch64_virt_defconfig`) |
+   | --- | --- | --- |
+   | Thời gian build lần đầu | | |
+   | Dung lượng ổ đĩa dùng cho build (`du -sh build-qemu` / `du -sh output dl`) | | |
+   | Kích thước rootfs (`du -sh` của rootfs) | | |
+   | Thời gian build lại sau khi thêm 1 package | | |
+   | Thời gian build lại sau khi **bỏ** 1 package (để image sạch) | | |
+   | Số tiến trình sau khi boot (`ps \| wc -l`) | | |
+
+   Với Yocto, rootfs nằm trong `tmp/work/qemuarm64-poky-linux/core-image-minimal/*/rootfs/`. Với Buildroot là
+   `output/target/`.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `output/images/` có `Image` và `rootfs.ext4`; `start-qemu.sh --use-system-qemu` boot tới `buildroot login:`.
+- Bạn đã tự thấy `htop` còn lại trong `output/target` sau khi bỏ chọn, và hết sau `make clean all`.
+- Bảng so sánh có số liệu thật từ máy của bạn.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `You seem to have the current working directory in your PATH` | `PATH` có `.` hoặc dấu `:` thừa | Sửa `PATH` trong `~/.bashrc` |
+| `You must install 'xxx' on your build machine` | Thiếu gói host | Cài gói được nêu |
+| Lỗi tải mã nguồn (`wget` thất bại) | Mạng / mirror | `make source` để tải trước; Buildroot tự thử `sources.buildroot.net` |
+| `start-qemu.sh` báo không thấy `qemu-system-aarch64` | Đã tắt host-qemu nhưng quên `--use-system-qemu` | Thêm tuỳ chọn, hoặc cài `qemu-system-arm` |
+| Kernel dừng ở `VFS: Unable to mount root fs` | Chạy QEMU tay nhưng sai tên thiết bị rootfs | Dùng đúng lệnh trong `readme.txt` (`root=/dev/vda`) |
+| Build hỏng khó hiểu sau khi đổi toolchain/kiến trúc | Buildroot không tự build lại mọi thứ | `make clean all` |
+
+## Bài tập mở rộng
+
+1. `make graph-size` (cần `python3-matplotlib`): mở `output/graphs/graph-size.pdf`. Package nào chiếm nhiều chỗ nhất?
+2. `make graph-build`: package nào build lâu nhất? Có giống Yocto (`buildstats` trong `tmp/buildstats/`) không?
+3. `make linux-menuconfig`, bật `CONFIG_IKCONFIG_PROC`, rồi `make linux-update-defconfig`. File nào trong cây
+   Buildroot bị sửa? Vì sao đó là cách làm **không** nên dùng cho dự án thật? (Lab 11.2 sẽ làm đúng cách.)
+4. `make legal-info` và xem `output/legal-info/`. So với `tmp/deploy/licenses/` của Yocto.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn đổi hostname trong menuconfig. Cần làm gì để image mới có hostname đó?"
+  options={['make clean all', 'Chỉ cần make: các thiết lập hệ thống được áp dụng lên target/ và image được tạo lại', 'Xoá dl/', 'Build lại toolchain']}
+  answer={1}
+>
+Lần nào `make` cũng chạy lại các bước tinh chỉnh hệ thống và tạo lại image từ `output/target/`. Chỉ những thay đổi
+ảnh hưởng tới cách **build** package (toolchain, kiến trúc, bỏ package) mới cần build lại toàn bộ.
+</Quiz>
+
+<Quiz
+  q="Trên Buildroot QEMU, ps chỉ thấy vài tiến trình; trên mylab-image (Yocto) thấy nhiều hơn hẳn. Lý do chính?"
+  options={['Buildroot dùng kernel khác', 'Cấu hình mặc định của Buildroot dùng init của BusyBox, không có systemd/udev; mylab-image dùng systemd với nhiều dịch vụ', 'QEMU khác nhau', 'Buildroot ẩn tiến trình']}
+  answer={1}
+>
+Đây là khác biệt về **cấu hình**, không phải về công cụ. Buildroot dùng được systemd, và Yocto tạo được image rất nhỏ
+với BusyBox init. Nhưng mặc định của mỗi bên phản ánh triết lý của nó.
+</Quiz>

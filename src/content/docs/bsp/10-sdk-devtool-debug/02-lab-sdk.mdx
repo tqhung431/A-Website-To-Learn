@@ -1,0 +1,311 @@
+---
+title: "Lab 10.1: SDK — giao compiler chéo cho nhóm ứng dụng"
+description: Chuẩn bị image developer, build và cài SDK bằng populate_sdk, cross-compile ứng dụng CMake mylab-ctl điều khiển /dev/mylab, chép lên target và chạy.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ (chưa kể thời gian build SDK)
+  level: Trung bình
+  requires: [Lab 9.2, Bài "SDK, devtool và công cụ debug"]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Bổ sung vào `mylab-image-dev` các công cụ cho cả Module 10 (debug, profile, SFTP).
+- Build SDK từ image, cài đặt, và hiểu bên trong có gì.
+- Đóng vai **lập trình viên ứng dụng**: viết `mylab-ctl` (C + CMake) điều khiển `/dev/mylab` của Lab 9.2,
+  cross-compile bằng SDK, không cần môi trường Yocto.
+- Chép lên máy ảo và chạy.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chuẩn bị image developer**
+
+   Thêm vào cuối `meta-mylab/recipes-mylab/images/mylab-image-dev.bb`:
+
+   ```bitbake title="recipes-mylab/images/mylab-image-dev.bb (thêm)"
+   # Module 10: cong cu profile va server SFTP
+   IMAGE_INSTALL:append = " perf openssh-sftp-server"
+   ```
+
+   - `tools-debug` (Lab 4.4) đã có sẵn `gdb`, `gdbserver` và `strace`.
+   - `perf` cho Lab 10.3. Ta không dùng `tools-profile`, vì feature đó kéo theo cả lttng, systemtap...
+   - `openssh-sftp-server`: `scp` của OpenSSH từ 9.0 trở đi mặc định dùng giao thức **SFTP**. Dropbear (SSH server của
+     image) không có SFTP, nên `scp` từ host Ubuntu mới sẽ thất bại. Cài `sftp-server` vào `/usr/libexec/`, chỗ mà
+     dropbear tìm đến, là sửa được. (Cách khác: thêm `-O` vào `scp` để dùng giao thức cũ.)
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   $ bitbake mylab-image-dev
+   ```
+
+2. **Build SDK**
+
+   ```bash
+   $ bitbake mylab-image-dev -c populate_sdk
+   $ ls -lh tmp/deploy/sdk/
+   poky-glibc-x86_64-mylab-image-dev-cortexa57-mylab-qemu-toolchain-5.0.x.host.manifest
+   poky-glibc-x86_64-mylab-image-dev-cortexa57-mylab-qemu-toolchain-5.0.x.sh
+   poky-glibc-x86_64-mylab-image-dev-cortexa57-mylab-qemu-toolchain-5.0.x.target.manifest
+   ...
+   ```
+
+   Lần đầu khá lâu: Yocto phải build bản `nativesdk-` (chạy trên host, có thể cài ở thư mục bất kỳ) của gcc,
+   binutils, gdb, cmake... File `.target.manifest` liệt kê mọi gói trong sysroot của target. So sánh với manifest
+   của image để thấy SDK có thêm các gói `-dev` và `-dbg`.
+
+3. **Cài SDK**
+
+   ```bash
+   $ tmp/deploy/sdk/poky-glibc-x86_64-mylab-image-dev-cortexa57-mylab-qemu-toolchain-5.0.x.sh -d ~/sdk/mylab -y
+   ...
+   SDK has been successfully set up and is ready to be used.
+   Each time you wish to use the SDK in a new shell session, you need to source the environment setup script e.g.
+    $ . /home/<ban>/sdk/mylab/environment-setup-cortexa57-poky-linux
+   $ ls ~/sdk/mylab ~/sdk/mylab/sysroots
+   ```
+
+   Không cần `sudo`, vì ta cài vào thư mục của mình (`-d`). File `.sh` này là thứ bạn gửi cho nhóm ứng dụng:
+   họ cài và dùng mà không cần Poky, layer hay thư mục build.
+
+4. **Dùng SDK — trong một terminal MỚI**
+
+   <Aside type="caution">
+   Mở terminal mới, **không** `source oe-init-build-env` trong terminal đó. Môi trường BitBake và môi trường SDK
+   đặt các biến trùng tên và sẽ xung đột. Từ đây, mọi lệnh có dấu nhắc `(sdk) $` đều chạy trong terminal SDK.
+   </Aside>
+
+   ```bash
+   $ . ~/sdk/mylab/environment-setup-cortexa57-poky-linux
+   (sdk) $ echo $CC
+   aarch64-poky-linux-gcc -mcpu=cortex-a57 ... --sysroot=/home/<ban>/sdk/mylab/sysroots/cortexa57-poky-linux
+   (sdk) $ $CC --version | head -1
+   (sdk) $ echo $GDB $CMAKE_TOOLCHAIN_FILE
+   (sdk) $ which cmake
+   /home/<ban>/sdk/mylab/sysroots/x86_64-pokysdk-linux/usr/bin/cmake
+   ```
+
+   Ngay cả `cmake` cũng là bản trong SDK, đi kèm file toolchain trỏ đúng sysroot.
+
+5. **Viết ứng dụng `mylab-ctl`**
+
+   Mã nguồn ứng dụng thường nằm trong repo của nhóm ứng dụng, không nằm trong layer Yocto. Tạo nó ngoài cây Yocto:
+
+   ```bash
+   (sdk) $ mkdir -p ~/labs/mylab-ctl && cd ~/labs/mylab-ctl && git init -q
+   ```
+
+   <FileTree>
+   - ~/labs/mylab-ctl/
+     - CMakeLists.txt
+     - mylab-ctl.c
+   </FileTree>
+
+   ```cmake title="CMakeLists.txt"
+   cmake_minimum_required(VERSION 3.16)
+   project(mylab-ctl VERSION 1.0 LANGUAGES C)
+   
+   add_executable(mylab-ctl mylab-ctl.c)
+   target_compile_definitions(mylab-ctl PRIVATE MYLAB_CTL_VERSION="${PROJECT_VERSION}")
+   target_compile_options(mylab-ctl PRIVATE -Wall -Wextra)
+   
+   install(TARGETS mylab-ctl RUNTIME DESTINATION bin)
+   ```
+
+   ```c title="mylab-ctl.c"
+   // SPDX-License-Identifier: MIT
+   /*
+    * mylab-ctl: cong cu dong lenh dieu khien /dev/mylab (Lab 9.2).
+    *
+    *   mylab-ctl status      in noi dung /dev/mylab
+    *   mylab-ctl blink N     bat/tat den N lan
+    *   mylab-ctl primes N    dem so nguyen to nho hon N (bai tap profiling)
+    *
+    * Luu y: chuong trinh co MOT loi co chu y de dung trong lab debug.
+    */
+   #include <stdio.h>
+   #include <stdlib.h>
+   #include <string.h>
+   #include <unistd.h>
+   
+   #define MYLAB_DEV "/dev/mylab"
+   
+   static int write_dev(const char *s)
+   {
+   	FILE *f = fopen(MYLAB_DEV, "w");
+   
+   	if (!f) {
+   		perror(MYLAB_DEV);
+   		return -1;
+   	}
+   	fputs(s, f);
+   	fclose(f);
+   	return 0;
+   }
+   
+   static int cmd_status(void)
+   {
+   	char line[128];
+   	FILE *f = fopen(MYLAB_DEV, "r");
+   
+   	if (fgets(line, sizeof(line), f))
+   		printf("mylab: %s", line);
+   	fclose(f);
+   	return 0;
+   }
+   
+   static int cmd_blink(int n)
+   {
+   	for (int i = 0; i < n; i++) {
+   		if (write_dev("on") || write_dev("off"))
+   			return 1;
+   		printf("nhay %d/%d\n", i + 1, n);
+   		usleep(200 * 1000);
+   	}
+   	return 0;
+   }
+   
+   static int is_prime(long x)
+   {
+   	if (x < 2)
+   		return 0;
+   	for (long d = 2; d < x; d++)	/* co tinh cham: thu moi uoc so */
+   		if (x % d == 0)
+   			return 0;
+   	return 1;
+   }
+   
+   static int cmd_primes(long n)
+   {
+   	long count = 0;
+   
+   	for (long x = 0; x < n; x++)
+   		count += is_prime(x);
+   	printf("co %ld so nguyen to nho hon %ld\n", count, n);
+   	return 0;
+   }
+   
+   static void usage(void)
+   {
+   	fprintf(stderr, "mylab-ctl %s\n"
+   		"cach dung: mylab-ctl status | blink N | primes N\n",
+   		MYLAB_CTL_VERSION);
+   }
+   
+   int main(int argc, char **argv)
+   {
+   	if (argc >= 2 && !strcmp(argv[1], "status"))
+   		return cmd_status();
+   	if (argc >= 3 && !strcmp(argv[1], "blink"))
+   		return cmd_blink(atoi(argv[2]));
+   	if (argc >= 3 && !strcmp(argv[1], "primes"))
+   		return cmd_primes(atol(argv[2]));
+   	usage();
+   	return 2;
+   }
+   ```
+
+   Chương trình có một lỗi **cố ý**. Bạn sẽ tìm nó bằng công cụ ở Lab 10.3. Nếu bạn đã thấy nó, đừng sửa vội!
+
+6. **Cross-compile**
+
+   ```bash
+   (sdk) $ cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS_DEBUG="-O0 -g"
+   (sdk) $ cmake --build build
+   [100%] Built target mylab-ctl
+   (sdk) $ file build/mylab-ctl
+   build/mylab-ctl: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked,
+   interpreter /lib/ld-linux-aarch64.so.1, ..., with debug_info, not stripped
+   ```
+
+   - Không cần truyền `-DCMAKE_TOOLCHAIN_FILE`: CMake tự đọc biến môi trường cùng tên mà SDK đã đặt.
+   - `CFLAGS` của SDK có sẵn `-O2`. `CMAKE_C_FLAGS_DEBUG="-O0 -g"` được thêm **sau** nên `-O0` thắng: tắt tối ưu để
+     Lab 10.3 debug dễ hơn (biến không bị `<optimized out>`).
+   - `ARM aarch64` + `with debug_info`: đúng kiến trúc, còn nguyên symbol.
+
+7. **Chép lên máy ảo và chạy**
+
+   Ở terminal Yocto (terminal đầu tiên): `runqemu mylab-qemu mylab-image-dev nographic slirp`. Ở terminal SDK:
+
+   ```bash
+   (sdk) $ scp -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null build/mylab-ctl root@localhost:/tmp/
+   ```
+
+   Trên máy ảo (driver `mylab` của Lab 9.2 đã tự nạp):
+
+   ```bash
+   root@mylab:~# /tmp/mylab-ctl
+   mylab-ctl 1.0
+   cach dung: mylab-ctl status | blink N | primes N
+   root@mylab:~# /tmp/mylab-ctl status
+   mylab: Xin chao tu device tree!
+   root@mylab:~# /tmp/mylab-ctl blink 3 & sleep 0.3; grep gpio-518 /sys/kernel/debug/gpio
+   root@mylab:~# time /tmp/mylab-ctl primes 20000
+   co 2262 so nguyen to nho hon 20000
+   ```
+
+   Ứng dụng của "nhóm ứng dụng" chạy trên "phần cứng" của bạn (driver Lab 9.2), mà người viết nó không cần
+   biết gì về Yocto.
+
+8. **Commit mã nguồn ứng dụng**
+
+   ```bash
+   (sdk) $ cd ~/labs/mylab-ctl && printf 'build/\n' > .gitignore && git add . && git commit -qm "mylab-ctl 1.0"
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `~/sdk/mylab/environment-setup-cortexa57-poky-linux` tồn tại; sau khi `source`, `$CC` bắt đầu bằng `aarch64-poky-linux-gcc`.
+- `file build/mylab-ctl` báo `ARM aarch64` và `with debug_info`.
+- Trên máy ảo, `mylab-ctl status` in lời chào từ device tree, `primes 20000` ra `2262`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `cannot execute binary file: Exec format error` trên target | File build cho x86 (quên `source` SDK, hoặc Makefile ghi cứng `gcc`) | `file` để kiểm tra; build lại trong terminal SDK |
+| `scp: Connection closed` | Host OpenSSH ≥ 9 dùng SFTP, target chưa có `sftp-server` | Bước 1, hoặc `scp -O ...` |
+| CMake vẫn dùng `/usr/bin/cc` | Thư mục `build/` được tạo trước khi `source` SDK (CMake nhớ compiler trong cache) | `rm -rf build` rồi chạy lại cmake |
+| `error while loading shared libraries: libfoo.so` trên target | Thư viện có trong SDK (do gói `-dev`) nhưng gói runtime không có trong image | Thêm gói thư viện vào image, rồi build lại image **và** SDK |
+| Lệnh bitbake báo lỗi lạ sau khi dùng SDK | `source` cả hai môi trường trong cùng một terminal | Tách terminal |
+
+## Bài tập mở rộng
+
+1. Build `mylab-ctl.c` bằng `aarch64-linux-gnu-gcc` của Ubuntu và chạy trên máy ảo. Chạy được không? Dùng
+   `aarch64-poky-linux-readelf -V` (hoặc `objdump -T`) để xem file yêu cầu những phiên bản `GLIBC_*` nào, rồi so
+   với `ls /lib/libc.so*` trên target.
+2. Thêm `libgpiod` vào image, build lại SDK. Viết lại `blink` để điều khiển chân GPIO trực tiếp bằng libgpiod. Dùng
+   `pkg-config --cflags --libs libgpiod` trong terminal SDK: kết quả trỏ vào đâu?
+3. Viết recipe `mylab-ctl.bb` (`inherit cmake`) trong `meta-mylab`, lấy mã nguồn từ repo git cục bộ
+   `git://${HOME}/labs/mylab-ctl;protocol=file;branch=master` (hoặc `main`), để ứng dụng có trong image sản phẩm.
+   Vì sao trong dự án thật, `SRC_URI` nên trỏ tới server git chứ không trỏ tới `${HOME}`?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn muốn dùng SDK trong cùng terminal đã source oe-init-build-env. Điều gì xảy ra?"
+  options={['Không sao', 'Hai môi trường đặt các biến trùng nhau (PATH, CC, CFLAGS...) và xung đột; nên dùng terminal riêng', 'SDK tự tắt môi trường bitbake', 'bitbake sẽ dùng compiler của SDK và build nhanh hơn']}
+  answer={1}
+>
+Script `environment-setup` ghi đè `PATH`, `CC`, `CFLAGS`, `LDFLAGS`... BitBake thì tự quản lý các biến đó cho từng
+recipe. Trộn hai môi trường dễ gây lỗi khó hiểu.
+</Quiz>
+
+<Quiz
+  q="Vì sao SDK được tạo từ một image cụ thể (bitbake mylab-image-dev -c populate_sdk) chứ không tạo chung?"
+  options={['Vì SDK cần tên image', 'Vì sysroot trong SDK phải chứa đúng các thư viện (và phiên bản) có trong image đó, để chương trình link và chạy được trên target', 'Vì image chứa compiler', 'Không có lý do']}
+  answer={1}
+>
+Sysroot gồm các gói của image cộng với gói `-dev`/`-dbg` tương ứng. Image có thư viện nào, phiên bản nào, thì
+ứng dụng build bằng SDK được link với đúng thư viện đó.
+</Quiz>

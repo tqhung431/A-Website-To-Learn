@@ -1,0 +1,295 @@
+---
+title: "Lab 10.3: Debug trên target — strace, gdbserver và perf"
+description: Tìm lỗi segfault của mylab-ctl bằng strace và gdb từ xa (gdbserver + gdb của SDK qua đường hầm SSH), sửa lỗi, rồi dùng perf tìm hàm tốn CPU và đo lại sau khi tối ưu.
+sidebar:
+  order: 4
+lab:
+  duration: 1,5 giờ
+  level: Nâng cao
+  requires: [Lab 10.1]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+Một báo cáo lỗi điển hình: *"Trên một số board, `mylab-ctl status` bị Segmentation fault."* Bạn sẽ:
+
+- Tái hiện lỗi.
+- Dùng `strace` để có giả thuyết trong 10 giây.
+- Dùng `gdbserver` trên target và `gdb` của SDK trên host để xác nhận chính xác dòng gây lỗi.
+- Sửa lỗi và kiểm tra.
+- Dùng `perf` để tìm vì sao `mylab-ctl primes` chậm, tối ưu, rồi đo lại.
+
+Cần hai terminal như Lab 10.1: terminal Yocto chạy `runqemu mylab-qemu mylab-image-dev nographic slirp`, và terminal
+SDK (`(sdk) $`) đứng trong `~/labs/mylab-ctl`. `/tmp/mylab-ctl` trên máy ảo là bản build Debug (`-O0 -g`) của Lab 10.1.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tái hiện lỗi**
+
+   "Một số board" ở đây là board mà driver chưa probe, nên không có `/dev/mylab`. Giả lập bằng cách tách driver
+   khỏi thiết bị (Lab 9.2, bước 9):
+
+   ```bash
+   root@mylab:~# echo mylab-dev > /sys/bus/platform/drivers/mylab/unbind
+   root@mylab:~# /tmp/mylab-ctl status
+   Segmentation fault
+   ```
+
+2. **Giả thuyết nhanh với strace**
+
+   ```bash
+   root@mylab:~# strace /tmp/mylab-ctl status 2>&1 | tail -4
+   ...
+   openat(AT_FDCWD, "/dev/mylab", O_RDONLY) = -1 ENOENT (No such file or directory)
+   --- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=NULL} ---
+   +++ killed by SIGSEGV +++
+   ```
+
+   - `strace` ghi ra `stderr`, nên cần `2>&1` để `tail` thấy được.
+   - Lời gọi hệ thống cuối cùng trước khi crash: mở `/dev/mylab` **thất bại** (`ENOENT`).
+   - `si_addr=NULL`: chương trình truy cập địa chỉ 0.
+
+   Giả thuyết: chương trình không kiểm tra lỗi của `fopen()` và dùng con trỏ `NULL`. Để chắc chắn, và để biết
+   **dòng** nào, ta dùng gdb.
+
+   Vài tuỳ chọn strace hay dùng: `-f` (theo cả tiến trình con), `-e trace=openat,read,write` (chỉ xem một số lời
+   gọi), `-p <pid>` (gắn vào tiến trình đang chạy), `-tt -T` (thời điểm và thời gian mỗi lời gọi).
+
+3. **Chạy chương trình dưới gdbserver**
+
+   ```bash
+   root@mylab:~# gdbserver :2345 /tmp/mylab-ctl status
+   Process /tmp/mylab-ctl created; pid = 412
+   Listening on port 2345
+   ```
+
+   Tiến trình được tạo nhưng **dừng** ở lệnh đầu tiên, chờ gdb kết nối.
+
+4. **Mở đường hầm SSH tới cổng gdbserver**
+
+   `runqemu ... slirp` chỉ chuyển tiếp cổng 2222 (SSH) ra host. Dùng chính SSH để chuyển tiếp thêm cổng 2345. Mở
+   terminal thứ ba trên host:
+
+   ```bash
+   $ ssh -p 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+         -N -L 2345:localhost:2345 root@localhost
+   ```
+
+   - `-L 2345:localhost:2345`: kết nối tới cổng 2345 **của host** được chuyển qua SSH tới `localhost:2345` **của
+     máy ảo**.
+   - `-N`: không mở shell, chỉ giữ đường hầm. Terminal này đứng yên là đúng.
+
+   Với board thật có IP riêng thì không cần bước này: gdb kết nối thẳng tới `<ip-board>:2345`.
+
+5. **Kết nối gdb của SDK**
+
+   Trong terminal SDK:
+
+   ```bash
+   (sdk) $ $GDB -q build/mylab-ctl \
+         -ex "set sysroot $SDKTARGETSYSROOT" \
+         -ex "target remote localhost:2345"
+   Reading symbols from build/mylab-ctl...
+   Remote debugging using localhost:2345
+   ...
+   (gdb)
+   ```
+
+   - `$GDB` là `aarch64-poky-linux-gdb`: gdb chạy trên x86 nhưng hiểu mã ARM64.
+   - `build/mylab-ctl` là bản **có symbol** trên host. Bản trên target có thể đã strip, gdb vẫn ghép được vì hai
+     bản cùng mã máy.
+   - `set sysroot`: gdb đọc thư viện (`libc.so.6`, `ld-linux-aarch64.so.1`) từ sysroot của SDK thay vì kéo qua mạng
+     từ target. Cũng nhờ vậy gdb có symbol của các thư viện đó.
+
+6. **Tìm dòng gây lỗi**
+
+   ```
+   (gdb) break cmd_status
+   Breakpoint 1 at ...: file .../mylab-ctl.c, line 32.
+   (gdb) continue
+   Breakpoint 1, cmd_status () at .../mylab-ctl.c:32
+   32	{
+   (gdb) next
+   34		FILE *f = fopen(MYLAB_DEV, "r");
+   (gdb) next
+   36		if (fgets(line, sizeof(line), f))
+   (gdb) print f
+   $1 = (FILE *) 0x0
+   (gdb) continue
+
+   Program received signal SIGSEGV, Segmentation fault.
+   0x0000ffff... in fgets () from .../sysroots/cortexa57-poky-linux/lib/libc.so.6
+   (gdb) bt
+   #0  0x0000ffff... in fgets () from .../libc.so.6
+   #1  0x0000aaaa... in cmd_status () at .../mylab-ctl.c:36
+   #2  0x0000aaaa... in main (argc=2, argv=0xffff...) at .../mylab-ctl.c:83
+   (gdb) frame 1
+   #1  ... in cmd_status () at .../mylab-ctl.c:36
+   36		if (fgets(line, sizeof(line), f))
+   (gdb) info locals
+   line = ...
+   f = 0x0
+   (gdb) kill
+   (gdb) quit
+   ```
+
+   Kết luận chắc chắn: `fopen()` trả `NULL` (strace cho biết vì sao: `ENOENT`), và dòng 36 truyền `NULL` cho
+   `fgets()`. Lỗi nằm trong mã của chúng ta, không phải trong libc, dù crash xảy ra trong `fgets`. Đó là lý do
+   `bt` quan trọng: crash xảy ra ở frame #0, nhưng nguyên nhân thường nằm ở frame cao hơn.
+
+   | Lệnh gdb | Việc |
+   | --- | --- |
+   | `break hàm` / `break file.c:dòng` | Đặt breakpoint |
+   | `continue` (`c`), `next` (`n`), `step` (`s`) | Chạy tiếp / dòng kế (không vào hàm) / dòng kế (vào hàm) |
+   | `print biến` (`p`), `info locals` | Xem giá trị |
+   | `bt`, `frame N` | Call stack, chuyển frame |
+   | `watch biến` | Dừng khi biến bị ghi |
+
+7. **Sửa lỗi**
+
+   ```c title="mylab-ctl.c — cmd_status() đã sửa"
+   static int cmd_status(void)
+   {
+   	char line[128];
+   	FILE *f = fopen(MYLAB_DEV, "r");
+
+   	if (!f) {
+   		perror(MYLAB_DEV);
+   		return 1;
+   	}
+   	if (fgets(line, sizeof(line), f))
+   		printf("mylab: %s", line);
+   	fclose(f);
+   	return 0;
+   }
+   ```
+
+   ```bash
+   (sdk) $ cmake --build build && scp -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null build/mylab-ctl root@localhost:/tmp/
+   ```
+
+   ```bash
+   root@mylab:~# /tmp/mylab-ctl status; echo "exit=$?"
+   /dev/mylab: No such file or directory
+   exit=1
+   root@mylab:~# echo mylab-dev > /sys/bus/platform/drivers/mylab/bind
+   root@mylab:~# /tmp/mylab-ctl status
+   mylab: Xin chao tu device tree!
+   ```
+
+   Commit bản sửa trong `~/labs/mylab-ctl`.
+
+8. **Đo: chương trình chậm ở đâu?**
+
+   ```bash
+   root@mylab:~# time /tmp/mylab-ctl primes 50000
+   root@mylab:~# perf stat -e cpu-clock,task-clock,context-switches,page-faults /tmp/mylab-ctl primes 50000
+   ```
+
+   `perf stat` cho biết tổng thời gian CPU, chưa cho biết **hàm nào** tốn. Ghi mẫu:
+
+   ```bash
+   root@mylab:~# cd /tmp
+   root@mylab:/tmp# perf record -e cpu-clock -g /tmp/mylab-ctl primes 50000
+   [ perf record: Woken up ... times to write data ]
+   [ perf record: Captured and wrote ... MB perf.data (... samples) ]
+   root@mylab:/tmp# perf report --stdio --no-children 2>/dev/null | grep -v "^#" | grep -v "^$" | head -15
+   ```
+
+   Gần như toàn bộ mẫu nằm trong `is_prime`. Đúng như chú thích trong mã: vòng lặp thử **mọi** ước số từ 2 đến `x`.
+   (`-e cpu-clock`: lấy mẫu theo đồng hồ phần mềm, chạy được trên QEMU. Xem bài lý thuyết.)
+
+9. **Tối ưu và đo lại**
+
+   Chỉ cần thử ước số đến căn bậc hai của `x`:
+
+   ```c title="mylab-ctl.c — is_prime() đã tối ưu"
+   static int is_prime(long x)
+   {
+   	if (x < 2)
+   		return 0;
+   	for (long d = 2; d * d <= x; d++)
+   		if (x % d == 0)
+   			return 0;
+   	return 1;
+   }
+   ```
+
+   Build, chép lên, đo lại bằng `time` và `perf stat`. Kết quả vẫn phải là `5133` số nguyên tố nhỏ hơn 50000, còn
+   thời gian giảm nhiều bậc độ lớn. Quy tắc vàng của tối ưu hoá: **đo trước, sửa đúng chỗ, đo lại**, và luôn kiểm
+   tra kết quả vẫn đúng.
+
+10. **(Tuỳ chọn) `perf top`**
+
+    Ở một SSH session khác, chạy vòng lặp `while true; do /tmp/mylab-ctl primes 30000 >/dev/null; done`, rồi
+    `perf top -e cpu-clock`. Đây là cách nhanh nhất để xem "hệ thống đang bận việc gì" trên một board đang chạy.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Bạn chỉ ra được dòng gây crash (dòng gọi `fgets` với `f = 0x0`) bằng `bt` trong gdb, kết nối từ host tới gdbserver trên target.
+- Bản sửa in `/dev/mylab: No such file or directory` và trả mã 1 thay vì crash.
+- `perf report` chỉ ra `is_prime` là hàm nóng; sau khi tối ưu, `primes 50000` vẫn ra `5133` và nhanh hơn rõ rệt.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `localhost:2345: Connection refused` | Đường hầm SSH chưa chạy, hoặc gdbserver đã thoát | Kiểm tra terminal đường hầm; chạy lại gdbserver (mỗi lần chỉ phục vụ một phiên) |
+| `warning: Unable to find dynamic linker breakpoint function` | Chưa `set sysroot`, hoặc sysroot không khớp image | Dùng SDK sinh từ đúng image đang chạy |
+| gdb dùng nhầm gdb của host (`gdb`) và báo kiến trúc lạ | Gõ `gdb` thay vì `$GDB` | Dùng `$GDB` trong terminal SDK |
+| `print f` ra `<optimized out>` | Build với `-O2` | Build lại với `-DCMAKE_C_FLAGS_DEBUG="-O0 -g"` (Lab 10.1) |
+| `perf: command not found` | Image chưa có gói `perf` | Lab 10.1 bước 1 |
+| `perf record` báo sự kiện không hỗ trợ | Sự kiện phần cứng (`cycles`) trên QEMU | Dùng `-e cpu-clock` |
+| `perf report` chỉ có địa chỉ hex | File chạy đã strip | Dùng bản build có symbol, hoặc cài gói `-dbg` |
+
+## Bài tập mở rộng
+
+1. **Post-mortem bằng core dump.** Trên target: `ulimit -c unlimited`, rồi
+   `echo /tmp/core.%e.%p > /proc/sys/kernel/core_pattern`, chạy lại bản lỗi. Chép file core về host và mở bằng
+   `$GDB build/mylab-ctl /tmp/core... -ex "set sysroot $SDKTARGETSYSROOT"`. Khi nào core dump hữu ích hơn gdbserver?
+2. Debug một chương trình **của hệ thống** (ví dụ `busybox`) trên target: thêm `dbg-pkgs` vào `IMAGE_FEATURES` của
+   `mylab-image-dev` và so sánh kích thước rootfs trước và sau. Sau đó thử cách nhẹ hơn: `IMAGE_GEN_DEBUGFS = "1"`.
+   File nào được sinh ra trong thư mục deploy?
+3. Dùng `strace -c /tmp/mylab-ctl blink 5`: lời gọi hệ thống nào chiếm nhiều thời gian nhất? Vì sao (gợi ý: `usleep`)?
+4. Debug kernel: thêm `kgdboc=ttyAMA0` hoặc dùng `runqemu ... qemuparams="-s"` và `aarch64-poky-linux-gdb vmlinux`
+   (lấy `vmlinux` trong `tmp/work/.../linux-yocto/.../build/`) với `target remote :1234`. Đặt breakpoint ở
+   `mylab_probe` sau khi `insmod`. Tìm hiểu lệnh `lx-symbols` của script gdb trong cây kernel.
+
+## Tự kiểm tra
+
+<Quiz
+  q={'strace cho thấy openat("/dev/mylab") = -1 ENOENT ngay trước SIGSEGV. Kết luận nào hợp lý nhất?'}
+  options={['Kernel có lỗi', 'Chương trình không xử lý trường hợp mở file thất bại và dùng con trỏ NULL sau đó', 'Thiếu quyền root', 'libc có lỗi']}
+  answer={1}
+>
+`ENOENT` là lỗi bình thường mà chương trình phải xử lý. Crash ngay sau đó, tại địa chỉ NULL, gần như chắc chắn là
+`FILE *` bằng NULL được dùng tiếp. gdb xác nhận chính xác dòng nào.
+</Quiz>
+
+<Quiz
+  q="Bản mylab-ctl trên target đã bị strip. gdb trên host vẫn hiện tên hàm và số dòng. Vì sao?"
+  options={['gdbserver gửi symbol về', 'gdb đọc symbol từ bản build có symbol trên host (build/mylab-ctl); mã máy hai bản giống hệt, chỉ khác phần symbol bị bỏ', 'Strip không xoá symbol', 'Nhờ set sysroot']}
+  answer={1}
+>
+Strip chỉ xoá các section debug và bảng symbol, không đổi mã máy hay địa chỉ. gdb dùng file có symbol trên host để
+diễn giải địa chỉ mà gdbserver báo về.
+</Quiz>
+
+<Quiz
+  q="perf report cho thấy 99% mẫu trong is_prime. Bước tiếp theo đúng là gì?"
+  options={['Tối ưu mọi hàm khác', 'Tối ưu is_prime, rồi đo lại và kiểm tra kết quả vẫn đúng', 'Tăng tốc CPU', 'Biên dịch với -O3 và không cần đo']}
+  answer={1}
+>
+Tối ưu chỗ khác thì gần như không đổi gì (định luật Amdahl). Sau khi sửa phải đo lại để chứng minh có cải thiện,
+và kiểm tra kết quả để chắc chắn không làm sai chương trình.
+</Quiz>

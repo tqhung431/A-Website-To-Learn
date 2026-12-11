@@ -236,6 +236,9 @@ Lab dùng máy `mylab-qemu` (Lab 8.1) và image `mylab-image-dev` (Lab 4.4: có 
    root@mylab:~# rmmod mylab_hello; insmod /tmp/mylab-hello.ko who=v2; dmesg | tail -1
    ```
 
+   Nếu `scp` báo `Connection closed`: OpenSSH 9 trở lên trên host mặc định dùng giao thức SFTP, mà dropbear
+   trong image không hỗ trợ. Thêm tuỳ chọn `-O` (giao thức cũ) vào lệnh `scp`. Lab 10.1 sẽ sửa tận gốc.
+
    Vài chục giây cho mỗi vòng. Module 10 sẽ giới thiệu `devtool`, công cụ tự động hoá đúng việc này.
 
 10. **Commit**

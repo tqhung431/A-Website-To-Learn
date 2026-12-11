@@ -1,0 +1,205 @@
+---
+title: SDK, devtool và công cụ debug
+description: Ba cách làm việc hằng ngày với Yocto — SDK cho người viết ứng dụng, devtool để sửa mã của recipe, và bộ công cụ debug (gdb/gdbserver, strace, perf) cùng cách Yocto tách debug symbol.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Đến giờ, mỗi thay đổi của bạn đều đi qua cùng một vòng: sửa layer, `bitbake` image, boot lại. Vòng đó đúng
+cho **sản phẩm** nhưng quá chậm cho **phát triển hằng ngày**. Một kỹ sư ứng dụng không nên phải cài Yocto để biên
+dịch một chương trình C. Một kỹ sư BSP sửa U-Boot không nên phải tự tay tạo file patch sau mỗi lần thử. Bài này giới
+thiệu ba công cụ giải quyết các vấn đề đó.
+
+| Ai | Cần gì | Công cụ |
+| --- | --- | --- |
+| Lập trình viên ứng dụng (không cần biết Yocto) | Compiler chéo + thư viện **khớp đúng** image | **SDK** (`populate_sdk`) |
+| Kỹ sư BSP / người bảo trì recipe | Sửa mã nguồn của một recipe (U-Boot, kernel, thư viện), thử nhanh, rồi tạo patch | **devtool** |
+| Mọi người | Tìm lỗi trên target | **gdb/gdbserver, strace, perf** |
+
+## SDK: compiler chéo đóng gói sẵn
+
+Ở Lab 1.1, bạn dùng compiler chéo của Ubuntu (`aarch64-linux-gnu-gcc`). Cách đó chạy được, nhưng compiler và
+thư viện của Ubuntu **khác** với những gì có trên image: khác phiên bản glibc, khác cờ CPU, thiếu các thư viện
+mà image có. Chương trình build ra có thể không chạy trên target, hoặc chạy sai một cách khó hiểu.
+
+**SDK** của Yocto giải quyết đúng chuyện đó. Lệnh
+
+```bash
+$ bitbake mylab-image-dev -c populate_sdk
+```
+
+sinh ra **một file cài đặt `.sh`** chứa:
+
+| Phần | Nội dung |
+| --- | --- |
+| Công cụ cho host (`sysroots/x86_64-pokysdk-linux/`) | `aarch64-poky-linux-gcc`, `gdb`, `cmake`, `meson`, `pkg-config`... chạy trên máy x86 |
+| Sysroot của target (`sysroots/cortexa57-poky-linux/`) | Header + thư viện của **đúng** image đó, kèm gói `-dev` và `-dbg` |
+| `environment-setup-cortexa57-poky-linux` | Script đặt `CC`, `CFLAGS`, `PATH`, `PKG_CONFIG_*`, `CMAKE_TOOLCHAIN_FILE`... |
+
+Vì SDK được tạo **từ image**, mọi thư viện có trong image đều có trong sysroot. Thêm `libgpiod` vào image rồi build
+lại SDK là lập trình viên có ngay header và file `.so` để link.
+
+Tên file cài đặt tuân theo `SDK_NAME` của distro Poky, ví dụ:
+
+```
+tmp/deploy/sdk/poky-glibc-x86_64-mylab-image-dev-cortexa57-mylab-qemu-toolchain-5.0.x.sh
+```
+
+Đọc từ trái sang: distro, libc, máy host, image, tune, MACHINE, phiên bản.
+
+### Script `environment-setup`
+
+Sau khi `source` script này, các biến chuẩn trỏ tới compiler chéo:
+
+```bash
+$ echo $CC
+aarch64-poky-linux-gcc -mcpu=cortex-a57 ... --sysroot=/home/<ban>/sdk/mylab/sysroots/cortexa57-poky-linux
+```
+
+<Aside type="caution" title="CC là cả một dòng lệnh, không chỉ tên chương trình">
+`$CC` chứa cả cờ CPU và `--sysroot`. Makefile tự viết `gcc ...` hoặc ghi đè `CC=` sẽ bỏ mất các cờ đó và build ra
+file cho x86, hoặc link nhầm thư viện của host. Makefile phải **dùng** `$(CC)`, `$(CFLAGS)`, `$(LDFLAGS)` lấy từ môi
+trường. CMake và Meson thì tự xử lý qua file toolchain mà SDK cung cấp.
+</Aside>
+
+### SDK chuẩn và eSDK
+
+| | SDK chuẩn (`populate_sdk`) | eSDK (`populate_sdk_ext`) |
+| --- | --- | --- |
+| Chứa | Compiler + sysroot | Compiler + sysroot + **BitBake và devtool** thu gọn |
+| Kích thước | Vài trăm MB | Lớn hơn nhiều (kèm sstate) |
+| Dùng để | Biên dịch ứng dụng | Biên dịch ứng dụng **và** tạo/sửa recipe như người dùng Yocto |
+| Hợp với | Nhóm ứng dụng không đụng tới Yocto | Nhóm muốn tự đóng gói mà không cần cả môi trường build |
+
+Module này dùng SDK chuẩn, vì đó là thứ bạn sẽ giao cho nhóm ứng dụng nhiều nhất.
+
+## devtool: sửa mã nguồn của recipe đúng cách
+
+Ở Lab 5.2, để sửa kernel, bạn phải: vào `tmp/work-shared/.../kernel-source`, sửa, `git format-patch`, chép patch vào
+layer, thêm vào `SRC_URI`, và cẩn thận để không mất bản sửa khi `do_unpack` chạy lại. **devtool tự động hoá
+toàn bộ vòng đó.**
+
+```
+devtool modify u-boot ──▶ mã nguồn được giải nén vào workspace/sources/u-boot (một repo git)
+        │                 recipe được "chuyển hướng" để build từ thư mục đó (externalsrc)
+        ▼
+ sửa mã, git commit ──▶ devtool build u-boot / bitbake ... (build từ mã của bạn)
+        │
+        ▼
+devtool finish u-boot ../meta-mylab-bsp ──▶ mỗi commit thành một file patch,
+                                            được thêm vào bbappend trong layer; workspace được dọn
+```
+
+| Lệnh | Việc |
+| --- | --- |
+| `devtool modify <recipe>` | Lấy mã nguồn recipe ra workspace để sửa |
+| `devtool add <tên> <thư mục hoặc URL>` | Tạo recipe **mới** từ mã nguồn (tự đoán CMake/autotools/Meson...) |
+| `devtool build <recipe>` | Build recipe (từ mã trong workspace) |
+| `devtool deploy-target <recipe> root@<ip>` | Chép kết quả cài đặt của recipe thẳng lên target đang chạy qua SSH |
+| `devtool undeploy-target <recipe> root@<ip>` | Gỡ những gì đã deploy |
+| `devtool build-image <image>` | Build image có kèm các recipe trong workspace |
+| `devtool status` | Recipe nào đang nằm trong workspace |
+| `devtool finish <recipe> <layer>` | Biến các commit thành patch trong layer, đưa recipe ra khỏi workspace |
+| `devtool reset <recipe>` | Bỏ recipe khỏi workspace **mà không** lưu gì |
+
+Workspace là một layer tạm (`build-qemu/workspace/`) do devtool tự thêm vào `bblayers.conf`. Nhờ đó, khi một recipe
+đang trong workspace, **cả `bitbake` thường** cũng build từ mã của bạn.
+
+## Debug trên target
+
+### Debug symbol trong Yocto
+
+Mặc định, Yocto biên dịch với `-g` (biến `DEBUG_FLAGS`), sau đó **tách** thông tin debug khỏi file chạy trong
+`do_package`:
+
+- File chạy đã strip (nhỏ) vào gói chính, ví dụ `busybox`.
+- Thông tin debug vào gói `-dbg` (`busybox-dbg`), đặt dưới `/usr/lib/debug/`.
+- Mã nguồn tương ứng vào gói `-src`, đặt dưới `/usr/src/debug/`.
+
+Muốn debug một chương trình của hệ thống trên target, thêm `dbg-pkgs` (và `src-pkgs`) vào `IMAGE_FEATURES` của
+image developer. Rootfs sẽ lớn hơn rất nhiều. Cách nhẹ hơn: đặt `IMAGE_GEN_DEBUGFS = "1"` để Yocto tạo **một file
+riêng** chứa debug symbol của cả image, dùng trên host với gdb, còn target vẫn nhỏ. Sysroot của SDK mặc định đã có
+gói `-dbg` (`SDKIMAGE_FEATURES ??= "dev-pkgs dbg-pkgs src-pkgs"`).
+
+### gdb từ xa: gdbserver
+
+Chạy cả `gdb` trên board nhỏ thì nặng: tốn RAM, và cần mã nguồn cùng symbol trên target. Cách chuẩn trong
+embedded là **debug từ xa**:
+
+```
+     HOST (x86)                                 TARGET (ARM)
+┌──────────────────────────┐   TCP/serial   ┌────────────────────────┐
+│ aarch64-poky-linux-gdb   │◀──────────────▶│ gdbserver :2345 ./app  │
+│ + file chạy CÓ symbol    │                │ + file chạy (có thể    │
+│ + sysroot (thư viện,     │                │   đã strip)            │
+│   symbol của libc...)    │                │                        │
+└──────────────────────────┘                └────────────────────────┘
+```
+
+`gdbserver` rất nhỏ, chỉ điều khiển tiến trình (dừng, đọc thanh ghi, đọc bộ nhớ). Mọi việc nặng (đọc symbol, hiển
+thị mã nguồn) diễn ra trên host. `IMAGE_FEATURES += "tools-debug"` cài `gdb`, `gdbserver` và `strace` vào image.
+
+### strace: chương trình đang nói gì với kernel
+
+`strace` in ra mọi **system call** của tiến trình, kèm tham số và giá trị trả về. Bạn chưa cần mã nguồn mà vẫn
+trả lời được nhiều câu hỏi: chương trình mở file nào? Vì sao thất bại (`ENOENT`, `EACCES`)? Nó đang chờ gì?
+
+```
+openat(AT_FDCWD, "/dev/mylab", O_RDONLY) = -1 ENOENT (No such file or directory)
+--- SIGSEGV {si_signo=SIGSEGV, si_code=SEGV_MAPERR, si_addr=NULL} ---
+```
+
+Hai dòng trên gần như đã kể hết câu chuyện: mở file thất bại, sau đó chương trình truy cập con trỏ `NULL`.
+
+### perf: thời gian CPU đi đâu
+
+`perf` dùng hạ tầng `perf_events` của kernel để **lấy mẫu** (sample): vài nghìn lần mỗi giây, ghi lại CPU đang chạy
+hàm nào. Hàm xuất hiện trong nhiều mẫu nhất là hàm tốn thời gian nhất.
+
+| Lệnh | Việc |
+| --- | --- |
+| `perf top` | Xem trực tiếp các hàm "nóng" của toàn hệ thống |
+| `perf record -g ./app` | Ghi mẫu (kèm call stack) ra `perf.data` |
+| `perf report` | Phân tích `perf.data` |
+| `perf stat ./app` | Đếm tổng: thời gian, context switch, page fault... |
+
+`IMAGE_FEATURES += "tools-profile"` kéo theo `perf` và nhiều công cụ khác (lttng, systemtap...) nên khá nặng. Nếu
+chỉ cần `perf`, thêm thẳng gói `perf` vào image.
+
+<Aside type="note" title="perf trên QEMU">
+Máy ảo QEMU không mô phỏng đầy đủ bộ đếm hiệu năng phần cứng (PMU). Dùng sự kiện phần mềm `-e cpu-clock` để
+`perf` lấy mẫu theo đồng hồ, chạy được ở mọi nơi. Trên board thật, bạn dùng được thêm các sự kiện phần cứng như
+`cycles`, `cache-misses`.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Nhóm ứng dụng build bằng aarch64-linux-gnu-gcc của Ubuntu, chương trình báo 'version GLIBC_2.39 not found' trên target. Cách sửa đúng?"
+  options={['Copy glibc của Ubuntu lên target', 'Dùng SDK sinh từ chính image (populate_sdk): compiler và sysroot khớp phiên bản glibc của target', 'Link tĩnh mọi thứ', 'Nâng cấp Yocto']}
+  answer={1}
+>
+Chương trình đòi phiên bản glibc của máy build. SDK được tạo từ image nên sysroot có đúng glibc của target. Link
+tĩnh đôi khi chạy được nhưng chỉ che giấu vấn đề và vướng giấy phép LGPL.
+</Quiz>
+
+<Quiz
+  q="Recipe u-boot đang trong workspace của devtool. Bạn chạy bitbake mylab-image (không phải devtool build). U-Boot trong image build từ đâu?"
+  options={['Từ mã nguồn gốc trong SRC_URI', 'Từ workspace/sources/u-boot, vì workspace là một layer chứa bbappend dùng externalsrc', 'bitbake báo lỗi', 'Ngẫu nhiên']}
+  answer={1}
+>
+Workspace là một layer thật trong `bblayers.conf`. Bbappend trong đó trỏ recipe tới mã của bạn, nên mọi lệnh bitbake
+đều thấy. Nhớ `devtool finish` hoặc `devtool reset` khi xong việc.
+</Quiz>
+
+<Quiz
+  q="Vì sao debug từ xa bằng gdbserver thay vì chạy gdb trên target?"
+  options={['gdb không chạy được trên ARM', 'gdbserver rất nhỏ; symbol, mã nguồn và phần xử lý nặng nằm trên host, nên target có thể giữ file đã strip', 'gdbserver nhanh hơn CPU', 'Để không cần mạng']}
+  answer={1}
+>
+Target thường ít RAM và bộ nhớ. Debug từ xa chỉ cần một chương trình nhỏ trên target. Host có đủ symbol (từ SDK hoặc
+từ thư mục build) để hiển thị mã nguồn, biến, call stack.
+</Quiz>

@@ -1,0 +1,194 @@
+---
+title: Buildroot — so sánh với Yocto
+description: Triết lý của Buildroot, cấu trúc thư mục output, cách cấu hình bằng Kconfig, package .mk, BR2_EXTERNAL, và bảng đối chiếu từng khái niệm với Yocto để biết khi nào chọn công cụ nào.
+sidebar:
+  order: 1
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Track này chọn Yocto vì đó là công cụ phổ biến nhất trong các dự án sản phẩm lớn. Nhưng bạn **chắc chắn** sẽ gặp
+**Buildroot**: trong BSP của nhiều hãng chip, trong dự án nhỏ, trong các board phát triển. Buildroot giải cùng bài
+toán (từ mã nguồn tạo ra toolchain, kernel, bootloader, rootfs), nhưng theo triết lý gần như ngược lại.
+Hiểu cả hai giúp bạn chọn đúng công cụ, và đọc được BSP của hãng dù họ dùng công cụ nào.
+
+## Triết lý
+
+| | Yocto | Buildroot |
+| --- | --- | --- |
+| Mục tiêu | **Tạo ra một distro**: gói, phiên bản, cập nhật, nhiều image và nhiều máy từ cùng metadata | **Tạo ra một firmware**: một rootfs cho một board, càng đơn giản càng tốt |
+| Đơn vị | Recipe → **gói** (ipk/rpm/deb) → image ghép từ gói | Package → cài thẳng vào thư mục `target/` → image |
+| Cấu hình | Biến BitBake trong nhiều layer, override | **Một file `.config`** (Kconfig, giống kernel) |
+| Ngôn ngữ | BitBake + Python + shell | **Make** + Kconfig + shell |
+| Build lại | Theo chữ ký từng task (sstate): đổi gì build lại đúng phần đó | Theo **dấu thời gian** của từng package; đổi cấu hình lớn thì **build lại toàn bộ** |
+| Đường học | Dốc (Module 2–9 của track này) | Thoải: chạy được sau một buổi |
+
+Buildroot cố ý **không** có package manager trên target, không có sstate, không có layer. Mục tiêu là một hệ thống
+mà một người đọc hết và hiểu hết được.
+
+## Cấu hình: một file `.config`
+
+```bash
+$ make qemu_aarch64_virt_defconfig   # nạp cấu hình mẫu → .config
+$ make menuconfig                    # sửa bằng menu, giống kernel
+$ make                               # build tất cả
+$ make savedefconfig                 # lưu lại phần khác mặc định
+```
+
+Mọi lựa chọn đều là biến `BR2_*` trong `.config`: kiến trúc (`BR2_aarch64`), toolchain, phiên bản kernel, có
+U-Boot hay không, package nào, định dạng rootfs... Một file **defconfig** (`configs/*_defconfig`) chỉ chứa phần khác
+với mặc định. Nó tương đương với `local.conf` + file máy + recipe image của Yocto **gộp lại**.
+
+<Aside type="note" title="Không dùng make -j">
+Buildroot build **từng package một**, mỗi package dùng nhiều nhân (`BR2_JLEVEL`, mặc định = số nhân + 1). Gõ
+`make -j8` ở cấp cao nhất là không cần thiết, và không được hỗ trợ nếu chưa bật `BR2_PER_PACKAGE_DIRECTORIES`.
+Đây là một lý do Buildroot thường chậm hơn Yocto trên máy nhiều nhân.
+</Aside>
+
+## Thư mục output
+
+<FileTree>
+- buildroot/
+  - .config cấu hình hiện tại
+  - dl/ mã nguồn tải về (giống `DL_DIR`)
+  - configs/ các defconfig mẫu
+  - package/ hàng nghìn package (mỗi package: `Config.in` + `<tên>.mk`)
+  - board/ file riêng cho từng board (config kernel, script, readme)
+  - output/
+    - build/ mã nguồn đã giải nén + build, mỗi package một thư mục `<tên>-<phiên bản>` (giống `tmp/work`)
+    - host/ toolchain và công cụ chạy trên host (giống `recipe-sysroot-native`)
+      - aarch64-buildroot-linux-gnu/sysroot/ sysroot của target, có header (gọi là *staging*)
+    - target/ **rootfs**, đã strip, không có header (giống `IMAGE_ROOTFS`)
+    - images/ kết quả cuối: kernel, DTB, rootfs.ext4, bootloader (giống `tmp/deploy/images`)
+</FileTree>
+
+`output/target/` chính là rootfs: mỗi package cài thẳng file vào đó. Không có bước "đóng gói" trung gian. Điều này
+dẫn đến hệ quả quan trọng nhất của Buildroot:
+
+<Aside type="caution" title="Bỏ một package khỏi cấu hình KHÔNG xoá nó khỏi rootfs">
+Buildroot không ghi lại package nào đã cài file nào vào `target/`. Bỏ chọn `htop` rồi `make`: `htop` vẫn còn trong
+image. Muốn sạch thì phải `make clean all`, tức build lại **toàn bộ**. Tương tự, đổi toolchain, kiến trúc hoặc
+tuỳ chọn ảnh hưởng nhiều package thì cũng phải build lại toàn bộ. Yocto không có vấn đề này: mỗi image được ghép
+lại từ đầu bằng các gói.
+</Aside>
+
+## Package: file `.mk`
+
+Một package gồm hai file. File `Config.in` khai báo tuỳ chọn trong menu:
+
+```text title="package/mylab-ctl/Config.in"
+config BR2_PACKAGE_MYLAB_CTL
+	bool "mylab-ctl"
+	help
+	  Cong cu dieu khien /dev/mylab cua Embedded Lab.
+```
+
+File `.mk` mô tả cách lấy và build, dùng các **hạ tầng** có sẵn (tương tự `inherit` trong Yocto):
+
+```make title="package/mylab-ctl/mylab-ctl.mk"
+MYLAB_CTL_VERSION = 1.0
+MYLAB_CTL_SITE = https://example.com/git/mylab-ctl.git
+MYLAB_CTL_SITE_METHOD = git
+MYLAB_CTL_LICENSE = MIT
+
+$(eval $(cmake-package))
+```
+
+- Tên biến = tên package viết hoa, `-` đổi thành `_`: `mylab-ctl` → `MYLAB_CTL_*`.
+- Hạ tầng: `generic-package` (tự viết lệnh build), `cmake-package`, `autotools-package`, `meson-package`,
+  `python-package`, `kernel-module` (module kernel)...
+- `<PKG>_SITE_METHOD = local` dùng thẳng một thư mục trên máy (mã đang phát triển).
+
+## BR2_EXTERNAL: "layer" của Buildroot
+
+Sửa trực tiếp trong cây Buildroot thì khó nâng cấp. **BR2_EXTERNAL** là một thư mục **ngoài** cây Buildroot, chứa
+package, defconfig, file board của bạn:
+
+<FileTree>
+- br2-mylab/
+  - external.desc `name: MYLAB`
+  - Config.in `source` các `Config.in` của package
+  - external.mk `include` các file `.mk`
+  - configs/
+    - mylab_qemu_aarch64_defconfig
+  - package/
+    - mylab-ctl/
+      - Config.in
+      - mylab-ctl.mk
+  - board/
+    - mylab/
+      - rootfs-overlay/ file chép đè lên rootfs
+      - linux-mylab.cfg config fragment cho kernel
+</FileTree>
+
+```bash
+$ make BR2_EXTERNAL=~/br2-mylab mylab_qemu_aarch64_defconfig
+```
+
+Buildroot nhớ đường dẫn này trong thư mục output. Trong các file cấu hình, `$(BR2_EXTERNAL_MYLAB_PATH)` trỏ tới
+thư mục đó.
+
+## Bảng đối chiếu khái niệm
+
+| Yocto | Buildroot |
+| --- | --- |
+| Layer (`meta-mylab`) | BR2_EXTERNAL (`br2-mylab`) |
+| `local.conf` + file máy + recipe image | Một `defconfig` |
+| Recipe `.bb` | `Config.in` + `<pkg>.mk` |
+| `inherit cmake` | `$(eval $(cmake-package))` |
+| `inherit module` | `$(eval $(kernel-module))` + `$(eval $(generic-package))` |
+| `IMAGE_INSTALL += "htop"` | `BR2_PACKAGE_HTOP=y` |
+| bbappend thêm file vào `/etc` | `BR2_ROOTFS_OVERLAY` |
+| `ROOTFS_POSTPROCESS_COMMAND` | `BR2_ROOTFS_POST_BUILD_SCRIPT` |
+| Kernel config fragment trong `SRC_URI` | `BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES` |
+| `bitbake -c menuconfig virtual/kernel` | `make linux-menuconfig` |
+| `bitbake -c cleansstate foo && bitbake foo` | `make foo-dirclean foo` hoặc `make foo-rebuild` |
+| `devtool modify foo` | `FOO_OVERRIDE_SRCDIR = /đường/dẫn` trong `local.mk` |
+| `bitbake -c populate_sdk` | `make sdk` |
+| `tmp/deploy/images/<máy>/` | `output/images/` |
+| `runqemu` | `output/images/start-qemu.sh` (với defconfig QEMU) |
+| Image ghép từ gói, có thể dùng package manager | Rootfs là thư mục `target/` đóng gói thẳng, không có package manager |
+| sstate dùng chung giữa các build | (không có; chỉ có `ccache` tuỳ chọn) |
+
+## Khi nào chọn gì?
+
+| Chọn **Buildroot** khi | Chọn **Yocto** khi |
+| --- | --- |
+| Một sản phẩm, một board, rootfs nhỏ, ít thay đổi | Nhiều sản phẩm/board dùng chung phần mềm |
+| Nhóm nhỏ, cần ra kết quả nhanh | Nhiều nhóm cùng đóng góp (layer tách bạch) |
+| Firmware "đóng", cập nhật bằng cách thay cả image | Cần cập nhật từng gói, phiên bản phần mềm quản lý chặt |
+| Thời gian build lần đầu ngắn quan trọng | Build lại nhanh khi thay đổi nhỏ quan trọng (sstate) |
+| Muốn hiểu hết mọi dòng của hệ thống | Cần hệ sinh thái layer của hãng (NXP, TI, ST, Qualcomm...) |
+
+Thực tế nhiều công ty dùng cả hai: Buildroot để **bring-up** nhanh hoặc cho sản phẩm đơn giản, Yocto cho dòng
+sản phẩm chính. Kỹ năng BSP của bạn (device tree, U-Boot, kernel, driver, debug) dùng được cho cả hai: chỉ có
+cách đóng gói là khác.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong Buildroot, bạn bỏ chọn BR2_PACKAGE_HTOP rồi chạy make. Kết quả?"
+  options={['htop bị xoá khỏi image', 'htop vẫn còn trong output/target và image; muốn sạch phải make clean all', 'make báo lỗi', 'htop bị đổi tên']}
+  answer={1}
+>
+Buildroot cài file thẳng vào `output/target/` và không ghi lại file nào thuộc package nào, nên không gỡ được. Đây là
+khác biệt lớn với Yocto, nơi image được ghép lại từ gói mỗi lần build.
+</Quiz>
+
+<Quiz
+  q="Tương đương của layer Yocto trong Buildroot là gì?"
+  options={['Thư mục output/', 'BR2_EXTERNAL: một thư mục ngoài cây Buildroot chứa package, defconfig và file board của bạn', 'File .config', 'Thư mục dl/']}
+  answer={1}
+>
+BR2_EXTERNAL cho phép giữ mọi tuỳ biến bên ngoài cây Buildroot, để nâng cấp Buildroot mà không phải trộn lại thay đổi.
+</Quiz>
+
+<Quiz
+  q="Vì sao Buildroot không khuyến khích make -j8 ở cấp cao nhất?"
+  options={['Vì Make không hỗ trợ -j', 'Vì Buildroot build tuần tự từng package, song song bên trong package (BR2_JLEVEL); build song song nhiều package chỉ được hỗ trợ khi bật BR2_PER_PACKAGE_DIRECTORIES', 'Vì máy sẽ quá nóng', 'Vì -j làm hỏng toolchain']}
+  answer={1}
+>
+Các package cài chung vào `host/` và `target/`. Build song song nhiều package cùng lúc có thể gây xung đột,
+trừ khi mỗi package có thư mục riêng (`BR2_PER_PACKAGE_DIRECTORIES`).
+</Quiz>

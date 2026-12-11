@@ -135,7 +135,8 @@ nghĩa sản phẩm: đồng nghiệp clone layer của bạn sẽ không có `l
    ```
 
    Hai tuỳ chọn `-o` tránh lỗi "host key changed" — mỗi lần build lại image, dropbear sinh khoá mới.
-   Từ giờ bạn có thể copy file vào máy ảo bằng `scp -P 2222 ...` — rất tiện cho các lab sau.
+   Từ giờ bạn có thể copy file vào máy ảo bằng `scp -P 2222 ...` — rất tiện cho các lab sau. (Nếu host dùng
+   OpenSSH 9 trở lên và `scp` báo `Connection closed`, thêm tuỳ chọn `-O`; xem Lab 10.1.)
 
 8. **Thí nghiệm: `+=` và `:append` trong `local.conf`**
 

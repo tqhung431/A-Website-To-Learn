@@ -24,7 +24,9 @@ npm run build     # xuất ra thư mục dist/ (host được trên GitHub Pages
 | 7 — U-Boot | U-Boot cơ bản; Lab 7.1 build & khám phá; Lab 7.2 tuỳ biến bằng bbappend; Lab 7.3 boot Linux qua U-Boot |
 | 8 — BSP layer | BSP layer & file máy; Lab 8.1 MACHINE riêng mylab-qemu; Lab 8.2 Raspberry Pi 4 thật + mylab-rpi4 |
 | 9 — Driver | Kernel module & driver; Lab 9.1 module đầu tiên (inherit module); Lab 9.2 platform driver + DT, /dev/mylab |
-| 10–12 | Đề cương (sắp có) |
+| 10 — SDK, devtool, debug | SDK, devtool & debug; Lab 10.1 SDK + mylab-ctl; Lab 10.2 devtool modify U-Boot; Lab 10.3 gdb/strace/perf |
+| 11 — Buildroot | Buildroot vs Yocto; Lab 11.1 build cho QEMU; Lab 11.2 cây BR2_EXTERNAL |
+| 12 | Đề cương (sắp có) |
 | DSA | Chừa chỗ sẵn (`src/content/docs/dsa/`) |
 
 Các lab Yocto dùng bản **Scarthgap (5.0 LTS)** và máy ảo **qemuarm64** — không cần board thật.

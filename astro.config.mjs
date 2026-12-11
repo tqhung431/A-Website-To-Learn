@@ -35,7 +35,9 @@ export default defineConfig({
             { label: 'Module 7 — U-Boot', items: [{ autogenerate: { directory: 'bsp/07-u-boot' } }] },
             { label: 'Module 8 — BSP layer & MACHINE', items: [{ autogenerate: { directory: 'bsp/08-bsp-layer' } }] },
             { label: 'Module 9 — Driver', items: [{ autogenerate: { directory: 'bsp/09-driver' } }] },
-            { label: 'Module 10+ — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
+            { label: 'Module 10 — SDK, devtool, debug', items: [{ autogenerate: { directory: 'bsp/10-sdk-devtool-debug' } }] },
+            { label: 'Module 11 — Buildroot', items: [{ autogenerate: { directory: 'bsp/11-buildroot' } }] },
+            { label: 'Module 12 — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
           ],
         },
         // Track mới: tạo thư mục src/content/docs/<track>/ rồi thêm một nhóm như dưới đây.

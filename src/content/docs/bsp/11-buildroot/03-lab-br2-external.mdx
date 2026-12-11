@@ -1,0 +1,353 @@
+---
+title: "Lab 11.2: Cây BR2_EXTERNAL — đóng gói mylab-ctl và tuỳ biến hệ thống"
+description: Tạo cây br2-external riêng (giống một layer Yocto), viết package cmake cho mylab-ctl, thêm rootfs overlay, hostname, kernel fragment, rồi lưu thành defconfig và build lại từ đầu trong thư mục output riêng.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5 giờ (chưa kể thời gian build)
+  level: Trung bình
+  requires: [Lab 11.1, Lab 10.1]
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+Lab này làm lại bằng Buildroot những gì bạn đã làm bằng Yocto ở các module 3, 4, 5 và 10:
+
+| Việc | Yocto (đã làm) | Buildroot (lab này) |
+| --- | --- | --- |
+| Chỗ chứa tuỳ biến riêng | `meta-mylab` | cây `~/br2-mylab` (BR2_EXTERNAL) |
+| Đóng gói ứng dụng | recipe `.bb` + `inherit cmake` | `Config.in` + `mylab-ctl.mk` + `cmake-package` |
+| Thêm file cấu hình | bbappend + `SRC_URI` | rootfs overlay |
+| Đổi hostname | bbappend `base-files` | `BR2_TARGET_GENERIC_HOSTNAME` |
+| Sửa cấu hình kernel | file `.cfg` trong bbappend kernel | `BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES` |
+| Lưu "công thức" image | recipe image + `local.conf`/machine | một file defconfig |
+
+Nguyên tắc: **không sửa gì trong cây `~/buildroot`**. Mọi thứ của bạn nằm trong cây external, để có thể nâng cấp
+Buildroot mà không phải gỡ lại các thay đổi.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tạo khung cây external**
+
+   ```bash
+   $ mkdir -p ~/br2-mylab/{configs,package/mylab-ctl,board/mylab-qemu/rootfs-overlay/etc}
+   $ cd ~/br2-mylab
+   ```
+
+   ```text title="~/br2-mylab/external.desc"
+   name: MYLAB
+   desc: Lab BSP - tuy bien cho mylab
+   ```
+
+   ```text title="~/br2-mylab/Config.in"
+   source "$BR2_EXTERNAL_MYLAB_PATH/package/mylab-ctl/Config.in"
+   ```
+
+   ```makefile title="~/br2-mylab/external.mk"
+   include $(sort $(wildcard $(BR2_EXTERNAL_MYLAB_PATH)/package/*/*.mk))
+   ```
+
+   - `name: MYLAB` sinh ra biến `BR2_EXTERNAL_MYLAB_PATH`, trỏ tới đường dẫn tuyệt đối của cây. Luôn dùng biến
+     này thay cho đường dẫn cứng.
+   - Ba file trên là bắt buộc, kể cả khi còn rỗng.
+
+2. **Viết package `mylab-ctl`**
+
+   Package gồm hai file. `Config.in` đưa một lựa chọn vào menuconfig:
+
+   ```text title="~/br2-mylab/package/mylab-ctl/Config.in"
+   config BR2_PACKAGE_MYLAB_CTL
+   	bool "mylab-ctl"
+   	help
+   	  Cong cu dong lenh dieu khien /dev/mylab (Module 10).
+   ```
+
+   `mylab-ctl.mk` cho biết lấy mã ở đâu và build kiểu gì:
+
+   ```makefile title="~/br2-mylab/package/mylab-ctl/mylab-ctl.mk"
+   ################################################################################
+   #
+   # mylab-ctl
+   #
+   ################################################################################
+
+   MYLAB_CTL_VERSION = 1.0
+   MYLAB_CTL_SITE = $(HOME)/labs/mylab-ctl
+   MYLAB_CTL_SITE_METHOD = local
+   MYLAB_CTL_LICENSE = MIT
+
+   $(eval $(cmake-package))
+   ```
+
+   - Tên biến là tên package viết hoa, `-` đổi thành `_`: `mylab-ctl` → `MYLAB_CTL_...`.
+   - `SITE_METHOD = local` dùng thẳng thư mục mã của Lab 10.1 (bản đã sửa lỗi ở Lab 10.3). Buildroot **rsync** thư
+     mục đó vào `output/build/mylab-ctl-1.0/` rồi build ở đó.
+   - `cmake-package` lo phần configure / build / install. `CMakeLists.txt` có `install(TARGETS ... DESTINATION bin)`,
+     và Buildroot đặt `CMAKE_INSTALL_PREFIX=/usr`, nên file chạy nằm ở `/usr/bin/mylab-ctl`. Recipe Yocto ở Lab 10.1
+     cũng ra kết quả như vậy.
+   - Lệnh trong `Config.in` phải thụt bằng **Tab**, giống Makefile. Dòng `help` thụt Tab + 2 dấu cách.
+
+   <Aside type="note">
+   Với dự án thật, mã nằm trên git: `MYLAB_CTL_SITE = https://.../mylab-ctl.git`, `MYLAB_CTL_SITE_METHOD = git`,
+   `MYLAB_CTL_VERSION = <commit hoặc tag>`, kèm file `mylab-ctl.hash` để kiểm tra checksum. `local` chỉ dùng để học
+   hoặc phát triển.
+   </Aside>
+
+3. **Rootfs overlay và kernel fragment**
+
+   Overlay là một cây thư mục được chép đè lên `output/target/` ngay trước khi tạo image:
+
+   ```text title="~/br2-mylab/board/mylab-qemu/rootfs-overlay/etc/motd"
+   ==============================
+    mylab - built with Buildroot
+   ==============================
+   ```
+
+   Kernel fragment giống file `.cfg` ở Lab 5.1:
+
+   ```text title="~/br2-mylab/board/mylab-qemu/linux-mylab.fragment"
+   CONFIG_IKCONFIG=y
+   CONFIG_IKCONFIG_PROC=y
+   ```
+
+4. **Chạy Buildroot với cây external**
+
+   Lần này dùng một thư mục output riêng, để không đụng tới `output/` của Lab 11.1:
+
+   ```bash
+   $ cd ~/buildroot
+   $ make BR2_EXTERNAL=~/br2-mylab O=~/br-out/mylab qemu_aarch64_virt_defconfig
+   $ cd ~/br-out/mylab
+   ```
+
+   - `O=` đặt thư mục output. Buildroot tạo sẵn một `Makefile` trong đó, nên từ giờ chỉ cần chạy `make` **tại**
+     `~/br-out/mylab`.
+   - Đường dẫn `BR2_EXTERNAL` được ghi nhớ trong `.br2-external.mk`. Không cần truyền lại ở các lần sau.
+
+5. **Cấu hình bằng menuconfig**
+
+   ```bash
+   $ make menuconfig
+   ```
+
+   | Menu | Thiết lập |
+   | --- | --- |
+   | *Host utilities* | bỏ **host qemu** (như Lab 11.1) |
+   | *System configuration* → *System hostname* | `mylab` |
+   | *System configuration* → *System banner* | `Welcome to mylab` |
+   | *System configuration* → *Root password* | `mylab123` |
+   | *System configuration* → *Root filesystem overlay directories* | `$(BR2_EXTERNAL_MYLAB_PATH)/board/mylab-qemu/rootfs-overlay` |
+   | *Kernel* → *Additional configuration fragment files* | `$(BR2_EXTERNAL_MYLAB_PATH)/board/mylab-qemu/linux-mylab.fragment` |
+   | *External options* → | chọn **mylab-ctl** |
+   | *Target packages* → *Debugging...* | chọn **strace** (để đối chiếu với Lab 10.3) |
+
+   Menu *External options* có mặt là vì có cây external. Nếu không thấy `mylab-ctl` trong đó, kiểm tra lại
+   `Config.in` ở bước 1 và 2.
+
+   Nếu đã có sẵn toolchain ngoài ở Lab 11.1, chọn lại ở đây để build nhanh hơn.
+
+6. **Lưu thành defconfig trong cây external**
+
+   ```bash
+   $ make savedefconfig BR2_DEFCONFIG=$HOME/br2-mylab/configs/mylab_qemu_aarch64_defconfig
+   $ cat ~/br2-mylab/configs/mylab_qemu_aarch64_defconfig
+   ```
+
+   Kết quả có dạng (thứ tự có thể khác):
+
+   ```text
+   BR2_aarch64=y
+   BR2_cortex_a53=y
+   BR2_TARGET_GENERIC_HOSTNAME="mylab"
+   BR2_TARGET_GENERIC_ISSUE="Welcome to mylab"
+   BR2_TARGET_GENERIC_ROOT_PASSWD="mylab123"
+   BR2_SYSTEM_DHCP="eth0"
+   BR2_ROOTFS_OVERLAY="$(BR2_EXTERNAL_MYLAB_PATH)/board/mylab-qemu/rootfs-overlay"
+   BR2_ROOTFS_POST_IMAGE_SCRIPT="board/qemu/post-image.sh"
+   BR2_ROOTFS_POST_SCRIPT_ARGS="$(BR2_DEFCONFIG)"
+   BR2_LINUX_KERNEL=y
+   ...
+   BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_MYLAB_PATH)/board/mylab-qemu/linux-mylab.fragment"
+   BR2_PACKAGE_STRACE=y
+   BR2_TARGET_ROOTFS_EXT2=y
+   BR2_TARGET_ROOTFS_EXT2_4=y
+   BR2_PACKAGE_MYLAB_CTL=y
+   ```
+
+   File này **là** toàn bộ "công thức" của hệ thống. Nó nằm trong cây external, nên có thể commit vào git cùng
+   package và overlay.
+
+   <Aside type="caution">
+   Mật khẩu viết thẳng trong defconfig chỉ phù hợp cho lab, giống `mylab123` trong `mylab-image-dev`. Sản phẩm thật
+   nên khoá root hoặc dùng SSH key.
+   </Aside>
+
+7. **Viết script chạy QEMU**
+
+   `board/qemu/post-image.sh` chỉ sinh `start-qemu.sh` cho các defconfig có tên khớp với `readme.txt` của Buildroot.
+   Defconfig `mylab_qemu_aarch64_defconfig` không khớp, nên script đó thoát mà không tạo gì. Tự viết một script
+   nhỏ, dựa trên lệnh trong `board/qemu/aarch64-virt/readme.txt`:
+
+   ```bash title="~/br2-mylab/board/mylab-qemu/run-qemu.sh"
+   #!/bin/sh
+   # Dung: run-qemu.sh <thu-muc-images>
+   IMG=${1:-output/images}
+   exec qemu-system-aarch64 -M virt -cpu cortex-a53 -smp 1 -nographic \
+       -kernel "$IMG/Image" \
+       -append "rootwait root=/dev/vda console=ttyAMA0" \
+       -netdev user,id=eth0,hostfwd=tcp::2222-:22 -device virtio-net-device,netdev=eth0 \
+       -drive file="$IMG/rootfs.ext4",if=none,format=raw,id=hd0 -device virtio-blk-device,drive=hd0
+   ```
+
+   ```bash
+   $ chmod +x ~/br2-mylab/board/mylab-qemu/run-qemu.sh
+   ```
+
+   `hostfwd` mở sẵn cổng 2222 cho bài tập SSH bên dưới.
+
+8. **Build lại từ đầu, chỉ với defconfig**
+
+   Đây là phép thử thật: một người khác chỉ có `~/buildroot` và `~/br2-mylab` có tạo lại được đúng hệ thống không?
+
+   ```bash
+   $ rm -rf ~/br-out/mylab
+   $ cd ~/buildroot
+   $ make BR2_EXTERNAL=~/br2-mylab O=~/br-out/mylab mylab_qemu_aarch64_defconfig
+   $ cd ~/br-out/mylab && time make
+   ```
+
+   `make list-defconfigs` giờ liệt kê thêm `mylab_qemu_aarch64_defconfig` trong mục external. Thư mục `dl/` vẫn
+   nằm ở `~/buildroot/dl`, nên không phải tải lại mã nguồn.
+
+9. **Kiểm tra trên QEMU**
+
+   ```bash
+   $ ~/br2-mylab/board/mylab-qemu/run-qemu.sh ~/br-out/mylab/images
+   Welcome to mylab
+   mylab login: root
+   Password:
+   ==============================
+    mylab - built with Buildroot
+   ==============================
+   # hostname
+   mylab
+   # which mylab-ctl
+   /usr/bin/mylab-ctl
+   # mylab-ctl primes 50000
+   # mylab-ctl status
+   /dev/mylab: No such file or directory
+   # strace -e trace=openat mylab-ctl status
+   # zcat /proc/config.gz | grep IKCONFIG
+   CONFIG_IKCONFIG=y
+   CONFIG_IKCONFIG_PROC=y
+   ```
+
+   - `primes 50000` in ra 5133 số nguyên tố, giống Lab 10.3. Cùng một mã nguồn, hai hệ thống build khác nhau.
+   - `status` báo lỗi vì chưa có driver `mylab` (bài tập 1).
+
+10. **Sửa mã và build lại package**
+
+    Sửa `~/labs/mylab-ctl/mylab-ctl.c`, ví dụ thêm một dòng in ra ở hàm `usage`. Sau đó:
+
+    ```bash
+    $ cd ~/br-out/mylab
+    $ make mylab-ctl-rebuild all
+    ```
+
+    - `mylab-ctl-rebuild` rsync lại mã (với `SITE_METHOD = local`), build và cài lại package.
+    - `all` tạo lại image. Thiếu `all` thì `output/target` đã mới nhưng `rootfs.ext4` vẫn cũ.
+
+    Tương đương trong Yocto: `devtool build` + `bitbake <image>` (Lab 10.2).
+
+</Steps>
+
+Cây external cuối cùng:
+
+<FileTree>
+- br2-mylab/
+  - external.desc
+  - Config.in
+  - external.mk
+  - configs/
+    - mylab_qemu_aarch64_defconfig
+  - package/
+    - mylab-ctl/
+      - Config.in
+      - mylab-ctl.mk
+  - board/
+    - mylab-qemu/
+      - linux-mylab.fragment
+      - run-qemu.sh
+      - rootfs-overlay/
+        - etc/
+          - motd
+</FileTree>
+
+## Checkpoint
+
+<Checkpoint>
+- Build từ `mylab_qemu_aarch64_defconfig` trong thư mục output mới thành công, không cần chỉnh tay gì thêm.
+- Boot thấy `Welcome to mylab`, motd của bạn, hostname `mylab`.
+- `mylab-ctl primes 50000` chạy; `/proc/config.gz` có `CONFIG_IKCONFIG_PROC=y`.
+- `git status` trong `~/buildroot` không có thay đổi nào.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| Không có menu *External options* | Quên `BR2_EXTERNAL=` ở lần đầu, hoặc thiếu `Config.in` / `external.desc` | Chạy lại `make BR2_EXTERNAL=... O=... menuconfig` |
+| `missing separator` trong `mylab-ctl.mk` | Lỗi cú pháp make, thường do sai tên biến hoặc thiếu `$(eval ...)` | So lại với bước 2 |
+| `Config.in:...: syntax error` | Thụt lề bằng dấu cách thay vì Tab | Dùng Tab |
+| `mylab-ctl` không có trong image | Package chưa được chọn, hoặc chỉ chạy `<pkg>-rebuild` mà thiếu `all` | `grep MYLAB .config`; chạy `make` |
+| Không có `/proc/config.gz` | Fragment không được áp dụng (sai đường dẫn) | `make linux-reconfigure all`; xem `grep IKCONFIG build/linux-*/.config` |
+| Image boot lên vẫn là hệ thống của Lab 11.1 | Chạy `make` ở `~/buildroot` (dùng `output/`) thay vì ở `~/br-out/mylab` | `cd ~/br-out/mylab` rồi `make` |
+
+## Bài tập mở rộng
+
+1. **Driver `mylab`.** Tạo package `mylab-drv` dùng `$(eval $(kernel-module))` rồi `$(eval $(generic-package))`,
+   với mã ở thư mục của Lab 9.2. Driver cần node `mylab-dev` trong device tree: chép `virt.dtb` (lấy bằng
+   `qemu-system-aarch64 -M virt,dumpdtb=virt.dtb`), thêm node, biên dịch bằng `dtc` và truyền `-dtb` cho QEMU.
+   Chạy được `mylab-ctl status`?
+2. **SSH.** Bật `dropbear` trong *Networking applications*, build lại, rồi `ssh -p 2222 root@localhost`. So
+   với Yocto: cần đổi bao nhiêu dòng cấu hình?
+3. **`OVERRIDE_SRCDIR`.** Chuyển `mylab-ctl.mk` sang `SITE_METHOD = git` (dùng repo git trong `~/labs/mylab-ctl`),
+   rồi tạo `~/br-out/mylab/local.mk` có dòng `MYLAB_CTL_OVERRIDE_SRCDIR = $(HOME)/labs/mylab-ctl`. Đây là cách
+   Buildroot làm điều `devtool modify` làm trong Yocto.
+4. **Kích thước.** `make graph-size` với cấu hình này. Sau đó thử bật `BR2_TOOLCHAIN_BUILDROOT_MUSL` (cần
+   `make clean all`). Rootfs nhỏ đi bao nhiêu?
+5. **Giấy phép.** `make legal-info`. `mylab-ctl` hiện với giấy phép gì? Thêm `MYLAB_CTL_LICENSE_FILES` và một file
+   `LICENSE` vào mã nguồn để legal-info chép được nội dung giấy phép.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao nên đặt package, overlay và defconfig trong cây BR2_EXTERNAL thay vì sửa thẳng trong ~/buildroot?"
+  options={['Vì Buildroot cấm sửa cây chính', 'Để tách phần của dự án khỏi Buildroot: nâng cấp Buildroot dễ, và phần riêng có thể quản lý bằng git riêng', 'Vì build nhanh hơn', 'Vì menuconfig chỉ đọc cây external']}
+  answer={1}
+>
+Giống lý do không sửa `poky` mà viết layer riêng trong Yocto. Cây external đóng vai trò của `meta-mylab`.
+</Quiz>
+
+<Quiz
+  q="Sau khi sửa mã mylab-ctl, bạn chạy make mylab-ctl-rebuild nhưng image boot lên vẫn chạy bản cũ. Thiếu bước gì?"
+  options={['make clean', 'Tạo lại image: make (hoặc make mylab-ctl-rebuild all)', 'make savedefconfig', 'Xoá dl/']}
+  answer={1}
+>
+`<pkg>-rebuild` chỉ cập nhật package trong `output/target`. Muốn `rootfs.ext4` có bản mới, phải chạy các bước tạo
+image (`make` hoặc thêm `all`).
+</Quiz>
+
+<Quiz
+  q="Bạn bỏ chọn strace trong menuconfig rồi chạy make. strace còn trong image không?"
+  options={['Không, Buildroot tự xoá', 'Còn, vì Buildroot không theo dõi file của từng package trong target/; cần make clean all', 'Chỉ còn trong output/host', 'Tuỳ phiên bản kernel']}
+  answer={1}
+>
+Bạn đã thấy điều này với `htop` ở Lab 11.1. Đây là khác biệt lớn nhất với sstate và quản lý package của Yocto.
+</Quiz>
