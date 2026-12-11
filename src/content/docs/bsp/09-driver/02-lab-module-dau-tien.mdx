@@ -1,0 +1,306 @@
+---
+title: "Lab 9.1: Kernel module đầu tiên — đóng gói bằng inherit module"
+description: Viết module mylab-hello có tham số, đóng gói bằng module.bbclass, nạp/gỡ bằng modprobe, tự nạp lúc boot với KERNEL_MODULE_AUTOLOAD và KERNEL_MODULE_PROBECONF, vòng lặp sửa–thử nhanh.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 8.1, Bài "Kernel module và driver trong Yocto"]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết một kernel module có tham số (`module_param`).
+- Đóng gói bằng recipe `inherit module` và hiểu tên các gói sinh ra.
+- Dùng `modinfo`, `modprobe`, `lsmod`, `rmmod`, `dmesg` trên target.
+- Cho module tự nạp lúc boot, kèm tham số, bằng `KERNEL_MODULE_AUTOLOAD` và `KERNEL_MODULE_PROBECONF`.
+- Có vòng lặp sửa–build–thử vài chục giây, không cần build lại image.
+
+Lab dùng máy `mylab-qemu` (Lab 8.1) và image `mylab-image-dev` (Lab 4.4: có `allow-root-login`, mật khẩu root
+`mylab123`).
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tạo recipe**
+
+   Module này không phụ thuộc phần cứng nào, nên đặt trong `meta-mylab` (không phải BSP layer):
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab/recipes-kernel/mylab-hello/files
+   ```
+
+   <FileTree>
+   - meta-mylab/recipes-kernel/mylab-hello/
+     - mylab-hello.bb
+     - files/
+       - mylab-hello.c
+       - Makefile
+   </FileTree>
+
+2. **Mã nguồn module**
+
+   ```c title="files/mylab-hello.c"
+   // SPDX-License-Identifier: GPL-2.0
+   /*
+    * mylab-hello: kernel module dau tien cua Embedded Lab.
+    */
+   #include <linux/module.h>
+   #include <linux/init.h>
+   #include <linux/moduleparam.h>
+   #include <linux/utsname.h>
+   
+   static char *who = "the gioi";
+   module_param(who, charp, 0444);
+   MODULE_PARM_DESC(who, "Ten nguoi duoc chao");
+   
+   static int __init mylab_hello_init(void)
+   {
+   	pr_info("mylab-hello: xin chao %s! (kernel %s)\n", who, utsname()->release);
+   	return 0;
+   }
+   
+   static void __exit mylab_hello_exit(void)
+   {
+   	pr_info("mylab-hello: tam biet %s\n", who);
+   }
+   
+   module_init(mylab_hello_init);
+   module_exit(mylab_hello_exit);
+   
+   MODULE_LICENSE("GPL");
+   MODULE_AUTHOR("Embedded Lab");
+   MODULE_DESCRIPTION("Module hello world cho Embedded Lab");
+   ```
+
+   - `module_param(who, charp, 0444)`: tham số kiểu chuỗi. `0444` là quyền của file
+     `/sys/module/mylab_hello/parameters/who`: ai cũng đọc được, không ai ghi được.
+   - `utsname()->release`: phiên bản kernel đang chạy, giống `uname -r`.
+   - `__init`/`__exit`: kernel giải phóng bộ nhớ của hàm `init` sau khi nạp xong.
+
+3. **Makefile**
+
+   ```make title="files/Makefile"
+   obj-m := mylab-hello.o
+   
+   SRC := $(shell pwd)
+   
+   all:
+   	$(MAKE) -C $(KERNEL_SRC) M=$(SRC)
+   
+   modules_install:
+   	$(MAKE) -C $(KERNEL_SRC) M=$(SRC) modules_install
+   
+   clean:
+   	$(MAKE) -C $(KERNEL_SRC) M=$(SRC) clean
+   ```
+
+   Dòng lệnh trong Makefile phải bắt đầu bằng **Tab**, không phải dấu cách. Copy từ trình duyệt có thể biến Tab
+   thành dấu cách và gây lỗi `missing separator`.
+
+4. **Recipe**
+
+   ```bitbake title="mylab-hello.bb"
+   SUMMARY = "Kernel module hello cua Embedded Lab"
+   LICENSE = "GPL-2.0-only"
+   LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/GPL-2.0-only;md5=801f80980d171dd6425610833a22dbe6"
+
+   inherit module
+
+   SRC_URI = "\
+       file://Makefile \
+       file://mylab-hello.c \
+   "
+
+   S = "${WORKDIR}"
+   ```
+
+   - Giấy phép phải là GPL, khớp với `MODULE_LICENSE("GPL")` trong mã. Ở đây ta trỏ đến file giấy phép chung có
+     sẵn trong Poky thay vì kèm file `COPYING`.
+   - `inherit module` lo hết phần còn lại (bài lý thuyết). Không cần `do_compile` hay `do_install`.
+
+5. **Build và xem các gói sinh ra**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   $ bitbake mylab-hello
+   $ oe-pkgdata-util list-pkgs -p mylab-hello
+   kernel-module-mylab-hello-6.6.xx-yocto-standard
+   mylab-hello
+   mylab-hello-dbg
+   mylab-hello-dev
+   ...
+   $ oe-pkgdata-util list-pkg-files kernel-module-mylab-hello-6.6.xx-yocto-standard
+   ```
+
+   (Gõ đúng tên gói theo kết quả trên máy bạn: phần phiên bản kernel phụ thuộc bản Poky.)
+
+   - File `.ko` nằm trong gói `kernel-module-mylab-hello-<phiên bản kernel>`, cài vào `/lib/modules/<phiên bản>/updates/`.
+     Với kernel 6.6, Kbuild cài module ngoài cây vào thư mục con `updates/`.
+   - Gói `mylab-hello` gần như rỗng. Nó chỉ phụ thuộc vào các gói module (`KERNEL_MODULES_META_PACKAGE`), nên
+     cài `mylab-hello` là có module.
+
+6. **Đưa vào image developer**
+
+   ```bitbake title="recipes-mylab/images/mylab-image-dev.bb (thêm)"
+   IMAGE_INSTALL:append = " mylab-hello"
+   ```
+
+   ```bash
+   $ bitbake mylab-image-dev
+   $ runqemu mylab-qemu mylab-image-dev nographic slirp
+   ```
+
+7. **Nạp, xem, gỡ**
+
+   ```bash
+   root@mylab:~# modinfo mylab-hello
+   filename:       /lib/modules/6.6.xx-yocto-standard/updates/mylab-hello.ko
+   description:    Module hello world cho Embedded Lab
+   author:         Embedded Lab
+   license:        GPL
+   depends:
+   name:           mylab_hello
+   vermagic:       6.6.xx-yocto-standard SMP ... mod_unload aarch64
+   parm:           who:Ten nguoi duoc chao (charp)
+   root@mylab:~# modprobe mylab-hello who=Yocto
+   root@mylab:~# dmesg | tail -2
+   mylab_hello: loading out-of-tree module taints kernel.
+   mylab-hello: xin chao Yocto! (kernel 6.6.xx-yocto-standard)
+   root@mylab:~# lsmod | grep mylab
+   mylab_hello            12288  0
+   root@mylab:~# cat /sys/module/mylab_hello/parameters/who
+   Yocto
+   root@mylab:~# cat /proc/sys/kernel/tainted
+   4096
+   root@mylab:~# rmmod mylab_hello
+   root@mylab:~# dmesg | tail -1
+   mylab-hello: tam biet Yocto
+   ```
+
+   - `name: mylab_hello`: dấu `-` trong tên file đã thành `_`.
+   - `vermagic` khớp với `uname -r` của target: Yocto build module với đúng kernel đó. (Chuỗi chính xác phụ thuộc
+     cấu hình kernel.)
+   - `tainted = 4096` = bit 12 = *out-of-tree module*. Khi gửi báo cáo lỗi kernel, người khác nhìn cờ này để biết
+     có mã ngoài cây đang chạy.
+
+8. **Tự nạp lúc boot, kèm tham số**
+
+   Thêm vào `mylab-hello.bb`:
+
+   ```bitbake title="mylab-hello.bb (thêm)"
+   # Nap module luc boot
+   KERNEL_MODULE_AUTOLOAD += "mylab-hello"
+
+   # Tuy chon cho modprobe
+   KERNEL_MODULE_PROBECONF += "mylab-hello"
+   module_conf_mylab-hello = "options mylab-hello who=Embedded-Lab"
+   ```
+
+   Build lại image, boot, rồi:
+
+   ```bash
+   root@mylab:~# dmesg | grep mylab-hello
+   mylab-hello: xin chao Embedded-Lab! (kernel ...)
+   root@mylab:~# cat /usr/lib/modules-load.d/mylab-hello.conf
+   mylab-hello
+   root@mylab:~# cat /lib/modprobe.d/mylab-hello.conf
+   options mylab-hello who=Embedded-Lab
+   root@mylab:~# systemctl status systemd-modules-load --no-pager
+   ```
+
+   `systemd-modules-load.service` đọc `modules-load.d/` lúc boot và chạy `modprobe`. `modprobe` đọc
+   `modprobe.d/` để lấy tham số. Hai file này do `kernel-module-split.bbclass` sinh ra từ hai biến trên. Bạn không
+   tự viết file nào.
+
+9. **Vòng lặp sửa–thử nhanh**
+
+   Build lại cả image để thử một dòng `pr_info` là quá chậm. Khi phát triển:
+
+   ```bash
+   # 1. Sua files/mylab-hello.c (vi du doi loi chao), roi chi build recipe
+   $ bitbake mylab-hello
+   # 2. Tim file .ko vua build
+   $ KO=$(find tmp/work/mylab_qemu-poky-linux/mylab-hello -name mylab-hello.ko -path "*/image/*")
+   # 3. Chep vao may ao dang chay (terminal thu hai)
+   $ scp -P 2222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null $KO root@localhost:/tmp/
+   ```
+
+   ```bash
+   root@mylab:~# rmmod mylab_hello; insmod /tmp/mylab-hello.ko who=v2; dmesg | tail -1
+   ```
+
+   Vài chục giây cho mỗi vòng. Module 10 sẽ giới thiệu `devtool`, công cụ tự động hoá đúng việc này.
+
+10. **Commit**
+
+    ```bash
+    $ cd ~/yocto/meta-mylab && git add . && git commit -m "mylab-hello: kernel module dau tien" && cd -
+    ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `modinfo mylab-hello` trên target hiện tham số `who`.
+- Sau khi boot (không gõ lệnh nào), `dmesg` có `xin chao Embedded-Lab!` và `lsmod` có `mylab_hello`.
+- Bạn đổi được lời chào, chép `.ko` mới sang máy ảo và thấy thay đổi mà không build lại image.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `Makefile:N: *** missing separator` | Dòng lệnh bắt đầu bằng dấu cách | Thay bằng Tab |
+| `No rule to make target 'modules_install'` | Makefile thiếu target này | Thêm target như bước 3 |
+| `modprobe: FATAL: Module mylab-hello not found` | Gói module không có trong image, hoặc chưa chạy `depmod` | `ls /lib/modules/$(uname -r)/updates/`; kiểm tra `IMAGE_INSTALL` |
+| `insmod: ERROR: ... Invalid module format` | `.ko` build cho kernel khác (ví dụ chép nhầm từ máy khác) | `dmesg` sẽ ghi `version magic ... should be ...`. Build lại cho đúng MACHINE |
+| `Please ensure module mylab-hello is listed in KERNEL_MODULE_PROBECONF` | Đặt `module_conf_` mà quên `KERNEL_MODULE_PROBECONF` | Thêm vào biến đó |
+| `Module.symvers not found` (cảnh báo) | Module không xuất symbol nào | Có thể bỏ qua với module đơn giản |
+
+## Bài tập mở rộng
+
+1. Thêm tham số `int times` (mặc định 1, quyền `0644`) và in lời chào `times` lần. Đổi giá trị lúc module đang
+   chạy bằng `echo 3 > /sys/module/mylab_hello/parameters/times`. Vì sao thay đổi này không làm gì cả, và phải
+   viết gì để nó có tác dụng?
+2. Cho `init` trả về `-EINVAL` nếu `who` là chuỗi rỗng. `modprobe mylab-hello who=` báo gì? Module có nằm trong `lsmod` không?
+3. Viết module thứ hai `mylab-util` xuất một hàm bằng `EXPORT_SYMBOL_GPL`, và cho `mylab-hello` gọi hàm đó. Trong
+   Yocto cần `DEPENDS += "mylab-util"` và đặt `MODULES_MODULE_SYMVERS_LOCATION`. Xem trường `depends:` của
+   `modinfo`, và `RDEPENDS` tự sinh của gói (`kernel-module-split` đọc trường đó).
+4. Đọc `meta-skeleton/recipes-kernel/hello-mod/` trong Poky và so sánh với recipe của bạn.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn dùng modprobe thay vì insmod. Lợi ích chính là gì?"
+  options={['modprobe nhanh hơn', 'modprobe nạp theo tên, tự nạp module phụ thuộc trước và đọc tham số trong modprobe.d; insmod chỉ nạp một file', 'insmod không có trong Yocto', 'modprobe không cần quyền root']}
+  answer={1}
+>
+`modprobe` dùng các file `modules.dep` và `modules.alias` do `depmod` tạo ra, cùng cấu hình trong `modprobe.d/`.
+`insmod` chỉ là lệnh gọi hệ thống `finit_module` cho một file.
+</Quiz>
+
+<Quiz
+  q="Module file mylab-hello.ko. Câu nào ĐÚNG?"
+  options={['lsmod hiện mylab-hello', 'Thư mục sysfs là /sys/module/mylab_hello và lsmod hiện mylab_hello', 'Phải rmmod mylab-hello.ko', 'Tên module do recipe quyết định']}
+  answer={1}
+>
+Kbuild đổi `-` thành `_` trong tên module. Các lệnh kmod (`modprobe`, `rmmod`) chấp nhận cả hai cách viết, nhưng
+đường dẫn trong `/sys/module` thì phải đúng `mylab_hello`.
+</Quiz>
+
+<Quiz
+  q="Vì sao module được đóng gói với PACKAGE_ARCH = MACHINE_ARCH (thư mục mylab_qemu-poky-linux) chứ không phải cortexa57?"
+  options={['Vì module to', 'Vì module chỉ dùng được với đúng kernel (cấu hình, phiên bản) của một máy, không dùng chung được cho mọi CPU Cortex-A57', 'Vì module viết bằng C', 'Ngẫu nhiên']}
+  answer={1}
+>
+Hai máy cùng CPU có thể có kernel khác hẳn nhau. `module-base.bbclass` đặt `PACKAGE_ARCH = "${MACHINE_ARCH}"` để
+module không bị dùng nhầm với kernel của máy khác.
+</Quiz>

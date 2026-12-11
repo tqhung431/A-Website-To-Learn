@@ -1,0 +1,263 @@
+---
+title: BSP layer và file cấu hình MACHINE
+description: Một BSP layer gồm những gì, đọc hiểu từng dòng của file conf/machine/*.conf, cơ chế MACHINEOVERRIDES và COMPATIBLE_MACHINE, gói theo tune hay theo máy.
+sidebar:
+  order: 1
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Từ Module 2 đến Module 7, bạn luôn để `MACHINE = "qemuarm64"` và dùng file máy có sẵn trong Poky. Trong công việc
+thật, người làm BSP phải **tự viết** file đó cho board của công ty, và gói nó cùng mọi thứ phụ thuộc phần cứng vào
+một layer riêng: **BSP layer**. Bài này giải thích BSP layer gồm những gì và từng dòng trong file máy có tác dụng gì.
+
+## Ba loại layer
+
+Yocto khuyến khích tách layer theo **vai trò**. Một sản phẩm thường có ít nhất ba loại:
+
+| Loại | Chứa gì | Ví dụ |
+| --- | --- | --- |
+| **Distro layer** | Chính sách chung của hệ điều hành: init system, libc, tính năng distro, phiên bản mặc định | `meta-poky` (`DISTRO = "poky"`) |
+| **BSP layer** | Mọi thứ phụ thuộc **phần cứng**: file máy, kernel, bootloader, device tree, firmware, layout thẻ nhớ | `meta-raspberrypi`, `meta-ti-bsp`, `meta-freescale` |
+| **Software layer** | Ứng dụng, image, packagegroup, cấu hình phần mềm | `meta-oe`, `meta-mylab` của bạn |
+
+Quy tắc kiểm tra nhanh: **đổi `MACHINE` sang board khác thì phần nào phải viết lại?** Phần đó thuộc BSP layer.
+Phần nào vẫn dùng được (ứng dụng, image, user...) thì không.
+
+Hiện tại `meta-mylab` đang lẫn lộn: recipe `mylab-dt`, `u-boot_%.bbappend`, `mylab-bootscript`, file `.wks` là đồ
+phần cứng, nằm chung với `hello` và `mylab-image`. Trong image còn có các dòng `...:qemuarm64` (Lab 6.2, Lab 7.3).
+Lab 8.1 sẽ dọn chỗ này.
+
+<Aside type="tip" title="Yocto Project Compatible">
+Công cụ `yocto-check-layer` kiểm tra một layer có "lịch sự" không. Một yêu cầu quan trọng: **thêm BSP layer vào
+build mà không chọn MACHINE của nó thì không được thay đổi gì cả**. Vì vậy, trong BSP layer, mọi `.bbappend` phải
+giới hạn bằng override của máy (`:mylab-qemu`, `:rpi`...), không được sửa vô điều kiện.
+</Aside>
+
+## Cấu trúc một BSP layer
+
+<FileTree>
+- meta-mylab-bsp/
+  - conf/
+    - layer.conf giống mọi layer khác
+    - machine/
+      - mylab-qemu.conf **file máy** — trái tim của BSP
+      - include/ phần dùng chung giữa nhiều máy (cùng SoC)
+  - recipes-bsp/ bootloader, firmware, DTB ngoài cây kernel, script boot
+    - u-boot/
+  - recipes-kernel/
+    - linux/ bbappend cho kernel, config fragment, patch
+  - recipes-graphics/ driver GPU, cấu hình X/Wayland (nếu có)
+  - wic/ file `.wks` mô tả layout thẻ nhớ / eMMC
+  - README phụ thuộc, MACHINE hỗ trợ, cách ghi image
+</FileTree>
+
+Một layer lớn như `meta-raspberrypi` có đúng cấu trúc này, chỉ nhiều file hơn.
+
+## File máy: đọc hai ví dụ thật
+
+### `qemuarm64.conf` (Poky, nhánh scarthgap)
+
+```bitbake title="meta/conf/machine/qemuarm64.conf (rút gọn)"
+#@TYPE: Machine
+#@NAME: QEMU ARMv8 machine
+#@DESCRIPTION: Machine configuration for running an ARMv8 system on QEMU
+
+require conf/machine/include/arm/armv8a/tune-cortexa57.inc
+require conf/machine/include/qemu.inc
+
+KERNEL_IMAGETYPE = "Image"
+
+UBOOT_MACHINE ?= "qemu_arm64_defconfig"
+
+SERIAL_CONSOLES ?= "115200;ttyAMA0 115200;hvc0"
+
+# For runqemu
+QB_SYSTEM_NAME = "qemu-system-aarch64"
+QB_MACHINE = "-machine virt"
+QB_CPU = "-cpu cortex-a57"
+QB_SMP ?= "-smp 4"
+...
+```
+
+Còn `qemu.inc` (được require ở trên) đặt thêm:
+
+```bitbake title="meta/conf/machine/include/qemu.inc (trích)"
+MACHINE_FEATURES = "alsa bluetooth usbgadget screen vfat"
+MACHINEOVERRIDES =. "qemuall:"
+IMAGE_FSTYPES += "tar.bz2 ext4"
+# Don't include kernels in standard images
+RDEPENDS:${KERNEL_PACKAGE_NAME}-base = ""
+PREFERRED_PROVIDER_virtual/kernel ??= "linux-yocto"
+IMAGE_CLASSES += "qemuboot"
+```
+
+### `raspberrypi4-64.conf` (meta-raspberrypi, nhánh scarthgap)
+
+```bitbake title="conf/machine/raspberrypi4-64.conf (rút gọn)"
+MACHINEOVERRIDES =. "raspberrypi4:"
+
+MACHINE_FEATURES += "pci"
+
+require conf/machine/include/arm/armv8a/tune-cortexa72.inc
+include conf/machine/include/rpi-base.inc
+
+RPI_KERNEL_DEVICETREE = " \
+    broadcom/bcm2711-rpi-4-b.dtb \
+    broadcom/bcm2711-rpi-400.dtb \
+    ...
+"
+SDIMG_KERNELIMAGE ?= "kernel8.img"
+SERIAL_CONSOLES ?= "115200;ttyS0"
+UBOOT_MACHINE = "rpi_arm64_config"
+```
+
+Và `rpi-base.inc` dùng chung cho mọi đời Raspberry Pi:
+
+```bitbake title="conf/machine/include/rpi-base.inc (trích)"
+SOC_FAMILY = "rpi"
+include conf/machine/include/soc-family.inc
+
+IMAGE_FSTYPES ?= "tar.bz2 ext3 wic.bz2 wic.bmap"
+WKS_FILE ?= "sdimage-raspberrypi.wks"
+KERNEL_DEVICETREE ??= "${RPI_KERNEL_DEVICETREE} ${RPI_KERNEL_DEVICETREE_OVERLAYS}"
+MACHINE_EXTRA_RRECOMMENDS += "kernel-modules udev-rules-rpi"
+```
+
+Còn kernel thì nằm trong `rpi-default-providers.inc`: `PREFERRED_PROVIDER_virtual/kernel ??= "linux-raspberrypi"`.
+
+### Bảng tra các biến quan trọng
+
+| Biến | Trả lời câu hỏi | Ví dụ |
+| --- | --- | --- |
+| `require .../tune-*.inc` | CPU là gì, biên dịch với cờ nào? Đặt `DEFAULTTUNE`, `TUNE_FEATURES`, `TUNE_CCARGS` (`-mcpu=cortex-a72`) | `tune-cortexa72.inc` |
+| `PREFERRED_PROVIDER_virtual/kernel` | Recipe kernel nào? | `linux-yocto`, `linux-raspberrypi` |
+| `PREFERRED_PROVIDER_virtual/bootloader` | Recipe bootloader nào (nếu có nhiều bản U-Boot)? | `u-boot`, `u-boot-imx` |
+| `KERNEL_IMAGETYPE` | Định dạng file kernel cần build/deploy | `Image`, `zImage`, `uImage`, `fitImage` |
+| `KERNEL_DEVICETREE` | Những DTB nào được build từ cây kernel | `broadcom/bcm2711-rpi-4-b.dtb` |
+| `UBOOT_MACHINE` | Defconfig của U-Boot (Module 7) | `rpi_arm64_config` |
+| `SERIAL_CONSOLES` | Getty chạy trên cổng nối tiếp nào, tốc độ bao nhiêu | `115200;ttyS0` |
+| `MACHINE_FEATURES` | Phần cứng có gì (wifi, bluetooth, pci, screen...). Recipe đọc biến này để bật/tắt tính năng | `"pci wifi"` |
+| `IMAGE_FSTYPES` | Định dạng file image đầu ra | `wic.bz2 wic.bmap` |
+| `WKS_FILE` | Layout phân vùng của image wic | `sdimage-raspberrypi.wks` |
+| `IMAGE_BOOT_FILES` | File nào chép vào phân vùng boot (FAT) của wic | `Image u-boot.bin;kernel8.img` |
+| `MACHINE_ESSENTIAL_EXTRA_RDEPENDS` | Gói **bắt buộc** để máy boot được; vào mọi image qua `packagegroup-core-boot` | firmware, script boot |
+| `MACHINE_EXTRA_RRECOMMENDS` | Gói **nên có** (firmware Wi‑Fi, module kernel); thiếu vẫn build được | `kernel-modules` |
+| `MACHINEOVERRIDES` | Danh sách override máy này "thuộc về" | `rpi:raspberrypi4:raspberrypi4-64` |
+| `QB_*` | Tham số cho `runqemu` (chỉ máy QEMU) | `QB_MEM = "-m 512"` |
+
+<Aside type="caution" title="File máy không phải chỗ cho chính sách phần mềm">
+Không đặt `IMAGE_INSTALL`, `DISTRO_FEATURES`, mật khẩu, user... trong file máy. File máy chỉ mô tả **phần cứng
+cần gì**. "Board này cần firmware X để boot" thì hợp lệ (dùng `MACHINE_ESSENTIAL_EXTRA_RDEPENDS`). "Sản phẩm
+của tôi cần nginx" thì không.
+</Aside>
+
+## `MACHINEOVERRIDES` và `COMPATIBLE_MACHINE`
+
+Mặc định (trong `bitbake.conf`): `MACHINEOVERRIDES ?= "${MACHINE}"`. Mỗi phần tử trong danh sách này là một
+**override đang có hiệu lực**. Vì vậy `IMAGE_INSTALL:append:qemuarm64` chỉ có tác dụng khi có `qemuarm64` trong danh sách.
+
+File máy có thể **chèn thêm** vào đầu danh sách bằng `=.` (nối vào trước). Ví dụ với Raspberry Pi 4 64-bit:
+
+```
+MACHINE = "raspberrypi4-64"           MACHINEOVERRIDES = "raspberrypi4-64"
+MACHINEOVERRIDES =. "raspberrypi4:"   MACHINEOVERRIDES = "raspberrypi4:raspberrypi4-64"
+SOC_FAMILY = "rpi" + soc-family.inc   (chèn "rpi:" vào đầu)
+
+→ MACHINEOVERRIDES = "rpi:raspberrypi4:raspberrypi4-64"
+```
+
+Nhờ đó một bbappend có thể nhắm đúng mức độ chung: `:rpi` cho mọi đời Pi, `:raspberrypi4` cho Pi 4 (32 và 64 bit),
+`:raspberrypi4-64` cho đúng một máy. **Phần tử nằm sau có độ ưu tiên cao hơn**, nên `${MACHINE}` luôn được đặt cuối.
+
+`COMPATIBLE_MACHINE` cũng dùng danh sách này. Đây là đoạn mã thật trong `base.bbclass`:
+
+```python title="meta/classes-global/base.bbclass (scarthgap)"
+need_machine = d.getVar('COMPATIBLE_MACHINE')
+if need_machine and not d.getVar('PARSE_ALL_RECIPES', False):
+    import re
+    compat_machines = (d.getVar('MACHINEOVERRIDES') or "").split(":")
+    for m in compat_machines:
+        if re.match(need_machine, m):
+            break
+    else:
+        raise bb.parse.SkipRecipe("incompatible with machine %s (not in COMPATIBLE_MACHINE)" % d.getVar('MACHINE'))
+```
+
+Từ đoạn mã đó suy ra ba điều:
+1. `COMPATIBLE_MACHINE` là một **biểu thức chính quy**, được so với **từng phần tử** của `MACHINEOVERRIDES`,
+   không chỉ với `MACHINE`. Ví dụ, mọi recipe trong `meta-raspberrypi` ghi `COMPATIBLE_MACHINE = "^rpi$"` và
+   khớp với mọi đời Pi nhờ `SOC_FAMILY`.
+2. `re.match` chỉ neo ở **đầu** chuỗi. `"qemuarm"` cũng khớp với `qemuarm64`. Muốn chính xác thì viết `"^qemuarm$"`.
+3. Nếu bạn tạo máy mới tên `mylab-qemu` dựa trên `qemuarm64`, recipe `linux-yocto` sẽ bị **bỏ qua**, vì nó ghi
+   `COMPATIBLE_MACHINE = "^(qemuarm|qemuarm64|...)$"` và `mylab-qemu` không có trong đó. Cách sửa là thêm
+   `qemuarm64` vào `MACHINEOVERRIDES` của máy mới. Lab 8.1 sẽ cho bạn gặp lỗi này và sửa nó.
+
+## Gói theo tune, gói theo máy
+
+Mỗi gói có một `PACKAGE_ARCH`:
+
+- Mặc định là `${TUNE_PKGARCH}`, ví dụ `cortexa57`. Gói chỉ phụ thuộc **tập lệnh CPU** (busybox, openssl, ứng
+  dụng của bạn) thì dùng được cho mọi máy có cùng tune.
+- Gói phụ thuộc **máy cụ thể** đặt `PACKAGE_ARCH = "${MACHINE_ARCH}"` (tên máy, `-` đổi thành `_`, ví dụ
+  `mylab_qemu`). Thuộc loại này: kernel, module kernel (`module-base.bbclass` tự đặt), DTB, bootloader,
+  `packagegroup-core-boot`, `base-files`, và các recipe có `COMPATIBLE_MACHINE` (Lab 7.3 cũng đặt `PACKAGE_ARCH`
+  này cho `mylab-bootscript`).
+
+Thư mục `tmp/work/` cho thấy rõ sự phân chia này:
+
+```
+tmp/work/
+├── cortexa57-poky-linux/      ← gói theo tune: dùng chung cho mọi máy Cortex-A57
+├── qemuarm64-poky-linux/      ← gói theo máy qemuarm64
+├── mylab_qemu-poky-linux/     ← gói theo máy mylab-qemu (sau Lab 8.1)
+└── x86_64-linux/              ← công cụ native chạy trên host
+```
+
+Hệ quả thực tế: nếu máy mới **cùng tune** với máy cũ, đổi `MACHINE` chỉ build lại vài chục recipe theo máy. Hàng
+nghìn gói còn lại lấy từ sstate. Một gói theo tune mà lại đọc biến máy (ví dụ `MACHINE_FEATURES`) sẽ khiến
+`bitbake` báo lỗi về chữ ký sstate. Lúc đó cần đặt lại `PACKAGE_ARCH` cho gói đó.
+
+## Kế thừa từ một máy có sẵn
+
+Ít khi phải viết file máy từ con số 0. Board của công ty thường dựa trên một **evaluation kit** của hãng SoC, và
+hãng đã có BSP layer cho kit đó. Có hai cách:
+
+| Cách | Khi nào dùng | Ví dụ |
+| --- | --- | --- |
+| `require` file máy của kit rồi **ghi đè** phần khác biệt | Board giống kit đến 90% (cùng SoC, cùng bộ nhớ, khác ngoại vi) | `require conf/machine/raspberrypi4-64.conf` |
+| `require` các file `include/*.inc` của SoC rồi viết phần board | Board khác kit nhiều, nhưng cùng SoC | `require conf/machine/include/imx8mp-evk.inc` |
+
+Cả hai cách đều phải kiểm tra `MACHINEOVERRIDES`: máy mới có còn được các recipe của hãng chấp nhận không?
+Với `meta-raspberrypi` thì không có vấn đề, vì recipe khớp theo `rpi` (`SOC_FAMILY`) và override này được giữ
+nguyên. Với `qemuarm64` thì có vấn đề, vì recipe khớp theo **tên máy**. Lab 8.1 và 8.2 làm cả hai trường hợp.
+
+## Tự kiểm tra
+
+<Quiz
+  q={'Recipe X có COMPATIBLE_MACHINE = "^rpi$". Bạn tạo máy mylab-rpi4 bằng cách require conf/machine/raspberrypi4-64.conf. Recipe X có được build cho mylab-rpi4 không?'}
+  options={['Không, vì tên máy là mylab-rpi4', 'Có, vì COMPATIBLE_MACHINE được so với từng phần tử của MACHINEOVERRIDES, và rpi (từ SOC_FAMILY) vẫn còn trong đó', 'Chỉ khi thêm X vào IMAGE_INSTALL', 'Chỉ khi đổi tên máy bắt đầu bằng rpi']}
+  answer={1}
+>
+`rpi-base.inc` đặt `SOC_FAMILY = "rpi"`, và `soc-family.inc` chèn nó vào `MACHINEOVERRIDES`. Máy kế thừa giữ nguyên
+override đó. `base.bbclass` duyệt từng phần tử, gặp `rpi` khớp `^rpi$` thì chấp nhận recipe.
+</Quiz>
+
+<Quiz
+  q={'Nhóm muốn ảnh sản phẩm có nginx. Đặt IMAGE_INSTALL:append = " nginx" vào đâu là đúng?'}
+  options={['File máy conf/machine/myboard.conf', 'Recipe image (hoặc packagegroup) trong software layer', 'layer.conf của BSP layer', 'local.conf của mọi người trong nhóm']}
+  answer={1}
+>
+nginx là chính sách sản phẩm, không phải yêu cầu phần cứng. File máy chỉ mô tả phần cứng; layer.conf chỉ khai
+báo layer; local.conf không được quản lý bằng git và không chia sẻ được.
+</Quiz>
+
+<Quiz
+  q="Đổi MACHINE từ qemuarm64 sang máy mới cùng tune cortexa57. Vì sao busybox không bị build lại?"
+  options={['Vì busybox không phụ thuộc kiến trúc', 'Vì busybox là gói theo tune (PACKAGE_ARCH = cortexa57), chữ ký không đổi nên lấy lại từ sstate; chỉ gói theo máy mới build lại', 'Vì bitbake nhớ lần build trước trong RAM', 'Vì busybox nằm trong poky']}
+  answer={1}
+>
+Sstate dựa trên chữ ký của task. Chữ ký của gói theo tune không chứa `MACHINE`, nên giữ nguyên khi đổi sang máy
+cùng tune. Kernel, image, `base-files`... dùng `MACHINE_ARCH` nên được build lại trong `tmp/work/<máy>-poky-linux/`.
+</Quiz>

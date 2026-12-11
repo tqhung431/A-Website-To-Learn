@@ -1,0 +1,382 @@
+---
+title: "Lab 8.1: Tạo BSP layer và MACHINE riêng — mylab-qemu"
+description: Tạo meta-mylab-bsp, viết conf/machine/mylab-qemu.conf kế thừa qemuarm64, gặp và sửa lỗi COMPATIBLE_MACHINE và KMACHINE, chuyển mọi thứ phụ thuộc phần cứng ra khỏi image.
+sidebar:
+  order: 2
+lab:
+  duration: 1,5–2 giờ
+  level: Nâng cao
+  requires: [Lab 6.2, Lab 7.3, Bài "BSP layer và file cấu hình MACHINE"]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+Sau các Module 5–7, "board ảo" của bạn đã có device tree riêng, U-Boot tuỳ biến và script boot. Nhưng tất cả vẫn
+mang tên `qemuarm64`, và nằm rải rác trong `meta-mylab` cùng các dòng `:qemuarm64` trong image. Trong lab này
+bạn biến chúng thành **một board có tên riêng**:
+
+- Tạo BSP layer `meta-mylab-bsp` và file máy `mylab-qemu.conf` kế thừa `qemuarm64`.
+- Tự gặp hai lỗi kinh điển khi tạo máy mới: recipe kernel bị bỏ qua (`COMPATIBLE_MACHINE`) và kernel không tìm
+  thấy cấu hình BSP (`KMACHINE`). Hiểu và sửa cả hai.
+- Chuyển cấu hình phần cứng từ `mylab-image.bb` vào file máy, để image không còn biết gì về phần cứng.
+- Chuyển recipe phần cứng sang BSP layer.
+- Quan sát: đổi máy cùng tune thì chỉ build lại gói theo máy.
+
+## Chuẩn bị
+
+Mọi thứ từ Lab 6.2 và Lab 7.3 phải đang build được với `MACHINE = "qemuarm64"`. Commit `meta-mylab` trước khi
+bắt đầu, vì lab này di chuyển file:
+
+```bash
+$ cd ~/yocto/meta-mylab && git status --short && git log --oneline | head -3
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tạo BSP layer**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   $ bitbake-layers create-layer ../meta-mylab-bsp
+   $ rm -rf ../meta-mylab-bsp/recipes-example
+   $ mkdir -p ../meta-mylab-bsp/conf/machine
+   $ bitbake-layers add-layer ../meta-mylab-bsp
+   $ bitbake-layers show-layers
+   ```
+
+   Mở `../meta-mylab-bsp/conf/layer.conf` và kiểm tra: `LAYERSERIES_COMPAT_meta-mylab-bsp = "scarthgap"` và
+   `LAYERDEPENDS_meta-mylab-bsp = "core"` (giống Lab 3.1). Rồi khởi tạo git:
+
+   ```bash
+   $ cd ../meta-mylab-bsp && git init -q && git add . && git commit -qm "Khoi tao meta-mylab-bsp" && cd -
+   ```
+
+2. **Viết file máy — phiên bản ngây thơ**
+
+   ```bitbake title="meta-mylab-bsp/conf/machine/mylab-qemu.conf"
+   #@TYPE: Machine
+   #@NAME: Embedded Lab virtual board
+   #@DESCRIPTION: Board ao cua Embedded Lab, dua tren QEMU virt (Cortex-A57)
+
+   require conf/machine/qemuarm64.conf
+   ```
+
+   Ba dòng `#@` là quy ước mô tả (một số công cụ đọc chúng). Tên file **chính là** tên máy: `mylab-qemu`.
+   `require` tìm file theo `BBPATH`, nên tìm được `qemuarm64.conf` trong Poky.
+
+3. **Chọn máy mới**
+
+   Trong `conf/local.conf`, đổi dòng `MACHINE` (Lab 2.1) thành:
+
+   ```bitbake title="build-qemu/conf/local.conf"
+   MACHINE = "mylab-qemu"
+   ```
+
+   Kiểm tra bằng `bitbake-getvar` (không có `-r` là xem giá trị **toàn cục**):
+
+   ```bash
+   $ bitbake-getvar MACHINE --value
+   mylab-qemu
+   $ bitbake-getvar MACHINEOVERRIDES --value
+   qemuall:mylab-qemu
+   ```
+
+   Không còn `qemuarm64` trong danh sách override! `qemu.inc` chèn `qemuall:`, còn `${MACHINE}` giờ là `mylab-qemu`.
+
+4. **Lỗi thứ nhất: kernel bị bỏ qua**
+
+   Trước khi build lớn, thử trực tiếp recipe kernel:
+
+   ```bash
+   $ bitbake linux-yocto -c fetch
+   ERROR: Nothing PROVIDES 'linux-yocto'
+   linux-yocto was skipped: incompatible with machine mylab-qemu (not in COMPATIBLE_MACHINE)
+   ```
+
+   Đúng như bài lý thuyết: `linux-yocto_6.6.bb` ghi
+   `COMPATIBLE_MACHINE = "^(qemuarm|qemuarm64|qemux86|...)$"`, và không phần tử nào của
+   `qemuall:mylab-qemu` khớp.
+
+   Mọi `:qemuarm64` khác cũng mất tác dụng: `KBRANCH:qemuarm64` trong recipe kernel, `QB_DTB:qemuarm64` và
+   `WKS_FILE:qemuarm64` trong image của bạn, `COMPATIBLE_MACHINE = "qemuarm64"` của `mylab-dt`...
+
+   <Aside type="caution">
+   Đừng `bitbake mylab-image` lúc này. Khi kernel được chọn bị bỏ qua, BitBake có thể chọn một recipe khác cũng
+   cung cấp `virtual/kernel` (ví dụ kernel "giả" `linux-dummy`), và bạn mất cả giờ build một image không boot được.
+   Khi tạo máy mới, luôn thử riêng các recipe quan trọng (kernel, bootloader) trước.
+   </Aside>
+
+5. **Sửa: khai báo máy mới "là một" qemuarm64**
+
+   Thêm vào cuối file máy:
+
+   ```bitbake title="conf/machine/mylab-qemu.conf (thêm)"
+   # Board nay tuong thich voi qemuarm64: moi recipe/override danh cho qemuarm64
+   # (linux-yocto, KBRANCH, QB_*, ...) cung ap dung cho mylab-qemu.
+   MACHINEOVERRIDES =. "qemuarm64:"
+   ```
+
+   ```bash
+   $ bitbake-getvar MACHINEOVERRIDES --value
+   qemuarm64:qemuall:mylab-qemu
+   $ bitbake linux-yocto -c fetch
+   ```
+
+   Lần này recipe không còn bị bỏ qua. `mylab-qemu` đứng **cuối** danh sách nên có ưu tiên cao nhất: nếu cùng
+   một biến có cả `:qemuarm64` và `:mylab-qemu`, bản `:mylab-qemu` thắng.
+
+6. **Lỗi thứ hai: kernel không tìm thấy BSP**
+
+   ```bash
+   $ bitbake linux-yocto -c kernel_metadata
+   ...
+   ERROR: ... Could not locate BSP definition for mylab-qemu/standard and no defconfig was provided
+   ```
+
+   Nguyên nhân: `linux-yocto` lấy cấu hình từ **kernel-cache** (Module 5). Nó tìm file `.scc` nào có dòng
+   `define KMACHINE <tên>` khớp với biến `KMACHINE`. Mặc định `KMACHINE ?= "${MACHINE}"` (trong
+   `kernel-yocto.bbclass`), và kernel-cache chỉ có BSP cho `qemuarm64`, không có `mylab-qemu`.
+
+   Sửa trong BSP layer: báo cho kernel dùng BSP `qemuarm64`, **chỉ** khi máy là `mylab-qemu`:
+
+   ```bash
+   $ mkdir -p ../meta-mylab-bsp/recipes-kernel/linux
+   ```
+
+   ```bitbake title="meta-mylab-bsp/recipes-kernel/linux/linux-yocto_%.bbappend"
+   # Board mylab-qemu dung cau hinh BSP qemuarm64 trong kernel-cache
+   KMACHINE:mylab-qemu = "qemuarm64"
+   ```
+
+   ```bash
+   $ bitbake linux-yocto -c kernel_metadata
+   $ bitbake-getvar -r linux-yocto KMACHINE --value
+   qemuarm64
+   $ bitbake-getvar -r linux-yocto KBRANCH --value
+   v6.6/standard/qemuarm64
+   ```
+
+   <Aside type="note">
+   Cách khác: thêm vào `SRC_URI` một file `defconfig` đầy đủ, thông báo lỗi trên cũng gợi ý như vậy. Với
+   `linux-yocto`, dùng lại BSP có sẵn cộng với config fragment tốt hơn nhiều, vì fragment ghi rõ bạn thay đổi gì.
+   </Aside>
+
+7. **Đưa cấu hình phần cứng vào file máy**
+
+   Mở `meta-mylab/recipes-mylab/images/mylab-image.bb`. Tìm các dòng đã thêm ở Lab 6.2 và Lab 7.3:
+
+   ```bitbake title="mylab-image.bb — XOÁ các dòng này"
+   EXTRA_IMAGEDEPENDS:append:qemuarm64 = " mylab-dt:do_deploy"
+   QB_DTB:qemuarm64 = "devicetree/mylab-virt.dtb"
+   IMAGE_INSTALL:append = " kernel-image"
+   IMAGE_INSTALL:append:qemuarm64 = " mylab-bootscript mylab-dt"
+   IMAGE_FSTYPES:append:qemuarm64 = " wic"
+   WKS_FILE:qemuarm64 = "mylab-qemu.wks"
+   EXTRA_IMAGEDEPENDS:append:qemuarm64 = " u-boot"
+   ```
+
+   Thay vào đó, thêm vào **file máy**:
+
+   ```bitbake title="conf/machine/mylab-qemu.conf (thêm)"
+   # ---- Phan cung rieng cua board ----
+   # Device tree rieng (Lab 6.2): runqemu nap DTB nay thay cho DTB QEMU tu sinh
+   QB_DTB = "devicetree/mylab-virt.dtb"
+
+   # Board co 512 MiB RAM (mac dinh cua runqemu la 256 MiB)
+   QB_MEM = "-m 512"
+
+   # Chi mot cong noi tiep that: bo hvc0 (virtio console) cua qemuarm64
+   SERIAL_CONSOLES = "115200;ttyAMA0"
+
+   # De boot qua U-Boot (Lab 7.3), rootfs phai co kernel, boot.scr va DTB.
+   # MACHINE_ESSENTIAL_EXTRA_RDEPENDS di vao moi image qua packagegroup-core-boot.
+   MACHINE_ESSENTIAL_EXTRA_RDEPENDS += "kernel-image mylab-bootscript mylab-dt"
+
+   # Bootloader va DTB phai co trong thu muc deploy truoc khi image xong
+   EXTRA_IMAGEDEPENDS += "u-boot mylab-dt:do_deploy"
+
+   # Anh the nho co bang phan vung cho U-Boot (Lab 7.3)
+   IMAGE_FSTYPES += "wic"
+   WKS_FILE = "mylab-qemu.wks"
+   ```
+
+   Giờ `mylab-image.bb` chỉ còn mô tả **phần mềm** (gói, user, tính năng). Thêm một board mới không cần sửa file
+   image nữa: chỉ cần một file máy mới.
+
+   Tại sao dùng `MACHINE_ESSENTIAL_EXTRA_RDEPENDS` mà không dùng `IMAGE_INSTALL`? Thứ nhất, file máy không được đụng
+   vào `IMAGE_INSTALL` (bài lý thuyết). Thứ hai, biến này được `packagegroup-core-boot` kéo vào **mọi** image (cả
+   `mylab-image-dev`, cả `core-image-minimal`). Board cần mấy gói đó để boot, bất kể image nào.
+
+8. **Chuyển recipe phần cứng sang BSP layer**
+
+   ```bash
+   $ cd ~/yocto
+   $ mkdir -p meta-mylab-bsp/recipes-bsp
+   $ mv meta-mylab/recipes-bsp/mylab-dt meta-mylab/recipes-bsp/mylab-bootscript \
+        meta-mylab/recipes-bsp/u-boot meta-mylab-bsp/recipes-bsp/
+   $ mv meta-mylab/wic meta-mylab-bsp/
+   $ rmdir meta-mylab/recipes-bsp
+   ```
+
+   (`git mv` không chuyển file sang một repo git khác, nên dùng `mv` thường rồi `git add -A` ở cả hai repo
+   ở bước cuối.)
+
+   Kết quả:
+
+   <FileTree>
+   - meta-mylab-bsp/
+     - conf/
+       - layer.conf
+       - machine/
+         - mylab-qemu.conf
+     - recipes-bsp/
+       - mylab-dt/ Lab 6.2
+       - mylab-bootscript/ Lab 7.3
+       - u-boot/ Lab 7.2 (`u-boot_%.bbappend` + fragment)
+     - recipes-kernel/
+       - linux/
+         - linux-yocto_%.bbappend `KMACHINE`
+     - wic/
+       - mylab-qemu.wks
+   </FileTree>
+
+   Sửa `COMPATIBLE_MACHINE` trong `mylab-dt.bb` và `mylab-bootscript.bb` thành `"^mylab-qemu$"`: các file này giờ
+   viết cho board của bạn, không phải cho mọi `qemuarm64`. Trong `u-boot_%.bbappend`, thêm override máy cho mọi
+   dòng thay đổi, để thêm layer vào build của board khác thì không có tác dụng gì (yêu cầu của `yocto-check-layer`):
+
+   ```bitbake title="recipes-bsp/u-boot/u-boot_%.bbappend"
+   FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
+   SRC_URI:append:mylab-qemu = " file://mylab-uboot.cfg"
+   UBOOT_LOCALVERSION:mylab-qemu = "-mylab"
+   ```
+
+   Fragment kernel `mylab-leds.cfg` (Lab 6.2) cũng là đồ phần cứng. Chuyển nó vào
+   `meta-mylab-bsp/recipes-kernel/linux/linux-yocto/`, rồi trong bbappend của BSP layer viết
+   `FILESEXTRAPATHS:prepend := "${THISDIR}/linux-yocto:"` và `SRC_URI:append:mylab-qemu = " file://mylab-leds.cfg"`.
+   Nhớ xoá dòng tương ứng khỏi bbappend kernel trong `meta-mylab`.
+
+9. **Build và quan sát cái gì được build lại**
+
+   ```bash
+   $ cd ~/yocto/build-qemu
+   $ bitbake mylab-image
+   $ ls tmp/work/
+   cortexa57-poky-linux  mylab_qemu-poky-linux  qemuarm64-poky-linux  x86_64-linux  ...
+   $ ls tmp/work/mylab_qemu-poky-linux/
+   $ bitbake-getvar -r busybox PACKAGE_ARCH --value
+   cortexa57
+   $ bitbake-getvar -r linux-yocto PACKAGE_ARCH --value
+   mylab_qemu
+   ```
+
+   `mylab_qemu-poky-linux/` chỉ có vài chục thư mục: kernel, `base-files`, `packagegroup-core-boot`, các recipe
+   BSP, image... Hàng nghìn gói `cortexa57` được lấy lại nguyên vẹn. Kernel bị build lại dù mã nguồn và cấu
+   hình không đổi, vì nó là gói theo máy (lần đầu sẽ mất vài phút).
+
+10. **Boot board mới**
+
+    ```bash
+    $ ls tmp/deploy/images/mylab-qemu/
+    $ runqemu mylab-qemu mylab-image nographic slirp
+    ```
+
+    ```
+    Poky (Yocto Project Reference Distro) 5.0.x mylab ttyAMA0
+
+    mylab login:
+    ```
+
+    Dấu nhắc vẫn là `mylab` chứ không phải `mylab-qemu`: `base-files` mặc định đặt `hostname = "${MACHINE}"`, nhưng
+    bbappend ở Lab 3.3 đã ghi đè thành `mylab`. Đăng nhập rồi kiểm tra:
+
+    ```bash
+    root@mylab:~# cat /proc/device-tree/model; echo
+    Embedded Lab QEMU virt board
+    root@mylab:~# free -m | head -2
+    root@mylab:~# ls /boot
+    root@mylab:~# cat /sys/class/leds/mylab:green:status/trigger
+    ```
+
+    `free` cho tổng bộ nhớ gần 512 MiB. `/boot` có `Image`, `boot.scr`, `devicetree/`.
+
+11. **Kiểm tra lại đường boot qua U-Boot**
+
+    Làm lại bước boot từ ảnh wic của Lab 7.3, với đường dẫn mới `tmp/deploy/images/mylab-qemu/` và tên file
+    `mylab-image-mylab-qemu.rootfs.wic`. Dòng `U-Boot 2024.01-mylab` phải còn: nếu mất, kiểm tra lại các override
+    `:mylab-qemu` trong `u-boot_%.bbappend`.
+
+12. **Commit cả hai layer**
+
+    ```bash
+    $ cd ~/yocto/meta-mylab-bsp && git add -A && git commit -m "mylab-qemu: MACHINE rieng, recipe BSP" && cd -
+    $ cd ~/yocto/meta-mylab && git add -A && git commit -m "Chuyen phan cung sang meta-mylab-bsp" && cd -
+    ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `bitbake-getvar MACHINEOVERRIDES --value` in ra `qemuarm64:qemuall:mylab-qemu`.
+- Boot được bằng `runqemu mylab-qemu ...`, model là `Embedded Lab QEMU virt board`, LED vẫn nháy.
+- `grep -n "qemuarm64\|QB_\|WKS" ~/yocto/meta-mylab/recipes-mylab/images/*.bb` không ra kết quả nào.
+- Không còn thư mục `recipes-bsp/` hay `wic/` trong `meta-mylab`.
+- Boot qua U-Boot vẫn in `U-Boot 2024.01-mylab`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `linux-yocto was skipped: incompatible with machine mylab-qemu` | Thiếu `MACHINEOVERRIDES =. "qemuarm64:"` | Bước 5; kiểm tra bằng `bitbake-getvar MACHINEOVERRIDES` |
+| `Could not locate BSP definition for mylab-qemu/standard` | `KMACHINE` mặc định là tên máy | Bước 6 |
+| `mylab-dt was skipped` sau khi chuyển layer | `COMPATIBLE_MACHINE` sai, hoặc BSP layer chưa được add | `bitbake-layers show-layers`; kiểm tra regex `^mylab-qemu$` |
+| `Couldn't get bitbake variable from ...` khi chạy `runqemu mylab-qemu` | Chạy `runqemu` ngoài môi trường build | `source oe-init-build-env ../build-qemu` trước |
+| Image không có `/boot/boot.scr` | `MACHINE_ESSENTIAL_EXTRA_RDEPENDS` không vào image | Image phải có `packagegroup-core-boot` trong `IMAGE_INSTALL` (Lab 4.2 đã có) |
+| `Unable to find file file://mylab-uboot.cfg` | Quên chuyển thư mục `files/` cùng bbappend | Thư mục `files/` phải nằm cạnh `u-boot_%.bbappend` (vì `${THISDIR}/files`) |
+
+## Bài tập mở rộng
+
+1. Chạy `yocto-check-layer ../meta-mylab-bsp --machines mylab-qemu` (có trong `poky/scripts`) và sửa các cảnh báo.
+   Thử bỏ một override `:mylab-qemu` trong bbappend và xem công cụ báo gì.
+2. Đổi `QB_SMP` của máy thành `-smp 2`. Kiểm tra `nproc` trong máy ảo. DTB riêng của bạn có còn đúng không?
+   (Gợi ý: DTB trích ở Lab 6.2 có 4 node `cpu@`. Nghĩ xem kernel sẽ thấy bao nhiêu CPU, rồi thử.)
+3. Thêm `MACHINE_FEATURES:remove = "bluetooth alsa"` (board không có hai thứ đó) và so sánh
+   `bitbake-getvar -r packagegroup-base RDEPENDS:packagegroup-base` trước và sau.
+4. Tạo máy thứ hai `mylab-qemu-lite.conf` chỉ gồm `require conf/machine/mylab-qemu.conf` và `QB_MEM = "-m 128"`.
+   Cần thêm gì để `mylab-dt` và `mylab-bootscript` vẫn build cho máy này?
+
+## Tự kiểm tra
+
+<Quiz
+  q={'Sau khi thêm MACHINEOVERRIDES =. "qemuarm64:", biến X có cả X:qemuarm64 = "a" và X:mylab-qemu = "b". Giá trị của X là gì?'}
+  options={['a', 'b', 'a b', 'Lỗi xung đột']}
+  answer={1}
+>
+Override nằm sau trong `MACHINEOVERRIDES` có ưu tiên cao hơn. `mylab-qemu` (chính là `${MACHINE}`) đứng cuối
+danh sách `qemuarm64:qemuall:mylab-qemu`, nên thắng.
+</Quiz>
+
+<Quiz
+  q="Vì sao các gói cần để boot (boot.scr, DTB) nên đặt trong MACHINE_ESSENTIAL_EXTRA_RDEPENDS thay vì IMAGE_INSTALL của mylab-image?"
+  options={['Vì IMAGE_INSTALL không nhận recipe BSP', 'Vì đó là yêu cầu phần cứng: mọi image cho board này đều cần, qua packagegroup-core-boot; và image không nên biết chi tiết phần cứng', 'Vì build nhanh hơn', 'Vì MACHINE_ESSENTIAL_EXTRA_RDEPENDS tự cài vào /boot']}
+  answer={1}
+>
+Đặt trong file máy thì `mylab-image`, `mylab-image-dev` hay `core-image-minimal` đều tự có các gói đó.
+Đổi board thì đổi file máy, không phải sửa từng image.
+</Quiz>
+
+<Quiz
+  q="KMACHINE dùng để làm gì?"
+  options={['Đặt tên file Image', 'Cho linux-yocto biết dùng mô tả BSP nào trong kernel-cache (define KMACHINE trong file .scc)', 'Chọn cross-compiler', 'Đặt hostname']}
+  answer={1}
+>
+`kernel-yocto.bbclass` dùng `KMACHINE` và `LINUX_KERNEL_TYPE` để tìm file `.scc` mô tả BSP, từ đó lấy branch,
+config và patch nền. Không tìm thấy và không có defconfig thì task `do_kernel_metadata` dừng với lỗi.
+</Quiz>

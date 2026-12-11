@@ -1,0 +1,288 @@
+---
+title: Kernel module và driver trong Yocto
+description: Kernel module là gì, build out-of-tree bằng Kbuild, module.bbclass đóng gói ra sao, mô hình bus–device–driver, platform driver ghép với device tree qua compatible, thiết bị ký tự.
+sidebar:
+  order: 1
+---
+
+import { Aside, FileTree } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+Ở Module 6, bạn mô tả một LED trong device tree, và driver `leds-gpio` **có sẵn** trong kernel lo phần còn lại.
+Trên board thật, sớm muộn bạn sẽ gặp phần cứng không có driver sẵn: một chip cảm biến mới, một FPGA của công ty,
+một khối IP riêng trong SoC. Bài này trang bị kiến thức để tự viết driver và đưa nó vào Yocto.
+
+## Kernel module
+
+**Kernel module** (`.ko`, *kernel object*) là đoạn mã kernel được nạp vào và gỡ ra **khi hệ thống đang chạy**.
+Mỗi tuỳ chọn driver trong Kconfig có thể ở ba trạng thái:
+
+| Giá trị | Ý nghĩa |
+| --- | --- |
+| `=y` | Biên dịch **vào** file `Image`. Luôn có sẵn từ lúc boot |
+| `=m` | Biên dịch thành file `.ko` riêng trong `/lib/modules/<phiên bản>/`. Nạp khi cần |
+| không đặt | Không có |
+
+Module được dùng khi:
+- Driver không cần lúc boot (USB Wi‑Fi, âm thanh...), để giữ `Image` nhỏ và boot nhanh.
+- Đang phát triển driver: sửa, build lại, `rmmod`/`insmod` trong vài giây, không cần khởi động lại board.
+- Driver **out-of-tree**: mã nằm ngoài cây kernel, do hãng hoặc chính bạn viết.
+
+<Aside type="caution" title="Module phải khớp với kernel">
+Module chạy trong không gian địa chỉ của kernel, dùng trực tiếp các struct của kernel. Vì vậy nó phải được build với
+**đúng** mã nguồn và cấu hình của kernel sẽ chạy. Mỗi module có chuỗi `vermagic` (ví dụ `6.6.0 SMP mod_unload aarch64`),
+và kernel từ chối nạp module có `vermagic` không khớp. Trong Yocto bạn ít gặp lỗi này, vì module và kernel luôn
+được build cùng nhau, từ cùng một cấu hình.
+</Aside>
+
+### Cấu trúc tối thiểu
+
+```c
+#include <linux/module.h>
+
+static int __init hello_init(void)
+{
+	pr_info("hello: nap module\n");
+	return 0;              /* khac 0 = loi, module khong duoc nap */
+}
+
+static void __exit hello_exit(void)
+{
+	pr_info("hello: go module\n");
+}
+
+module_init(hello_init);
+module_exit(hello_exit);
+MODULE_LICENSE("GPL");
+```
+
+- Không có `main()`. Kernel gọi hàm `init` khi nạp và hàm `exit` khi gỡ.
+- `pr_info()` ghi vào **log kernel** (đọc bằng `dmesg`), không phải ra terminal.
+- `MODULE_LICENSE("GPL")` là bắt buộc trong thực tế. Thiếu nó, kernel đánh dấu *tainted* và module không dùng được
+  các hàm chỉ xuất cho GPL (`EXPORT_SYMBOL_GPL`). Phần lớn API driver thuộc loại đó.
+- Module **out-of-tree** cũng làm kernel bị đánh dấu taint (cờ `O`). Đó là thông tin cho người debug, không phải lỗi.
+
+### Công cụ trên target
+
+| Lệnh | Việc |
+| --- | --- |
+| `insmod file.ko [tham_so=...]` | Nạp đúng một file, không xử lý phụ thuộc |
+| `modprobe ten` | Nạp theo **tên**, tự nạp các module phụ thuộc trước, đọc tuỳ chọn trong `/etc/modprobe.d/` |
+| `rmmod ten` / `modprobe -r ten` | Gỡ module |
+| `lsmod` (= `cat /proc/modules`) | Module đang nạp |
+| `modinfo ten` | Thông tin: tham số, alias, giấy phép, `vermagic` |
+| `depmod` | Tạo `modules.dep`, `modules.alias`... để `modprobe` tìm được module |
+
+`modprobe` cần các file do `depmod` tạo ra. Trong Yocto, `depmod` chạy lúc tạo rootfs nên bạn không phải lo.
+
+## Build out-of-tree bằng Kbuild
+
+Module ngoài cây kernel **vẫn** dùng hệ thống build của kernel (Kbuild). Makefile chỉ cần vài dòng:
+
+```make title="Makefile"
+obj-m := mylab-hello.o          # module mylab-hello.ko, tu mylab-hello.c
+
+SRC := $(shell pwd)
+
+all:
+	$(MAKE) -C $(KERNEL_SRC) M=$(SRC)
+
+modules_install:
+	$(MAKE) -C $(KERNEL_SRC) M=$(SRC) modules_install
+```
+
+- `-C $(KERNEL_SRC)`: chuyển vào thư mục build của kernel và dùng Makefile của kernel.
+- `M=$(SRC)`: bảo Kbuild build module trong thư mục của bạn.
+- Module gồm nhiều file `.c`: `obj-m := mylab.o` và `mylab-y := core.o gpio.o`.
+
+Đây đúng là Makefile của `meta-skeleton/recipes-kernel/hello-mod` trong Poky, ví dụ chính thức của Yocto.
+
+<Aside type="note" title="Dấu gạch ngang trong tên module">
+File `mylab-hello.ko` sinh ra module có **tên** `mylab_hello`: kernel đổi `-` thành `_`. `lsmod` hiện
+`mylab_hello`, thư mục là `/sys/module/mylab_hello/`, còn `modprobe` chấp nhận cả hai cách viết.
+</Aside>
+
+## Module trong Yocto: `module.bbclass`
+
+Recipe cho một module out-of-tree chỉ cần `inherit module`. Class này lo phần còn lại:
+
+```bitbake title="meta/classes-recipe/module.bbclass (scarthgap, trích)"
+inherit module-base kernel-module-split pkgconfig
+
+EXTRA_OEMAKE += "KERNEL_SRC=${STAGING_KERNEL_DIR}"
+MODULES_INSTALL_TARGET ?= "modules_install"
+
+module_do_compile() {
+	unset CFLAGS CPPFLAGS CXXFLAGS LDFLAGS
+	oe_runmake KERNEL_PATH=${STAGING_KERNEL_DIR} ... O=${STAGING_KERNEL_BUILDDIR} ... ${MAKE_TARGETS}
+}
+
+module_do_install() {
+	unset CFLAGS CPPFLAGS CXXFLAGS LDFLAGS
+	oe_runmake DEPMOD=echo MODLIB="${D}${nonarch_base_libdir}/modules/${KERNEL_VERSION}" ... ${MODULES_INSTALL_TARGET}
+	...
+}
+```
+
+Đọc ra được:
+- Makefile của bạn nhận biến `KERNEL_SRC` trỏ tới mã nguồn kernel **đã cấu hình** của chính MACHINE đang build.
+  Vì vậy Makefile phải dùng `$(KERNEL_SRC)`, không ghi cứng đường dẫn.
+- `make` mặc định chạy target đầu tiên (`all`). `do_install` gọi target `modules_install`, nên Makefile của bạn
+  phải có target này.
+- `CFLAGS` của userspace bị xoá: module build bằng cờ của kernel, không phải cờ của ứng dụng.
+- `module-base.bbclass` đặt `PACKAGE_ARCH = "${MACHINE_ARCH}"` (module gắn với kernel của một máy) và thêm phụ thuộc
+  vào `make-mod-scripts` (công cụ build module của kernel).
+
+### Đóng gói: `kernel-module-split`
+
+Mỗi file `.ko` thành một gói riêng tên `kernel-module-<tên>-<phiên bản kernel>`, ví dụ
+`kernel-module-mylab-hello-6.6.xx-yocto-standard`. Gói đó còn **RPROVIDES** tên ngắn `kernel-module-mylab-hello`.
+Trong `IMAGE_INSTALL`, bạn có thể dùng tên recipe hoặc tên ngắn đó.
+
+Hai biến để module tự chạy, cũng xử lý trong `kernel-module-split.bbclass`:
+
+| Biến | Tác dụng | Tạo ra file |
+| --- | --- | --- |
+| `KERNEL_MODULE_AUTOLOAD += "mylab-hello"` | Nạp module lúc boot | `/usr/lib/modules-load.d/mylab-hello.conf` (distro có systemd) hoặc `/etc/modules-load.d/` |
+| `KERNEL_MODULE_PROBECONF += "mylab-hello"` + `module_conf_mylab-hello = "options mylab-hello who=Yocto"` | Tuỳ chọn cho `modprobe` | `/lib/modprobe.d/mylab-hello.conf` (distro có systemd) hoặc `/etc/modprobe.d/` |
+
+Tên dùng trong hai biến là tên **file** `.ko` (bỏ đuôi). Đặt `module_conf_X` mà quên thêm `X` vào
+`KERNEL_MODULE_PROBECONF` thì class báo lỗi.
+
+### Driver in-tree hay out-of-tree?
+
+| | In-tree (patch vào kernel, Module 5) | Out-of-tree (`inherit module`) |
+| --- | --- | --- |
+| Build | Cùng kernel, `=y` hoặc `=m` | Recipe riêng, luôn là `.ko` |
+| Khi nâng kernel | Patch có thể không áp được | API kernel đổi thì phải sửa mã |
+| Driver dùng lúc boot sớm (rootfs, console) | Được (`=y`) | Khó (cần initramfs) |
+| Phù hợp | Driver muốn đưa lên mainline, driver cần lúc boot | Driver của hãng, đang phát triển, phát hành riêng |
+
+## Mô hình thiết bị của Linux: bus, device, driver
+
+Kernel tổ chức phần cứng theo ba khái niệm:
+
+```
+        bus (platform, i2c, spi, usb, pci...)
+         │
+   ┌─────┴──────┐
+ device       driver          bus "ghép" (match) device với driver;
+ (phần cứng   (mã điều        khớp thì gọi driver->probe(device)
+  cụ thể)      khiển)
+```
+
+- **Device** do ai đó *khai báo*: bộ điều khiển USB/PCI tự dò thấy, còn phần cứng gắn cố định trên SoC thì
+  **device tree** khai báo.
+- **Driver** đăng ký với bus và nói "tôi điều khiển được những thiết bị như thế này".
+- Khi một cặp khớp nhau, kernel gọi hàm **`probe()`** của driver. Từ đó driver mới làm việc thật: lấy tài nguyên,
+  khởi tạo phần cứng, tạo giao diện cho userspace.
+
+### Platform device và device tree
+
+Phần cứng trong SoC (UART, GPIO, I2C controller...) không nằm trên bus nào tự dò được. Linux gọi chúng là
+**platform device**. Khi boot, kernel duyệt device tree. Mỗi node con của `/` (hoặc của một node `simple-bus`)
+**có `compatible`** được biến thành một `platform_device`, tên lấy theo tên node.
+
+Driver khai báo bảng `compatible` mà nó hỗ trợ:
+
+```c
+static const struct of_device_id mylab_of_match[] = {
+	{ .compatible = "elab,mylab-dev" },
+	{ }                                     /* phan tu rong ket thuc bang */
+};
+MODULE_DEVICE_TABLE(of, mylab_of_match);   /* xuat bang ra modinfo (alias) */
+
+static struct platform_driver mylab_driver = {
+	.probe  = mylab_probe,
+	.driver = {
+		.name           = "mylab",
+		.of_match_table = mylab_of_match,
+	},
+};
+module_platform_driver(mylab_driver);      /* sinh san module_init/exit */
+```
+
+Chuỗi `compatible` trong DT và trong `of_match_table` **phải giống hệt nhau**, từng ký tự. Đây là "hợp đồng" giữa
+người viết device tree và người viết driver. Gõ sai một chữ thì driver không bao giờ được probe, và kernel
+**không báo lỗi gì**, vì với kernel đó chỉ là một thiết bị chưa có driver.
+
+### Đọc tài nguyên từ device tree trong `probe()`
+
+| Trong DT | Trong driver |
+| --- | --- |
+| `elab,greeting = "Xin chao";` | `device_property_read_string(dev, "elab,greeting", &s)` |
+| `elab,revision = <3>;` | `device_property_read_u32(dev, "elab,revision", &v)` |
+| `status-gpios = <&gpio 6 0>;` | `devm_gpiod_get(dev, "status", GPIOD_OUT_LOW)`: tên `"status"` ứng với property `status-gpios` |
+| `reg = <0x0 0x9000000 0x0 0x1000>;` | `devm_platform_ioremap_resource(pdev, 0)` |
+| `interrupts = <...>;` | `platform_get_irq(pdev, 0)` |
+
+Các hàm `devm_*` (*device-managed*) tự giải phóng tài nguyên khi driver bị gỡ hoặc `probe()` thất bại. Dùng chúng
+thì gần như không cần viết code dọn dẹp, và tránh được cả một loại bug rò rỉ tài nguyên.
+
+<Aside type="tip" title="-EPROBE_DEFER">
+Nếu LED của bạn nối vào một bộ GPIO mà driver của bộ GPIO chưa probe xong, `devm_gpiod_get()` trả về
+`-EPROBE_DEFER`. `probe()` chỉ cần trả lại mã lỗi này, kernel sẽ thử probe lại sau. `dev_err_probe()` xử lý đúng
+trường hợp đó: không in lỗi gây hoang mang, chỉ ghi lý do vào `/sys/kernel/debug/devices_deferred`.
+</Aside>
+
+### Tự nạp module theo device tree
+
+`MODULE_DEVICE_TABLE(of, ...)` ghi vào module một **alias** dạng `of:N*T*Celab,mylab-devC*`. `depmod` gom alias của
+mọi module vào `modules.alias`. Khi kernel tạo `platform_device` từ DT, nó gửi sự kiện *uevent* kèm
+`MODALIAS=of:Nmylab-devT...Celab,mylab-dev`. `udev` (systemd) nhận sự kiện, tra `modules.alias`, rồi chạy
+`modprobe` module tương ứng. Vì vậy **driver platform đóng gói đúng thì không cần `KERNEL_MODULE_AUTOLOAD`**:
+có node trong DT là module tự được nạp.
+
+## Giao diện với userspace: thiết bị ký tự
+
+Ứng dụng nói chuyện với driver qua file trong `/dev`. **Thiết bị ký tự** (*character device*) là loại đơn giản nhất:
+đọc/ghi một dòng byte. Mỗi thiết bị có cặp số **major:minor**. Driver cung cấp một bảng `file_operations`:
+
+```c
+static const struct file_operations mylab_fops = {
+	.owner = THIS_MODULE,
+	.read  = mylab_read,     /* khi ung dung goi read()  */
+	.write = mylab_write,    /* khi ung dung goi write() */
+};
+```
+
+Cách nhanh nhất để có một thiết bị ký tự là **misc device**: dùng chung major 10, kernel cấp minor tự động, và
+`devtmpfs`/`udev` tự tạo `/dev/<tên>`. Chỉ cần `misc_register()`.
+
+<Aside type="danger" title="Không bao giờ đọc thẳng con trỏ userspace">
+Tham số `char __user *buf` trong `read`/`write` trỏ vào bộ nhớ của **tiến trình**, không phải của kernel. Con trỏ
+đó có thể sai, hoặc trỏ vào vùng không được phép. Luôn chép qua `copy_to_user()` / `copy_from_user()` (hoặc
+`simple_read_from_buffer()`), các hàm này kiểm tra địa chỉ và trả lỗi `-EFAULT` thay vì làm kernel crash.
+</Aside>
+
+Ngoài `/dev`, driver thường xuất các giá trị đơn giản qua **sysfs**, mỗi file một giá trị
+(`/sys/bus/platform/devices/<thiết bị>/<thuộc tính>`). LED ở Module 6 là ví dụ: `brightness`, `trigger`.
+
+## Tự kiểm tra
+
+<Quiz
+  q={'DT có node compatible = "elab,mylab-dev", driver khai báo .compatible = "elab,mylab_dev". Nạp module xong, chuyện gì xảy ra?'}
+  options={['Kernel báo lỗi không khớp', 'Module nạp thành công nhưng probe() không bao giờ được gọi, và không có thông báo lỗi nào', 'Kernel panic', 'Kernel tự sửa tên cho khớp']}
+  answer={1}
+>
+So khớp `compatible` là so chuỗi chính xác. Không khớp nghĩa là device và driver đơn giản không gặp nhau. Mẹo debug:
+xem `/sys/bus/platform/devices/<tên>/driver`: không có symlink này là thiết bị chưa có driver.
+</Quiz>
+
+<Quiz
+  q="Recipe kernel module có inherit module. Makefile của bạn ghi cứng KDIR := /lib/modules/$(shell uname -r)/build. Vì sao sai?"
+  options={['Không sai', 'Vì như vậy là build với kernel của máy host x86 chứ không phải kernel của MACHINE; phải dùng $(KERNEL_SRC) do module.bbclass truyền vào', 'Vì uname không có trong Yocto', 'Vì cần quyền root']}
+  answer={1}
+>
+Lệnh `make` chạy trên host. `uname -r` trả về kernel của host, sai cả kiến trúc lẫn cấu hình. `module.bbclass`
+truyền `KERNEL_SRC=${STAGING_KERNEL_DIR}` để build với đúng kernel của board.
+</Quiz>
+
+<Quiz
+  q="Vì sao trong write() phải dùng copy_from_user() thay vì memcpy(kbuf, buf, n)?"
+  options={['copy_from_user nhanh hơn', 'buf là địa chỉ trong không gian tiến trình, có thể không hợp lệ; copy_from_user kiểm tra và trả lỗi thay vì làm kernel crash hoặc tạo lỗ hổng bảo mật', 'memcpy không có trong kernel', 'Để tương thích 32 bit']}
+  answer={1}
+>
+Một ứng dụng lỗi (hoặc độc hại) có thể truyền con trỏ vào vùng nhớ kernel. Đọc thẳng là lỗ hổng bảo mật
+kinh điển. Các hàm `copy_*_user` kiểm tra địa chỉ có thuộc userspace không, và xử lý an toàn trường hợp lỗi trang.
+</Quiz>

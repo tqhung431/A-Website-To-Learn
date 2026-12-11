@@ -1,0 +1,509 @@
+---
+title: "Lab 9.2: Platform driver ghép với device tree — /dev/mylab"
+description: Viết platform driver khớp compatible elab,mylab-dev, đọc property và GPIO từ device tree, tạo thiết bị ký tự /dev/mylab và thuộc tính sysfs, thêm node vào DTB của board, để udev tự nạp driver.
+sidebar:
+  order: 3
+lab:
+  duration: 2 giờ
+  level: Nâng cao
+  requires: [Lab 9.1, Lab 6.2]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+Đây là lab "trọn vòng" của cả track: phần cứng được **mô tả** trong device tree (Module 6), **điều khiển** bởi driver
+của bạn, **đóng gói** trong BSP layer (Module 8), và **dùng** từ userspace qua `/dev`.
+
+Thiết bị giả định: board có một khối "mylab" với một đèn báo trạng thái nối vào chân 6 của bộ GPIO PL061 (chân 5 đã
+dành cho LED của Lab 6.2). Driver sẽ:
+
+- Khớp với node DT có `compatible = "elab,mylab-dev"`.
+- Đọc `elab,greeting` (chuỗi), `elab,revision` (số) và `status-gpios` (chân GPIO) từ DT.
+- Tạo `/dev/mylab`: `cat` trả lời chào; `echo on`/`echo off` bật/tắt đèn; ghi chuỗi khác thì lưu lại.
+- Tạo file sysfs `revision`.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tạo recipe trong BSP layer**
+
+   Driver này viết cho một thiết bị trên board, nên đặt trong `meta-mylab-bsp`:
+
+   ```bash
+   $ mkdir -p ~/yocto/meta-mylab-bsp/recipes-kernel/mylab-driver/files
+   ```
+
+   <FileTree>
+   - meta-mylab-bsp/recipes-kernel/mylab-driver/
+     - mylab-driver.bb
+     - files/
+       - mylab.c
+       - Makefile giống Lab 9.1, chỉ đổi `obj-m := mylab.o`
+   </FileTree>
+
+2. **Mã nguồn driver**
+
+   Đọc kỹ từng phần. Giải thích nằm ngay sau đoạn mã.
+
+   ```c title="files/mylab.c"
+   // SPDX-License-Identifier: GPL-2.0
+   /*
+    * mylab: platform driver mau cua Embedded Lab.
+    *
+    * - Ghep voi node device tree co compatible = "elab,mylab-dev".
+    * - Doc property tu DT: elab,greeting (chuoi), elab,revision (u32),
+    *   status-gpios (tuy chon, mot chan GPIO noi LED).
+    * - Tao thiet bi ky tu /dev/mylab (misc device):
+    *     read  -> tra ve noi dung bo dem (ban dau la loi chao tu DT)
+    *     write -> ghi de bo dem; neu ghi "on"/"off" thi bat/tat LED
+    * - Tao thuoc tinh sysfs "revision" (chi doc).
+    */
+   #include <linux/module.h>
+   #include <linux/platform_device.h>
+   #include <linux/mod_devicetable.h>
+   #include <linux/property.h>
+   #include <linux/miscdevice.h>
+   #include <linux/fs.h>
+   #include <linux/uaccess.h>
+   #include <linux/mutex.h>
+   #include <linux/string.h>
+   #include <linux/gpio/consumer.h>
+   
+   #define MYLAB_BUF_SIZE 64
+   
+   struct mylab_dev {
+   	struct miscdevice misc;
+   	struct gpio_desc *led;		/* NULL neu DT khong co status-gpios */
+   	struct mutex lock;		/* bao ve buf/len */
+   	char buf[MYLAB_BUF_SIZE];
+   	size_t len;
+   	u32 revision;
+   };
+   
+   static ssize_t mylab_read(struct file *file, char __user *ubuf,
+   			  size_t count, loff_t *ppos)
+   {
+   	/* misc_open() da dat private_data = &miscdevice */
+   	struct mylab_dev *md = container_of(file->private_data,
+   					    struct mylab_dev, misc);
+   	ssize_t ret;
+   
+   	mutex_lock(&md->lock);
+   	ret = simple_read_from_buffer(ubuf, count, ppos, md->buf, md->len);
+   	mutex_unlock(&md->lock);
+   	return ret;
+   }
+   
+   static ssize_t mylab_write(struct file *file, const char __user *ubuf,
+   			   size_t count, loff_t *ppos)
+   {
+   	struct mylab_dev *md = container_of(file->private_data,
+   					    struct mylab_dev, misc);
+   	size_t n = min_t(size_t, count, MYLAB_BUF_SIZE - 1);
+   
+   	mutex_lock(&md->lock);
+   	if (copy_from_user(md->buf, ubuf, n)) {
+   		mutex_unlock(&md->lock);
+   		return -EFAULT;
+   	}
+   	md->buf[n] = '\0';
+   	md->len = n;
+   
+   	if (md->led) {
+   		if (sysfs_streq(md->buf, "on"))
+   			gpiod_set_value_cansleep(md->led, 1);
+   		else if (sysfs_streq(md->buf, "off"))
+   			gpiod_set_value_cansleep(md->led, 0);
+   	}
+   	mutex_unlock(&md->lock);
+   
+   	return count;	/* bao "da nhan het", phan thua bi bo */
+   }
+   
+   static const struct file_operations mylab_fops = {
+   	.owner	= THIS_MODULE,
+   	.read	= mylab_read,
+   	.write	= mylab_write,
+   	.llseek	= default_llseek,
+   };
+   
+   static ssize_t revision_show(struct device *dev,
+   			     struct device_attribute *attr, char *buf)
+   {
+   	struct mylab_dev *md = dev_get_drvdata(dev);
+   
+   	return sysfs_emit(buf, "%u\n", md->revision);
+   }
+   static DEVICE_ATTR_RO(revision);
+   
+   static struct attribute *mylab_attrs[] = {
+   	&dev_attr_revision.attr,
+   	NULL,
+   };
+   ATTRIBUTE_GROUPS(mylab);
+   
+   static void mylab_misc_deregister(void *data)
+   {
+   	misc_deregister(data);
+   }
+   
+   static int mylab_probe(struct platform_device *pdev)
+   {
+   	struct device *dev = &pdev->dev;
+   	const char *greeting = "xin chao tu mylab";
+   	struct mylab_dev *md;
+   	int ret;
+   
+   	md = devm_kzalloc(dev, sizeof(*md), GFP_KERNEL);
+   	if (!md)
+   		return -ENOMEM;
+   	mutex_init(&md->lock);
+   
+   	/* Property tuy chon: neu khong co thi giu gia tri mac dinh */
+   	device_property_read_string(dev, "elab,greeting", &greeting);
+   	device_property_read_u32(dev, "elab,revision", &md->revision);
+   
+   	/* "status" -> property "status-gpios" trong DT */
+   	md->led = devm_gpiod_get_optional(dev, "status", GPIOD_OUT_LOW);
+   	if (IS_ERR(md->led))
+   		return dev_err_probe(dev, PTR_ERR(md->led),
+   				     "khong lay duoc status-gpios\n");
+   
+   	md->len = scnprintf(md->buf, sizeof(md->buf), "%s\n", greeting);
+   
+   	md->misc.minor = MISC_DYNAMIC_MINOR;
+   	md->misc.name = "mylab";
+   	md->misc.fops = &mylab_fops;
+   	md->misc.parent = dev;
+   
+   	platform_set_drvdata(pdev, md);
+   
+   	ret = misc_register(&md->misc);
+   	if (ret)
+   		return dev_err_probe(dev, ret, "misc_register loi\n");
+   	/* Tu dong misc_deregister() khi driver bi go: khong can ham remove */
+   	ret = devm_add_action_or_reset(dev, mylab_misc_deregister, &md->misc);
+   	if (ret)
+   		return ret;
+   
+   	dev_info(dev, "san sang: /dev/%s, revision %u, LED: %s\n",
+   		 md->misc.name, md->revision, md->led ? "co" : "khong");
+   	return 0;
+   }
+   
+   static const struct of_device_id mylab_of_match[] = {
+   	{ .compatible = "elab,mylab-dev" },
+   	{ /* ket thuc bang */ }
+   };
+   MODULE_DEVICE_TABLE(of, mylab_of_match);
+   
+   static struct platform_driver mylab_driver = {
+   	.probe = mylab_probe,
+   	.driver = {
+   		.name = "mylab",
+   		.of_match_table = mylab_of_match,
+   		.dev_groups = mylab_groups,
+   	},
+   };
+   module_platform_driver(mylab_driver);
+   
+   MODULE_LICENSE("GPL");
+   MODULE_AUTHOR("Embedded Lab");
+   MODULE_DESCRIPTION("Platform driver mau: DT + misc device + GPIO");
+   ```
+
+   Đọc theo thứ tự kernel gọi:
+
+   - **`module_platform_driver(mylab_driver)`** sinh sẵn `module_init`/`module_exit`. `init` chỉ
+     **đăng ký** driver với bus platform, chưa đụng tới phần cứng.
+   - **`mylab_of_match`** là "hợp đồng" với DT. Bus platform so `compatible` của từng device với bảng này. Khớp thì gọi
+     **`mylab_probe()`**.
+   - Trong `probe`:
+     - `devm_kzalloc`: cấp phát struct riêng cho **từng thiết bị** (một driver có thể phục vụ nhiều node DT).
+     - `device_property_read_*`: đọc property. Hàm trả lỗi nếu property không có, và ta bỏ qua lỗi đó vì cả hai
+       property đều tuỳ chọn.
+     - `devm_gpiod_get_optional(dev, "status", ...)`: tìm property **`status-gpios`**. Không có thì trả `NULL`
+       (driver vẫn chạy, chỉ không có đèn). Có nhưng bộ GPIO chưa sẵn sàng thì trả `-EPROBE_DEFER`, và
+       `dev_err_probe` chuyển tiếp mã đó để kernel thử lại sau.
+     - `misc_register`: tạo `/dev/mylab`. Ngay sau đó `devm_add_action_or_reset` đăng ký hàm huỷ, để khi driver bị
+       gỡ, `misc_deregister` tự chạy. Nhờ vậy driver **không cần hàm `remove`** nào.
+   - **`mylab_read`**: `container_of` lấy struct của ta từ con trỏ `miscdevice` mà `misc_open()` đã đặt sẵn vào
+     `file->private_data`. `simple_read_from_buffer` lo việc `copy_to_user` và vị trí đọc (`*ppos`): lần
+     `read()` thứ hai trả 0 (hết file), nên `cat` dừng đúng lúc.
+   - **`mylab_write`**: `copy_from_user` vào bộ đệm kernel, rồi so sánh với `sysfs_streq` (bỏ qua ký tự xuống dòng
+     cuối chuỗi mà `echo` thêm vào). Hàm trả về `count`, tức báo "đã nhận hết", kể cả khi chuỗi dài hơn bộ đệm và
+     bị cắt. Nếu trả về ít hơn, `echo` sẽ gọi `write()` lại với phần còn thiếu.
+   - **`mutex`**: hai tiến trình có thể đọc/ghi `/dev/mylab` cùng lúc. Không khoá thì một bên có thể đọc bộ đệm
+     đang ghi dở.
+   - **`DEVICE_ATTR_RO(revision)`** + `.dev_groups`: kernel tự tạo file `revision` trong thư mục sysfs của thiết bị
+     khi probe, và tự xoá khi gỡ.
+
+3. **Makefile và recipe**
+
+   ```make title="files/Makefile"
+   obj-m := mylab.o
+   
+   SRC := $(shell pwd)
+   
+   all:
+   	$(MAKE) -C $(KERNEL_SRC) M=$(SRC)
+   
+   modules_install:
+   	$(MAKE) -C $(KERNEL_SRC) M=$(SRC) modules_install
+   
+   clean:
+   	$(MAKE) -C $(KERNEL_SRC) M=$(SRC) clean
+   ```
+
+   ```bitbake title="mylab-driver.bb"
+   SUMMARY = "Platform driver mau cua Embedded Lab (/dev/mylab)"
+   LICENSE = "GPL-2.0-only"
+   LIC_FILES_CHKSUM = "file://${COMMON_LICENSE_DIR}/GPL-2.0-only;md5=801f80980d171dd6425610833a22dbe6"
+
+   inherit module
+
+   SRC_URI = "\
+       file://Makefile \
+       file://mylab.c \
+   "
+
+   S = "${WORKDIR}"
+   ```
+
+   Lần này **không** có `KERNEL_MODULE_AUTOLOAD`. Bước 7 sẽ giải thích vì sao không cần.
+
+4. **Build riêng recipe và xem alias**
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-qemu
+   $ bitbake mylab-driver
+   $ KO=$(find tmp/work/mylab_qemu-poky-linux/mylab-driver -name mylab.ko -path "*/image/*")
+   $ modinfo $KO
+   description:    Platform driver mau: DT + misc device + GPIO
+   author:         Embedded Lab
+   license:        GPL
+   alias:          of:N*T*Celab,mylab-devC*
+   alias:          of:N*T*Celab,mylab-dev
+   depends:
+   name:           mylab
+   ...
+   ```
+
+   (`modinfo` của host đọc được module ARM vì nó chỉ đọc section `.modinfo`.) Hai dòng `alias` sinh ra từ
+   `MODULE_DEVICE_TABLE(of, ...)`.
+
+5. **Khai báo thiết bị trong device tree**
+
+   Mở `meta-mylab-bsp/recipes-bsp/mylab-dt/files/mylab-virt.dts` (Lab 6.2, đã chuyển sang BSP layer ở Lab 8.1),
+   thêm node vào khối `/ { ... }`:
+
+   ```dts title="files/mylab-virt.dts (thêm vào trong / { ... })"
+   	mylab-dev {
+   		compatible = "elab,mylab-dev";
+   		elab,greeting = "Xin chao tu device tree!";
+   		elab,revision = <3>;
+   		status-gpios = <&{/pl061@9030000} 6 0>;	/* PL061 chan 6, active-high */
+   	};
+   ```
+
+   Node `mylab-dev` là con trực tiếp của `/` và có `compatible`, nên kernel tạo ra `platform_device` tên `mylab-dev`.
+
+6. **Cho board kéo driver theo**
+
+   Board có thiết bị "mylab", nên mọi image cho board này nên có driver của nó. Đó là thuộc tính của **máy**:
+
+   ```bitbake title="meta-mylab-bsp/conf/machine/mylab-qemu.conf (thêm)"
+   # Driver cho thiet bi elab,mylab-dev tren board
+   MACHINE_EXTRA_RRECOMMENDS += "kernel-module-mylab"
+   ```
+
+   `kernel-module-mylab` là tên ngắn mà gói module RPROVIDES (Lab 9.1, bước 5). Dùng `RRECOMMENDS` vì đây là
+   driver cho một thiết bị phụ: image nào muốn bỏ thì có thể thêm `BAD_RECOMMENDATIONS`.
+
+   ```bash
+   $ bitbake mylab-image-dev
+   $ runqemu mylab-qemu mylab-image-dev nographic slirp
+   ```
+
+7. **Driver tự được nạp**
+
+   Không gõ `modprobe` gì cả:
+
+   ```bash
+   root@mylab:~# lsmod | grep mylab
+   mylab                  16384  0
+   root@mylab:~# dmesg | grep mylab
+   mylab: loading out-of-tree module taints kernel.
+   mylab mylab-dev: san sang: /dev/mylab, revision 3, LED: co
+   ```
+
+   Chuyện gì đã xảy ra:
+
+   ```
+   kernel đọc DTB ──▶ tạo platform_device "mylab-dev" ──▶ uevent MODALIAS=of:Nmylab-devT(null)Celab,mylab-dev
+                                                                │
+   systemd-udevd ◀──────────────────────────────────────────────┘
+        │ tra modules.alias: khớp "of:N*T*Celab,mylab-dev"
+        ▼
+   modprobe mylab ──▶ driver đăng ký ──▶ bus platform so compatible ──▶ mylab_probe()
+   ```
+
+   Kiểm tra từng mắt xích:
+
+   ```bash
+   root@mylab:~# cat /sys/bus/platform/devices/mylab-dev/modalias; echo
+   of:Nmylab-devT(null)Celab,mylab-dev
+   root@mylab:~# grep mylab /lib/modules/$(uname -r)/modules.alias
+   root@mylab:~# readlink /sys/bus/platform/devices/mylab-dev/driver
+   ../../../bus/platform/drivers/mylab
+   ```
+
+   (`T(null)` nghĩa là node không có property `device_type`. Trên kernel 6.6, chuỗi modalias có dạng như vậy.)
+
+8. **Dùng thiết bị từ userspace**
+
+   ```bash
+   root@mylab:~# ls -l /dev/mylab
+   crw-------    1 root     root       10, 126 ... /dev/mylab
+   root@mylab:~# grep mylab /proc/misc
+   126 mylab
+   root@mylab:~# cat /dev/mylab
+   Xin chao tu device tree!
+   root@mylab:~# cat /sys/bus/platform/devices/mylab-dev/revision
+   3
+   ```
+
+   - `c` = thiết bị ký tự, major `10` (misc), minor do kernel cấp (con số trên máy bạn có thể khác).
+   - Lời chào và `revision` lấy từ DT: đổi DT là đổi hành vi, không cần sửa driver.
+
+   Giờ đến đèn báo:
+
+   ```bash
+   root@mylab:~# grep "gpio-51[78]" /sys/kernel/debug/gpio
+    gpio-517 (                    |mylab:green:status  ) out lo
+    gpio-518 (                    |status              ) out lo
+   root@mylab:~# echo on > /dev/mylab
+   root@mylab:~# grep gpio-518 /sys/kernel/debug/gpio
+    gpio-518 (                    |status              ) out hi
+   root@mylab:~# echo off > /dev/mylab
+   root@mylab:~# echo "Embedded Lab rat vui" > /dev/mylab
+   root@mylab:~# cat /dev/mylab
+   Embedded Lab rat vui
+   ```
+
+   - `gpio-518` = base 512 + chân 6. Nhãn `status` là tên mà driver dùng trong `devm_gpiod_get_optional(dev, "status", ...)`.
+   - `gpio-517` là LED heartbeat của Lab 6.2, nên trạng thái `hi`/`lo` của nó thay đổi liên tục.
+
+9. **Gỡ và gắn lại driver mà không gỡ module**
+
+   sysfs cho phép tách thiết bị khỏi driver bằng tay. Cách này rất hữu ích để thử lại `probe` khi debug:
+
+   ```bash
+   root@mylab:~# echo mylab-dev > /sys/bus/platform/drivers/mylab/unbind
+   root@mylab:~# ls /dev/mylab
+   ls: /dev/mylab: No such file or directory
+   root@mylab:~# echo mylab-dev > /sys/bus/platform/drivers/mylab/bind
+   root@mylab:~# dmesg | tail -1
+   mylab mylab-dev: san sang: /dev/mylab, revision 3, LED: co
+   root@mylab:~# cat /dev/mylab
+   Xin chao tu device tree!
+   ```
+
+   Chuỗi "Embedded Lab rat vui" ghi ở bước trước đã mất: `probe` chạy lại từ đầu với một struct mới, lời chào
+   lại được đọc từ DT.
+
+   `/dev/mylab` biến mất ngay khi unbind: đó là `devm_add_action_or_reset` đang làm việc. GPIO cũng được trả lại
+   (xem `/sys/kernel/debug/gpio`), vì `devm_gpiod_get_optional` tự giải phóng.
+
+10. **Phá thử: sai một ký tự `compatible`**
+
+    Sửa DT thành `compatible = "elab,mylab-device";`, build lại image, boot:
+
+    ```bash
+    root@mylab:~# lsmod | grep mylab              # khong co gi
+    root@mylab:~# dmesg | grep -i mylab           # khong co loi nao
+    root@mylab:~# ls /sys/bus/platform/devices/mylab-dev/
+    root@mylab:~# modprobe mylab && ls /dev/mylab # nap tay cung khong giup duoc
+    ```
+
+    Thiết bị **có** (`/sys/bus/platform/devices/mylab-dev` tồn tại), driver **có** (sau khi `modprobe`), nhưng không
+    có symlink `driver`, không có `/dev/mylab`, và không một dòng lỗi nào. Đây là lỗi thường gặp nhất khi bring-up
+    driver. Phản xạ đầu tiên: so `compatible` trong `/proc/device-tree/mylab-dev/compatible` với `modinfo mylab | grep alias`.
+
+    Sửa lại cho đúng trước khi qua bước sau.
+
+11. **Commit**
+
+    ```bash
+    $ cd ~/yocto/meta-mylab-bsp && git add . && git commit -m "mylab-driver: platform driver + node DT" && cd -
+    ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- Sau khi boot, không cần lệnh nào, `dmesg` có `mylab mylab-dev: san sang: /dev/mylab, revision 3, LED: co`.
+- `cat /dev/mylab` in `Xin chao tu device tree!`.
+- `echo on > /dev/mylab` làm `gpio-518` chuyển `out hi`.
+- Unbind làm `/dev/mylab` biến mất, bind làm nó xuất hiện lại.
+- Bạn giải thích được chuỗi DT → uevent → udev → modprobe → probe.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| Module nạp nhưng không có dòng `san sang` | `compatible` không khớp, hoặc DTB chưa có node | `ls /proc/device-tree/mylab-dev`; so với `modinfo` (bước 10) |
+| Driver không tự nạp, `modprobe mylab` bằng tay thì chạy | Thiếu `MODULE_DEVICE_TABLE`, hoặc `modules.alias` cũ | `grep mylab /lib/modules/*/modules.alias`; kiểm tra macro trong mã |
+| `/sys/kernel/debug/devices_deferred` có `mylab-dev` | Bộ GPIO chưa sẵn sàng (thiếu `GPIO_PL061`) | Kiểm tra fragment `mylab-leds.cfg` (Lab 6.2) |
+| `khong lay duoc status-gpios` kèm mã lỗi | Property `status-gpios` sai cú pháp hoặc chân đã bị driver khác giữ | Chân 5 thuộc LED Lab 6.2, phải dùng chân khác |
+| `cat /dev/mylab` báo `Permission denied` khi là user thường | Quyền mặc định `crw-------` | Viết luật udev (bài tập 2) |
+| `modpost: ... undefined!` khi build | Dùng hàm kernel chưa xuất cho module, hoặc thiếu `MODULE_LICENSE("GPL")` | Kiểm tra giấy phép; tìm hàm thay thế |
+
+## Bài tập mở rộng
+
+1. Thêm node thứ hai `mylab-dev2` (không có `status-gpios`, greeting khác). Driver tạo được hai thiết bị không?
+   (Gợi ý: tên misc `"mylab"` bị trùng. Dùng `devm_kasprintf(dev, GFP_KERNEL, "mylab-%s", dev_name(dev))`.)
+2. Viết file `meta-mylab-bsp/recipes-core/udev/...` cài luật `/etc/udev/rules.d/99-mylab.rules` với nội dung
+   `KERNEL=="mylab", MODE="0666"` để user thường dùng được `/dev/mylab`.
+3. Thêm thuộc tính sysfs **ghi được** `led` (`DEVICE_ATTR_RW`) để bật/tắt đèn bằng
+   `echo 1 > /sys/bus/platform/devices/mylab-dev/led`. Nghĩ xem nên dùng `/dev` hay sysfs cho loại điều khiển nào.
+4. Viết chương trình C userspace nhỏ, đóng gói bằng recipe như Lab 3.2, mở `/dev/mylab`, ghi `on`, ngủ 1 giây,
+   ghi `off`, lặp 5 lần.
+5. Xem tài liệu binding trong cây kernel (`Documentation/devicetree/bindings/leds/leds-gpio.yaml`) và viết một file
+   binding YAML cho `elab,mylab-dev`. Chạy `make dt_binding_check` (cần cài `dtschema`).
+
+## Tự kiểm tra
+
+<Quiz
+  q={'Driver dùng devm_gpiod_get_optional(dev, "status", ...). Property nào trong DT được đọc?'}
+  options={['status', 'status-gpios (hoặc status-gpio, dạng cũ)', 'gpios', 'elab,status']}
+  answer={1}
+>
+gpiolib ghép tên consumer với hậu tố `-gpios`. Vì vậy `"status"` tương ứng với `status-gpios`, `"reset"` tương
+ứng với `reset-gpios`. Truyền `NULL` thì nó đọc property `gpios`.
+</Quiz>
+
+<Quiz
+  q="Vì sao driver không cần KERNEL_MODULE_AUTOLOAD mà vẫn được nạp lúc boot?"
+  options={['Vì module nằm trong Image', 'Vì MODULE_DEVICE_TABLE sinh alias; khi kernel tạo device từ DT, udev nhận uevent có MODALIAS và gọi modprobe module khớp', 'Vì systemd nạp mọi module', 'Vì MACHINE_EXTRA_RRECOMMENDS tự nạp module']}
+  answer={1}
+>
+`MACHINE_EXTRA_RRECOMMENDS` chỉ đưa gói vào image. Việc nạp do udev làm, dựa trên `modules.alias`. Đây là cách mọi
+driver phần cứng trong `kernel-modules` được nạp.
+</Quiz>
+
+<Quiz
+  q="Sau khi echo mylab-dev > .../unbind, /dev/mylab biến mất dù driver không có hàm remove. Vì sao?"
+  options={['Vì kernel xoá mọi file trong /dev', 'Vì probe đã đăng ký misc_deregister bằng devm_add_action_or_reset; các tài nguyên devm được giải phóng khi thiết bị tách khỏi driver', 'Vì udev xoá file', 'Vì module bị gỡ']}
+  answer={1}
+>
+Tài nguyên `devm` gắn với vòng đời của cặp device–driver. Unbind, gỡ module hay `probe()` thất bại giữa chừng
+đều kích hoạt việc giải phóng theo thứ tự ngược với lúc cấp phát.
+</Quiz>

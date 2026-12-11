@@ -45,3 +45,6 @@
 .quiz-options button.right { border-color: #22c55e; background: #14532d; color: #fff; }
 .quiz-options button.wrong { border-color: #ef4444; background: #450a0a; color: #fff; text-decoration: line-through; }
 .quiz-explain { margin-top: .6rem; font-size: var(--sl-text-sm); }
+
+/* Code block giu ky tu Tab that (xem tabWidth trong astro.config.mjs): hien thi Tab rong 4 cot */
+.expressive-code pre { tab-size: 4; }

@@ -22,7 +22,9 @@ npm run build     # xuất ra thư mục dist/ (host được trên GitHub Pages
 | 5 — Linux kernel | Kernel trong Yocto; Lab 5.1 config fragment; Lab 5.2 patch kernel |
 | 6 — Device tree | DT trong Yocto; Lab 6.1 đọc DTS Raspberry Pi 4; Lab 6.2 DTB riêng cho QEMU (LED trên PL061) |
 | 7 — U-Boot | U-Boot cơ bản; Lab 7.1 build & khám phá; Lab 7.2 tuỳ biến bằng bbappend; Lab 7.3 boot Linux qua U-Boot |
-| 8–12 | Đề cương (sắp có) |
+| 8 — BSP layer | BSP layer & file máy; Lab 8.1 MACHINE riêng mylab-qemu; Lab 8.2 Raspberry Pi 4 thật + mylab-rpi4 |
+| 9 — Driver | Kernel module & driver; Lab 9.1 module đầu tiên (inherit module); Lab 9.2 platform driver + DT, /dev/mylab |
+| 10–12 | Đề cương (sắp có) |
 | DSA | Chừa chỗ sẵn (`src/content/docs/dsa/`) |
 
 Các lab Yocto dùng bản **Scarthgap (5.0 LTS)** và máy ảo **qemuarm64** — không cần board thật.

@@ -1,0 +1,365 @@
+---
+title: "Lab 8.2: Board thật — Raspberry Pi 4 với meta-raspberrypi"
+description: Dùng BSP layer của cộng đồng, đọc file máy raspberrypi4-64, build image wic, ghi thẻ SD bằng bmaptool, đọc log qua UART bằng USB-TTL, rồi tạo MACHINE riêng mylab-rpi4.
+sidebar:
+  order: 3
+lab:
+  duration: 2–3 giờ (chưa kể thời gian build)
+  level: Nâng cao
+  requires: [Lab 8.1, Lab 6.1]
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Dùng một BSP layer có sẵn (`meta-raspberrypi`) và đọc được file máy của nó bằng kiến thức bài trước.
+- Chứng minh `meta-mylab` được tách đúng: cùng một `mylab-image` build được cho board thật mà không sửa dòng nào.
+- Ghi image ra thẻ SD đúng cách, nối cáp UART, đọc log boot từ những dòng đầu tiên.
+- Hiểu chuỗi boot của Raspberry Pi: firmware GPU thay cho U-Boot, `config.txt`, `cmdline.txt`.
+- Tạo máy riêng `mylab-rpi4` kế thừa `raspberrypi4-64`.
+
+## Phần cứng cần có
+
+| Thiết bị | Ghi chú |
+| --- | --- |
+| Raspberry Pi 4 Model B (RAM bao nhiêu cũng được) | Pi 400 / CM4 cũng được nhưng chân cắm khác |
+| Thẻ microSD ≥ 8 GB + đầu đọc thẻ | Dữ liệu trên thẻ sẽ **bị xoá hết** |
+| Nguồn USB-C 5V/3A | Nguồn yếu gây lỗi ngẫu nhiên rất khó tìm |
+| Cáp **USB-TTL 3.3V** (CP2102, FT232, CH340...) | **Không dùng loại 5V**: có thể làm hỏng SoC |
+
+<Aside type="tip" title="Chưa có board?">
+Bạn vẫn làm được các bước 1–6 (build, đọc file máy, xem nội dung image). Ở bước 7–10, đọc để biết sẽ làm gì khi
+có board. Kỹ năng đọc BSP layer của hãng mới là phần quan trọng nhất của lab này.
+</Aside>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Lấy `meta-raspberrypi` đúng nhánh**
+
+   ```bash
+   $ cd ~/yocto
+   $ git clone -b scarthgap https://github.com/agherzan/meta-raspberrypi.git
+   $ cat meta-raspberrypi/conf/layer.conf | grep -E "LAYERSERIES_COMPAT|LAYERDEPENDS"
+   LAYERSERIES_COMPAT_raspberrypi = "nanbield scarthgap"
+   LAYERDEPENDS_raspberrypi = "core"
+   ```
+
+   Luôn kiểm tra hai dòng này trước khi dùng một layer: nhánh phải khớp bản Yocto của bạn, và phải biết layer
+   phụ thuộc những layer nào. Layer này chỉ cần `core` (OE-Core có sẵn trong Poky).
+
+2. **Tạo thư mục build riêng cho board thật**
+
+   Mỗi board một thư mục build. Không đổi `MACHINE` qua lại trong cùng một thư mục: hai board sẽ ghi đè cấu
+   hình của nhau và rất dễ nhầm.
+
+   ```bash
+   $ cd ~/yocto/poky && source oe-init-build-env ../build-rpi
+   $ bitbake-layers add-layer ../meta-raspberrypi
+   $ bitbake-layers add-layer ../meta-mylab
+   ```
+
+   Thêm vào cuối `conf/local.conf`:
+
+   ```bitbake title="build-rpi/conf/local.conf"
+   MACHINE = "raspberrypi4-64"
+
+   # Dung chung voi build-qemu (Lab 2.1): khong tai lai, tan dung sstate
+   DL_DIR ?= "${HOME}/yocto/downloads"
+   SSTATE_DIR ?= "${HOME}/yocto/sstate-cache"
+
+   # Bat UART de doc log qua cap USB-TTL (meta-raspberrypi ghi enable_uart=1 vao config.txt)
+   ENABLE_UART = "1"
+
+   # Firmware Wi-Fi cua Pi 4 thuoc giay phep Synaptics, phai chap nhan ro rang
+   LICENSE_FLAGS_ACCEPTED = "synaptics-killswitch"
+   ```
+
+   Không thêm `meta-mylab-bsp`: layer đó chỉ dành cho `mylab-qemu`. (Bài tập 1 sẽ hỏi chuyện gì xảy ra nếu thêm.)
+
+3. **Đọc file máy bằng công cụ**
+
+   Đối chiếu với bài lý thuyết:
+
+   ```bash
+   $ bitbake-getvar MACHINEOVERRIDES --value
+   rpi:raspberrypi4:raspberrypi4-64
+   $ bitbake-getvar PREFERRED_PROVIDER_virtual/kernel --value
+   linux-raspberrypi
+   $ bitbake-getvar PREFERRED_VERSION_linux-raspberrypi --value
+   6.6.%
+   $ bitbake-getvar KERNEL_IMAGETYPE --value
+   Image
+   $ bitbake-getvar SERIAL_CONSOLES --value
+   115200;ttyS0
+   $ bitbake-getvar WKS_FILE --value
+   sdimage-raspberrypi.wks
+   $ bitbake-getvar DEFAULTTUNE --value
+   cortexa72
+   ```
+
+   Rồi mở thẳng các file để thấy giá trị đến từ đâu (thêm `bitbake-getvar` không có `--value` để xem lịch sử gán):
+
+   ```bash
+   $ less ../meta-raspberrypi/conf/machine/raspberrypi4-64.conf
+   $ less ../meta-raspberrypi/conf/machine/include/rpi-base.inc
+   $ cat ../meta-raspberrypi/wic/sdimage-raspberrypi.wks
+   ```
+
+   File `.wks` mô tả thẻ SD có hai phân vùng: `/boot` FAT (100 MB, chứa firmware, kernel, DTB) và `/` ext4.
+   Trong đó `--source bootimg-partition` chép các file liệt kê trong `IMAGE_BOOT_FILES` vào phân vùng boot.
+
+4. **Build — và quan sát sstate**
+
+   ```bash
+   $ bitbake mylab-image
+   ```
+
+   Lần này build **lâu** (gần bằng lần build đầu tiên), dù đã dùng chung `SSTATE_DIR`. Lý do: tune là
+   `cortexa72` chứ không phải `cortexa57`, nên mọi gói theo tune có chữ ký mới. Chỉ công cụ native
+   (`x86_64-linux`) và các task không phụ thuộc kiến trúc là lấy lại được.
+
+   ```bash
+   $ ls tmp/work/
+   cortexa72-poky-linux  raspberrypi4_64-poky-linux  x86_64-linux  ...
+   ```
+
+   Quan trọng hơn: **bạn không sửa dòng nào trong `meta-mylab`**. Image, packagegroup, user, service systemd...
+   đều build cho board mới. Đó là kết quả của việc tách layer ở Lab 8.1. Nếu bước này báo lỗi liên quan đến
+   `qemuarm64` hay DTB, nghĩa là vẫn còn đồ phần cứng sót lại trong `meta-mylab`.
+
+5. **Xem trong thư mục deploy có gì**
+
+   ```bash
+   $ cd tmp/deploy/images/raspberrypi4-64
+   $ ls
+   $ ls -l mylab-image-raspberrypi4-64.rootfs.wic.bz2 mylab-image-raspberrypi4-64.rootfs.wic.bmap
+   $ ls bootfiles/
+   $ grep -v '^#' bootfiles/config.txt | grep .
+   $ cat bootfiles/cmdline.txt
+   ```
+
+   - `.wic.bz2`: ảnh toàn bộ thẻ SD (bảng phân vùng + 2 phân vùng), đã nén.
+   - `.wic.bmap`: "bản đồ" các khối có dữ liệu thật, giúp `bmaptool` bỏ qua phần trống, ghi nhanh hơn nhiều so với `dd`.
+   - `bootfiles/`: firmware GPU (`start4.elf`, `fixup4.dat`...), `config.txt`, `cmdline.txt`.
+   - `config.txt` có dòng `enable_uart=1` (nhờ `ENABLE_UART`).
+   - `cmdline.txt` là dòng lệnh kernel: có `console=serial0,115200` và `root=/dev/mmcblk0p2 rootfstype=ext4 rootwait`.
+   - Kernel `Image` sẽ được chép vào phân vùng boot dưới tên **`kernel8.img`** (`SDIMG_KERNELIMAGE`).
+
+6. **Hiểu chuỗi boot của Raspberry Pi**
+
+   Pi không giống board "chuẩn" ở Module 1 và 7: **GPU khởi động trước CPU**.
+
+   ```
+   ROM trong SoC ──▶ bootloader trong EEPROM (Pi 4) ──▶ start4.elf (firmware GPU, trên phân vùng FAT)
+                                                              │ đọc config.txt
+                                                              │ nạp bcm2711-rpi-4-b.dtb + overlays/*.dtbo
+                                                              │ sửa DT: bộ nhớ, MAC, cmdline.txt → /chosen/bootargs
+                                                              │ nạp kernel8.img
+                                                              ▼
+                                                        Linux kernel trên CPU ARM
+   ```
+
+   Firmware GPU đóng vai trò của SPL + U-Boot. Muốn có U-Boot (để dùng script boot, tải kernel qua mạng...),
+   đặt `RPI_USE_U_BOOT = "1"`. Khi đó `kernel8.img` thực chất là `u-boot.bin`, và U-Boot đọc `boot.scr`, đúng như
+   Module 7. Xem biến `RPI_EXTRA_IMAGE_BOOT_FILES` trong `rpi-base.inc` để thấy cách layer chọn giữa hai trường hợp.
+
+7. **Ghi thẻ SD (cẩn thận!)**
+
+   <Aside type="danger" title="Chọn sai thiết bị = mất dữ liệu ổ cứng">
+   Luôn xác định tên thiết bị bằng cách so sánh `lsblk` **trước và sau** khi cắm thẻ. Không bao giờ ghi vào
+   thiết bị mà bạn không chắc chắn 100%.
+   </Aside>
+
+   ```bash
+   $ lsblk -d -o NAME,SIZE,MODEL,TRAN      # chua cam the
+   $ lsblk -d -o NAME,SIZE,MODEL,TRAN      # sau khi cam: dong moi, vi du sdb 29.7G ... usb
+   $ sudo umount /dev/sdX?* 2>/dev/null    # thay X bang chu cai dung; neu he thong tu mount
+   $ sudo apt install bmap-tools           # mot lan
+   $ sudo bmaptool copy mylab-image-raspberrypi4-64.rootfs.wic.bz2 /dev/sdX
+   ```
+
+   `bmaptool` tự tìm file `.wic.bmap` cùng tên, tự giải nén, và **kiểm tra checksum** sau khi ghi. Nếu không có
+   `bmaptool`: `bzcat <file>.wic.bz2 | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress` (chậm hơn, không
+   kiểm tra).
+
+8. **Nối UART**
+
+   Hàng chân 40 pin chạy dọc một cạnh dài của board. Chân 1 (3.3V) nằm ở đầu **xa cổng USB nhất**, thuộc hàng
+   trong; các chân số chẵn nằm ở hàng ngoài, sát mép board. Như vậy chân 6, 8, 10 là chân thứ 3, 4, 5 của hàng
+   ngoài, tính từ đầu đó. Nếu không chắc, đối chiếu với sơ đồ trên pinout.xyz.
+
+   | Chân Pi | Tín hiệu | Nối với cáp USB-TTL |
+   | --- | --- | --- |
+   | 6 | GND | GND |
+   | 8 | GPIO14 — TXD | **RXD** |
+   | 10 | GPIO15 — RXD | **TXD** |
+
+   - TX nối RX, RX nối TX: Pi **gửi** ra chân TXD thì cáp phải **nhận** ở RXD.
+   - **Không** nối dây VCC/5V của cáp. Pi lấy nguồn từ cổng USB-C.
+
+   Mở terminal trên host **trước khi** cấp nguồn để không bỏ lỡ dòng nào:
+
+   ```bash
+   $ sudo usermod -aG dialout $USER     # mot lan, roi dang xuat/dang nhap lai
+   $ picocom -b 115200 /dev/ttyUSB0     # thoat: Ctrl-A Ctrl-X
+   ```
+
+9. **Cấp nguồn và đọc log**
+
+   ```
+   [    0.000000] Booting Linux on physical CPU 0x0000000000 [0x410fd083]
+   [    0.000000] Linux version 6.6.xx ...
+   [    0.000000] Machine model: Raspberry Pi 4 Model B Rev 1.x
+   ...
+   [    x.xxxxxx] EXT4-fs (mmcblk0p2): mounted filesystem ...
+   ...
+   mylab login:
+   ```
+
+   - `0x410fd083`: mã CPU Cortex-A72 (`d08`).
+   - `Machine model` lấy từ DTB mà **firmware GPU** đã nạp.
+   - Dấu nhắc vẫn là `mylab`, nhờ bbappend `base-files` trong `meta-mylab` (Lab 3.3).
+   - Trước dòng `Booting Linux` có thể có vài dòng của firmware, hoặc không có gì: điều đó bình thường.
+
+   Đăng nhập bằng mật khẩu đã đặt ở Lab 4.4.
+
+10. **Khám phá trên board thật**
+
+    ```bash
+    root@mylab:~# cat /proc/device-tree/model; echo
+    root@mylab:~# cat /proc/cmdline
+    root@mylab:~# ls /sys/class/leds/
+    root@mylab:~# cat /sys/class/leds/ACT/trigger
+    root@mylab:~# echo heartbeat > /sys/class/leds/ACT/trigger
+    ```
+
+    - `/proc/cmdline` **dài hơn** `cmdline.txt` nhiều: firmware tự chèn thêm tham số (bộ nhớ, MAC, serial...)
+      trước nội dung của bạn.
+    - `ls /sys/class/leds/` thường cho `ACT` và `PWR` (kernel cũ có thể đặt tên `led0`, `led1`). LED `ACT` là node
+      `led-act` trên **GPIO 42** mà bạn đã lần theo ở Lab 6.1. Ghi `heartbeat` vào trigger và đèn xanh trên board
+      nháy theo nhịp tim, giống hệt LED ảo ở Lab 6.2, chỉ khác là lần này đèn có thật.
+
+11. **Tạo máy riêng `mylab-rpi4`**
+
+    Board sản phẩm của bạn "dựa trên Pi 4", nhưng có cấu hình riêng: luôn bật UART, LED `ACT` mặc định nháy theo
+    heartbeat. Đó là thuộc tính phần cứng, nên đặt trong một file máy kế thừa (không phải trong `local.conf`).
+
+    Vì máy này phụ thuộc `meta-raspberrypi`, ta tạo một BSP layer **thứ hai** (không gộp vào `meta-mylab-bsp`, để
+    build QEMU không phải kéo theo `meta-raspberrypi`):
+
+    ```bash
+    $ bitbake-layers create-layer ../meta-mylab-rpi && rm -rf ../meta-mylab-rpi/recipes-example
+    $ mkdir -p ../meta-mylab-rpi/conf/machine
+    $ bitbake-layers add-layer ../meta-mylab-rpi
+    ```
+
+    Trong `meta-mylab-rpi/conf/layer.conf`, sửa thành `LAYERDEPENDS_meta-mylab-rpi = "core raspberrypi"`.
+
+    ```bitbake title="meta-mylab-rpi/conf/machine/mylab-rpi4.conf"
+    #@TYPE: Machine
+    #@NAME: Embedded Lab board (Raspberry Pi 4, 64-bit)
+    #@DESCRIPTION: Board san pham cua Embedded Lab dua tren Raspberry Pi 4
+
+    require conf/machine/raspberrypi4-64.conf
+
+    # Giu override cua may goc: recipe trong meta-raspberrypi co dung
+    # ":raspberrypi4-64" (vi du KBUILD_DEFCONFIG:raspberrypi4-64 trong linux-raspberrypi.inc)
+    MACHINEOVERRIDES =. "raspberrypi4-64:"
+
+    # Board luon co cong debug UART
+    ENABLE_UART = "1"
+
+    # Them dong vao config.txt: firmware sua DT de LED ACT nhay heartbeat
+    RPI_EXTRA_CONFIG = "\n# Embedded Lab\ndtparam=act_led_trigger=heartbeat\n"
+    ```
+
+    Trong `local.conf`: đổi `MACHINE = "mylab-rpi4"` và **xoá** dòng `ENABLE_UART` (giờ nằm trong file máy). Rồi:
+
+    ```bash
+    $ bitbake-getvar MACHINEOVERRIDES --value
+    rpi:raspberrypi4:raspberrypi4-64:mylab-rpi4
+    $ bitbake mylab-image
+    ```
+
+    So sánh với Lab 8.1: ở đây **không** gặp lỗi `COMPATIBLE_MACHINE` hay `KMACHINE` nào, vì các recipe của
+    `meta-raspberrypi` khớp theo `rpi` (`SOC_FAMILY`), không theo tên máy. Dòng `MACHINEOVERRIDES =. "raspberrypi4-64:"`
+    chỉ để giữ nguyên các override hiếm hoi viết theo tên máy gốc.
+
+    Ghi lại thẻ (file giờ nằm trong `tmp/deploy/images/mylab-rpi4/`), boot, và kiểm tra: không cần gõ lệnh nào,
+    LED `ACT` đã nháy heartbeat ngay từ đầu.
+
+12. **Commit**
+
+    ```bash
+    $ cd ~/yocto/meta-mylab-rpi && git init -q && git add . && git commit -qm "mylab-rpi4: board dua tren Raspberry Pi 4" && cd -
+    ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `mylab-image` build cho `raspberrypi4-64` mà không sửa file nào trong `meta-mylab`.
+- Bạn giải thích được nội dung `config.txt`, `cmdline.txt` và vì sao kernel có tên `kernel8.img`.
+- (Có board) Log boot hiện trên terminal qua UART từ `Booting Linux on physical CPU`, đăng nhập được.
+- (Có board) Với `MACHINE = "mylab-rpi4"`, LED ACT nháy heartbeat ngay khi boot.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Triệu chứng | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `Layer raspberrypi is not compatible with the core layer...` | Sai nhánh `meta-raspberrypi` | `git -C ../meta-raspberrypi checkout scarthgap` |
+| Lỗi về `synaptics-killswitch` | Chưa chấp nhận giấy phép firmware Wi‑Fi | Thêm `LICENSE_FLAGS_ACCEPTED` (bước 2) |
+| `mylab-image` báo lỗi liên quan `mylab-dt` hay `qemuarm64` | Còn đồ phần cứng QEMU trong `meta-mylab` | Làm lại bước 7–8 của Lab 8.1. Tạm thời có thể thử `bitbake core-image-base` |
+| Terminal không hiện gì | TX/RX nối thẳng (TX–TX), sai GND, sai tốc độ, hoặc thiếu `enable_uart=1` | Đảo hai dây TX/RX; kiểm tra `bootfiles/config.txt` |
+| Terminal ra ký tự rác | Sai baud rate | `picocom -b 115200` |
+| Đèn đỏ sáng, đèn xanh không nháy, không có log | Firmware không đọc được thẻ (ghi lỗi, thẻ hỏng) | Ghi lại bằng `bmaptool` (có kiểm tra checksum); thử thẻ khác |
+| Log dừng ở `Waiting for root device /dev/mmcblk0p2...` | Phân vùng rootfs không đúng | Kiểm tra `cmdline.txt`; ghi lại thẻ |
+| Reset ngẫu nhiên, `Under-voltage detected!` trong log | Nguồn yếu | Dùng nguồn 5V/3A chính hãng |
+
+## Bài tập mở rộng
+
+1. Thêm `meta-mylab-bsp` vào `build-rpi` rồi build lại. Có gì thay đổi không? Nếu Lab 8.1 làm đúng (mọi
+   bbappend đều có override `:mylab-qemu`), câu trả lời phải là "không". Kiểm tra bằng
+   `bitbake-getvar -r u-boot SRC_URI` trước và sau.
+2. Bật `RPI_USE_U_BOOT = "1"` trong `mylab-rpi4.conf`. Dừng autoboot của U-Boot qua UART, chạy `bdinfo`,
+   `printenv`, `fdt addr ${fdt_addr} && fdt print /leds`. So sánh với U-Boot trên QEMU (Lab 7.1).
+3. Dùng `wic ls mylab-image-mylab-rpi4.rootfs.wic:1` (cần giải nén `.wic.bz2` trước) để liệt kê phân vùng boot
+   mà không cần ghi thẻ.
+4. Viết một overlay `.dtbo` của riêng bạn (Lab 6.2, bài tập 3) để nối thêm một LED vào GPIO 17 (chân 11), đóng
+   gói trong `meta-mylab-rpi` và nạp bằng `RPI_EXTRA_CONFIG = "dtoverlay=..."`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao build cho raspberrypi4-64 gần như phải build lại từ đầu, dù dùng chung SSTATE_DIR với build-qemu?"
+  options={['Vì meta-raspberrypi tắt sstate', 'Vì tune là cortexa72 thay vì cortexa57, nên chữ ký của mọi gói theo tune thay đổi', 'Vì DL_DIR khác', 'Vì thư mục build khác']}
+  answer={1}
+>
+Sstate tái sử dụng theo chữ ký. Gói theo tune mang cờ biên dịch `-mcpu=cortex-a72`, khác với `cortex-a57`, nên là
+kết quả khác. Chỉ công cụ native (chạy trên host) là dùng lại được.
+</Quiz>
+
+<Quiz
+  q="Trên Raspberry Pi 4 không có U-Boot (mặc định), ai nạp DTB và kernel vào RAM?"
+  options={['Boot ROM', 'Firmware GPU start4.elf, theo config.txt', 'Kernel tự nạp', 'systemd']}
+  answer={1}
+>
+Firmware GPU đọc `config.txt`, nạp DTB phù hợp với board, áp các overlay, chèn `cmdline.txt` vào DT, rồi nạp
+`kernel8.img` và khởi động CPU ARM.
+</Quiz>
+
+<Quiz
+  q="Cáp USB-TTL có 4 dây: GND, TXD, RXD, VCC(5V). Nối đúng với Pi 4 là gì?"
+  options={['GND–GND, TXD–TXD(chân 8), RXD–RXD(chân 10), VCC–5V', 'GND–chân 6, TXD cáp–chân 10 (RXD Pi), RXD cáp–chân 8 (TXD Pi), không nối VCC', 'Chỉ cần nối TXD và RXD', 'Nối VCC để cấp nguồn cho Pi thay cho USB-C']}
+  answer={1}
+>
+Tín hiệu truyền của bên này là tín hiệu nhận của bên kia. GND chung là bắt buộc. VCC của cáp không dùng (và
+cáp 5V tuyệt đối không được nối vào chân tín hiệu 3.3V).
+</Quiz>

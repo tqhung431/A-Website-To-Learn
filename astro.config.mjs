@@ -13,7 +13,8 @@ export default defineConfig({
       description: 'Học BSP, Yocto và lập trình firmware theo dạng lab — bằng tiếng Việt.',
       defaultLocale: 'root',
       locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },
-      expressiveCode: { shiki: { langs: [bitbake, dts] } },
+      // tabWidth: 0 = giu nguyen ky tu Tab (Makefile can Tab that khi nguoi hoc copy)
+      expressiveCode: { tabWidth: 0, shiki: { langs: [bitbake, dts] } },
       customCss: ['./src/styles/custom.css'],
       components: {
         // Hiển thị khung thông tin lab ở đầu mỗi bài có frontmatter `lab`
@@ -32,7 +33,9 @@ export default defineConfig({
             { label: 'Module 5 — Linux kernel', items: [{ autogenerate: { directory: 'bsp/05-kernel' } }] },
             { label: 'Module 6 — Device tree', items: [{ autogenerate: { directory: 'bsp/06-device-tree' } }] },
             { label: 'Module 7 — U-Boot', items: [{ autogenerate: { directory: 'bsp/07-u-boot' } }] },
-            { label: 'Module 8+ — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
+            { label: 'Module 8 — BSP layer & MACHINE', items: [{ autogenerate: { directory: 'bsp/08-bsp-layer' } }] },
+            { label: 'Module 9 — Driver', items: [{ autogenerate: { directory: 'bsp/09-driver' } }] },
+            { label: 'Module 10+ — Sắp ra mắt', collapsed: true, items: [{ autogenerate: { directory: 'bsp/99-sap-ra-mat' } }] },
           ],
         },
         // Track mới: tạo thư mục src/content/docs/<track>/ rồi thêm một nhóm như dưới đây.
