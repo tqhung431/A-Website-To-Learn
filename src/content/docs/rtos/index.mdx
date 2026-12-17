@@ -6,7 +6,7 @@ description: Hệ điều hành thời gian thực trên vi điều khiển, h�
 import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
 Track này dạy **hệ điều hành thời gian thực (RTOS)** trên vi điều khiển: task, scheduler, queue, mutex, ngắt, timer, bộ
-nhớ, và cuối cùng là bên trong một kernel. Công cụ chính là **FreeRTOS** chạy trên một **Cortex-M3 giả lập** bằng QEMU
+nhớ, bên trong một kernel, phân tích thời gian thực, và cuối cùng là **Zephyr**. Công cụ chính là **FreeRTOS** chạy trên một **Cortex-M3 giả lập** bằng QEMU
 (board `mps2-an385`), nên bạn không cần board nào để bắt đầu.
 
 Mỗi lab là một chương trình firmware thật: build bằng `arm-none-eabi-gcc`, chạy trong QEMU, và `make` so output của UART
@@ -47,6 +47,8 @@ chưa tới một giây thật, và cùng một code luôn cho cùng một outpu
   sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm make git
   ```
 
+- Riêng **Module 9 (Zephyr)** cần thêm CMake, Ninja, `dtc` và vài gói Python; mục "Cài đặt cho các lab" trong
+  [bài lý thuyết Zephyr](09-zephyr/01-zephyr/) liệt kê đủ.
 - Không cần board. Phần mở rộng của vài lab chỉ cách chạy cùng code trên board Cortex-M thật.
 
 <Aside type="tip" title="Học cùng các track khác">

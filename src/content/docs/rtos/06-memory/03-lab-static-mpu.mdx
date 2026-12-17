@@ -252,7 +252,7 @@ Lỗi được bắt đúng chỗ và đúng lúc là khác biệt lớn nhất 
   q="Vùng bảo vệ đặt AP = 0 (không ai truy cập). Fault giờ báo task 'runner'. Vì sao?"
   options={[
     'Runner tràn stack',
-    'Lúc chuyển sang runner, kernel (phương pháp 2, configCHECK_FOR_STACK_OVERFLOW) đọc 16 byte cuối stack của task vừa chạy để tìm 0xa5 — lần đọc đó rơi vào vùng cấm và xảy ra khi task hiện tại đã là runner',
+    'Vùng bảo vệ luôn nằm dưới stack của task đang chạy. Khi runner nhường CPU, kernel (phương pháp 2, configCHECK_FOR_STACK_OVERFLOW) đọc 16 byte ở đáy stack của chính runner để tìm 0xa5, trước khi đổi task — lần đọc đó rơi vào vùng cấm trong lúc task hiện tại vẫn là runner',
     'MPU báo sai tên task',
   ]}
   answer={1}

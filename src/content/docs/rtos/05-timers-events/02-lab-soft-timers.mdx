@@ -206,7 +206,7 @@ Thời gian rung không cố định. Reset ở mọi cạnh đo khoảng **yên
 </Quiz>
 
 <Quiz
-  q="Watchdog hạn 30 ms, worker đá mỗi 20 ms. Worker kẹt ngay sau lần đá ở tick 120. Sớm nhất và muộn nhất watchdog báo khi nào?"
+  q="Watchdog hạn 30 ms, worker đá mỗi 20 ms. Lần đá cuối là ở tick 120, rồi worker kẹt ở đâu đó trước lần đá kế tiếp (tick 140). Watchdog báo khi nào?"
   options={[
     'Đúng tick 150 — 30 ms sau lần đá cuối, dù worker kẹt lúc nào trong khoảng 120–140',
     'Tick 140',

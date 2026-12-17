@@ -2,17 +2,34 @@
 /**
  * Self-check question, fully client-side.
  * <Quiz q="..." options={['A', 'B', 'C']} answer={1}>Explanation shown on the right answer.</Quiz>
- * `answer` is 0-based.
+ * `answer` is 0-based. Options are written with the right one anywhere; the page shows them in an
+ * order shuffled at build time, seeded by the question text, so it is stable between builds.
  */
 interface Props { q: string; options: string[]; answer: number }
 const { q, options, answer } = Astro.props;
+
+// FNV-1a hash of the question, then a small xorshift generator for a Fisher-Yates shuffle.
+let seed = 0x811c9dc5;
+for (let i = 0; i < q.length; i++) seed = Math.imul(seed ^ q.charCodeAt(i), 0x01000193) >>> 0;
+seed ||= 1; // xorshift never leaves 0
+const rand = () => {
+  seed ^= seed << 13; seed >>>= 0;
+  seed ^= seed >>> 17;
+  seed ^= seed << 5; seed >>>= 0;
+  return seed / 0x100000000;
+};
+const order = options.map((_, i) => i);
+for (let i = order.length - 1; i > 0; i--) {
+  const j = Math.floor(rand() * (i + 1));
+  [order[i], order[j]] = [order[j], order[i]];
+}
 ---
 <div class="quiz not-content" data-answer={answer}>
   <p class="quiz-eyebrow">Tự kiểm tra</p>
   <p class="quiz-q">{q}</p>
   <ol class="quiz-options">
-    {options.map((o, i) => (
-      <li><button type="button" data-idx={i}>{o}</button></li>
+    {order.map((i) => (
+      <li><button type="button" data-idx={i}>{options[i]}</button></li>
     ))}
   </ol>
   <div class="quiz-explain" hidden aria-live="polite"><slot /></div>

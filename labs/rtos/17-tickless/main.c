@@ -55,10 +55,16 @@ void TIMER0_IRQHandler(void) /* the "button" */
 	portYIELD_FROM_ISR(woken);
 }
 
+/*
+ * Poll the NVIC instead of WFI (see the lab page). Under -icount every device register read is
+ * slow for QEMU, so spin on plain instructions between reads: virtual time then runs fast, and
+ * the wake-up is noticed within a few microseconds, which the tick accounting does not depend on.
+ */
 void cpu_sleep(void)
 {
 	while (!(NVIC_ISPR(0) & NVIC_ISER(0)))
-		;
+		for (int i = 0; i < 256; i++)
+			__asm__ volatile("");
 }
 
 void TIMER1_IRQHandler(void) /* the tickless wake-up timer: nothing to do but clear it */

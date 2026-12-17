@@ -94,7 +94,7 @@ Nguồn jitter trong một RTOS:
 
 - Task ưu tiên cao hơn hoặc ngắt chen vào trước khi task kịp chạy.
 - Đoạn găng (`taskENTER_CRITICAL`) làm trễ cả tick lẫn ngắt.
-- Độ phân giải tick: `vTaskDelay(1)` chờ từ 0 tới 1 tick, tuỳ lúc gọi (Module 0).
+- Độ phân giải tick: `vTaskDelay(1)` chờ từ 0 tới 1 tick, tuỳ lúc gọi (Module 1).
 - `vTaskDelay` thay vì `xTaskDelayUntil`: thời gian chạy của job cộng dồn vào chu kỳ — trôi dần, không chỉ dao động.
 
 Việc đọc cảm biến nhạy jitter nên do **phần cứng** kích (timer kích ADC, DMA), còn task chỉ xử lý dữ liệu đã có tem thời gian.
