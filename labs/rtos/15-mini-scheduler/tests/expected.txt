@@ -1,0 +1,9 @@
+Lab 7.2: a priority scheduler with a ready bitmap and a delay list
+tick counter starts at 0xfffffff0, wraps to 0 at tick 16
+tick          0         1         2
+              012345678901234567890123456789
+  H (3)       #....#....#....#....#....#....
+  M1 (2)      #.#.#.#.#.#.........#.#.##....
+  M2 (2)      .#.#.#.#.##..........#.#.#....
+  L (1)       ..........##########.....####.
+  idle (0)    ............................##

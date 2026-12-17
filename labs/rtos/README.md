@@ -23,8 +23,10 @@ The firmware ends the run through Arm semihosting with an exit code.
 | `09-deferred-irq/` | 4.2 | Bursts of software-triggered IRQs handed to a task four ways; which ones lose events |
 | `10-soft-timers/` | 5.1 | One-shot and auto-reload software timers: a debounced button (reset from its ISR), a heartbeat, a watchdog |
 | `11-event-groups/` | 5.2 | Event groups: wait for three subsystems with a deadline and report the missing ones; a three-worker barrier |
-| `12-heap-pool/` | 6.1 | Phân mảnh heap_4 và memory pool khối cố định |
-| `13-static-mpu/` | 6.2 | Không heap: cấp phát tĩnh, MPU stack guard |
+| `12-heap-pool/` | 6.1 | Fragment heap_4 until 1 KiB fails with 7.6 KiB free; an O(1) fixed-block pool with an in-block free list |
+| `13-static-mpu/` | 6.2 | No heap: static idle/timer task memory; an MPU region under the running task's stack turns an overflow into a MemManage fault |
+| `14-context-switch/` | 7.1 | No FreeRTOS: build a task's initial frame and write `PendSV_Handler`; three tasks in 1 ms round-robin slices |
+| `15-mini-scheduler/` | 7.2 | Per-priority ready lists, a bitmap + CLZ, time slicing, a sorted delay list; the tick counter wraps mid-run |
 
 ## Requirements
 

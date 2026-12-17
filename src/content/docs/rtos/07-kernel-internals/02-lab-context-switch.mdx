@@ -1,0 +1,230 @@
+---
+title: "Lab 7.1: Tự viết context switch"
+description: Không có FreeRTOS. Dựng frame ban đầu cho một task mới, viết PendSV_Handler bằng assembly cất và nạp R4–R11, và cho ba task chia CPU theo lát 1 ms; một bài kiểm tra bằng assembly chứng minh thanh ghi của mỗi task còn nguyên qua mỗi lần đổi.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Nâng cao
+  requires: [Lab 0.1, 'Bài "Bên trong kernel"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Dựng frame 16 word của một task chưa từng chạy.
+- Viết `PendSV_Handler`: cất R4–R11 vào stack của task cũ, nạp của task mới, đổi PSP.
+- Thấy bằng output rằng mỗi lát 1 ms thuộc về đúng một task, và R4–R11 không bị lẫn giữa các task.
+
+## Lý thuyết cần biết
+
+Đọc bài "Bên trong kernel", phần exception và PendSV. Lab này **không dùng FreeRTOS** — chỉ Lab 0.1 (startup, UART) và
+`kernel.h`:
+
+```c
+struct tcb {
+	uint32_t *sp;      /* PHẢI là trường đầu tiên: PendSV_Handler đọc/ghi nó ở offset 0 */
+	const char *name;
+	struct tcb *next;  /* round robin: các task nối thành vòng */
+};
+
+extern struct tcb *volatile current;
+void schedule(void);  /* main.c: current = current->next */
+void task_exit(void); /* main.c: nơi task tới nếu hàm của nó return */
+
+uint32_t *stack_init(uint32_t *top, void (*fn)(void *), void *arg); /* của bạn */
+void PendSV_Handler(void);                                          /* của bạn */
+```
+
+`main.c` (cho sẵn):
+
+1. Kiểm tra frame `stack_init` dựng cho một hàm thử, và in từng trường.
+2. Tạo ba task A, B, C nối vòng, đặt PendSV và SysTick ở ưu tiên thấp nhất, chuyển thread mode sang PSP, khởi động SysTick
+   1 ms, rồi đặt PendSV pending: lần đổi task đầu tiên.
+3. Mỗi tick, `SysTick_Handler` đặt PendSV pending. Sau 12 tick nó in kết quả.
+
+Mỗi task lặp mãi hai việc: ghi lại số tick nó thấy, và gọi `regs_hold(pattern, 200)` — một hàm assembly nạp R4–R11 bằng
+`pattern`, `pattern + 1`, …, quay vòng 200 lần (đủ lâu để thỉnh thoảng bị đổi task giữa chừng), rồi kiểm tra R4–R11 còn đúng không.
+Mỗi task có `pattern` riêng (`0xa0000000`, `0xb0000000`, `0xc0000000`).
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/14-context-switch
+   make run
+   ```
+
+   ```text
+   Lab 7.1: a context switch by hand
+   initial frame: 0 words (16 expected)
+
+   unexpected exception 14
+   ```
+
+   Exception 14 là PendSV: chưa có handler, nó rơi vào `Default_Handler` của `boot.c`.
+
+2. **Frame ban đầu:**
+
+   ```c
+   uint32_t *stack_init(uint32_t *top, void (*fn)(void *), void *arg)
+   {
+   	uint32_t *sp = top;
+
+   	/* Phần cứng lấy ra khi quay về từ exception, địa chỉ cao nhất trước. */
+   	*--sp = 0x01000000u;                /* xPSR: bit T */
+   	*--sp = (uint32_t)fn & ~1u;         /* PC: task bắt đầu ở đây */
+   	*--sp = (uint32_t)task_exit;        /* LR: nơi tới nếu fn return */
+   	*--sp = 0;                          /* R12 */
+   	*--sp = 0;                          /* R3 */
+   	*--sp = 0;                          /* R2 */
+   	*--sp = 0;                          /* R1 */
+   	*--sp = (uint32_t)arg;              /* R0: tham số của task */
+   	/* PendSV_Handler lấy ra bằng tay: R11 xuống R4. */
+   	for (int i = 0; i < 8; i++)
+   		*--sp = 0;
+   	return sp;
+   }
+   ```
+
+   Địa chỉ một hàm Thumb có bit 0 bằng 1 (`0x…d5`); PC trên stack phải là địa chỉ lệnh thật, nên xoá bit 0 — FreeRTOS dùng
+   `portSTART_ADDRESS_MASK` cho việc này. `top` căn 8 byte, 16 word giữ nguyên căn lề đó, như AAPCS yêu cầu.
+
+3. **PendSV_Handler:**
+
+   ```c
+   __attribute__((naked)) void PendSV_Handler(void)
+   {
+   	__asm__ volatile(
+   		"mrs   r0, psp          \n" /* stack của task, R0-R3, R12, LR, PC, xPSR đã ở trên đó */
+   		"stmdb r0!, {r4-r11}    \n" /* đẩy phần còn lại */
+   		"ldr   r1, =current     \n"
+   		"ldr   r2, [r1]         \n"
+   		"str   r0, [r2]         \n" /* current->sp = r0 */
+   		"push  {r1, lr}         \n" /* lr giữ EXC_RETURN; bl sẽ ghi đè nó */
+   		"bl    schedule         \n"
+   		"pop   {r1, lr}         \n"
+   		"ldr   r2, [r1]         \n" /* current mới */
+   		"ldr   r0, [r2]         \n" /* r0 = current->sp */
+   		"ldmia r0!, {r4-r11}    \n"
+   		"msr   psp, r0          \n"
+   		"bx    lr               \n" /* quay về exception: phần cứng lấy phần còn lại */
+   		".ltorg                 \n");
+   }
+   ```
+
+   `naked`: trình biên dịch không sinh prologue/epilogue — nếu nó tự `push {r4, lr}` thì R4 của task đã bị đổi trước khi bạn
+   kịp cất. `push {r1, lr}` ở đây dùng **MSP** (handler luôn dùng MSP), không phải stack của task. `.ltorg` đặt hằng số
+   `&current` ngay sau hàm.
+
+4. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 7.1: a context switch by hand
+   initial frame: 16 words, r0 = arg, lr = task_exit, pc = entry, xpsr = 0x01000000
+   slices of 1 ms, round robin:
+     A ran in ticks 0 3 6 9
+     B ran in ticks 1 4 7 10
+     C ran in ticks 2 5 8 11
+   r4-r11 kept across switches: A yes B yes C yes
+   ```
+
+5. **Đọc kết quả.**
+
+   - **Lần đổi đầu tiên** đi từ task giả `boot` (code của `kernel_start`) sang A. PendSV cất ngữ cảnh của boot vào `boot.sp`
+     một lần, và vì `boot` không nằm trong vòng A → B → C, nó không bao giờ chạy lại.
+   - **Mỗi tick thuộc đúng một task**, theo vòng: A ở 0, 3, 6, 9; B ở 1, 4, 7, 10; C ở 2, 5, 8, 11. Không có tick nào hai task
+     cùng thấy, không có tick nào bị mất.
+   - **R4–R11 còn nguyên:** mỗi task gọi `regs_hold` hàng trăm lần, nhiều lần trong số đó bị đổi task **giữa** vòng quay. Khi
+     nó chạy lại, R4–R11 vẫn là `pattern` của chính nó, không phải của task kia.
+
+   <Aside type="note">
+   Kết quả giống hệt ở `-O0`, `-O1`, `-O2` và `-Os`: thời điểm đổi task do SysTick quyết định, không phụ thuộc code của task
+   nhanh hay chậm.
+   </Aside>
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Không cất/nạp R4–R11 (bỏ `stmdb`, `ldmia`, và 8 word trong frame) | Lịch vẫn đúng, nhưng `r4-r11 kept across switches: A NO B NO C NO` — task chạy tiếp với thanh ghi của task trước |
+   | xPSR = 0 | `xpsr WRONG`, rồi `HardFault`: quay về với bit T = 0 là lỗi INVSTATE |
+   | Frame 15 word (7 word cho R4–R11) | `initial frame: 15 words`, rồi `HardFault`: mọi thứ lệch một word, PC lấy nhầm giá trị |
+   | Bỏ `msr psp, r0` | `A ran in ticks` trống: mọi lần quay về đều vào lại stack cũ — stack của boot — nên không task nào chạy |
+   | `push {r1}` / `pop {r1}` (không giữ LR) | `bl schedule` ghi đè EXC_RETURN; `bx lr` nhảy vào giữa PendSV_Handler, chương trình chạy loạn tới khi QEMU dừng |
+   | PC giữ bit 0 (`fn` không `& ~1`) | `pc WRONG` ở dòng kiểm tra, nhưng lịch vẫn chạy: QEMU bỏ qua bit 0. Kiến trúc ghi là UNPREDICTABLE — đừng dựa vào nó |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn vẽ được stack của task B ngay sau khi PendSV cất nó: 16 word, word nào ở đâu.
+- Bạn giải thích được vì sao handler phải `naked` và vì sao phải giữ `lr` qua `bl schedule`.
+- Bạn giải thích được vì sao `kernel_start` khởi động SysTick **trước** khi đặt PendSV pending.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `unexpected exception 14` | Chưa có `PendSV_Handler`, hoặc sai tên | Đúng tên `PendSV_Handler`, không `static` |
+| `HardFault` ngay lần đổi đầu | Frame sai kích thước hoặc thứ tự; xPSR thiếu bit T | So từng word với bước 2 |
+| `NO` ở dòng R4–R11 | Cất và nạp không đối xứng, hoặc handler không `naked` | `stmdb r0!` / `ldmia r0!` cùng danh sách thanh ghi |
+| Treo sau dòng frame, không in gì nữa | SysTick không chạy (thường do bật sau khi đã đặt PendSV pending) | Trong lab này `main.c` đã làm đúng; nếu bạn sửa `kernel_start`, giữ thứ tự |
+
+## Bài tập mở rộng
+
+1. **yield.** Thêm `void yield(void) { SCB_ICSR = ICSR_PENDSVSET; }` và cho task B gọi nó mỗi vòng. B còn thấy bao nhiêu tick?
+   Vì sao lịch của A và C thay đổi?
+2. **Đo thời gian đổi task.** Đọc `SYST_CVR` đầu và cuối `PendSV_Handler` (ghi vào hai biến toàn cục). Mất bao nhiêu chu kỳ?
+   So với con số "~12 chu kỳ vào exception" của Cortex-M3.
+3. **Task kết thúc.** Cho C `return` sau 5 tick. `task_exit` được gọi — vì sao? Sửa `task_exit` để gỡ C khỏi vòng và nhường
+   CPU thay vì dừng chương trình.
+4. **Đọc FreeRTOS.** Mở `portable/GCC/ARM_CM3/port.c`, tìm `xPortPendSVHandler` và `pxPortInitialiseStack`. Liệt kê các khác
+   biệt với code của bạn, và giải thích `msr basepri` trong đó.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Frame ban đầu của một task có 16 word. 8 word nào do phần cứng lấy ra, và khi nào?"
+  options={[
+    'R4–R11, khi PendSV chạy ldmia',
+    'R0–R3, R12, LR, PC, xPSR — khi PendSV_Handler thực hiện bx lr với EXC_RETURN, CPU kết thúc exception và lấy 8 word đó từ PSP',
+    'Cả 16 word, khi task được tạo',
+  ]}
+  answer={1}
+>
+Vì vậy R0 trong frame là tham số của task: nó xuất hiện trong R0 đúng lúc PC tới lệnh đầu tiên của hàm.
+</Quiz>
+
+<Quiz
+  q="Trong handler, push {r1, lr} dùng stack nào?"
+  options={[
+    'PSP — stack của task đang bị đổi ra',
+    'MSP: trong handler mode Cortex-M luôn dùng MSP. Stack của task chỉ được đọc/ghi qua r0 lấy từ PSP',
+    'Stack của task mới',
+  ]}
+  answer={1}
+>
+Đó là lý do mỗi task không cần chỗ trên stack của mình cho code của kernel hay cho ngắt lồng nhau.
+</Quiz>

@@ -1,0 +1,176 @@
+---
+title: Bên trong kernel — context switch và scheduler
+description: Một task trong bộ nhớ là gì; Cortex-M vào và ra exception thế nào (stacking, EXC_RETURN, MSP/PSP); vì sao context switch nằm trong PendSV; ready list theo ưu tiên với bitmap và CLZ; delay list và bộ đếm tick quay vòng; so sánh với FreeRTOS và Linux.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Một task là gì, trong bộ nhớ
+
+Bỏ hết API đi, một task chỉ là hai thứ:
+
+- Một **stack** riêng, nơi các biến cục bộ, địa chỉ trả về và — khi task không chạy — **toàn bộ thanh ghi** của nó nằm.
+- Một **TCB** (task control block), mà trường quan trọng nhất là **con trỏ stack đã lưu**.
+
+"Chuyển sang task B" nghĩa là: cất thanh ghi của A lên stack của A, nhớ SP của A, lấy SP của B, nạp lại thanh ghi của B từ
+stack của B. Chỉ vậy. Trong FreeRTOS, `pxTopOfStack` là trường **đầu tiên** của TCB — để assembly đọc nó ở offset 0 — và
+Module 7 làm đúng như thế.
+
+## Cortex-M vào và ra exception
+
+Khi có exception (ngắt, SysTick, PendSV…), **phần cứng** tự đẩy 8 word lên stack đang dùng:
+
+```text
+ địa chỉ cao   xPSR
+               PC     ← lệnh sẽ chạy tiếp khi quay về
+               LR
+               R12
+               R3
+               R2
+               R1
+ SP sau đó →   R0
+```
+
+rồi nạp vào `LR` một giá trị đặc biệt, **EXC_RETURN**, cho biết quay về đâu:
+
+| EXC_RETURN | Quay về | Dùng stack |
+| --- | --- | --- |
+| `0xFFFFFFF1` | Handler (ngắt lồng) | MSP |
+| `0xFFFFFFF9` | Thread mode | MSP |
+| `0xFFFFFFFD` | Thread mode | **PSP** |
+
+`bx lr` với một giá trị EXC_RETURN không phải là nhảy tới địa chỉ đó: CPU hiểu là "kết thúc exception", **lấy 8 word từ stack
+ra** và chạy tiếp ở PC vừa lấy.
+
+Cortex-M có **hai** con trỏ stack:
+
+- **MSP** (main): dùng khi reset và luôn dùng trong handler.
+- **PSP** (process): thread mode dùng nó khi `CONTROL.SPSEL = 1`.
+
+Một RTOS cho mỗi task chạy trên PSP trỏ vào stack của nó, còn mọi ngắt dùng chung MSP. Nhờ vậy stack của task không phải chứa
+chỗ cho ngắt lồng nhau.
+
+### Context switch = cất phần còn lại
+
+Phần cứng đã cất R0–R3, R12, LR, PC, xPSR. Việc của context switch là cất **R4–R11** (8 word), lưu SP, đổi task, rồi làm ngược lại:
+
+```text
+ PendSV_Handler:
+   r0 = PSP                    stack của A, 8 word phần cứng đã nằm trên đó
+   đẩy R4–R11 lên r0           giờ cả 16 word của A ở trên stack của A
+   A.sp = r0
+   current = schedule()        chọn B
+   r0 = B.sp
+   lấy R4–R11 từ r0
+   PSP = r0
+   bx lr                       phần cứng lấy 8 word còn lại của B: B chạy tiếp
+```
+
+Một task **mới** chưa từng chạy, nên phải **giả** cái stack nó có nếu bị ngắt ngay trước lệnh đầu tiên: 16 word, PC = hàm
+của task, R0 = tham số, xPSR = `0x01000000` (bit T: Cortex-M chỉ chạy Thumb). FreeRTOS gọi việc này là `pxPortInitialiseStack`;
+Lab 7.1 gọi nó là `stack_init`.
+
+## Vì sao là PendSV
+
+SysTick quyết định *có cần* đổi task không. Nhưng đổi task ngay trong SysTick là sai nếu SysTick đang **cắt ngang một ngắt
+khác**: khi quay về, CPU sẽ trở lại ISR kia với stack của một task khác.
+
+**PendSV** ("pendable service call") giải quyết việc đó:
+
+- Nó là một exception chỉ chạy khi được **đặt pending** bằng phần mềm (`ICSR.PENDSVSET`).
+- Đặt nó ở **ưu tiên thấp nhất**: nó chỉ chạy khi mọi ISR khác đã xong.
+- Nếu một ISR đặt pending ngay trước khi kết thúc, CPU **tail-chain** thẳng sang PendSV, không cần lấy rồi đẩy lại 8 word.
+
+Vì thế mọi kernel trên Cortex-M — FreeRTOS, Zephyr, RT-Thread, ThreadX — đổi task trong PendSV. `portYIELD()` của FreeRTOS chỉ
+là một lệnh ghi `PENDSVSET`.
+
+FreeRTOS khởi động task đầu tiên bằng **SVC** (`vPortSVCHandler`): xoá MSP về đầu, rồi "quay về" task đầu tiên như từ một
+exception. Lab 7.1 làm đơn giản hơn: một task giả "boot" mà PendSV lưu lại một lần rồi không bao giờ quay về.
+
+## Scheduler: chọn ai, nhanh thế nào
+
+### Ready list theo ưu tiên
+
+Mỗi mức ưu tiên có một danh sách FIFO các task sẵn sàng, cộng một **bitmap** 32 bit: bit `p` bật khi danh sách `p` không rỗng.
+
+```text
+ bitmap  = 0b...0000_1111     (ưu tiên 0, 1, 2, 3 có task sẵn sàng)
+ cao nhất = 31 - clz(bitmap) = 3
+```
+
+`CLZ` (count leading zeros) là **một lệnh** trên Cortex-M3: chọn task là O(1), bất kể có bao nhiêu task. FreeRTOS làm đúng điều
+này khi `configUSE_PORT_OPTIMISED_TASK_SELECTION 1` — mặc định của port ARM_CM3 — với `portGET_HIGHEST_PRIORITY` là
+`31 - clz` và giới hạn 32 mức ưu tiên. Không có lệnh đó, nó dò từ `uxTopReadyPriority` xuống.
+
+**Time slicing**: mỗi tick, task đang chạy về cuối danh sách cùng ưu tiên của nó, nên các task cùng ưu tiên chia CPU theo lượt.
+
+### Delay list và tick quay vòng
+
+Task gọi `sleep(n)` rời ready list, vào **delay list** sắp theo thời điểm thức. Mỗi tick, kernel chỉ cần nhìn **đầu**
+danh sách: nếu đầu chưa đến hạn thì không ai đến hạn.
+
+Bộ đếm tick 32 bit quay về 0 (ở 1 kHz: sau 49,7 ngày). So `now >= wake` thì sai ngay quanh điểm quay vòng. Hai cách sửa:
+
+- **Hiệu có dấu**: `(int32_t)(now - wake) >= 0` đúng khi hai mốc cách nhau dưới 2³¹ tick. Linux dùng đúng cách này cho
+  `jiffies`: các macro `time_after()` và `time_before()`. Lab 7.2 dùng nó.
+- **Hai danh sách**: FreeRTOS giữ `pxDelayedTaskList` và `pxOverflowDelayedTaskList` (task thức sau khi bộ đếm quay vòng),
+  và **đổi chỗ** hai danh sách khi tick về 0 (`taskSWITCH_DELAYED_LISTS`).
+
+<Aside type="tip">
+Lab 7.2 cho bộ đếm tick bắt đầu ở `0xfffffff0`, để nó quay vòng 16 tick sau khi khởi động. Một kernel tốt nên được test **qua**
+điểm quay vòng, không phải chờ 49 ngày. FreeRTOS cho phép điều tương tự bằng `configINITIAL_TICK_COUNT`.
+</Aside>
+
+## So với FreeRTOS và Linux
+
+| | Lab 7.1–7.2 | FreeRTOS (ARM_CM3) | Linux (ARM) |
+| --- | --- | --- | --- |
+| Đổi task | PendSV, cất R4–R11 | `xPortPendSVHandler`, gần như giống hệt, cộng `BASEPRI` quanh `vTaskSwitchContext` | `__switch_to` (`arch/arm/kernel/entry-armv.S`) cất R4–R11, SP, LR vào `thread_info` |
+| Chọn task | Bitmap + CLZ, FIFO mỗi mức | Như vậy (mặc định trên ARM_CM3) | Lớp `SCHED_FIFO`/`RR`: 100 mức, bitmap và hàng đợi mỗi mức; lớp thường: EEVDF (từ 6.6, trước đó CFS) |
+| Ngủ | Một delay list, hiệu có dấu | Hai delay list đổi chỗ | Timer wheel / hrtimer |
+| Khởi động | Task "boot" giả | SVC, xoá MSP | `init_task`, rồi `kernel_thread` |
+
+FreeRTOS nâng `BASEPRI` tới `configMAX_SYSCALL_INTERRUPT_PRIORITY` trong lúc gọi `vTaskSwitchContext`, vì một ISR ưu tiên cao
+hơn PendSV có thể gọi API `…FromISR` và sửa ready list giữa chừng. Lab 7.2 tránh vấn đề đó vì chỉ có SysTick và PendSV, cùng
+ưu tiên thấp nhất, và code của task dùng `cpsid i` quanh mọi thay đổi danh sách.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong PendSV_Handler, vì sao chỉ cất R4–R11 bằng tay?"
+  options={[
+    'Vì R0–R3 không bao giờ chứa dữ liệu quan trọng',
+    'Vì phần cứng đã đẩy R0–R3, R12, LR, PC và xPSR lên stack của task khi vào exception; R4–R11 là phần còn lại của ngữ cảnh',
+    'Vì Cortex-M3 không có R0–R3 trong thread mode',
+  ]}
+  answer={1}
+>
+Đó cũng là lý do frame ban đầu của một task có đúng 16 word: 8 cho phần cứng, 8 cho PendSV.
+</Quiz>
+
+<Quiz
+  q="Vì sao context switch không làm thẳng trong SysTick_Handler?"
+  options={[
+    'Vì SysTick không đọc được PSP',
+    'SysTick có thể đang cắt ngang một ISR khác; đổi stack lúc đó làm ISR kia quay về trên stack của task khác. PendSV ở ưu tiên thấp nhất chỉ chạy khi mọi ISR đã xong',
+    'Vì SysTick chạy quá thường xuyên',
+  ]}
+  answer={1}
+>
+SysTick chỉ quyết định và đặt PENDSVSET. Việc đổi xảy ra sau, ở chỗ an toàn duy nhất.
+</Quiz>
+
+<Quiz
+  q="now = 0x00000003, wake = 0xfffffffe (task ngủ trước lúc bộ đếm quay vòng). Task đã đến hạn chưa, và phép so nào cho đúng?"
+  options={[
+    'Chưa: now < wake',
+    'Rồi: (int32_t)(now - wake) = 5 ≥ 0. Phép so now >= wake cho kết quả sai (3 < 0xfffffffe)',
+    'Không xác định được',
+  ]}
+  answer={1}
+>
+`0x00000003 - 0xfffffffe = 0x00000005` trong số học 32 bit không dấu; ép sang có dấu là 5.
+</Quiz>

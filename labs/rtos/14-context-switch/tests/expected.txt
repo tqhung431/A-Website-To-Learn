@@ -1,0 +1,7 @@
+Lab 7.1: a context switch by hand
+initial frame: 16 words, r0 = arg, lr = task_exit, pc = entry, xpsr = 0x01000000
+slices of 1 ms, round robin:
+  A ran in ticks 0 3 6 9
+  B ran in ticks 1 4 7 10
+  C ran in ticks 2 5 8 11
+r4-r11 kept across switches: A yes B yes C yes

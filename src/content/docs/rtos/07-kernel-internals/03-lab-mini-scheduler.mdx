@@ -1,0 +1,290 @@
+---
+title: "Lab 7.2: Một scheduler theo ưu tiên"
+description: Trên context switch của Lab 7.1, viết phần chọn task — ready list cho từng mức ưu tiên, bitmap và CLZ, time slicing, delay list sắp theo thời điểm thức — rồi đọc một biểu đồ ai chạy ở tick nào, qua cả lúc bộ đếm tick quay về 0.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Nâng cao
+  requires: [Lab 7.1]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Chọn task ưu tiên cao nhất trong O(1) bằng bitmap và một lệnh `CLZ`.
+- Chia CPU giữa các task cùng ưu tiên (time slicing).
+- Giữ một delay list sắp xếp, và so tick theo cách không hỏng khi bộ đếm quay vòng.
+
+## Lý thuyết cần biết
+
+Đọc bài "Bên trong kernel", phần scheduler. `switch.c` là lời giải Lab 7.1 (cho sẵn). `kernel.c` (cho sẵn) làm phần còn lại
+của kernel, quanh sáu hàm của bạn:
+
+```c
+void SysTick_Handler(void)
+{
+	ticks++;
+	while ((t = delay_pop_due(ticks)) != NULL)  /* đánh thức mọi task đến hạn */
+		ready_add(t);
+	if (current != &boot)
+		ready_rotate(current->prio);          /* task đang chạy về cuối hàng */
+	pend_switch();                              /* mỗi tick: để schedule() quyết định */
+}
+
+void schedule(void)                             /* PendSV gọi */
+{
+	struct tcb *next = ready_highest();
+	if (!next)
+		next = &idle;
+	current = next;                             /* (cộng ghi vào biểu đồ) */
+}
+
+void sleep(uint32_t n)                          /* cpsid i … cpsie i quanh: */
+{
+	ready_remove(current);
+	delay_add(current, ticks + n);
+	pend_switch();
+}
+```
+
+`kernel.h` cho thêm `tick_reached(a, b)`, nghĩa là "`a` đã tới hoặc qua `b`": `(int32_t)(a - b) >= 0`.
+
+`main.c` (cho sẵn) tạo bốn task (và `kernel.c` thêm `idle`, ưu tiên 0, luôn sẵn sàng):
+
+| Task | Ưu tiên | Làm gì |
+| --- | --- | --- |
+| H | 3 | `sleep(5)` mãi mãi: một việc ngắn mỗi 5 tick |
+| M1, M2 | 2 | Bận tới tick 10, `sleep(10)`, bận tới tick 25, rồi ngừng hẳn |
+| L | 1 | Bận tới tick 28 — nếu được chạy — rồi ngừng hẳn |
+
+Bộ đếm tick bắt đầu ở `0xfffffff0`, nên nó **quay về 0 ở tick 16**. Sau 30 tick, `main.c` in một dòng cho mỗi task: `#` ở
+tick `k` nếu task được chạy trong tick đó.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/15-mini-scheduler
+   make run
+   ```
+
+   ```text
+   Lab 7.2: a priority scheduler with a ready bitmap and a delay list
+   tick counter starts at 0xfffffff0, wraps to 0 at tick 16
+   tick          0         1         2
+                 012345678901234567890123456789
+     H (3)       ..............................
+     M1 (2)      ..............................
+     M2 (2)      ..............................
+     L (1)       ..............................
+     idle (0)    ##############################
+   ```
+
+   `ready_highest()` trả `NULL`, nên `schedule()` luôn chọn idle.
+
+2. **Ready list:**
+
+   ```c
+   static struct tcb *ready_head[MAX_PRIO], *ready_tail[MAX_PRIO];
+   static uint32_t ready_bits; /* bit p bật <=> ready list p không rỗng */
+   static struct tcb *delayed; /* sắp theo wake, sớm nhất trước */
+
+   void ready_add(struct tcb *t)
+   {
+   	t->next = NULL;
+   	if (ready_tail[t->prio])
+   		ready_tail[t->prio]->next = t;
+   	else
+   		ready_head[t->prio] = t;
+   	ready_tail[t->prio] = t;
+   	ready_bits |= 1u << t->prio;
+   }
+
+   void ready_remove(struct tcb *t)
+   {
+   	struct tcb **pp = &ready_head[t->prio], *prev = NULL;
+
+   	while (*pp && *pp != t) {
+   		prev = *pp;
+   		pp = &(*pp)->next;
+   	}
+   	if (!*pp)
+   		return; /* không có trong danh sách */
+   	*pp = t->next;
+   	if (ready_tail[t->prio] == t)
+   		ready_tail[t->prio] = prev;
+   	if (!ready_head[t->prio])
+   		ready_bits &= ~(1u << t->prio);
+   	t->next = NULL;
+   }
+   ```
+
+   Con trỏ tới con trỏ (`struct tcb **pp`) gỡ được cả phần tử đầu mà không cần trường hợp riêng — kỹ thuật quen thuộc của
+   danh sách liên kết trong Linux kernel. FreeRTOS dùng danh sách **hai chiều** (`list.c`), nên gỡ một task là O(1).
+
+3. **Chọn task và time slicing:**
+
+   ```c
+   struct tcb *ready_highest(void)
+   {
+   	if (!ready_bits)
+   		return NULL;
+   	return ready_head[31 - __builtin_clz(ready_bits)]; /* một lệnh CLZ */
+   }
+
+   void ready_rotate(uint8_t prio)
+   {
+   	struct tcb *t = ready_head[prio];
+
+   	if (!t || !t->next)
+   		return; /* không hoặc một task: không có gì để xoay */
+   	ready_head[prio] = t->next;
+   	t->next = NULL;
+   	ready_tail[prio]->next = t;
+   	ready_tail[prio] = t;
+   }
+   ```
+
+   `__builtin_clz(0)` không xác định, nên phải kiểm tra `ready_bits` trước. Xem lệnh sinh ra:
+   `arm-none-eabi-objdump -d build/mini-scheduler.elf | grep -A6 "<ready_highest>"` có một lệnh `clz`.
+
+4. **Delay list:**
+
+   ```c
+   void delay_add(struct tcb *t, uint32_t wake)
+   {
+   	struct tcb **pp = &delayed;
+
+   	t->wake = wake;
+   	/* Sau mọi task đến hạn trước hoặc cùng lúc: cùng hạn thì giữ thứ tự. */
+   	while (*pp && tick_reached(wake, (*pp)->wake))
+   		pp = &(*pp)->next;
+   	t->next = *pp;
+   	*pp = t;
+   }
+
+   struct tcb *delay_pop_due(uint32_t now)
+   {
+   	struct tcb *t = delayed;
+
+   	if (!t || !tick_reached(now, t->wake))
+   		return NULL; /* đã sắp xếp: đầu chưa đến hạn thì không ai đến hạn */
+   	delayed = t->next;
+   	t->next = NULL;
+   	return t;
+   }
+   ```
+
+   Chèn là O(n), nhưng việc mỗi tick chỉ là nhìn đầu danh sách: O(1) khi không ai đến hạn — trường hợp phổ biến nhất.
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   tick          0         1         2
+                 012345678901234567890123456789
+     H (3)       #....#....#....#....#....#....
+     M1 (2)      #.#.#.#.#.#.........#.#.##....
+     M2 (2)      .#.#.#.#.##..........#.#.#....
+     L (1)       ..........##########.....####.
+     idle (0)    ............................##
+   ```
+
+6. **Đọc biểu đồ, từng đoạn.**
+
+   - **Tick 0–9:** H chạy đầu mỗi 5 tick rồi ngủ ngay. M1 và M2 thay phiên từng tick (time slicing). L ưu tiên 1 **không bao
+     giờ** được chạy: chừng nào còn một task ưu tiên 2 sẵn sàng, ưu tiên 1 phải chờ — đó là lập lịch ưu tiên cố định.
+   - **Tick 10:** task M đang chạy thấy `now() >= 10` và ngủ; task M kia chạy nốt phần còn lại của tick, cũng ngủ; L chạy luôn
+     trong tick 10. Ba task cùng có `#` ở cột 10.
+   - **Tick 10–19:** chỉ còn L (và H mỗi 5 tick). Bộ đếm **quay về 0 ở tick 16**; H ngủ ở tick 15 với `wake` = `0x00000004`,
+     và thức đúng ở tick 20.
+   - **Tick 20:** H, M1, M2 cùng đến hạn. H chạy trước (ưu tiên cao nhất), rồi M1 và M2 thay phiên. L lại đói.
+   - **Tick 25:** H chạy, rồi M2 (tới lượt), thấy `now() >= 25` và ngừng; M1 cũng vậy. L chạy 25–27, ngừng ở 28. Chỉ còn idle.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | So tick bằng `>=` / `<` thay vì `tick_reached` | M1, M2 chạy suốt tick 10–25, L gần như không chạy: chúng ngủ ở tick 10 (`0xfffffffa`) với `wake = 0x00000004`, và `now < wake` sai ngay lập tức — thức sau một tick |
+   | `__builtin_ctz` thay vì `31 - __builtin_clz` | Chỉ idle chạy: bit thấp nhất luôn là ưu tiên 0, và idle luôn sẵn sàng |
+   | `ready_rotate` không làm gì | `M1 ###########`: M1 giữ CPU tới khi tự ngủ, M2 chỉ chạy khi M1 đã ngủ |
+   | `delay_add` chèn vào đầu, không sắp xếp | H không chạy ở tick 15: nó nằm sau M1, M2 (hạn 20) trong danh sách, và `delay_pop_due` chỉ nhìn đầu danh sách |
+
+</Steps>
+
+<Aside type="caution">
+Dòng đầu bảng là lỗi thật trong nhiều code firmware: nó chỉ hiện ra khi bộ đếm quay vòng — ở 1 kHz là sau **49,7 ngày** chạy
+liên tục. Đặt bộ đếm khởi đầu gần điểm quay vòng (ở đây `0xfffffff0`, trong FreeRTOS `configINITIAL_TICK_COUNT`) đưa lỗi đó vào
+mỗi lần chạy test.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được từng cột 0, 10, 15–16, 20 và 25 của biểu đồ.
+- Bạn giải thích được vì sao chọn task là O(1) dù có 32 mức ưu tiên.
+- Bạn chỉ ra được phép so tick nào hỏng khi bộ đếm quay vòng, với một cặp giá trị cụ thể.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Chỉ idle chạy | `ready_highest` trả `NULL`, dùng `ctz`, hoặc `ready_add` không bật bit | Bước 2 và 3 |
+| Một task biến mất hoặc chạy khi đang ngủ | `ready_remove` không sửa `ready_tail`: lần `ready_add` sau nối vào một task đã rời danh sách | Cập nhật tail khi gỡ phần tử cuối |
+| H thức sai giờ sau tick 16 | So tick không an toàn khi quay vòng | `tick_reached()` ở cả hai chỗ |
+
+## Bài tập mở rộng
+
+1. **Danh sách hai chiều.** Thêm `prev` vào `struct tcb` và làm `ready_remove` O(1). Bây giờ còn hàm nào không phải O(1)?
+2. **Hai delay list kiểu FreeRTOS.** Bỏ `tick_reached`, dùng hai danh sách (thức trước / sau khi bộ đếm quay vòng), so bằng `<`
+   thông thường, và đổi chỗ chúng khi `ticks` về 0. Chạy lại: biểu đồ có giống hệt không?
+3. **Priority inheritance.** Thêm một mutex đơn giản: khi H chờ mutex do L giữ, nâng `L->prio` lên 3 (gỡ khỏi list 1, thêm vào
+   list 3), trả lại khi L nhả. Tái hiện thí nghiệm của Lab 3.1 trên kernel của bạn.
+4. **Tickless.** Khi chỉ còn idle, tính tick gần nhất có task thức (đầu delay list) và đặt SysTick bắn đúng lúc đó thay vì mỗi
+   1 ms. `ticks` phải được cộng bù thế nào? (Module 8 làm việc này với FreeRTOS.)
+
+## Tự kiểm tra
+
+<Quiz
+  q="ready_bits = 0x0000000d. Task ở danh sách nào được chọn, và 31 - clz cho kết quả gì?"
+  options={[
+    'Danh sách 0, vì bit 0 bật',
+    'Danh sách 3: 0xd = 0b1101, clz = 28, 31 - 28 = 3 — bit cao nhất đang bật',
+    'Danh sách 13',
+  ]}
+  answer={1}
+>
+Danh sách 1 rỗng (bit 1 tắt). Danh sách 0, 2, 3 có task; cao nhất là 3.
+</Quiz>
+
+<Quiz
+  q="Vì sao delay_pop_due chỉ cần nhìn phần tử đầu tiên?"
+  options={[
+    'Vì chỉ có một task được ngủ một lúc',
+    'Vì danh sách được sắp theo wake (bằng tick_reached), nên nếu task thức sớm nhất chưa đến hạn thì không task nào đến hạn',
+    'Vì SysTick chỉ đánh thức một task mỗi tick',
+  ]}
+  answer={1}
+>
+`kernel.c` gọi nó trong vòng `while`, nên nhiều task cùng hạn đều được thức trong cùng một tick, theo thứ tự chúng đã ngủ.
+</Quiz>

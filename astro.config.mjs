@@ -115,6 +115,7 @@ export default defineConfig({
             mod('Module 4 — Ngắt và RTOS', 'rtos/04-interrupts'),
             mod('Module 5 — Timer, event group, notification', 'rtos/05-timers-events'),
             mod('Module 6 — Bộ nhớ', 'rtos/06-memory'),
+            mod('Module 7 — Bên trong kernel', 'rtos/07-kernel-internals'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

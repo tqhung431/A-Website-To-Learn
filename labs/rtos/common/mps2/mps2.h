@@ -40,6 +40,9 @@
 #define NVIC_STIR     REG32(0xE000EF00)           /* write n: trigger IRQ n from software */
 
 /* System control block: fault status and enables (ARMv7-M B3.2). */
+#define SCB_ICSR        REG32(0xE000ED04) /* bit 28 PENDSVSET: make PendSV pending */
+#define SCB_SHPR3       REG32(0xE000ED20) /* bits 16-23: PendSV priority, 24-31: SysTick */
+#define ICSR_PENDSVSET  (1u << 28)
 #define SCB_SHCSR       REG32(0xE000ED24) /* bit 16: MemManage fault enable */
 #define SCB_CFSR        REG32(0xE000ED28) /* bits 0-7: MemManage status; bit 7: MMFAR valid */
 #define SCB_MMFAR       REG32(0xE000ED34) /* the address a MemManage fault was about */
