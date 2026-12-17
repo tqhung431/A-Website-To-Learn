@@ -1,0 +1,8 @@
+Lab 8.2: tickless idle
+1 s: a sensor task every 100 ms, button presses at 137.5 and 642.5 ms
+  sensor at tick: 100 200 300 400 500 600 700 800 900 1000
+    real time, ms: 100 200 300 400 500 600 700 800 900 1000
+  button at tick: 137 642
+    real time, ms: 137 642
+  SysTick interrupts in that second: 0
+  sleeps: 12, ended by TIMER1 10, by another interrupt 2; ticks slept through: 1000

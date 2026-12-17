@@ -1,0 +1,230 @@
+---
+title: "Lab 8.1: Phân tích thời gian đáp ứng, rồi đo thật"
+description: Viết phép tính hệ số sử dụng và RTA cho một tập task ưu tiên cố định, rồi chạy chính tập task đó trên FreeRTOS từ thời điểm tới hạn và so thời gian đáp ứng đo được với con số tính trước — kể cả khi cận Liu & Layland không trả lời được và khi gán ưu tiên sai.
+sidebar:
+  order: 2
+lab:
+  duration: 45 phút–1 giờ
+  level: Trung bình
+  requires: [Lab 3.1, 'Bài "Thời gian thực đo được"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tính hệ số sử dụng và thời gian đáp ứng tệ nhất của từng task bằng phép lặp RTA.
+- Kiểm chứng phép tính bằng cách chạy tập task trên FreeRTOS và đo.
+- Thấy giới hạn của cận Liu & Layland, ảnh hưởng của cách gán ưu tiên, và của overhead.
+
+## Lý thuyết cần biết
+
+Đọc bài "Thời gian thực đo được", phần RTA. `rta.h`:
+
+```c
+struct rt_task {
+	const char *name;
+	uint32_t period;   /* T, ms */
+	uint32_t wcet;     /* C, ms */
+	uint32_t deadline; /* D, ms */
+};
+
+/* Mảng theo thứ tự ưu tiên: set[0] cao nhất; task i chỉ bị task 0 .. i-1 chen. */
+uint32_t utilization_permille(const struct rt_task *set, int n);
+uint32_t response_time(const struct rt_task *set, int i); /* 0 nếu có thể lỡ hạn */
+```
+
+`main.c` (cho sẵn) có bốn tập, mỗi tập ba task:
+
+| Tập | t1 (T, C) | t2 (T, C) | t3 (T, C) | Ưu tiên |
+| --- | --- | --- | --- | --- |
+| A | 5, 1 | 10, 3 | 20, 4 | RM: t1 > t2 > t3 |
+| B | 5, 1 | 10, 3 | 20, 9 | RM |
+| C | 5, 1 | 10, 3 | 20, 11 | RM |
+| D | như B | | | **ngược**: t3 > t2 > t1 |
+
+Với mỗi tập, nó in hệ số sử dụng và so với cận 779‰, rồi tạo ba task FreeRTOS với ưu tiên 3, 2, 1 theo thứ tự trong mảng. Cả ba
+phát hành job đầu **cùng một tick** (thời điểm tới hạn), chạy 60 ms. Mỗi job gọi `work_ms(C)` — đúng `C` ms thời gian CPU của
+chính nó, không tính lúc bị chen — rồi đo lúc xong bằng tick cộng giá trị SysTick, chính xác tới micro giây. Bảng in thời gian
+đáp ứng tệ nhất (ms, làm tròn xuống) và số job lỡ hạn.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/16-response-time
+   make run
+   ```
+
+   ```text
+   Lab 8.1: response-time analysis, then the real thing
+   A: rate monotonic: U = 0 per mille <= 779, the Liu & Layland bound: schedulable for sure
+     task   T   C   D   R by RTA   R measured   late
+     t1     5   1   5       miss            1   0 of 12
+   …
+   ```
+
+   Phần đo đã chạy (cột "R measured"); phần tính chưa có.
+
+2. **Hệ số sử dụng:**
+
+   ```c
+   uint32_t utilization_permille(const struct rt_task *set, int n)
+   {
+   	uint32_t u = 0;
+
+   	for (int i = 0; i < n; i++)
+   		u += set[i].wcet * 1000 / set[i].period;
+   	return u;
+   }
+   ```
+
+3. **RTA:**
+
+   ```c
+   uint32_t response_time(const struct rt_task *set, int i)
+   {
+   	uint32_t r = 0, prev;
+
+   	for (int j = 0; j <= i; j++) /* điểm đầu không lớn hơn đáp số */
+   		r += set[j].wcet;
+   	do {
+   		if (r > set[i].deadline)
+   			return 0;
+   		prev = r;
+   		/* Việc của chính nó, cộng mọi job ưu tiên cao hơn phát hành trong prev. */
+   		r = set[i].wcet;
+   		for (int j = 0; j < i; j++)
+   			r += (prev + set[j].period - 1) / set[j].period * set[j].wcet;
+   	} while (r != prev);
+   	return r;
+   }
+   ```
+
+   `(a + b - 1) / b` là `⌈a/b⌉` cho số nguyên dương. Vế phải không giảm khi `R` tăng, nên dãy tăng dần và dừng — ở điểm cố định
+   nhỏ nhất, hoặc khi vượt hạn.
+
+4. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 8.1: response-time analysis, then the real thing
+   A: rate monotonic: U = 700 per mille <= 779, the Liu & Layland bound: schedulable for sure
+     task   T   C   D   R by RTA   R measured   late
+     t1     5   1   5          1            1   0 of 12
+     t2    10   3  10          4            4   0 of 6
+     t3    20   4  20          9            9   0 of 3
+   B: t3 does 9 ms: U = 950 per mille > 779: the bound cannot tell, ask RTA
+     task   T   C   D   R by RTA   R measured   late
+     t1     5   1   5          1            1   0 of 12
+     t2    10   3  10          4            4   0 of 6
+     t3    20   9  20         19           19   0 of 3
+   C: t3 does 11 ms: U = 1050 per mille > 1000: cannot be schedulable
+     task   T   C   D   R by RTA   R measured   late
+     t1     5   1   5          1            1   0 of 12
+     t2    10   3  10          4            4   0 of 6
+     t3    20  11  20       miss           27   3 of 3
+   D: set B, t3 given the highest priority: U = 950 per mille > 779: the bound cannot tell, ask RTA
+     task   T   C   D   R by RTA   R measured   late
+     t3    20   9  20          9            9   0 of 3
+     t2    10   3  10       miss           12   3 of 6
+     t1     5   1   5       miss           16   9 of 12
+   ```
+
+5. **Đọc kết quả.**
+
+   - **A:** `U` dưới cận, mọi task kịp hạn, và RTA khớp đo đạc từng ms. `t3`: 4 ms của nó cộng 2 job `t1` và 1 job `t2`
+     trong 9 ms đầu.
+   - **B:** `U = 0,95` — cận Liu & Layland không trả lời được. RTA nói `R = 19 ≤ 20`, và đo thật cho đúng 19: kịp hạn với 1 ms dư.
+   - **C:** `U > 1`. RTA báo lỡ hạn, và cả ba job của `t3` đều muộn; job sau phát hành khi job trước chưa xong, nên càng lúc càng
+     muộn (27 ms ở job thứ ba).
+   - **D:** cùng tập B, chỉ đổi ưu tiên. `t3` giờ kịp hạn dễ dàng (9 ms), nhưng `t2` và `t1` — chu kỳ ngắn — lỡ hạn liên tục. Rate
+     monotonic không phải quy ước cho đẹp: với `D = T`, nó là cách gán ưu tiên cố định **tối ưu**.
+
+   Cột đo là ms làm tròn xuống. Giá trị thật lớn hơn vài chục micro giây — tick ISR và context switch — mà RTA không tính.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `prev / period` (làm tròn xuống) thay vì `⌈prev / period⌉` | RTA cho `t2 = 3`, `t3 = 5` (tập A): **nhỏ hơn** đo đạc. Một phép tính lạc quan là phép tính nguy hiểm |
+   | Chỉ lặp một lần | Tập B `t3 = 18`, tập C `t3 = 20` (báo kịp hạn!): chưa tới điểm cố định thì chưa là đáp số |
+   | Tập A với `t3` C = 5 | RTA: `R = 10`. Đo: **14**. `t3` lẽ ra xong đúng lúc `t1` và `t2` phát hành ở 10 ms; vài µs overhead làm nó xong sau đó, và bị chen thêm 4 ms |
+
+</Steps>
+
+<Aside type="caution">
+Dòng cuối của bảng là bài học quan trọng nhất của lab: RTA đúng **với mô hình**. Khi `R` rơi đúng vào lúc một task khác được
+phát hành, một sai lệch nhỏ của mô hình (overhead, WCET đo thiếu) không làm `R` tăng một chút mà tăng **một bước** bằng cả một
+`C`. Luôn để biên giữa `R` và `D`, và cộng overhead vào `C`.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn tính tay được `R` của `t3` trong tập B, từng vòng lặp.
+- Bạn giải thích được vì sao tập B kịp hạn dù `U` vượt cận, và vì sao tập D không kịp dù `U` như tập B.
+- Bạn giải thích được dòng "C = 5 → đo 14".
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| RTA nhỏ hơn đo đạc | Làm tròn xuống, hoặc dừng lặp quá sớm | `⌈⌉`; lặp tới khi `r == prev` |
+| Treo (không in bảng) | Vòng lặp không dừng: thiếu kiểm tra vượt hạn | `if (r > deadline) return 0` trong vòng lặp |
+| `U` sai vài phần nghìn | Chia trước khi nhân (`wcet / period * 1000` = 0) | Nhân trước: `wcet * 1000 / period` |
+| Task ưu tiên cao nhất cũng "miss" | Vòng `j < i` tính cả task 0 cho chính nó, hoặc `j <= i` trong vòng chen | Chỉ `j < i` chen task `i` |
+
+## Bài tập mở rộng
+
+1. **Khoá chặn.** Thêm một mutex dùng chung bởi `t1` và `t3`, `t3` giữ nó 2 ms trong mỗi job. Thêm `B` vào RTA của `t1`, `t2`
+   và đo lại. Thử với binary semaphore thay mutex: tại sao `B` không còn có cận?
+2. **Deadline monotonic.** Cho `t2` hạn chót `D = 6` (`T` vẫn 10). RM còn tối ưu không? Gán ưu tiên theo `D` và tính lại.
+3. **Phát hành lệch pha.** Cho `t3` bắt đầu muộn 2 ms so với hai task kia. `R` đo được của nó thay đổi thế nào? Vì sao RTA vẫn
+   đúng (an toàn)?
+4. **Chu kỳ điều hoà.** Với `t3` C = 10, `U = 1,0`. Tính RTA: RM có kịp hạn không? Vì sao việc 5, 10, 20 là bội của nhau lại
+   quan trọng? Đổi `t2` thành `T = 7, C = 2` và tìm `C` lớn nhất của `t3` mà RM còn kịp; so với EDF, mô phỏng trên giấy.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong tập B, vì sao bắt đầu lặp RTA với R = tổng các C (13) mà không bằng C₃ (9) vẫn cho cùng đáp số?"
+  options={[
+    'Vì hai cách luôn cho cùng số vòng lặp',
+    'Vì thời gian đáp ứng tệ nhất không thể nhỏ hơn tổng C của task đó và mọi task cao hơn (mỗi task cao hơn chạy ít nhất một job lúc cùng phát hành); bắt đầu từ bất kỳ điểm nào không vượt điểm cố định nhỏ nhất đều hội tụ về nó',
+    'Vì phép lặp không phụ thuộc điểm đầu',
+  ]}
+  answer={1}
+>
+Bắt đầu ở một giá trị **lớn hơn** điểm cố định nhỏ nhất thì có thể dừng ở một điểm cố định lớn hơn — kết quả bi quan sai.
+</Quiz>
+
+<Quiz
+  q="Tập D có U giống tập B nhưng t1 và t2 lỡ hạn. Điều đó nói gì về hệ số sử dụng?"
+  options={[
+    'Hệ số sử dụng bị tính sai',
+    'U chỉ nói tổng CPU cần; kịp hạn hay không còn phụ thuộc ai được chạy trước. Ưu tiên sai làm task chu kỳ ngắn phải chờ một job dài',
+    'FreeRTOS không hỗ trợ ưu tiên ngược',
+  ]}
+  answer={1}
+>
+Vì vậy RTA nhận tập task **theo thứ tự ưu tiên**, và cận Liu & Layland chỉ đúng với RM.
+</Quiz>

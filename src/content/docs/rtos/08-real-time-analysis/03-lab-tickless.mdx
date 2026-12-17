@@ -1,0 +1,250 @@
+---
+title: "Lab 8.2: Tickless idle — ngủ qua 1000 tick mà không lệch giờ"
+description: Tự viết vPortSuppressTicksAndSleep cho FreeRTOS (configUSE_TICKLESS_IDLE 2) bằng một timer CMSDK, xử lý cả lúc thức đúng hẹn lẫn lúc bị một ngắt khác đánh thức giữa chừng, và kiểm tra bằng một đồng hồ độc lập rằng đồng hồ của kernel không trôi.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Nâng cao
+  requires: [Lab 4.1, Lab 8.1]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết hàm tickless của FreeRTOS: dừng tick, ngủ tới lúc task đầu tiên đến hạn, cộng bù tick.
+- Giữ đúng **phần tick dở dang** khi ngủ và khi thức.
+- Xử lý thức sớm vì một ngắt khác, và chứng minh bằng đo đạc rằng tick vẫn khớp thời gian thật.
+
+## Lý thuyết cần biết
+
+Đọc bài "Thời gian thực đo được", phần tickless idle. Cấu hình của lab (`lab_config.h`):
+
+```c
+#define configUSE_TICKLESS_IDLE 2                /* ứng dụng tự viết vPortSuppressTicksAndSleep */
+#define configEXPECTED_IDLE_TIME_BEFORE_SLEEP 2  /* không ngủ cho một tick lẻ */
+#define xPortSysTickHandler port_systick_handler /* main.c bọc nó để đếm ngắt SysTick */
+```
+
+Task idle gọi `vPortSuppressTicksAndSleep(idle)` khi **scheduler đang tạm dừng** và không task nào đến hạn trong `idle` tick.
+Những thứ bạn dùng:
+
+| Thứ | Ý nghĩa |
+| --- | --- |
+| `eTaskConfirmSleepModeStatus()` | Hỏi lại, lúc ngắt đã tắt: có task nào vừa sẵn sàng (`eAbortSleep`) không? |
+| `vTaskStepTick(n)` | Cộng `n` tick đã ngủ vào bộ đếm của kernel. Cộng tới đúng lúc task đến hạn cũng được: kernel xử lý tick đó khi scheduler chạy lại |
+| `SYST_CVR` | Số chu kỳ còn lại của tick đang chạy (đếm xuống từ 24999) |
+| TIMER1 (CMSDK) | Đếm xuống ở 25 MHz, ngắt khi về 0 rồi nạp lại. `TIMER_INTCLR` đọc = cờ đã hết hạn |
+| `cpu_sleep()` | Ngủ tới khi có ngắt pending, kể cả khi ngắt đang bị tắt. Trên chip thật là `dsb; wfi; isb` |
+
+<Aside type="note">
+Dưới `-icount` của QEMU, `WFI` đôi khi bỏ lỡ lần hết hạn đầu tiên của timer và thức muộn một chu kỳ timer. `cpu_sleep()` trong
+`main.c` vì vậy chờ bằng cách hỏi NVIC. Logic của bạn không đổi: trên phần cứng, thay thân hàm bằng `wfi`.
+</Aside>
+
+`main.c` (cho sẵn) chạy một giây:
+
+- Task `sensor` (ưu tiên 2) thức mỗi 100 ms bằng `xTaskDelayUntil`.
+- TIMER0 giả một nút bấm lúc **137,5 ms** và **642,5 ms** — giữa hai tick, và giữa lúc hệ thống đang ngủ. ISR đưa semaphore
+  cho task `button` (ưu tiên 3).
+- Mỗi lần thức, task ghi lại **tick** của kernel và **thời gian thật** đọc từ dual timer của CMSDK — một đồng hồ chạy tự do mà
+  SysTick và code của bạn không chạm vào.
+- Cuối cùng in số ngắt SysTick đã xảy ra trong giây đó, và `tickless_stats` của bạn.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/17-tickless
+   make run
+   ```
+
+   ```text
+   Lab 8.2: tickless idle
+   1 s: a sensor task every 100 ms, button presses at 137.5 and 642.5 ms
+     sensor at tick: 100 200 300 400 500 600 700 800 900 1000
+       real time, ms: 100 200 300 400 500 600 700 800 900 1000
+     button at tick: 137 642
+       real time, ms: 137 642
+     SysTick interrupts in that second: 1000
+     sleeps: 0, ended by TIMER1 0, by another interrupt 0; ticks slept through: 0
+   ```
+
+   Hàm trống trả về ngay: task idle quay vòng và SysTick ngắt đủ **1000** lần — như không có tickless. Đây là chuẩn để so: tick
+   và thời gian thật khớp nhau.
+
+2. **Kiểm tra lại và dừng tick:**
+
+   ```c
+   if (idle > MAX_IDLE_TICKS)
+   	idle = MAX_IDLE_TICKS;
+
+   __asm__ volatile("cpsid i" ::: "memory"); /* ngắt vẫn đánh thức WFI, nhưng chờ mới chạy */
+   if (eTaskConfirmSleepModeStatus() == eAbortSleep || (SCB_ICSR & ICSR_PENDSTSET)) {
+   	__asm__ volatile("cpsie i" ::: "memory"); /* có task vừa sẵn sàng, hoặc một tick đang chờ */
+   	return;
+   }
+
+   SYST_CSR = 0x4;   /* dừng tick */
+   left = SYST_CVR;  /* số chu kỳ còn lại của tick đang chạy */
+   ```
+
+   Giữa lúc kernel quyết định ngủ và lúc này, một ngắt có thể đã làm một task sẵn sàng. Sau `cpsid i` không còn gì đổi được nữa,
+   nên hỏi lại lần cuối ở đây.
+
+3. **Hẹn giờ thức và ngủ:**
+
+   ```c
+   sleep_cycles = left + (idle - 1) * CYCLES_PER_TICK;
+   TIMER_CTRL(TIMER1_BASE) = 0;
+   TIMER_INTCLR(TIMER1_BASE) = 1;
+   TIMER_RELOAD(TIMER1_BASE) = sleep_cycles;
+   TIMER_VALUE(TIMER1_BASE) = sleep_cycles;
+   TIMER_CTRL(TIMER1_BASE) = TIMER_CTRL_EN | TIMER_CTRL_IRQEN;
+
+   cpu_sleep();
+
+   fired = TIMER_INTCLR(TIMER1_BASE) & 1; /* đọc trước: timer nạp lại sau khi về 0 */
+   remaining = TIMER_VALUE(TIMER1_BASE);
+   TIMER_CTRL(TIMER1_BASE) = 0;
+   ```
+
+   `left + (idle − 1)` tick: hết phần còn lại của tick hiện tại, cộng `idle − 1` tick đầy đủ — thức **đúng** trên biên của tick mà
+   task đầu tiên đến hạn.
+
+4. **Thức: tính đã ngủ bao lâu, chạy lại tick:**
+
+   ```c
+   tickless_stats.sleeps++;
+   if (fired) {
+   	/* Đúng trên biên: mọi tick dự kiến đã qua. */
+   	tickless_stats.by_timer++;
+   	ticks = idle;
+   	SYST_RVR = CYCLES_PER_TICK - 1;
+   } else {
+   	/* Ngắt khác đánh thức: đếm tick nguyên, giữ phần lẻ. */
+   	uint32_t since_tick = (CYCLES_PER_TICK - left) + (sleep_cycles - remaining);
+
+   	ticks = since_tick / CYCLES_PER_TICK;
+   	SYST_RVR = CYCLES_PER_TICK - since_tick % CYCLES_PER_TICK - 1;
+   }
+   SYST_CVR = 0;
+   SYST_CSR = 0x7;                 /* chu kỳ đầu kết thúc đúng trên biên tick ... */
+   while (SYST_CVR == 0)           /* (chờ bộ đếm nhận chu kỳ đầu đó) */
+   	;
+   SYST_RVR = CYCLES_PER_TICK - 1; /* ... các chu kỳ sau đầy đủ */
+
+   vTaskStepTick(ticks);
+   tickless_stats.ticks_slept += ticks;
+   __asm__ volatile("cpsie i" ::: "memory"); /* ngắt đã đánh thức ta chạy bây giờ */
+   ```
+
+   `since_tick` đo từ **biên tick cuối cùng** chứ không phải từ lúc bắt đầu ngủ: phần `CYCLES_PER_TICK − left` đã trôi trước khi
+   dừng tick. Phần lẻ còn lại thành chu kỳ đầu, ngắn hơn, của SysTick, để tick kế tiếp rơi đúng chỗ của nó.
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 8.2: tickless idle
+   1 s: a sensor task every 100 ms, button presses at 137.5 and 642.5 ms
+     sensor at tick: 100 200 300 400 500 600 700 800 900 1000
+       real time, ms: 100 200 300 400 500 600 700 800 900 1000
+     button at tick: 137 642
+       real time, ms: 137 642
+     SysTick interrupts in that second: 0
+     sleeps: 12, ended by TIMER1 10, by another interrupt 2; ticks slept through: 1000
+   ```
+
+6. **Đọc kết quả.**
+
+   - **1000 tick, 0 ngắt SysTick.** Mỗi lần thức đúng hẹn, `vTaskStepTick(idle)` đưa bộ đếm tới đúng tick task đến hạn, và kernel
+     xử lý tick đó khi scheduler chạy lại; task chạy xong rồi ngủ tiếp **trước** khi tick kế tiếp kịp tới.
+   - **12 lần ngủ:** 10 lần kết thúc bởi TIMER1 (một lần trước mỗi lần sensor thức), 2 lần bị nút bấm cắt ngang.
+   - **Tick khớp thời gian thật** ở mọi điểm — kể cả sau hai lần thức sớm giữa tick. Đó là toàn bộ cái khó của tickless.
+
+   Trên chip thật, CPU thức 12 lần thay vì 1000 trong giây đó; dùng chế độ ngủ sâu và một timer năng lượng thấp, dòng tiêu thụ
+   giảm theo tỉ lệ tương tự.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Khi thức đúng hẹn, `ticks = idle - 1` | 10 ngắt SysTick, và thời gian thật trôi 1 ms mỗi 100 ms: `real time 101 202 … 1010`. Mỗi lần ngủ mất một tick |
+   | Hẹn `idle * CYCLES_PER_TICK`, bỏ `left` | Sau lần thức sớm thứ hai: `sensor … 700` ở `701 ms`, `button at tick 641`. Pha của tick trôi theo phần lẻ bị bỏ |
+   | Bỏ `while (SYST_CVR == 0)` | Cũng `701`, `641`: chu kỳ đầu rút ngắn không bao giờ được dùng — bộ đếm nạp giá trị đầy đủ vừa ghi sau |
+   | Bỏ `eTaskConfirmSleepModeStatus` | Output **không đổi** ở đây: cửa sổ giữa quyết định ngủ và `cpsid i` chỉ vài lệnh. Một ngắt rơi đúng vào đó sẽ làm task chờ tới hết giấc ngủ |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được `sleep_cycles = left + (idle − 1) · 25000`.
+- Bạn giải thích được `since_tick` trong trường hợp thức sớm, với các số của lần bấm nút lúc 137,5 ms.
+- Bạn giải thích được vì sao có 1000 tick mà không có ngắt SysTick nào.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `configASSERT failed: …tasks.c` trong `vTaskStepTick` | Cộng nhiều tick hơn `idle` (tới quá lúc task đến hạn) | Tick tối đa là `idle`; kiểm tra `fired` trước khi đọc `remaining` |
+| Thời gian thật trôi dần | Phần tick dở dang bị mất khi ngủ hoặc khi thức | Bước 3 và 4 |
+| Nút bấm được xử lý muộn | Ngắt chỉ chạy sau `cpsie i`; nếu bạn ngủ lại trước đó, nó chờ | `cpsie i` ngay sau khi chạy lại tick |
+| Không ngủ lần nào (`sleeps: 0`) | Luôn rơi vào nhánh huỷ, ví dụ so `eTaskConfirmSleepModeStatus()` sai | `== eAbortSleep` mới huỷ |
+
+## Bài tập mở rộng
+
+1. **Ngủ sâu.** Trên một chip thật (STM32L4, nRF52), SysTick dừng trong chế độ STOP. Hàm này đổi gì nếu timer thức là LPTIM 32 kHz?
+   Độ phân giải 30,5 µs ảnh hưởng `since_tick` thế nào?
+2. **Ngưỡng.** Đặt `configEXPECTED_IDLE_TIME_BEFORE_SLEEP` lên 20. Còn bao nhiêu lần ngủ? Khi nào đáng ngủ: thời gian thức dậy
+   của chip so với thời gian ngủ.
+3. **Đọc bản của FreeRTOS.** `vPortSuppressTicksAndSleep` trong `portable/GCC/ARM_CM3/port.c` (`configUSE_TICKLESS_IDLE 1`) dùng
+   chính SysTick làm timer thức. Tìm chỗ nó bù chu kỳ bị mất khi dừng SysTick (`ulStoppedTimerCompensation`).
+4. **Linux.** Trên một máy Linux, so `grep LOC /proc/interrupts` hai lần cách nhau 10 giây khi máy nhàn rỗi. Kernel của bạn có
+   `CONFIG_NO_HZ_IDLE` không (`zcat /proc/config.gz | grep NO_HZ` hoặc `/boot/config-*`)?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao hẹn timer thức ở left + (idle − 1) tick, không phải idle tick?"
+  options={[
+    'Để thức sớm một tick cho an toàn',
+    'Tick hiện tại đã chạy được một phần; chỉ còn left chu kỳ tới biên của nó. Cộng thêm idle − 1 tick đầy đủ là đúng biên tick mà task đầu tiên đến hạn',
+    'Vì vTaskStepTick luôn tự cộng thêm một tick',
+  ]}
+  answer={1}
+>
+Bỏ `left` thì mỗi lần ngủ thức muộn một phần tick, và pha của tick trôi dần so với thời gian thật.
+</Quiz>
+
+<Quiz
+  q="Thức vì nút bấm, fired = 0. Vì sao phải đọc cờ fired trước khi tin vào remaining?"
+  options={[
+    'Vì đọc INTCLR xoá luôn VALUE',
+    'Timer CMSDK tự nạp lại sau khi về 0. Nếu nó vừa hết hạn đúng lúc ngắt kia tới, remaining đã là giá trị mới gần sleep_cycles — tính theo nó sẽ ra gần như 0 tick đã ngủ',
+    'Vì remaining luôn bằng 0 khi fired = 0',
+  ]}
+  answer={1}
+>
+Thứ tự đọc thanh ghi là một phần của thuật toán, không phải chi tiết.
+</Quiz>

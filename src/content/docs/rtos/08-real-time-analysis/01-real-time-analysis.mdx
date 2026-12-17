@@ -1,0 +1,164 @@
+---
+title: Thời gian thực đo được — phân tích thời gian đáp ứng, jitter, tickless
+description: Mô hình task tuần hoàn (T, C, D), hệ số sử dụng và cận Liu & Layland, phân tích thời gian đáp ứng (RTA) với thời điểm tới hạn, khoá chặn và overhead; jitter; tickless idle để tiết kiệm năng lượng; và các công cụ tương ứng trên Linux.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## "Thời gian thực" nghĩa là gì
+
+Không phải "nhanh". Một hệ thời gian thực là hệ mà **kết quả đúng nhưng muộn là kết quả sai**. Câu hỏi không phải "trung bình mất
+bao lâu" mà "**tệ nhất** mất bao lâu, và có kịp hạn không".
+
+| Loại | Lỡ hạn thì | Ví dụ |
+| --- | --- | --- |
+| Hard | Hỏng hệ thống, nguy hiểm | Túi khí, điều khiển phanh, điều khiển động cơ |
+| Firm | Kết quả muộn vô dụng, nhưng thỉnh thoảng lỡ được | Khung hình video, gói tin âm thanh |
+| Soft | Chất lượng giảm dần | Giao diện người dùng, ghi log |
+
+Module 8 trả lời câu hỏi "kịp hạn không" bằng **phép tính trước** (Lab 8.1) và **đo** (Lab 8.1, 8.2), rồi so hai thứ đó với nhau.
+
+## Mô hình task tuần hoàn
+
+Mỗi task `i` được mô tả bởi ba con số:
+
+- **T** — chu kỳ: một **job** mới được phát hành mỗi `T` ms.
+- **C** — WCET (worst-case execution time): thời gian CPU **tệ nhất** của một job, khi chạy một mình.
+- **D** — hạn chót: job phải xong trong `D` ms kể từ lúc phát hành (thường `D = T`).
+
+**Thời gian đáp ứng** `R` của một job = lúc xong − lúc phát hành. Nó gồm `C` cộng mọi thời gian bị task ưu tiên cao hơn chiếm CPU.
+Task kịp hạn khi `R ≤ D` **với mọi job**.
+
+<Aside type="caution">
+`C` là con số khó nhất. Đo nhiều lần rồi lấy max chỉ cho một **cận dưới** của WCET: lần đo không gặp nhánh code tệ nhất, cache
+lạnh, hay ngắt dồn dập. Công nghiệp dùng đo kèm biên an toàn, hoặc phân tích tĩnh (aiT, RapiTime) trên các CPU đơn giản như
+Cortex-M — một lý do để dùng chúng cho việc điều khiển.
+</Aside>
+
+## Hệ số sử dụng và cận Liu & Layland
+
+Hệ số sử dụng `U = Σ Cᵢ/Tᵢ` là tỉ lệ CPU tập task cần.
+
+- `U > 1`: chắc chắn **không** lập lịch được — không đủ CPU.
+- **Rate monotonic** (RM): chu kỳ ngắn hơn → ưu tiên cao hơn. Liu và Layland (1973) chứng minh: với `n` task độc lập, `D = T`,
+  ưu tiên RM, nếu `U ≤ n(2^(1/n) − 1)` thì **mọi** job kịp hạn.
+
+| n | 1 | 2 | 3 | 4 | 5 | → ∞ |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cận | 1,000 | 0,828 | 0,780 | 0,757 | 0,743 | ln 2 ≈ 0,693 |
+
+Cận này là điều kiện **đủ**, không **cần**: một tập task có `U` giữa cận và 1 có thể vẫn kịp hạn — phải hỏi một phép kiểm tra
+chính xác hơn. Lab 8.1 có đúng một tập như thế: `U = 0,95`, vượt cận 0,780, mà vẫn kịp hạn.
+
+## Phân tích thời gian đáp ứng (RTA)
+
+Với ưu tiên cố định, trường hợp tệ nhất cho task `i` là **thời điểm tới hạn**: mọi task ưu tiên cao hơn được phát hành **cùng
+lúc** với nó. Khi đó, trong một khoảng `R`, task `j` ưu tiên cao hơn chen vào `⌈R/Tⱼ⌉` lần, mỗi lần `Cⱼ`:
+
+```text
+ R = Cᵢ + Σ_{j ưu tiên cao hơn i} ⌈R / Tⱼ⌉ · Cⱼ
+```
+
+`R` xuất hiện cả hai bên, nên giải bằng lặp: bắt đầu với `R₀ = Cᵢ` (hoặc tổng các `C`), tính vế phải, lặp tới khi `R` không đổi
+— hoặc vượt `Dᵢ` (không kịp hạn). Dãy chỉ tăng, nên luôn dừng.
+
+Ví dụ: `t1 (T=5, C=1)`, `t2 (T=10, C=3)`, `t3 (T=20, C=9)`, ưu tiên RM.
+
+```text
+ R(t3): 13 → 9 + ⌈13/5⌉·1 + ⌈13/10⌉·3 = 9 + 3 + 6 = 18
+        18 → 9 + 4 + 6 = 19
+        19 → 9 + 4 + 6 = 19   ✓  R = 19 ≤ 20
+```
+
+Thêm 2 ms vào `t3` (`C = 11`, `U = 1,05`): `R` vượt 20, và đo thật cho thấy mọi job của `t3` đều muộn.
+
+### Mở rộng cho hệ thật
+
+- **Khoá chặn** `Bᵢ`: thời gian tệ nhất task `i` chờ một task ưu tiên **thấp** hơn nhả mutex. Với priority inheritance (Module 3),
+  `Bᵢ` bị chặn bởi đoạn găng dài nhất của các task thấp hơn dùng chung tài nguyên: `R = Cᵢ + Bᵢ + Σ ⌈R/Tⱼ⌉·Cⱼ`.
+  Không có inheritance, `Bᵢ` không có cận — đó là priority inversion.
+- **Ngắt**: ISR như những task ưu tiên cao nhất, với `T` là khoảng cách nhỏ nhất giữa hai lần ngắt.
+- **Overhead**: tick ISR, context switch. Cộng vào `C` của mỗi job, hoặc đặt biên. Lab 8.1 cho thấy vì sao: một job mà RTA tính
+  xong **đúng** lúc các task khác được phát hành có thể xong muộn hơn **4 ms** chỉ vì vài micro giây overhead.
+- **Deadline monotonic**: khi `D < T`, ưu tiên theo `D` ngắn hơn là tối ưu (trong các cách gán ưu tiên cố định).
+
+## Jitter
+
+**Jitter** là độ dao động của một thời điểm mà lẽ ra phải cố định: lúc phát hành, lúc bắt đầu, lúc xong. Một vòng điều khiển 1 kHz
+mà lúc đọc cảm biến xê dịch ±300 µs sẽ điều khiển kém, dù mọi job đều kịp hạn.
+
+Nguồn jitter trong một RTOS:
+
+- Task ưu tiên cao hơn hoặc ngắt chen vào trước khi task kịp chạy.
+- Đoạn găng (`taskENTER_CRITICAL`) làm trễ cả tick lẫn ngắt.
+- Độ phân giải tick: `vTaskDelay(1)` chờ từ 0 tới 1 tick, tuỳ lúc gọi (Module 0).
+- `vTaskDelay` thay vì `xTaskDelayUntil`: thời gian chạy của job cộng dồn vào chu kỳ — trôi dần, không chỉ dao động.
+
+Việc đọc cảm biến nhạy jitter nên do **phần cứng** kích (timer kích ADC, DMA), còn task chỉ xử lý dữ liệu đã có tem thời gian.
+
+## Tickless idle
+
+Một tick 1 kHz nghĩa là CPU thức dậy 1000 lần mỗi giây, kể cả khi không có việc gì. Trên thiết bị chạy pin, mỗi lần thức là năng
+lượng.
+
+**Tickless idle**: khi chỉ còn task idle, kernel biết task bị chặn đầu tiên sẽ thức lúc nào (`xNextTaskUnblockTime`). Nó:
+
+1. Dừng tick, hẹn một timer phần cứng đúng lúc đó.
+2. Ngủ (`WFI`, hoặc chế độ ngủ sâu hơn của chip).
+3. Khi thức — vì timer **hoặc vì một ngắt khác** — tính đã trôi qua bao nhiêu tick, gọi `vTaskStepTick()` cộng bù, rồi chạy lại tick.
+
+Bước 3 là chỗ dễ sai: chỉ cần lệch một phần tick mỗi lần ngủ là đồng hồ của kernel trôi so với thời gian thật. Lab 8.2 tự viết
+`vPortSuppressTicksAndSleep` (`configUSE_TICKLESS_IDLE 2`) và đo đúng điều đó bằng một đồng hồ độc lập. FreeRTOS có sẵn bản
+cho Cortex-M (`configUSE_TICKLESS_IDLE 1`, dùng chính SysTick), và các vendor có bản dùng timer chạy được trong chế độ ngủ sâu
+(LPTIM, RTC).
+
+## Trên Linux
+
+| Câu hỏi | Công cụ / cơ chế |
+| --- | --- |
+| Ưu tiên cố định | `SCHED_FIFO`, `SCHED_RR` (`chrt -f 80 ./app`), 1–99 |
+| Lập lịch theo hạn chót | `SCHED_DEADLINE`: EDF cộng CBS, khai báo runtime/deadline/period — tức `C`, `D`, `T` — và có **admission control** dựa trên `U` |
+| Kernel preempt được gần hết | `PREEMPT_RT`, vào mainline từ Linux 6.12 |
+| Đo độ trễ lập lịch | `cyclictest` (rt-tests): một luồng ngủ tới mốc tuyệt đối, đo thức muộn bao nhiêu — đúng phép đo jitter của Module 8 |
+| Tickless | `CONFIG_NO_HZ_IDLE` (tickless khi idle), `nohz_full=` (cả khi chỉ một task chạy) |
+
+## Tự kiểm tra
+
+<Quiz
+  q="Ba task RM có U = 0,85, vượt cận Liu & Layland 0,780. Kết luận nào đúng?"
+  options={[
+    'Chắc chắn có task lỡ hạn',
+    'Chưa kết luận được: cận là điều kiện đủ, không cần. Phải chạy RTA cho từng task',
+    'Chắc chắn kịp hạn vì U < 1',
+  ]}
+  answer={1}
+>
+`U > 1` mới chắc chắn không lập lịch được. Giữa cận và 1 là vùng "phải tính".
+</Quiz>
+
+<Quiz
+  q="Vì sao RTA giả sử mọi task ưu tiên cao hơn được phát hành cùng lúc với task đang xét?"
+  options={[
+    'Vì trong thực tế chúng luôn phát hành cùng lúc',
+    'Đó là thời điểm tới hạn: với ưu tiên cố định, không cách sắp pha nào làm task i bị chen nhiều hơn. Tính đúng trường hợp này là tính đúng trường hợp tệ nhất',
+    'Để phép tính đơn giản hơn, dù kết quả không an toàn',
+  ]}
+  answer={1}
+>
+Lab 8.1 phát hành mọi task cùng một tick để đo đúng trường hợp đó.
+</Quiz>
+
+<Quiz
+  q="Một hàm tickless thức dậy vì ngắt nút bấm sau 37,5 tick, nhưng chỉ cộng 37 tick và khởi động lại tick với chu kỳ đầy đủ. Hậu quả?"
+  options={[
+    'Không sao, sai số nhỏ hơn 1 tick',
+    'Pha của tick lệch 0,5 ms so với thời gian thật, mãi mãi; mỗi lần thức sớm như vậy lệch thêm, và đồng hồ của kernel trôi dần',
+    'Task bị chặn sẽ không bao giờ thức',
+  ]}
+  answer={1}
+>
+Phần tick dở dang phải được giữ: chu kỳ SysTick đầu tiên sau khi thức chỉ dài bằng phần còn lại của tick đó.
+</Quiz>

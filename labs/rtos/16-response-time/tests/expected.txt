@@ -1,0 +1,21 @@
+Lab 8.1: response-time analysis, then the real thing
+A: rate monotonic: U = 700 per mille <= 779, the Liu & Layland bound: schedulable for sure
+  task   T   C   D   R by RTA   R measured   late
+  t1     5   1   5          1            1   0 of 12
+  t2    10   3  10          4            4   0 of 6
+  t3    20   4  20          9            9   0 of 3
+B: t3 does 9 ms: U = 950 per mille > 779: the bound cannot tell, ask RTA
+  task   T   C   D   R by RTA   R measured   late
+  t1     5   1   5          1            1   0 of 12
+  t2    10   3  10          4            4   0 of 6
+  t3    20   9  20         19           19   0 of 3
+C: t3 does 11 ms: U = 1050 per mille > 1000: cannot be schedulable
+  task   T   C   D   R by RTA   R measured   late
+  t1     5   1   5          1            1   0 of 12
+  t2    10   3  10          4            4   0 of 6
+  t3    20  11  20       miss           27   3 of 3
+D: set B, t3 given the highest priority: U = 950 per mille > 779: the bound cannot tell, ask RTA
+  task   T   C   D   R by RTA   R measured   late
+  t3    20   9  20          9            9   0 of 3
+  t2    10   3  10       miss           12   3 of 6
+  t1     5   1   5       miss           16   9 of 12

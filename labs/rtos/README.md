@@ -27,6 +27,8 @@ The firmware ends the run through Arm semihosting with an exit code.
 | `13-static-mpu/` | 6.2 | No heap: static idle/timer task memory; an MPU region under the running task's stack turns an overflow into a MemManage fault |
 | `14-context-switch/` | 7.1 | No FreeRTOS: build a task's initial frame and write `PendSV_Handler`; three tasks in 1 ms round-robin slices |
 | `15-mini-scheduler/` | 7.2 | Per-priority ready lists, a bitmap + CLZ, time slicing, a sorted delay list; the tick counter wraps mid-run |
+| `16-response-time/` | 8.1 | Utilization, the Liu & Layland bound and RTA for four task sets, then each set run on FreeRTOS and measured |
+| `17-tickless/` | 8.2 | `configUSE_TICKLESS_IDLE 2`: sleep on TIMER1, step the tick count, survive early wake-ups; the dual timer as a reference clock |
 
 ## Requirements
 
