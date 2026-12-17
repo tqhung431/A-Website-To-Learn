@@ -21,6 +21,8 @@ The firmware ends the run through Arm semihosting with an exit code.
 | `07-deadlock/` | 3.2 | Two tellers and an auditor over four mutex-guarded accounts: deadlock report, lock ordering, an all-locks audit |
 | `08-isr-latency/` | 4.1 | CMSDK timer interrupt, NVIC priority, `xQueueSendFromISR`: interrupt-to-task latency with and without a yield |
 | `09-deferred-irq/` | 4.2 | Bursts of software-triggered IRQs handed to a task four ways; which ones lose events |
+| `10-soft-timers/` | 5.1 | One-shot and auto-reload software timers: a debounced button (reset from its ISR), a heartbeat, a watchdog |
+| `11-event-groups/` | 5.2 | Event groups: wait for three subsystems with a deadline and report the missing ones; a three-worker barrier |
 
 ## Requirements
 

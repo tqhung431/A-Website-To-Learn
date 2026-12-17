@@ -1,0 +1,7 @@
+Lab 5.1: debounce, heartbeat and watchdog with software timers
+35 ms  button pressed
+133 ms  button released
+140 ms  worker: stuck
+150 ms  watchdog: worker missed its deadline
+220 ms  worker: running again
+heartbeats in 310 ms: 6

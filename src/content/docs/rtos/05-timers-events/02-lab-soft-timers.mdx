@@ -1,0 +1,219 @@
+---
+title: "Lab 5.1: Ba software timer — chống rung nút bấm, nhịp tim, watchdog"
+description: Dùng một timer one-shot được reset từ ISR để chống rung nút bấm, một timer auto-reload làm nhịp tim, và một timer one-shot làm watchdog phần mềm phát hiện task bị treo.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: [Lab 4.2, 'Bài "Software timer, event group, task notification"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tạo timer one-shot và auto-reload, và hiểu callback chạy ở đâu.
+- **Chống rung** bằng cách reset một timer ở mỗi cạnh: chỉ khi tín hiệu yên đủ lâu mới tính.
+- Làm một **watchdog phần mềm**: task phải "đá" timer đều đặn, không đá thì timer báo.
+- Dùng bản `FromISR` của API timer trong ngắt.
+
+## Lý thuyết cần biết
+
+Đọc bài "Software timer, event group, task notification". `main.c` (cho sẵn):
+
+- **Nút bấm giả**: task `button` đổi `button_level` và kích IRQ 30 ở từng cạnh. ISR gọi `button_changed_from_isr()` của bạn.
+
+  | Tick | Mức | |
+  | --- | --- | --- |
+  | 20, 21, 23, 24, 25 | 1, 0, 1, 0, 1 | Nhấn, rung 5 ms |
+  | 120, 122, 123 | 0, 1, 0 | Nhả, rung |
+  | 200, 202 | 1, 0 | Nhiễu 2 ms |
+
+- **Task `worker`**: mỗi 20 ms gọi `watchdog_kick()`. Ở vòng thứ 7 (tick 140) nó bị kẹt 80 ms.
+- **`log_event()`**: ghi sự kiện kèm tick, không bao giờ chặn — gọi được từ callback. Ở tick 310, `report` in nhật ký và số
+  nhịp tim.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/10-soft-timers
+   make run
+   ```
+
+   ```text
+   Lab 5.1: debounce, heartbeat and watchdog with software timers
+   140 ms  worker: stuck
+   220 ms  worker: running again
+   heartbeats in 310 ms: 0
+   ```
+
+   Không timer nào: không ai thấy nút bấm, không ai phát hiện `worker` bị kẹt.
+
+2. **Tạo ba timer.** Trong `timers.c`:
+
+   ```c
+   static TimerHandle_t debounce, heartbeat, watchdog;
+
+   void timers_start(void)
+   {
+   	debounce = xTimerCreate("debounce", pdMS_TO_TICKS(DEBOUNCE_MS), pdFALSE, NULL, debounce_cb);
+   	heartbeat = xTimerCreate("heartbeat", pdMS_TO_TICKS(HEARTBEAT_MS), pdTRUE, NULL, heartbeat_cb);
+   	watchdog = xTimerCreate("watchdog", pdMS_TO_TICKS(WATCHDOG_MS), pdFALSE, NULL, watchdog_cb);
+   	xTimerStart(heartbeat, 0);
+   	xTimerStart(watchdog, 0);
+   }
+   ```
+
+   `timers_start()` được gọi **trước** `vTaskStartScheduler()`: các lệnh nằm trong queue và được xử lý khi task dịch vụ
+   timer chạy lần đầu. `debounce` không được khởi động — nó chờ cạnh đầu tiên.
+
+3. **Chống rung:**
+
+   ```c
+   static int stable_level;
+
+   static void debounce_cb(TimerHandle_t t)
+   {
+   	int level = button_level;
+
+   	(void)t;
+   	if (level != stable_level) {
+   		stable_level = level;
+   		log_event(level ? "button pressed" : "button released");
+   	}
+   }
+
+   void button_changed_from_isr(void)
+   {
+   	BaseType_t woken = pdFALSE;
+
+   	xTimerResetFromISR(debounce, &woken);
+   	portYIELD_FROM_ISR(woken);
+   }
+   ```
+
+   Mỗi cạnh dời hạn chót ra thêm 10 ms. Callback chỉ chạy khi nút đã **yên 10 ms**, và chỉ báo khi mức ổn định **khác** lần
+   trước.
+
+4. **Nhịp tim và watchdog:**
+
+   ```c
+   static void heartbeat_cb(TimerHandle_t t) { (void)t; heartbeats++; }
+
+   static void watchdog_cb(TimerHandle_t t)
+   {
+   	(void)t;
+   	log_event("watchdog: worker missed its deadline");
+   }
+
+   void watchdog_kick(void)
+   {
+   	xTimerReset(watchdog, 0);
+   }
+   ```
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 5.1: debounce, heartbeat and watchdog with software timers
+   35 ms  button pressed
+   133 ms  button released
+   140 ms  worker: stuck
+   150 ms  watchdog: worker missed its deadline
+   220 ms  worker: running again
+   heartbeats in 310 ms: 6
+   ```
+
+6. **Đọc nhật ký.**
+
+   - **35 ms:** cạnh cuối của lần nhấn ở tick 25, cộng 10 ms. Năm cạnh, một sự kiện.
+   - **133 ms:** cạnh cuối của lần nhả ở 123, cộng 10.
+   - **Nhiễu ở 200–202** không có trong nhật ký: lúc 212 callback chạy, mức là 0 — bằng mức ổn định cũ.
+   - **150 ms:** lần đá cuối ở tick 120; 120 + 30 = 150. Watchdog báo **10 ms** sau khi `worker` kẹt — nhanh nhất có thể
+     với hạn 30 ms và nhịp đá 20 ms.
+   - Sau 220 ms `worker` đá lại, và `xTimerReset` khởi động lại watchdog đã hết hạn. Nhịp tim: 50, 100, …, 300 = 6 lần.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ so sánh với `stable_level` (luôn log) | Thêm `212 ms  button released`: nhiễu 2 ms bị báo như một lần nhả |
+   | Watchdog **auto-reload** (`pdTRUE`) | Báo ở 150, 180 **và** 210: một sự cố, ba báo động |
+   | `vTaskDelay(pdMS_TO_TICKS(8))` trong `heartbeat_cb` | Watchdog báo ở **158** thay vì 150: callback chặn làm trễ mọi timer khác |
+   | Trong ISR: `if (!xTimerIsTimerActive(debounce)) xTimerStartFromISR(…)` | `configASSERT failed: .../port.c:439`: `xTimerIsTimerActive` không có bản `FromISR` |
+   | Debounce **auto-reload** | Nhật ký giống hệt — nhưng timer chạy mãi mỗi 10 ms, tốn CPU vô ích |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn tính được trước thời điểm của mọi dòng trong nhật ký từ bảng cạnh và các hằng số.
+- Bạn giải thích được vì sao callback không được chặn, và vì sao watchdog phải là one-shot.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Không có sự kiện nút nào | Gọi `xTimerStart` cho debounce trong `timers_start` rồi không reset trong ISR, hoặc tạo debounce sau khi IRQ đã bật | Tạo timer trong `timers_start()`; reset trong ISR |
+| `button pressed` ở tick 30 | Dùng `xTimerStartFromISR` chỉ ở cạnh đầu (không dời hạn chót) | `xTimerResetFromISR` ở **mọi** cạnh |
+| Mọi thời điểm trong nhật ký trễ đều nhau | Callback làm việc dài hoặc chặn | Callback chỉ ghi nhận; việc dài gửi cho task khác |
+| `configASSERT` trong `timers.c` | Gọi API timer với handle `NULL` (timer chưa tạo) | `xTimerCreate` trả `NULL` khi hết heap: kiểm tra |
+| Watchdog báo liên tục từ đầu | Chu kỳ đá dài hơn hạn của watchdog | Hạn watchdog > chu kỳ đá + độ trễ xấu nhất của task |
+
+## Bài tập mở rộng
+
+1. **Nhấn giữ.** Thêm một timer 500 ms khởi động khi nút được nhấn (ổn định) và dừng khi nhả. Callback báo "long press".
+2. **Timer ID.** Dùng một callback duy nhất cho hai nút, phân biệt bằng `pvTimerGetTimerID()`.
+3. **Ưu tiên thấp.** Hạ `configTIMER_TASK_PRIORITY` xuống 1 trong `lab_config.h` (tạo file này như Lab 1.1). Nhật ký thay đổi
+   thế nào khi `worker` (ưu tiên 1) đang chạy? Vì sao?
+4. **Watchdog thật.** Một watchdog phần mềm không cứu được khi chính task dịch vụ timer bị treo. Đọc về IWDG/WDT phần cứng:
+   ai nên "đá" nó trong một hệ có nhiều task?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao chống rung dùng xTimerReset ở mỗi cạnh thay vì đọc nút sau một vTaskDelay(10) cố định?"
+  options={[
+    'Vì vTaskDelay không chạy được trong ISR — và kể cả trong task, chờ 10 ms sau cạnh ĐẦU vẫn có thể rơi vào giữa lúc nút còn rung',
+    'Vì timer chính xác hơn vTaskDelay',
+    'Không có khác biệt',
+  ]}
+  answer={0}
+>
+Thời gian rung không cố định. Reset ở mọi cạnh đo khoảng **yên lặng**, không đo từ cạnh đầu.
+</Quiz>
+
+<Quiz
+  q="Watchdog hạn 30 ms, worker đá mỗi 20 ms. Worker kẹt ngay sau lần đá ở tick 120. Sớm nhất và muộn nhất watchdog báo khi nào?"
+  options={[
+    'Đúng tick 150 — 30 ms sau lần đá cuối, dù worker kẹt lúc nào trong khoảng 120–140',
+    'Tick 140',
+    'Tick 170',
+  ]}
+  answer={0}
+>
+Watchdog đo từ lần đá **cuối cùng**, không từ lúc kẹt. Độ trễ phát hiện xấu nhất là cả hạn 30 ms; tốt nhất là 30 − 20 =
+10 ms.
+</Quiz>

@@ -1,0 +1,195 @@
+---
+title: "Lab 5.2: Event group — chờ khởi động có thời hạn và barrier"
+description: Cho ứng dụng chờ ba subsystem sẵn sàng bằng một event group với thời hạn, báo subsystem nào thiếu để chạy ở chế độ suy giảm, rồi đồng bộ ba worker mỗi vòng bằng xEventGroupSync.
+sidebar:
+  order: 3
+lab:
+  duration: 45 phút–1 giờ
+  level: Cơ bản
+  requires: [Lab 5.1, 'Bài "Software timer, event group, task notification"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Chờ **tất cả** một tập điều kiện, có thời hạn, và biết điều kiện nào còn thiếu khi hết hạn.
+- Phân biệt bit là **trạng thái** (không xoá) và bit là **sự kiện** (xoá khi thoát).
+- Làm một **barrier** đúng bằng `xEventGroupSync`, và thấy vì sao hai lời gọi riêng thì sai.
+
+## Lý thuyết cần biết
+
+Đọc bài "Software timer, event group, task notification", phần event group. `sync.h`:
+
+```c
+#define READY_FLASH   (1u << 0)
+#define READY_SENSOR  (1u << 1)
+#define READY_NETWORK (1u << 2)
+#define READY_ALL     (READY_FLASH | READY_SENSOR | READY_NETWORK)
+
+void subsystem_ready(EventBits_t bit);          /* subsystem báo đã sẵn sàng */
+EventBits_t wait_for_boot(TickType_t timeout);  /* ứng dụng chờ READY_ALL */
+void barrier(EventBits_t my_bit);               /* worker chờ đủ ba */
+```
+
+`main.c` (cho sẵn) chạy ba phần:
+
+1. Ba task khởi tạo: flash xong sau 12 ms, sensor 30 ms, network 45 ms. Ứng dụng chờ tối đa 100 ms.
+2. Như trên, nhưng network **không bao giờ** xong.
+3. Ba worker, mỗi vòng chờ I/O của riêng mình 2, 5 và 3 ms, rồi gặp nhau ở barrier. Ba vòng.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/11-event-groups
+   make run
+   ```
+
+   ```text
+   Lab 5.2: event groups
+   1) every subsystem comes up
+   0 ms  boot timeout, missing: flash sensor network -> start in degraded mode
+   2) the network never comes up
+   0 ms  boot timeout, missing: flash sensor network -> start in degraded mode
+   3) barrier: three workers, 2, 5 and 3 ms per round
+     round 1: arrived at 2 5 3 ms, left at 2 5 3 ms
+     round 2: arrived at 4 10 6 ms, left at 4 10 6 ms
+     round 3: arrived at 6 15 9 ms, left at 6 15 9 ms
+   ```
+
+   Không ai chờ ai: mỗi worker chạy theo nhịp riêng, worker 0 xong ba vòng ở 6 ms trong khi worker 1 mới xong vòng đầu ở 5.
+
+2. **Báo sẵn sàng:**
+
+   ```c
+   void subsystem_ready(EventBits_t bit)
+   {
+   	xEventGroupSetBits(boot_events, bit);
+   }
+   ```
+
+3. **Chờ khởi động:**
+
+   ```c
+   EventBits_t wait_for_boot(TickType_t timeout)
+   {
+   	return xEventGroupWaitBits(boot_events, READY_ALL,
+   				   pdFALSE, /* để nguyên các bit */
+   				   pdTRUE,  /* chờ TẤT CẢ */
+   				   timeout);
+   }
+   ```
+
+   Không xoá: "flash đã sẵn sàng" là **trạng thái** — một task khởi động sau vẫn cần thấy nó. Giá trị trả về là các bit
+   lúc thoát; `main.c` so với `READY_ALL` để biết thành công hay hết hạn, và bit nào thiếu.
+
+4. **Barrier:**
+
+   ```c
+   void barrier(EventBits_t my_bit)
+   {
+   	xEventGroupSync(barrier_events, my_bit, WORKERS_ALL, portMAX_DELAY);
+   }
+   ```
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 5.2: event groups
+   1) every subsystem comes up
+   45 ms  all subsystems ready
+   2) the network never comes up
+   100 ms  boot timeout, missing: network -> start in degraded mode
+   3) barrier: three workers, 2, 5 and 3 ms per round
+     round 1: arrived at 2 5 3 ms, left at 5 5 5 ms
+     round 2: arrived at 7 10 8 ms, left at 10 10 10 ms
+     round 3: arrived at 12 15 13 ms, left at 15 15 15 ms
+   ```
+
+6. **Đọc kết quả.**
+
+   - **Phần 1:** ứng dụng thức đúng ở 45 ms — lúc bit **cuối cùng** được đặt — không sớm hơn, không phải hỏi vòng.
+   - **Phần 2:** hết 100 ms, `xEventGroupWaitBits` trả về `READY_FLASH | READY_SENSOR`. Biết chính xác ai thiếu là điều cho
+     phép chạy chế độ suy giảm thay vì treo cứng — hay khởi động lại vô ích.
+   - **Phần 3:** mỗi vòng, cả ba rời barrier **cùng lúc**, ở thời điểm worker chậm nhất (5 ms) tới. Mỗi vòng dài đúng
+     bằng phần dài nhất.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Chờ **bất kỳ** bit (`pdFALSE` ở tham số 4) | `12 ms  boot timeout, missing: sensor network` — thức ngay khi flash xong |
+   | Barrier bằng `xEventGroupSetBits` rồi `xEventGroupWaitBits(…, pdTRUE, pdTRUE, …)` | `stuck: a worker never left the barrier`: task được thả đầu tiên xoá các bit trước khi hai task kia thấy chúng |
+   | Xoá bit khi thoát trong `wait_for_boot` (`pdTRUE` ở tham số 3) | Output **không đổi** ở đây — nhưng một task thứ hai chờ "flash đã sẵn sàng" sau đó sẽ chờ mãi |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được vì sao `wait_for_boot` không xoá bit, còn barrier thì phải xoá.
+- Bạn giải thích được vì sao barrier hai bước kẹt, theo từng bước của ba worker.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Boot báo thành công ở 12 ms | Chờ **bất kỳ** thay vì **tất cả** | Tham số `xWaitForAllBits = pdTRUE` |
+| Boot báo hết hạn dù mọi subsystem đã xong | So `bits & READY_ALL` với khác 0 thay vì bằng `READY_ALL` | So bằng: `(bits & READY_ALL) == READY_ALL` |
+| Barrier kẹt ở vòng 1 hoặc 2 | Đặt bit và chờ bằng hai lời gọi | `xEventGroupSync` |
+| Lần boot thứ hai thành công ngay lập tức | Bit của lần trước chưa xoá | `xEventGroupClearBits` trước khi bắt đầu (main.c đã làm) |
+
+## Bài tập mở rộng
+
+1. **Notification thay event group.** Viết lại phần 1 bằng `xTaskNotify(app, bit, eSetBits)` và `xTaskNotifyWait`. Cần
+   vòng lặp nào để chờ "tất cả" với thời hạn tổng 100 ms?
+2. **Thử lại.** Ở chế độ suy giảm, khởi động lại riêng network mỗi 200 ms, và nâng hệ thống lên chế độ đầy đủ khi nó lên.
+3. **Barrier từ ISR?** Vì sao không có `xEventGroupSyncFromISR`?
+4. **Đặt bit từ ISR.** Cho sensor báo sẵn sàng từ một ngắt (IRQ 30 như Lab 4.2) bằng `xEventGroupSetBitsFromISR`. Bit được
+   đặt ở đâu và khi nào? (Gợi ý: task nào chạy hàm đó?)
+
+## Tự kiểm tra
+
+<Quiz
+  q="Hết thời hạn 100 ms, xEventGroupWaitBits trả về 0x3. Nghĩa là gì?"
+  options={[
+    'Lỗi: lẽ ra phải trả về 0',
+    'Hết hạn, và lúc đó bit 0 (flash) và bit 1 (sensor) đã đặt; bit 2 (network) chưa',
+    'Có ba subsystem đã sẵn sàng',
+  ]}
+  answer={1}
+>
+Hàm luôn trả về giá trị các bit lúc thoát. Thành công hay hết hạn phải suy ra bằng cách so với mặt nạ bạn chờ.
+</Quiz>
+
+<Quiz
+  q="Vì sao xEventGroupSync phải đặt bit, chờ và xoá trong một thao tác?"
+  options={[
+    'Để nhanh hơn',
+    'Nếu tách ra, task đầu tiên thấy đủ bit sẽ xoá chúng, và những task đến sau (hoặc chưa kịp chạy) không bao giờ thấy đủ',
+    'Vì event group không cho chờ và đặt cùng lúc',
+  ]}
+  answer={1}
+>
+Đây là cùng loại lỗi với kiểm tra-rồi-hành-động ở Module 3: hai bước phải không thể bị chen vào giữa.
+</Quiz>

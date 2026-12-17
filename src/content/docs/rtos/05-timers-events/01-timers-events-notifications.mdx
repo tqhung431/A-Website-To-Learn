@@ -1,0 +1,158 @@
+---
+title: Software timer, event group, task notification
+description: Software timer của FreeRTOS — task dịch vụ timer, hàng đợi lệnh, callback, one-shot và auto-reload; event group để chờ nhiều điều kiện và làm barrier; task notification như một semaphore, cờ bit hay hộp thư siêu nhẹ.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Software timer
+
+Một hệ thật có hàng chục việc "làm X sau Y ms": chống rung nút bấm, hết thời gian chờ phản hồi, nháy LED, watchdog phần mềm.
+Mỗi việc một task thì tốn RAM (mỗi task một stack). Mỗi việc một timer phần cứng thì không đủ timer. **Software timer** giải
+quyết cả hai: một task duy nhất quản lý mọi timer.
+
+```c
+TimerHandle_t t = xTimerCreate("debounce", pdMS_TO_TICKS(10),
+                               pdFALSE,        /* one-shot; pdTRUE: auto-reload */
+                               NULL,           /* timer ID, tuỳ bạn dùng */
+                               debounce_cb);   /* void debounce_cb(TimerHandle_t) */
+xTimerStart(t, 0);
+```
+
+### Cách nó chạy
+
+```text
+ task / ISR ──xTimerStart, xTimerReset…──► hàng đợi lệnh ──► Tmr Svc task ──► callback
+                                           (configTIMER_QUEUE_LENGTH)     (configTIMER_TASK_PRIORITY)
+```
+
+- Các hàm `xTimer…` **không** tự đụng vào timer: chúng gửi một **lệnh** vào queue của task dịch vụ timer (`Tmr Svc`, bạn
+  đã thấy nó trong bảng task của Lab 1.2). Tham số cuối là thời gian chờ nếu queue lệnh đầy.
+- Task dịch vụ giữ các timer đang chạy trong một danh sách **sắp theo thời điểm hết hạn**, ngủ tới thời điểm sớm nhất, rồi
+  gọi callback.
+- Callback chạy **trong task dịch vụ timer**: không được chặn. Một `vTaskDelay` trong callback làm trễ **mọi** timer khác
+  (Lab 5.1 đo: watchdog báo muộn 8 ms).
+- Chu kỳ tính từ **lúc gọi lệnh**: bản `FromISR` mang theo tick lúc ngắt xảy ra, nên `xTimerResetFromISR` ở tick 25 với chu
+  kỳ 10 ms hết hạn đúng ở tick 35.
+
+### One-shot và auto-reload
+
+| Loại | Hết hạn thì | Dùng cho |
+| --- | --- | --- |
+| One-shot (`pdFALSE`) | Gọi callback, dừng | Timeout, chống rung, watchdog |
+| Auto-reload (`pdTRUE`) | Gọi callback, tự chạy lại | Nhịp tim, lấy mẫu định kỳ |
+
+`xTimerReset` trên timer đang chạy **dời** thời điểm hết hạn về `bây giờ + chu kỳ`; trên timer đã dừng thì khởi động nó.
+Đây là toàn bộ bí quyết của chống rung và watchdog: "mỗi lần có chuyện, đẩy hạn chót ra xa".
+
+### Ưu tiên của task dịch vụ
+
+`configTIMER_TASK_PRIORITY` là quyết định thiết kế:
+
+- **Cao** (các lab dùng `configMAX_PRIORITIES - 1`): callback chạy đúng giờ, nhưng mỗi callback chiếm quyền mọi task ứng
+  dụng — callback phải ngắn.
+- **Thấp**: callback có thể trễ tuỳ tải, nhưng không làm phiền task quan trọng.
+
+`xTimerPendFunctionCallFromISR()` dùng chính task này để chạy một hàm bất kỳ ngoài ngữ cảnh ngắt — một dạng xử lý trì hoãn
+có sẵn (Module 4).
+
+## Event group
+
+Một **event group** là một tập bit cờ mà nhiều task có thể chờ cùng lúc, theo điều kiện **AND** hoặc **OR**:
+
+```c
+EventGroupHandle_t eg = xEventGroupCreate();
+
+xEventGroupSetBits(eg, READY_FLASH);                    /* một subsystem báo xong */
+
+EventBits_t bits = xEventGroupWaitBits(eg, READY_ALL,
+                                       pdFALSE,  /* xoá các bit khi thoát? */
+                                       pdTRUE,   /* chờ TẤT CẢ (pdFALSE: bất kỳ) */
+                                       pdMS_TO_TICKS(100));
+if (bits == READY_ALL) … else … /* hết thời gian: bits cho biết ai còn thiếu */
+```
+
+- Với tick 32 bit, mỗi event group có **24 bit** dùng được (8 bit cao là của kernel).
+- `xEventGroupWaitBits` trả về giá trị các bit **lúc thoát** — kể cả khi hết thời gian. So nó với mặt nạ là cách duy nhất
+  biết chờ thành công hay không.
+- **Xoá khi thoát** (`pdTRUE` ở tham số 3) biến bit thành "sự kiện dùng một lần". Để `pdFALSE` khi bit là **trạng thái**
+  ("flash đã sẵn sàng") mà nhiều task cần đọc.
+- Khác với semaphore, đặt bit **không đếm**: đặt hai lần cũng như một.
+
+### Barrier
+
+```c
+xEventGroupSync(eg, MY_BIT, ALL_WORKERS, portMAX_DELAY);
+```
+
+Đặt bit của mình, chờ đủ mọi bit, và **xoá tất cả** cho vòng sau — trong **một thao tác nguyên tử**. Viết thành hai lời gọi
+(`SetBits` rồi `WaitBits` với xoá khi thoát) là sai: task đầu tiên được thả sẽ xoá các bit trước khi task khác kịp thấy
+chúng, và barrier kẹt — Lab 5.2 có đúng mutation này.
+
+<Aside type="caution">
+`xEventGroupSetBitsFromISR()` không đặt bit ngay: nó nhờ task dịch vụ timer làm qua `xTimerPendFunctionCallFromISR`. Vì
+vậy nó cần `configUSE_TIMERS 1` và có thể thất bại nếu queue lệnh của timer đầy.
+</Aside>
+
+## Task notification
+
+Mỗi task có sẵn một (hoặc `configTASK_NOTIFICATION_ARRAY_ENTRIES`) **giá trị 32 bit** và một trạng thái "đang chờ" trong
+TCB. Không cần tạo đối tượng nào:
+
+| Muốn | Gửi | Nhận |
+| --- | --- | --- |
+| Semaphore đếm | `xTaskNotifyGive(t)` | `ulTaskNotifyTake(pdFALSE, …)` |
+| Semaphore "có việc" | `xTaskNotifyGive(t)` | `ulTaskNotifyTake(pdTRUE, …)` — trả về số việc |
+| Cờ bit (event group nhỏ) | `xTaskNotify(t, bit, eSetBits)` | `xTaskNotifyWait(0, ~0u, &bits, …)` |
+| Hộp thư một giá trị | `xTaskNotify(t, v, eSetValueWithOverwrite)` | `xTaskNotifyWait(…, &v, …)` |
+
+Nhanh hơn và nhỏ hơn mọi đối tượng ở trên, vì không có danh sách chờ nào để quản lý. Giới hạn:
+
+- Chỉ **một người nhận**, và người gửi phải biết handle của nó.
+- Người gửi **không chờ được** khi người nhận chưa đọc giá trị cũ.
+- Không phát cho nhiều task cùng lúc (event group làm được).
+
+Quy tắc chọn: một bên nhận, đã biết trước → **notification**. Nhiều bên chờ, hoặc trạng thái nhiều task cần đọc → **event
+group**. Cần chở dữ liệu → **queue** hoặc **stream buffer** (Module 2).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn gọi xTimerReset(debounce, 0) ở tick 100 trên một timer one-shot 10 ms đang chạy, sẽ hết hạn ở tick 104. Khi nào callback chạy?"
+  options={[
+    'Tick 104',
+    'Tick 110: reset tính lại từ lúc gọi',
+    'Tick 114',
+  ]}
+  answer={1}
+>
+Reset nghĩa là "bắt đầu đếm lại từ bây giờ". Chống rung dựa hoàn toàn vào điều này: callback chạy 10 ms sau cạnh **cuối
+cùng**.
+</Quiz>
+
+<Quiz
+  q="Ba task cùng chờ 'cấu hình đã nạp xong'. Dùng gì?"
+  options={[
+    'Task notification',
+    'Event group với một bit, chờ bằng xEventGroupWaitBits(…, pdFALSE /* không xoá */, …): một lần đặt bit đánh thức cả ba, và task đến sau vẫn thấy bit',
+    'Semaphore nhị phân',
+  ]}
+  answer={1}
+>
+Notification chỉ có một người nhận. Semaphore chỉ đánh thức một task mỗi lần `Give`. Event group phát cho mọi task đang chờ.
+</Quiz>
+
+<Quiz
+  q="Callback của một software timer gọi xQueueSend(q, &x, portMAX_DELAY) và queue đầy. Hậu quả?"
+  options={[
+    'Không sao, callback là một hàm bình thường',
+    'Task dịch vụ timer bị chặn: mọi software timer khác ngừng chạy cho tới khi queue có chỗ',
+    'configASSERT dừng chương trình',
+  ]}
+  answer={1}
+>
+Callback có thể gọi API, nhưng phải với timeout 0. Bị chặn ở đây là chặn cả hệ thống timer.
+</Quiz>

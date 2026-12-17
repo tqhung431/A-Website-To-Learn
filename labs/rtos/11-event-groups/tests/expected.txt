@@ -1,0 +1,9 @@
+Lab 5.2: event groups
+1) every subsystem comes up
+45 ms  all subsystems ready
+2) the network never comes up
+100 ms  boot timeout, missing: network -> start in degraded mode
+3) barrier: three workers, 2, 5 and 3 ms per round
+  round 1: arrived at 2 5 3 ms, left at 5 5 5 ms
+  round 2: arrived at 7 10 8 ms, left at 10 10 10 ms
+  round 3: arrived at 12 15 13 ms, left at 15 15 15 ms
