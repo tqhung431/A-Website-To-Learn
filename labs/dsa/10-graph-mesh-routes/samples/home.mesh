@@ -1,0 +1,18 @@
+# A home sensor mesh: which radios can hear each other.
+# The coordinator is the gateway; routers relay; the rest are battery sensors.
+coordinator   router-hall
+coordinator   router-kitchen
+router-hall   router-stairs
+router-hall   door-front
+router-hall   motion-hall
+router-kitchen  temp-kitchen
+router-kitchen  leak-sink
+router-kitchen  router-stairs
+router-stairs   router-attic
+router-stairs   temp-bedroom
+router-attic    temp-attic
+router-attic    smoke-attic
+router-attic    router-garage
+router-garage   door-garage
+router-garage   temp-garage
+motion-hall     door-front

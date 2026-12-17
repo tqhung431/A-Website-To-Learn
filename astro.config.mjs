@@ -92,6 +92,7 @@ export default defineConfig({
             mod('Module 2 — Stack, queue & ring buffer', 'dsa/02-stack-queue'),
             mod('Module 3 — Hash table', 'dsa/03-hash-tables'),
             mod('Module 4 — Cây & heap', 'dsa/04-trees-heaps'),
+            mod('Module 5 — Đồ thị', 'dsa/05-graphs'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

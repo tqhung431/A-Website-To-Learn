@@ -1,0 +1,9 @@
+# A bbappend made zlib depend on openssl, which already depends on zlib.
+zlib.do_fetch:
+zlib.do_configure: zlib.do_fetch openssl.do_install
+zlib.do_compile: zlib.do_configure
+zlib.do_install: zlib.do_compile
+openssl.do_fetch:
+openssl.do_configure: openssl.do_fetch zlib.do_install
+openssl.do_compile: openssl.do_configure
+openssl.do_install: openssl.do_compile

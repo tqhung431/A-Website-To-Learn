@@ -40,8 +40,9 @@ Linux host.
 | 2 | `dsa/02-stack-queue` | 2.1 bracket checker for `.dts` files · 2.2 lock-free SPSC ring buffer |
 | 3 | `dsa/03-hash-tables` | 3.1 allocation-free open-addressing hash map · 3.2 Kconfig symbol table and config-fragment merge tool |
 | 4 | `dsa/04-trees-heaps` | 4.1 binary-heap timer queue · 4.2 BST memory map with overlap detection |
+| 5 | `dsa/05-graphs` | 5.1 BitBake-style task ordering (topological sort, cycle reporting) · 5.2 mesh routes with BFS and union-find |
 
-Modules 5–8 (graphs, sorting, dynamic programming, bit
+Modules 6–8 (sorting, dynamic programming, bit
 manipulation) are planned. See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
 are built and tested.
 

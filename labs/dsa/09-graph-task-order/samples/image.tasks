@@ -1,0 +1,37 @@
+# Task graph in the style of BitBake: "task: tasks that must run before it".
+# A recipe's do_configure needs its dependencies installed into the sysroot first.
+zlib.do_fetch:
+zlib.do_unpack: zlib.do_fetch
+zlib.do_patch: zlib.do_unpack
+zlib.do_configure: zlib.do_patch
+zlib.do_compile: zlib.do_configure
+zlib.do_install: zlib.do_compile
+zlib.do_package: zlib.do_install
+zlib.do_package_write_rpm: zlib.do_package
+openssl.do_fetch:
+openssl.do_unpack: openssl.do_fetch
+openssl.do_patch: openssl.do_unpack
+openssl.do_configure: openssl.do_patch zlib.do_install
+openssl.do_compile: openssl.do_configure
+openssl.do_install: openssl.do_compile
+openssl.do_package: openssl.do_install
+openssl.do_package_write_rpm: openssl.do_package
+busybox.do_fetch:
+busybox.do_unpack: busybox.do_fetch
+busybox.do_patch: busybox.do_unpack
+busybox.do_configure: busybox.do_patch
+busybox.do_compile: busybox.do_configure
+busybox.do_install: busybox.do_compile
+busybox.do_package: busybox.do_install
+busybox.do_package_write_rpm: busybox.do_package
+dropbear.do_fetch:
+dropbear.do_unpack: dropbear.do_fetch
+dropbear.do_patch: dropbear.do_unpack
+dropbear.do_configure: dropbear.do_patch zlib.do_install
+dropbear.do_compile: dropbear.do_configure
+dropbear.do_install: dropbear.do_compile
+dropbear.do_package: dropbear.do_install
+dropbear.do_package_write_rpm: dropbear.do_package
+core-image-mylab.do_rootfs: busybox.do_package_write_rpm openssl.do_package_write_rpm dropbear.do_package_write_rpm
+core-image-mylab.do_image: core-image-mylab.do_rootfs
+core-image-mylab.do_image_complete: core-image-mylab.do_image

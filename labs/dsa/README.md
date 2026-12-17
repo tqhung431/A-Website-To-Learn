@@ -15,6 +15,8 @@ The lessons themselves are on the website (in Vietnamese):
 | `06-hash-kconfig-merge/` | 3.2 | Kernel-style `hlist`, FNV-1a symbol table, `.config` fragment merging |
 | `07-heap-timer-queue/` | 4.1 | Min-heap timer queue: O(log n) cancel, stable ties, wrap-safe ticks |
 | `08-bst-memory-map/` | 4.2 | Intrusive BST with parent pointers (rbtree shape), address-range overlap checks |
+| `09-graph-task-order/` | 5.1 | CSR graph, Kahn's topological sort, three-colour DFS cycle finding |
+| `10-graph-mesh-routes/` | 5.2 | BFS hop routes with a fixed-size queue, union-find connectivity |
 
 ## Requirements
 
@@ -58,6 +60,8 @@ Extra targets:
 | 3.2 | `make run FILES="base.config frag.cfg"` | Merges config fragments like `merge_config.sh`, prints bucket statistics |
 | 4.1 | `make bench` | Sorted linked list vs binary heap as the number of timers grows (`-O2`, no sanitizers) |
 | 4.2 | `make run FILES="a.map b.map"` | Checks address ranges for overlaps and prints the sorted map |
+| 5.1 | `make run FILE=samples/loop.tasks` | Prints a task order, or the dependency loop that prevents one |
+| 5.2 | `make run FAIL=router-stairs` | Hop counts and routes from the coordinator, optionally after nodes fail |
 
 Cross-build for arm64 and run under user-mode QEMU (no sanitizers, static link):
 

@@ -1,0 +1,207 @@
+---
+title: "Lab 5.2: Route trong mạng mesh — BFS và union-find"
+description: Cài BFS với hàng đợi kích thước cố định để tìm route ít bước nhất từ gateway, dựng lại đường đi từ mảng parent, và union-find với union by size để đếm phần mạng còn liên lạc khi một router mất nguồn.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5–2 giờ
+  level: Trung bình
+  requires: [Lab 5.1, 'Bài "Đồ thị"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `mesh_bfs`: khoảng cách theo số hop và `parent` cho mọi node, với hàng đợi mảng cố định không bao giờ tràn.
+- Cài `mesh_path` dựng lại route từ `parent[]`.
+- Cài union-find (`dsu_find` với path halving, `dsu_union` với union by size) và đếm thành phần liên thông.
+- Dùng `meshroute` để thấy một router mất nguồn chia cắt mạng nhà thông minh ra sao.
+
+## Lý thuyết cần biết
+
+Mạng là đồ thị **vô hướng** với danh sách kề cố định: mỗi node tối đa `MESH_DEG` = 16 hàng xóm, giống bảng neighbor có
+kích thước cố định trong stack Zigbee hay Thread.
+
+```c
+struct mesh {
+	unsigned n;
+	unsigned deg[MESH_MAX];
+	unsigned nbr[MESH_MAX][MESH_DEG];
+	char name[MESH_MAX][MESH_NAME];
+};
+```
+
+`mesh_common.c` cho sẵn `mesh_link` (thêm hai chiều), `mesh_isolate` (gỡ mọi link của một node — node chết), `mesh_load`
+và `mesh_find`. Bạn sửa `routes.c`.
+
+Union-find dùng hai mảng: `parent[x]` (gốc thì trỏ chính nó) và `size[root]`. `dsu_init` đã viết sẵn trong starter.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/10-graph-mesh-routes
+   make
+   ```
+
+   ```text
+       FAIL tests/test_routes.c:34: mesh_bfs(&m, 0, dist, parent) == 10 (got 0, want 10)
+       FAIL tests/test_routes.c:36: dist[i] == i (got -1, want 0)
+       ...
+   0/8 tests passed, 32/44 checks failed
+   ```
+
+2. **`mesh_bfs`.** Hàng đợi là mảng cục bộ `unsigned queue[MESH_MAX]` với `head` và `tail`. Điều kiện để hàng đợi không
+   tràn: **đánh dấu `dist[w]` ngay khi đẩy `w` vào**. Khi đó mỗi node vào hàng đợi tối đa một lần. Trả về `tail` — số node
+   đã vào hàng đợi, tức số node tới được.
+
+3. **`mesh_path`.** Nếu `dst != src` và `parent[dst] < 0` thì không tới được: trả 0. Ngược lại đi `dst → parent[dst] → …`
+   tới `src`, rồi đảo mảng. Route từ `src` tới chính nó có một node.
+
+4. **Union-find.**
+
+   ```c
+   unsigned dsu_find(struct dsu *d, unsigned x)
+   {
+   	while (d->parent[x] != x) {
+   		d->parent[x] = d->parent[d->parent[x]];   /* path halving */
+   		x = d->parent[x];
+   	}
+   	return x;
+   }
+   ```
+
+   `dsu_union`: tìm hai gốc; trùng nhau thì trả 0. Không thì treo gốc của tập **nhỏ hơn** dưới gốc kia, cộng `size`, trả 1.
+   `mesh_components`: `dsu_init`, bắt đầu từ `n`, duyệt mọi link, mỗi `union` thành công trừ 1.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   chain_distances
+     ok   grid_is_manhattan_distance
+     ok   unreachable_nodes
+     ok   random_meshes_match_relaxation
+     ok   dsu_union_find
+     ok   dsu_stays_shallow
+     ok   components_match_bfs
+     ok   sample_mesh_router_failure
+   8/8 tests passed, 0/44 checks failed
+   ```
+
+   - `grid_is_manhattan_distance`: lưới 40 × 40, khoảng cách tới `(x, y)` phải là `x + y`, và mọi route dài đúng
+     khoảng cách cộng 1.
+   - `random_meshes_match_relaxation` so BFS với một thuật toán chậm nhưng hiển nhiên đúng: lặp "nếu hàng xóm gần hơn
+     thì cập nhật" tới khi không còn gì đổi.
+   - `dsu_stays_shallow` gọi `union(i + 1, i)` cho 4096 node — node mới luôn là tham số đầu. Không có union by size, cây
+     thành một chuỗi dài 4095; có nó, không node nào sâu quá 12 = log₂ 4096.
+
+6. **Xem route trong mạng mẫu:**
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   node             hops  route
+   coordinator         0  coordinator
+   router-hall         1  coordinator > router-hall
+   ...
+   router-attic        3  coordinator > router-hall > router-stairs > router-attic
+   ...
+   temp-garage         5  coordinator > router-hall > router-stairs > router-attic > router-garage > temp-garage
+   15 of 15 nodes reachable, 1 connected components
+   ```
+
+7. **Cho một router mất nguồn:**
+
+   ```bash
+   make run FAIL=router-stairs
+   ```
+
+   ```text
+   failed: router-stairs
+   node             hops  route
+   ...
+   router-attic        -  UNREACHABLE
+   temp-bedroom        -  UNREACHABLE
+   ...
+   7 of 15 nodes reachable, 4 connected components
+   ```
+
+   Bốn thành phần: phần còn nối với gateway, cụm gác mái + garage (vẫn nói chuyện được với nhau nhưng không ra ngoài được),
+   `temp-bedroom` (chỉ có một đường lên, qua router cầu thang) và chính router đã chết. `router-stairs` là một **điểm cắt**
+   (articulation point) của mạng — xem bài tập mở rộng.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | Bỏ kiểm tra `dist[w] >= 0` (thăm lại node) | UBSan: `index 4096 out of bounds for type 'unsigned int [4096]'` — hàng đợi tràn |
+   | `dist[src] = 1` | `chain_distances`, `grid...`, `random_meshes...`, `sample_mesh...` |
+   | Bỏ union by size | `dsu_stays_shallow` |
+   | `mesh_components` không trừ khi union thành công | `unreachable_nodes`, `components_match_bfs`, `sample_mesh...` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `8/8 tests passed`, không có cảnh báo UBSan.
+- `make run FAIL=router-stairs` in `7 of 15 nodes reachable, 4 connected components`.
+- Bạn giải thích được vì sao phải đánh dấu node khi **đẩy vào** hàng đợi.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| UBSan `index 4096 out of bounds` trong `mesh_bfs` | Đánh dấu node khi lấy ra, hoặc không kiểm tra đã thăm | `if (dist[w] >= 0) continue;` rồi đặt `dist[w]` trước khi đẩy |
+| Khoảng cách đúng nhưng `valid_path` sai | Quên đảo route, hoặc ghi `parent[w] = w` | `parent[w] = v` (node đang xét), đảo mảng ở cuối |
+| `mesh_path(parent, 0, 0, path)` trả 0 | Coi `parent[src] == -1` là "không tới được" | Xử lý riêng `dst == src` |
+| `components_match_bfs` sai, `dsu_union_find` đúng | `mesh_components` gọi `union` nhưng đếm sai, hoặc không `dsu_init` | Đếm ngược từ `n`, trừ đúng giá trị `dsu_union` trả về |
+
+## Bài tập mở rộng
+
+1. **Điểm cắt.** Tìm mọi node mà nếu chết sẽ chia cắt mạng, bằng một lần DFS với `low[v]` (thuật toán Tarjan) thay vì gỡ
+   thử từng node rồi BFS lại. Với mạng mẫu, kết quả là năm router: `router-hall`, `router-kitchen`, `router-stairs`, `router-attic`, `router-garage` — mỗi router là đường lên duy nhất của ít nhất một sensor.
+2. **Dijkstra.** Thêm chất lượng link (1–10, càng lớn càng tệ) vào file mesh và tìm route có tổng chi phí nhỏ nhất, dùng
+   heap từ Lab 4.1 làm hàng đợi ưu tiên. So sánh với route ít hop nhất.
+3. **BFS hai chiều.** Tìm route giữa hai node bất kỳ bằng hai BFS chạy xen kẽ từ hai đầu, dừng khi gặp nhau. Đo số node
+   phải thăm so với BFS một chiều trên lưới 40 × 40.
+
+## Tự kiểm tra
+
+<Quiz
+  q="mesh_bfs trả về 7 trên mạng 15 node. Ý nghĩa là gì?"
+  options={[
+    'Route dài nhất có 7 hop',
+    '7 node (gồm cả gateway) tới được từ gateway; 8 node còn lại có dist = -1',
+    'Có 7 thành phần liên thông',
+  ]}
+  answer={1}
+>
+Giá trị trả về là số node đã vào hàng đợi, và mỗi node tới được vào đúng một lần.
+</Quiz>
+
+<Quiz
+  q="Vì sao union-find không dùng được trực tiếp để cập nhật khi một router chết?"
+  options={[
+    'Vì nó quá chậm',
+    'Vì union-find chỉ gộp tập, không tách được: gỡ một node có thể chia một tập làm nhiều phần, nên phải dựng lại từ đầu',
+    'Vì router không có parent',
+  ]}
+  answer={1}
+>
+Cấu trúc dữ liệu nào cũng chọn những thao tác nó làm rẻ. Union-find làm rẻ "gộp" và "cùng tập không?", và không hỗ trợ
+"tách". Có những cấu trúc hỗ trợ cả hai (dynamic connectivity), nhưng phức tạp hơn nhiều.
+</Quiz>

@@ -1,0 +1,204 @@
+---
+title: "Lab 5.1: Thứ tự task kiểu BitBake bằng sắp xếp topo"
+description: Cài thuật toán Kahn trên đồ thị CSR và DFS ba màu để in chu trình phụ thuộc; chạy trên đồ thị task của một image Yocto nhỏ và một bbappend tạo vòng lặp.
+sidebar:
+  order: 2
+lab:
+  duration: 1,5–2 giờ
+  level: Trung bình
+  requires: [Lab 2.2, 'Bài "Đồ thị"', 'BSP Module 4 (BitBake)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `graph_toposort` (Kahn) trên đồ thị lưu dạng CSR, với thứ tự kết quả tái lập được.
+- Cài `graph_find_cycle` bằng DFS ba màu, trả về chu trình **theo đúng chiều cạnh**.
+- Dùng công cụ `taskorder` để xếp thứ tự 35 task của một image nhỏ và chỉ ra vòng lặp do một bbappend tạo ra.
+
+## Lý thuyết cần biết
+
+Đọc bài "Đồ thị". File đầu vào có dạng của `bitbake -g` rút gọn — mỗi dòng là một task và các task phải chạy **trước** nó:
+
+```text
+zlib.do_configure: zlib.do_patch
+openssl.do_configure: openssl.do_patch zlib.do_install
+core-image-mylab.do_rootfs: busybox.do_package_write_rpm openssl.do_package_write_rpm ...
+```
+
+`graph_load` (cho sẵn) biến mỗi phụ thuộc thành cạnh `dep → task`, rồi `graph_finish` dựng CSR. Bạn chỉ dùng:
+
+```c
+g->n, g->m                       /* số đỉnh, số cạnh */
+g->adj[g->off[v] .. g->off[v+1]) /* các đỉnh w có cạnh v -> w */
+```
+
+Quy ước thứ tự: các đỉnh bậc vào 0 ban đầu vào hàng đợi **theo chỉ số tăng dần**, sau đó theo thứ tự chúng trở nên sẵn
+sàng. Hai bản cài đúng sẽ cho cùng một kết quả, và test `ties_come_out_in_index_order` kiểm tra điều đó.
+
+Struct `graph` khoảng 330 KiB, nên test và công cụ khai báo nó `static`. Trong hàm của bạn, mảng `indeg[G_MAX_NODES]`
+(8 KiB) trên stack là chấp nhận được ở user space — nhưng hãy để ý con số đó nếu đem code lên MCU.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/09-graph-task-order
+   make
+   ```
+
+   ```text
+       FAIL tests/test_graph.c:74: graph_toposort(&g, buf) == 5 (got -38, want 5)
+       ...
+   0/6 tests passed, 19/22 checks failed
+   ```
+
+2. **Kahn.** Bậc vào: mỗi phần tử của `adj[0 .. m)` là đích của đúng một cạnh, nên một vòng `indeg[g->adj[e]]++` là đủ.
+   Dùng chính `order[]` làm hàng đợi với hai chỉ số `head` (lấy ra) và `tail` (đẩy vào): phần đã lấy ra chính là kết quả.
+
+   ```c
+   while (head < tail) {
+   	unsigned v = order[head++];
+
+   	for (unsigned i = g->off[v]; i < g->off[v + 1]; i++)
+   		if (--indeg[g->adj[i]] == 0)
+   			order[tail++] = g->adj[i];
+   }
+   return tail == g->n ? (int)g->n : -ELOOP;
+   ```
+
+3. **DFS ba màu.** Viết hàm đệ quy `dfs(g, v, color, parent)` trả về đỉnh `w` đóng chu trình (hoặc -1). Tô `v` xám khi
+   vào, đen khi ra. Gặp `w` xám: ghi `parent[w] = v` và trả `w`. Gặp `w` trắng: `parent[w] = v`, gọi đệ quy.
+
+4. **Dựng chu trình.** Từ `v = parent[w]` đi ngược theo `parent` tới khi gặp `w`, ghi lại từng đỉnh. Danh sách thu được
+   ngược chiều cạnh (`w` ở cuối): đảo lại. Một self-loop `b → b` cho chu trình một đỉnh.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   chain_and_diamond
+     ok   ties_come_out_in_index_order
+     ok   cycle_is_reported
+     ok   self_loop
+     ok   sample_image_tasks
+     ok   random_graphs
+   6/6 tests passed, 0/22 checks failed
+   ```
+
+   `random_graphs` dựng 20 DAG ngẫu nhiên tới 1700 đỉnh với thứ tự ẩn, kiểm tra mọi cạnh đi tiến trong kết quả của bạn,
+   rồi thêm một cạnh ngược để tạo chu trình và kiểm tra chu trình bạn trả về là có thật.
+
+6. **Xếp thứ tự image mẫu:**
+
+   ```bash
+   make run
+   ```
+
+   ```text
+     1  zlib.do_fetch
+     2  openssl.do_fetch
+     3  busybox.do_fetch
+     4  dropbear.do_fetch
+     5  zlib.do_unpack
+   ...
+    33  core-image-mylab.do_rootfs
+    34  core-image-mylab.do_image
+    35  core-image-mylab.do_image_complete
+   35 tasks, 35 dependencies
+   ```
+
+   Bốn `do_fetch` đầu tiên không phụ thuộc gì: BitBake sẽ chạy chúng **song song**. `openssl.do_configure` chỉ xuất hiện
+   sau `zlib.do_install` — sysroot phải có zlib trước khi openssl cấu hình.
+
+7. **Tìm vòng lặp:**
+
+   ```bash
+   make run FILE=samples/loop.tasks
+   ```
+
+   ```text
+   ERROR: dependency loop of 6 tasks:
+     zlib.do_configure ->
+     zlib.do_compile ->
+     zlib.do_install ->
+     openssl.do_configure ->
+     openssl.do_compile ->
+     openssl.do_install ->
+     zlib.do_configure
+   ```
+
+   Đây là lỗi thật hay gặp khi một bbappend thêm `DEPENDS` mà recipe kia đã phụ thuộc ngược lại. BitBake cũng báo
+   "Dependency loop" và liệt kê các task trên vòng.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | Kahn luôn trả `g->n`, không kiểm tra số đỉnh đã ra | `cycle_is_reported`, `self_loop`, `random_graphs` |
+   | Tính bậc vào theo đỉnh **nguồn** (`efrom`) | `chain_and_diamond`, `ties...`, `sample_image_tasks`, `random_graphs` |
+   | DFS coi đỉnh **đen** cũng là chu trình | `chain_and_diamond` (hình thoi), `random_graphs` |
+   | Không đảo ngược chu trình | `cycle_is_reported`, `random_graphs` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `6/6 tests passed`.
+- `make run` in 35 task, `zlib.do_fetch` đứng đầu.
+- `make run FILE=samples/loop.tasks` in vòng lặp 6 task và thoát với mã 1.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ties_come_out_in_index_order` sai, các test khác đúng | Dùng stack (LIFO) thay vì hàng đợi, hoặc duyệt đỉnh bậc 0 từ cuối | FIFO với `head`/`tail`, khởi tạo theo chỉ số tăng |
+| `valid_cycle` sai dù độ dài đúng | Trả về chu trình ngược chiều cạnh | Đảo mảng sau khi đi ngược `parent` |
+| `cycle_is_reported` trả số lớn hơn 3 | Dựng chu trình từ gốc DFS (gồm cả `x`, `a`) thay vì từ `w` | Chỉ đi ngược từ `parent[w]` tới `w` |
+| ASan `stack-overflow` | Đệ quy không dừng: quên tô xám trước khi đi tiếp | `color[v] = GRAY` ngay khi vào `dfs` |
+
+## Bài tập mở rộng
+
+1. **DFS không đệ quy.** Viết lại `graph_find_cycle` với stack tường minh chứa cặp (đỉnh, vị trí cạnh kế tiếp). Thử với
+   chuỗi 2048 đỉnh và `ulimit -s 64` để thấy bản đệ quy tràn stack còn bản này thì không.
+2. **Mức song song.** Biến Kahn thành theo "lớp": lớp 0 là mọi đỉnh bậc 0 ban đầu, lớp k + 1 là những đỉnh trở nên sẵn
+   sàng khi xong lớp k. In số task mỗi lớp — đó là số luồng BitBake có thể dùng ở mỗi bước.
+3. **Đường găng.** Cho mỗi task một thời lượng, tìm đường dài nhất (theo tổng thời gian) trong DAG bằng quy hoạch động
+   theo thứ tự topo. Đó là thời gian build tối thiểu với vô hạn core.
+4. **Đồ thị thật.** Chạy `bitbake -g core-image-minimal` trong build Yocto của bạn, chuyển `task-depends.dot` sang định
+   dạng của lab bằng một script, và chạy `taskorder`. Lab giới hạn 2048 task: tăng `G_MAX_NODES` nếu cần.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Kahn dừng với tail = 30 trên đồ thị 35 đỉnh. Có thể kết luận gì về 5 đỉnh còn lại?"
+  options={[
+    'Cả 5 đều nằm trên chu trình',
+    'Mỗi đỉnh còn lại hoặc nằm trên một chu trình, hoặc phụ thuộc (trực tiếp hay gián tiếp) vào một đỉnh trên chu trình',
+    'Chúng không có cạnh nào',
+  ]}
+  answer={1}
+>
+Một task phụ thuộc vào vòng lặp cũng không bao giờ sẵn sàng, dù bản thân nó không ở trên vòng. Đó là lý do cần DFS riêng
+để chỉ ra **đúng** các đỉnh trên vòng.
+</Quiz>
+
+<Quiz
+  q="Độ phức tạp của Kahn trên đồ thị n đỉnh, m cạnh?"
+  options={['O(n²)', 'O(n + m)', 'O(m log n)']}
+  answer={1}
+>
+Mỗi đỉnh vào và ra hàng đợi một lần, mỗi cạnh được xét một lần khi đỉnh nguồn của nó ra. Với CSR, việc tìm cạnh của một
+đỉnh không tốn thêm gì.
+</Quiz>

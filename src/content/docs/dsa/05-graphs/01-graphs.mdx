@@ -1,0 +1,171 @@
+---
+title: Đồ thị
+description: Biểu diễn đồ thị trong bộ nhớ cố định (danh sách kề, CSR); BFS cho đường ngắn nhất theo số bước; DFS và phát hiện chu trình; sắp xếp topo — cách BitBake, make và systemd quyết định thứ tự; union-find cho thành phần liên thông.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Đồ thị ở khắp nơi trong một bản build
+
+Mỗi lần chạy `bitbake core-image-minimal`, BitBake dựng một **đồ thị** vài nghìn task: `do_compile` của `zlib` phải chạy
+sau `do_configure` của nó, `do_configure` của `openssl` phải chạy sau khi `zlib` đã `do_install` vào sysroot. Rồi nó tìm
+một **thứ tự** thoả mọi ràng buộc và chạy song song những task độc lập. `make -j`, `systemd` (`After=`, `Before=`), thứ tự
+probe driver qua device link, và `Kconfig` (`depends on`, `select`) đều là cùng một bài toán.
+
+Đồ thị gồm **đỉnh** (node) và **cạnh** (edge). Cạnh có hướng `a → b` ("a trước b") cho quan hệ phụ thuộc; cạnh vô hướng
+`a — b` ("a nghe được b") cho mạng radio. Module này cài hai lab:
+
+- **Lab 5.1:** sắp xếp topo và tìm chu trình cho đồ thị task kiểu BitBake.
+- **Lab 5.2:** BFS tìm route ít bước nhất trong mạng mesh, và union-find để biết mạng còn liền hay đã bị chia cắt.
+
+## Biểu diễn trong bộ nhớ
+
+Với n đỉnh và m cạnh:
+
+| Cách | Bộ nhớ | "Ai là hàng xóm của v?" | Khi nào dùng |
+| --- | --- | --- | --- |
+| Ma trận kề `bool adj[n][n]` | n² bit hoặc byte | O(n) | Đồ thị nhỏ và dày; kiểm tra "a—b?" trong O(1) |
+| Danh sách kề `nbr[v][DEG]` | n × DEG | O(bậc) | Bậc bị giới hạn sẵn (radio chỉ nghe vài hàng xóm) — Lab 5.2 |
+| CSR: `off[n + 1]`, `adj[m]` | n + m số nguyên | O(bậc) | Đồ thị đọc một lần rồi không đổi — Lab 5.1 |
+
+**CSR** (compressed sparse row) xếp các cạnh theo đỉnh nguồn vào một mảng liền: hàng xóm của `v` là
+`adj[off[v] .. off[v + 1])`. Không con trỏ, không cấp phát cho từng cạnh, duyệt rất thân thiện với cache. Dựng nó bằng
+**counting sort** các cạnh theo nguồn, O(n + m) — `graph_finish()` của Lab 5.1 làm việc đó.
+
+```text
+ cạnh: 0→1, 0→2, 1→3, 2→3              off: [0, 2, 3, 4, 4]
+                                        adj: [1, 2, 3, 3]
+ hàng xóm của 0: adj[0..2) = {1, 2}     hàng xóm của 3: adj[4..4) = {}
+```
+
+## BFS: đi theo từng lớp
+
+Breadth-first search dùng một **hàng đợi FIFO** (Module 2): thăm nguồn, rồi mọi đỉnh cách 1 bước, rồi mọi đỉnh cách 2
+bước... Vì đi theo lớp, lần **đầu tiên** gặp một đỉnh chính là theo đường **ít cạnh nhất**.
+
+```c
+dist[*] = -1;  dist[src] = 0;  push(src);
+while (queue not empty) {
+	v = pop();
+	for each neighbour w of v
+		if (dist[w] == -1) {          /* đánh dấu khi ĐẨY vào, không phải khi lấy ra */
+			dist[w] = dist[v] + 1;
+			parent[w] = v;            /* để dựng lại đường đi */
+			push(w);
+		}
+}
+```
+
+O(n + m). Mỗi đỉnh vào hàng đợi **đúng một lần**, nên hàng đợi n phần tử là đủ — kích thước biết trước, hợp với firmware.
+Đánh dấu lúc lấy ra thay vì lúc đẩy vào sẽ cho một đỉnh vào hàng đợi nhiều lần và tràn mảng: UBSan bắt đúng lỗi đó trong
+Lab 5.2.
+
+<Aside type="note" title="Khi các cạnh có giá khác nhau">
+BFS tìm đường **ít bước**. Giao thức mesh thật thường gán cho mỗi link một chi phí theo chất lượng sóng, và khi đó đường ít
+bước chưa chắc là đường tốt nhất. Thuật toán cho trường hợp đó là **Dijkstra**: thay hàng đợi FIFO bằng hàng đợi ưu tiên
+theo tổng chi phí — đúng cái heap của Lab 4.1.
+</Aside>
+
+## DFS và chu trình
+
+Depth-first search đi sâu hết mức trước khi quay lui, thường viết đệ quy. Phát hiện chu trình trong đồ thị có hướng dùng
+**ba màu**:
+
+- **Trắng**: chưa thăm.
+- **Xám**: đang nằm trên đường DFS hiện tại (đã vào, chưa ra).
+- **Đen**: đã xong, mọi đỉnh đi tới được từ nó đã thăm.
+
+Gặp một cạnh `v → w` với `w` **xám** nghĩa là `w` đang ở phía trên `v` trên đường hiện tại: `w → ... → v → w` là một
+chu trình. Gặp `w` **đen** thì không: `w` chỉ là một nhánh đã xét xong (ví dụ đỉnh dưới cùng của hình thoi). Hai màu
+"đã thăm/chưa thăm" không đủ để phân biệt hai trường hợp này — Lab 5.1 có test hình thoi để bắt lỗi đó.
+
+<Aside type="caution" title="Đệ quy và stack">
+DFS đệ quy dùng một khung stack cho mỗi đỉnh trên đường đi. Một chuỗi 100 000 task là 100 000 khung — đủ để tràn stack
+8 MiB của user space, và chắc chắn tràn stack vài KiB của một task RTOS. Lab 5.1 giới hạn 2048 đỉnh nên đệ quy chấp nhận
+được; phần mở rộng yêu cầu viết lại bằng stack tường minh.
+</Aside>
+
+## Sắp xếp topo
+
+Một **thứ tự topo** liệt kê mọi đỉnh sao cho mọi cạnh `a → b` có `a` đứng trước `b`. Có thứ tự topo khi và chỉ khi đồ
+thị **không có chu trình** (DAG). Thuật toán Kahn:
+
+1. Đếm **bậc vào** (số cạnh đi tới) của mỗi đỉnh.
+2. Mọi đỉnh bậc vào 0 — không phụ thuộc gì — vào hàng đợi.
+3. Lấy ra đỉnh `v`, ghi vào kết quả; với mỗi cạnh `v → w`, giảm bậc vào của `w`; về 0 thì `w` vào hàng đợi.
+4. Nếu kết quả có ít hơn n đỉnh, phần còn lại nằm trên (hoặc phía sau) một chu trình.
+
+Kahn còn cho thấy **tính song song**: mọi đỉnh trong hàng đợi cùng lúc có thể chạy đồng thời. Đó là cách BitBake với
+`BB_NUMBER_THREADS` và `make -j` lấp đầy các core. Khi có chu trình, chúng báo lỗi kèm danh sách task trên vòng — thứ
+`graph_find_cycle()` của bạn in ra:
+
+```text
+ERROR: dependency loop of 6 tasks:
+  zlib.do_configure ->
+  zlib.do_compile ->
+  zlib.do_install ->
+  openssl.do_configure ->
+  ...
+```
+
+## Union-find
+
+"Hai node này có còn liên lạc được với nhau không?" có thể trả lời bằng BFS, O(n + m) mỗi lần hỏi. Nếu chỉ **thêm** link
+và hỏi nhiều lần, **disjoint-set union** (union-find) rẻ hơn nhiều. Mỗi tập là một cây, đại diện bằng gốc:
+
+- `find(x)`: đi theo `parent` tới gốc. **Path halving** cho mỗi node trỏ tới ông của nó trên đường đi, làm cây phẳng dần.
+- `union(a, b)`: nếu hai gốc khác nhau, treo gốc của tập **nhỏ hơn** dưới gốc tập lớn hơn (**union by size**).
+
+Union by size một mình đã đảm bảo độ sâu ≤ log₂ n: một node chỉ sâu thêm khi tập của nó bị nhập vào một tập ít nhất lớn
+bằng, tức kích thước tập chứa nó ít nhất gấp đôi. Kết hợp với path halving, chi phí trung bình mỗi thao tác gần như hằng số.
+Bộ nhớ: hai mảng n phần tử, không cấp phát gì thêm.
+
+Đếm thành phần liên thông: bắt đầu với n, mỗi lần `union` thành công thì trừ 1.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Đồ thị task có cạnh a→b, a→c, b→d, c→d. Thứ tự nào KHÔNG phải thứ tự topo?"
+  options={['a, b, c, d', 'a, c, b, d', 'a, b, d, c']}
+  answer={2}
+>
+`c → d` đòi `c` trước `d`. Hai thứ tự đầu đều hợp lệ: thứ tự topo thường không duy nhất, nên Lab 5.1 quy định cách chọn
+khi có nhiều đỉnh cùng sẵn sàng để kết quả tái lập được.
+</Quiz>
+
+<Quiz
+  q="DFS trên hình thoi a→b, a→c, b→d, c→d. Khi đi từ c sang d, d đã được thăm qua b. Đây có phải chu trình không?"
+  options={[
+    'Có, vì d đã thăm rồi',
+    'Không: d đã ĐEN (xong), không nằm trên đường hiện tại a→c; chỉ gặp đỉnh XÁM mới là chu trình',
+  ]}
+  answer={1}
+>
+Đó là lý do cần ba màu thay vì hai. Code chỉ dùng "đã thăm" sẽ báo chu trình giả cho mọi đồ thị có hai đường tới cùng
+một đỉnh — tức hầu hết đồ thị build.
+</Quiz>
+
+<Quiz
+  q="BFS trên lưới 40×40 từ góc (0,0). Khoảng cách tới (39,39) là bao nhiêu, và hàng đợi cần tối đa bao nhiêu chỗ?"
+  options={['78; tối đa 1600 chỗ là chắc chắn đủ', '39; 40 chỗ', '1600; 78 chỗ']}
+  answer={0}
+>
+Trên lưới không vật cản, số bước ít nhất là khoảng cách Manhattan 39 + 39. Mỗi đỉnh vào hàng đợi một lần, nên n = 1600
+chỗ luôn đủ (thực tế cùng lúc chỉ có khoảng một "đường chéo" ~40 đỉnh).
+</Quiz>
+
+<Quiz
+  q="Một mạng 4096 node chỉ thêm link, không bao giờ xoá, và firmware hỏi 'node X còn nối với gateway không?' sau mỗi link mới. Nên dùng gì?"
+  options={[
+    'BFS từ gateway sau mỗi link',
+    'Union-find: mỗi link là một union, mỗi câu hỏi là hai find, gần như O(1)',
+    'Sắp xếp topo',
+  ]}
+  answer={1}
+>
+BFS mỗi lần là O(n + m). Union-find không hỗ trợ **xoá** link — khi một router chết (như trong Lab 5.2) phải dựng lại từ
+đầu, nên công cụ của lab tính lại sau khi gỡ node.
+</Quiz>
