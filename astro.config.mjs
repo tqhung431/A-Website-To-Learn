@@ -3,17 +3,23 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import bitbake from './src/langs/bitbake.mjs';
 import dts from './src/langs/dts.mjs';
+import redirects from './src/redirects.mjs';
 
 /**
  * Sidebar group for one module whose pages are auto-listed from a folder.
  * Collapsed by default; Starlight opens the group that contains the current page.
  */
+/** Astro adds the base to redirect sources but not to destinations: add it here. */
+const BASE = '/A-Website-To-Learn';
+const withBase = (map) => Object.fromEntries(Object.entries(map).map(([from, to]) => [from, `${BASE}${to}/`]));
+
 const mod = (label, directory) => ({ label, collapsed: true, items: [{ autogenerate: { directory } }] });
 
 export default defineConfig({
   // Deployed to GitHub Pages: https://tqhung431.github.io/A-Website-To-Learn/
   site: 'https://tqhung431.github.io',
-  base: '/A-Website-To-Learn',
+  base: BASE,
+  redirects: withBase(redirects),
   integrations: [
     starlight({
       title: 'Embedded Lab',

@@ -79,6 +79,12 @@ học, tiêu đề hiển thị và menu viết bằng **tiếng Việt**. Tên 
 
 </Steps>
 
+<Aside type="caution" title="Đổi tên hoặc chuyển chỗ một bài">
+Đường dẫn của bài là đường dẫn file, nên đổi tên file làm hỏng mọi link và bookmark cũ. Thêm một dòng
+`'/đường-dẫn-cũ': '/đường-dẫn-mới'` (không có base, không có `/` cuối) vào `src/redirects.mjs`; khi build, Astro tạo một trang
+chuyển hướng ở đường dẫn cũ.
+</Aside>
+
 ## Khuôn mẫu một bài lab
 
 ```mdx
