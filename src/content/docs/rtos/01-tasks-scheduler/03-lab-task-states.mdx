@@ -1,0 +1,281 @@
+---
+title: "Lab 1.2: Bảng task kiểu top — trạng thái, ưu tiên, stack"
+description: Dùng uxTaskGetSystemState để in bảng mọi task (trạng thái, ưu tiên, stack còn trống), sắp xếp ổn định theo ưu tiên, và quan sát vTaskSuspend, vTaskPrioritySet, vTaskDelete, vTaskResume thay đổi bảng.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: [Lab 1.1, 'Bài "Task và scheduler"', 'DSA Lab 6.1 (sắp xếp chèn)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Lấy ảnh chụp mọi task bằng `uxTaskGetSystemState` và đọc `TaskStatus_t`.
+- Sắp xếp ổn định theo hai khoá (ưu tiên giảm dần, rồi tên), để output không phụ thuộc may rủi.
+- Thấy năm trạng thái task thay đổi khi gọi `vTaskSuspend`, `vTaskPrioritySet`, `vTaskDelete`, `vTaskResume`.
+- Phát hiện task sắp tràn stack bằng **high-water mark**, và biết nó đếm theo **word**, không phải byte.
+
+## Lý thuyết cần biết
+
+Đọc bài "Task và scheduler", phần trạng thái task và stack. Workload trong `main.c` (cho sẵn):
+
+| Task | Ưu tiên | Stack (word) | Làm gì |
+| --- | --- | --- | --- |
+| `director` | 4 | 256 | Mỗi 50 ms: thay đổi một task, rồi gọi `task_report()` |
+| `sampler` | 3 | 128 | Mỗi 10 ms: 1 ms tính toán |
+| `parser` | 2 | 256 | Điền một mảng 840 byte trên stack, rồi chờ notification mãi mãi |
+| `worker` | 2 | 128 | 1 ms tính toán, rồi `vTaskDelay` 5 ms |
+| `logger` | 1 | 128 | Mỗi 20 ms: 2 ms tính toán |
+
+Kernel tự tạo thêm hai task: `IDLE` (ưu tiên 0) và `Tmr Svc` (task timer, ưu tiên `configMAX_PRIORITIES - 1` = 4).
+
+`director` làm năm bước:
+
+| Thời điểm | Gọi |
+| --- | --- |
+| 50 ms | (không gì) — bảng ban đầu |
+| 100 ms | `vTaskSuspend(sampler)` |
+| 150 ms | `vTaskPrioritySet(logger, 3)` |
+| 200 ms | `vTaskDelete(worker)` |
+| 250 ms | `vTaskResume(sampler)` |
+
+Các trường của `TaskStatus_t` bạn cần:
+
+```c
+typedef struct xTASK_STATUS {
+	TaskHandle_t xHandle;
+	const char *pcTaskName;
+	UBaseType_t xTaskNumber;
+	eTaskState eCurrentState;          /* eRunning, eReady, eBlocked, eSuspended, eDeleted */
+	UBaseType_t uxCurrentPriority;
+	UBaseType_t uxBasePriority;
+	configRUN_TIME_COUNTER_TYPE ulRunTimeCounter;
+	StackType_t *pxStackBase;
+	configSTACK_DEPTH_TYPE usStackHighWaterMark; /* số WORD còn trống ít nhất từ trước tới giờ */
+} TaskStatus_t;
+```
+
+Hàm cần `configUSE_TRACE_FACILITY 1` — đã bật trong `../common/freertos/FreeRTOSConfig.h`.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/03-task-states
+   make
+   ```
+
+   ```text
+   FAIL: output differs from tests/expected.txt (- expected, + got):
+   @@ -1,45 +1,7 @@
+    Lab 1.2: task states, priorities and stack headroom
+    [50 ms] start
+   -  task        state  prio  stack
+   -  Tmr Svc     B      4     ok
+   -  director    X      4     ok
+   ...
+   ```
+
+   `task_report()` rỗng nên chỉ còn các dòng `[.. ms]` do `main.c` in.
+
+2. **Lấy ảnh chụp.** Trong `report.c`:
+
+   ```c
+   static TaskStatus_t st[REPORT_MAX_TASKS];
+   UBaseType_t n = uxTaskGetSystemState(st, REPORT_MAX_TASKS, NULL);
+   ```
+
+   Hàm tạm dừng scheduler, đi qua mọi danh sách task (Ready ở từng mức ưu tiên, hai danh sách Delayed, Suspended, chờ xoá)
+   và điền một phần tử cho mỗi task. Mảng nhỏ hơn số task thì hàm trả về **0** và không điền gì.
+
+   <Aside type="caution">
+   Mảng phải là `static`. 16 phần tử × 36 byte = 576 byte = 144 word. Đặt nó trên stack của `director` (256 word) thì
+   stack còn trống ở điểm sâu nhất tụt từ 206 xuống 62 word — đã đo trong lab này. Với stack 128 word, chương trình
+   `HardFault` ngay ở bảng đầu tiên.
+   </Aside>
+
+3. **Sắp xếp.** Ưu tiên cao trước; cùng ưu tiên thì theo tên. Nếu chỉ sắp theo ưu tiên, thứ tự của `parser` và `worker`
+   (cùng 2) phụ thuộc vào danh sách nào kernel đi qua trước — tức là phụ thuộc trạng thái lúc chụp.
+
+   ```c
+   static int before(const TaskStatus_t *a, const TaskStatus_t *b)
+   {
+   	if (a->uxCurrentPriority != b->uxCurrentPriority)
+   		return a->uxCurrentPriority > b->uxCurrentPriority;
+   	return strcmp(a->pcTaskName, b->pcTaskName) < 0;
+   }
+   ```
+
+   Với 7 phần tử, sắp xếp chèn là đủ (DSA Lab 6.1): đơn giản, ổn định, không cấp phát.
+
+4. **In bảng.** Header, rồi mỗi task một dòng:
+
+   ```c
+   uart_puts("  task        state  prio  stack\n");
+   for (UBaseType_t i = 0; i < n; i++) {
+   	uart_puts("  ");
+   	print_padded(st[i].pcTaskName, 12);
+   	uart_putc(state_letter(st[i].eCurrentState)); /* X R B S D */
+   	uart_puts("      ");
+   	uart_putdec(st[i].uxCurrentPriority);
+   	uart_puts("     ");
+   	uart_puts(st[i].usStackHighWaterMark < STACK_LOW_WORDS ? "LOW" : "ok");
+   	uart_puts("\n");
+   }
+   ```
+
+   `state_letter` là một `switch` trên `eTaskState`: `eRunning` → `X`, `eReady` → `R`, `eBlocked` → `B`,
+   `eSuspended` → `S`, `eDeleted` → `D`.
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 1.2: task states, priorities and stack headroom
+   [50 ms] start
+     task        state  prio  stack
+     Tmr Svc     B      4     ok
+     director    X      4     ok
+     sampler     R      3     ok
+     parser      B      2     LOW
+     worker      R      2     ok
+     logger      B      1     ok
+     IDLE        R      0     ok
+   [100 ms] vTaskSuspend(sampler)
+     task        state  prio  stack
+     Tmr Svc     B      4     ok
+     director    X      4     ok
+     sampler     S      3     ok
+     parser      B      2     LOW
+     worker      R      2     ok
+     logger      B      1     ok
+     IDLE        R      0     ok
+   [150 ms] vTaskPrioritySet(logger, 3)
+     task        state  prio  stack
+     Tmr Svc     B      4     ok
+     director    X      4     ok
+     logger      B      3     ok
+     sampler     S      3     ok
+     parser      B      2     LOW
+     worker      B      2     ok
+     IDLE        R      0     ok
+   [200 ms] vTaskDelete(worker)
+     task        state  prio  stack
+     Tmr Svc     B      4     ok
+     director    X      4     ok
+     logger      B      3     ok
+     sampler     S      3     ok
+     parser      B      2     LOW
+     IDLE        R      0     ok
+   [250 ms] vTaskResume(sampler)
+     task        state  prio  stack
+     Tmr Svc     B      4     ok
+     director    X      4     ok
+     logger      B      3     ok
+     sampler     R      3     ok
+     parser      B      2     LOW
+     IDLE        R      0     ok
+   done
+   ```
+
+6. **Đọc bảng.**
+
+   - **Chỉ một `X`:** `director` đang gọi `task_report()`, nên nó là task Running. Trên một lõi luôn có đúng một.
+   - **`R` ở 50 ms:** `sampler` và `worker` cũng thức dậy ở tick 50, nhưng `director` (4) chạy trước. Chúng sẵn sàng, chỉ
+     chưa tới lượt. `IDLE` luôn Ready.
+   - **`S` khác `B`:** `sampler` bị treo ở 100 ms không chờ gì và không có hạn; chỉ `vTaskResume` đưa nó về. `parser` cũng
+     không có hạn (`portMAX_DELAY`) nhưng vẫn là `B` vì nó chờ một sự kiện — với `INCLUDE_vTaskSuspend 1`, kernel thực ra
+     đặt nó vào danh sách Suspended, và `vTaskGetInfo` thấy nó đang chờ notification nên báo Blocked.
+   - **Ưu tiên đổi chỗ:** ở 150 ms `logger` lên 3 và đứng **trước** `sampler` (cùng 3, tên "l" < "s").
+   - **Xoá:** `worker` biến mất ngay ở 200 ms. Task bị task khác xoá được giải phóng luôn; chỉ task **tự xoá**
+     (`vTaskDelete(NULL)`) mới nằm lại trong danh sách chờ xoá với trạng thái `D` cho tới khi idle dọn.
+   - **`LOW`:** `parser` còn khoảng 15–22 word trống ở điểm sâu nhất (tuỳ mức tối ưu), dưới ngưỡng 32. Mọi task khác còn
+     ít nhất 83 word.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Sắp tăng dần (`<` thay `>` trong `before`) | `IDLE` lên đầu, `Tmr Svc` và `director` xuống cuối |
+   | So `usStackHighWaterMark * 4 < STACK_LOW_WORDS` (nhầm byte) | `parser` hiện `ok`: 60–88 "byte" không dưới 32 |
+   | Chỉ sắp theo tên | Thứ tự chữ cái: `IDLE` (chữ hoa) đứng đầu, ưu tiên lẫn lộn |
+   | `TaskStatus_t st[...]` không `static` | Output vẫn đúng — nhưng `director` mất 144 word stack. Bug chỉ lộ khi stack nhỏ hơn |
+
+   Dòng cuối là loại bug khó nhất: test vẫn qua. Đây là lý do có high-water mark — in con số thay cho `ok`/`LOW` để thấy nó.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được vì sao bảng luôn có đúng một `X`, và vì sao `sampler` là `S` còn `parser` là `B`.
+- Bạn biết `usStackHighWaterMark` đếm theo đơn vị gì, và vì sao mảng `TaskStatus_t` phải là `static`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Chỉ in header, không có task nào | Mảng nhỏ hơn số task: `uxTaskGetSystemState` trả về 0 | `REPORT_MAX_TASKS` ≥ số task (`uxTaskGetNumberOfTasks()`) |
+| Lỗi biên dịch `implicit declaration of function 'uxTaskGetSystemState'` | `configUSE_TRACE_FACILITY` là 0 (khai báo trong `task.h` bị `#if` bỏ qua) | Bật trong `FreeRTOSConfig.h` (lab đã bật sẵn) |
+| `parser` và `worker` đổi chỗ giữa các lần in | Chỉ sắp theo ưu tiên, không có khoá phụ | So thêm tên khi ưu tiên bằng nhau |
+| `HardFault` (mã thoát 3) ở lần gọi `task_report` đầu tiên | Mảng `TaskStatus_t` 576 byte trên stack của task gọi | Đặt `static` |
+| Tên bị cắt | `configMAX_TASK_NAME_LEN` là 12: tên giữ tối đa 11 ký tự cộng `\0` | Đặt tên ngắn, hoặc tăng `configMAX_TASK_NAME_LEN` (tốn RAM trong mỗi TCB) |
+
+## Bài tập mở rộng
+
+1. **Con số thật.** In `usStackHighWaterMark` thay cho `ok`/`LOW`. Giảm `buf` của `parser` còn 400 byte: con số tăng bao
+   nhiêu word? Có khớp với 440 / 4 không?
+2. **Tràn thật.** Tăng `buf` lên 1000 byte. `configCHECK_FOR_STACK_OVERFLOW` là 2: hook nào chạy, in gì, và vì sao cách 2
+   bắt được lỗi này còn cách 1 có thể không?
+3. **%CPU.** Bật `configGENERATE_RUN_TIME_STATS` với một bộ đếm từ `SYST_CVR` (hoặc timer của MPS2), rồi thêm cột %CPU từ
+   `ulRunTimeCounter`. Tổng có bằng 100% không?
+4. **Tự xoá.** Cho `worker` gọi `vTaskDelete(NULL)` thay vì bị `director` xoá. Lúc nào bạn thấy `D`, và lúc nào nó biến mất?
+
+## Tự kiểm tra
+
+<Quiz
+  q="usStackHighWaterMark của một task là 20 trên Cortex-M3. Task đó còn bao nhiêu byte trống ở điểm sâu nhất?"
+  options={[
+    '20 byte',
+    '80 byte: đơn vị là StackType_t, mỗi word 4 byte',
+    'Không biết được',
+  ]}
+  answer={1}
+>
+`uxTaskGetStackHighWaterMark` cũng trả về word. `xTaskCreate` nhận kích thước stack theo word, nên `configMINIMAL_STACK_SIZE`
+128 là 512 byte. Nhầm đơn vị ở đây là sai số 4 lần.
+</Quiz>
+
+<Quiz
+  q="Vì sao high-water mark chỉ là chặn dưới của nhu cầu stack, chứ không phải con số an toàn?"
+  options={[
+    'Vì kernel đo sai',
+    'Nó chỉ thấy đường chạy đã xảy ra; một nhánh hiếm (lỗi, ngắt lồng nhau, input lớn) chưa chạy có thể sâu hơn',
+    'Vì stack co lại theo thời gian',
+  ]}
+  answer={1}
+>
+Kernel đổ đầy stack bằng `0xa5` khi tạo task và đếm từ đáy lên tới byte đầu tiên bị ghi. Đo sau một bài test dài vẫn chỉ
+cho biết đường đã đi. Dự phòng thêm, hoặc phân tích tĩnh bằng `-fstack-usage` (Module 9).
+</Quiz>

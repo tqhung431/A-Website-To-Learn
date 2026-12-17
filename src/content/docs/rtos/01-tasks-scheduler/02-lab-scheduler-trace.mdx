@@ -1,0 +1,224 @@
+---
+title: "Lab 1.1: Vẽ biểu đồ scheduler — ai chạy trong từng tick"
+description: Ghi lại mọi lần đổi task bằng trace hook traceTASK_SWITCHED_IN mà không in gì trong scheduler, tìm task đang chạy ở mỗi tick bằng tìm kiếm nhị phân, và đọc preemption, time slicing và task idle trên biểu đồ.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 0.2, 'Bài "Task và scheduler"', 'DSA Lab 6.2 (tìm kiếm nhị phân)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Gắn code của bạn vào kernel qua một **trace hook** và hiểu những ràng buộc của code chạy bên trong scheduler.
+- Ghi sự kiện vào bộ đệm cố định, đếm sự kiện bị bỏ khi đầy.
+- Trả lời "task nào giữ CPU ở tick `t`?" bằng tìm kiếm nhị phân trên danh sách sự kiện.
+- Đọc biểu đồ: preemption, time slicing giữa hai task cùng ưu tiên, task idle.
+
+## Lý thuyết cần biết
+
+Đọc bài "Task và scheduler". Workload trong `main.c` (cho sẵn):
+
+| Task | Ưu tiên | Làm gì |
+| --- | --- | --- |
+| `report` | 4 | Chờ 40 ms, rồi in biểu đồ tick 0–39 |
+| `ctrl` | 3 | Mỗi 10 ms: 2 ms tính toán |
+| `comm` | 2 | Mỗi 20 ms: 5 ms tính toán |
+| `log_a`, `log_b` | 1 | 4 ms tính toán, rồi `vTaskDelay` 6 ms |
+
+"Tính toán" là `work_ms(n)` (trong `../common/freertos/work.c`): một vòng lặp đã đo trước để tốn đúng `n` ms **thời gian
+CPU của chính task đó**. Bị task khác chiếm quyền thì phần việc còn lại chờ, không bị tính.
+
+`lab_config.h` (được `FreeRTOSConfig.h` tự include) định nghĩa:
+
+```c
+void trace_switch_in(void *task);
+#define traceTASK_SWITCHED_IN() trace_switch_in(pxCurrentTCB)
+```
+
+Kernel mở rộng macro này bên trong `vTaskSwitchContext()`, mỗi lần nó vừa chọn xong task sẽ chạy. Lúc đó ngắt đang bị
+che, scheduler đang giữa chừng: **không in, không chờ, không cấp phát**. Chỉ ghi vài word vào bộ nhớ.
+
+Giao diện bạn viết (`trace.h`):
+
+```c
+struct trace_event { TickType_t tick; void *task; };
+
+void   trace_switch_in(void *task);   /* gọi từ kernel */
+size_t trace_count(void);
+size_t trace_dropped(void);
+void  *trace_task_at(TickType_t t);   /* task của sự kiện CUỐI có tick <= t, hoặc NULL */
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/02-scheduler-trace
+   make
+   ```
+
+   ```text
+   FAIL: output differs from tests/expected.txt (- expected, + got):
+   @@ -1,9 +1,9 @@
+    Lab 1.1: who runs when (priority in brackets)
+    tick        0         1         2         3
+                0123456789012345678901234567890123456789
+   -ctrl   (3)  ##........##........##........##........
+   ...
+   ```
+
+   Biểu đồ toàn dấu chấm: chưa có sự kiện nào.
+
+2. **Ghi sự kiện.** Trong `trace.c`:
+
+   ```c
+   static struct trace_event events[TRACE_MAX];
+   static size_t count, dropped;
+
+   void trace_switch_in(void *task)
+   {
+   	if (count == TRACE_MAX) {
+   		dropped++;
+   		return;
+   	}
+   	events[count].tick = xTaskGetTickCount();
+   	events[count].task = task;
+   	count++;
+   }
+   ```
+
+   Không cần khoá: hàm này chỉ chạy trong scheduler, và scheduler không bao giờ chạy hai lần cùng lúc trên một lõi.
+
+3. **Tìm task ở tick `t`.** Sự kiện được ghi theo thời gian nên mảng đã sắp xếp theo `tick`. Tìm sự kiện **đầu tiên** có
+   `tick > t`; sự kiện ngay trước nó là câu trả lời:
+
+   ```c
+   size_t lo = 0, hi = count;
+
+   while (lo < hi) {
+   	size_t mid = lo + (hi - lo) / 2;
+
+   	if (events[mid].tick <= t)
+   		lo = mid + 1;
+   	else
+   		hi = mid;
+   }
+   return lo ? events[lo - 1].task : NULL;
+   ```
+
+   Nhiều lần đổi task trong cùng một tick thì lấy lần **cuối**: biểu đồ cho thấy ai giữ CPU ở cuối mỗi tick.
+
+4. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 1.1: who runs when (priority in brackets)
+   tick        0         1         2         3
+               0123456789012345678901234567890123456789
+   ctrl   (3)  ##........##........##........##........
+   comm   (2)  ..#####...............#####.............
+   log_a  (1)  .......#.#...#.#...........#.#...#.#....
+   log_b  (1)  ........#...#.#.#...........#...#.#.#...
+   IDLE   (0)  .................###.................###
+   switches recorded: 31, dropped: 0
+   ```
+
+5. **Đọc biểu đồ.**
+
+   - **Ưu tiên:** ở tick 0 mọi task cùng Ready; `ctrl` (3) chạy trước, rồi `comm` (2), rồi mới tới hai logger.
+   - **Preemption:** ở tick 10 `ctrl` thức dậy và chiếm CPU từ `log_a`/`log_b` đang chạy dở; tick 12 hai logger tiếp tục.
+   - **Time slicing:** từ tick 7, `log_a` và `log_b` thay nhau mỗi tick. Mỗi task được đúng 4 tick CPU (`log_a` ở 7, 9, 13,
+     15), dù từ lúc bắt đầu tới lúc xong mất 9 tick.
+   - **Idle:** tick 17–19 mọi task đều Blocked; chỉ lúc đó task idle mới chạy.
+   - **31 lần đổi task** trong 40 ms — cộng cả những lần task `report` và task timer chạy rất ngắn ở tick 0.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `trace_task_at` trả về `events[lo]` (sự kiện đầu tiên **sau** `t`) | Biểu đồ lệch: `comm` ở tick 0–1, `ctrl` ở 9 và 17–19 |
+   | `events[mid].tick < t` thay cho `<=` | Cả biểu đồ dịch phải một cột: bạn đang vẽ ai chạy ở **đầu** mỗi tick |
+   | `uart_puts("switch\n")` trong `trace_switch_in` | Hàng chục dòng `switch` chen vào output, và thời gian của mọi task thay đổi |
+   | Thêm `#undef configUSE_TIME_SLICING` / `#define configUSE_TIME_SLICING 0` vào `lab_config.h` | `log_a` chạy 3 tick liền (7–9), `log_b` 4 tick liền (12–15); chỉ 17 lần đổi task |
+
+   Dòng cuối đáng xem kỹ: không có time slicing, `log_a` không bị cắt theo tick nữa — nhưng sau khi `ctrl` chiếm quyền ở
+   tick 10 rồi nhả ra, `log_b` lại được chạy trước `log_a`. Task bị chiếm quyền không giữ được lượt của nó trong danh sách
+   Ready.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Từ biểu đồ, bạn chỉ ra được một chỗ preemption, một chỗ time slicing và giải thích vì sao idle chỉ chạy ở tick 17–19 và
+  37–39.
+- Bạn giải thích được vì sao `trace_switch_in` không được in hay gọi hàm có thể chờ.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `HardFault` (mã thoát 3) ngay khi chạy | Gọi API có thể chờ trong `trace_switch_in` — ví dụ `vTaskDelay(1)` | Chỉ ghi vào mảng |
+| Biểu đồ đúng tới một tick rồi một hàng kéo dài tới cuối | Bộ đệm đầy và không đếm `dropped`, hoặc ghi đè sự kiện cũ | Kiểm tra `count == TRACE_MAX` trước khi ghi |
+| Biểu đồ đúng nhưng `dropped` khác 0 | `TRACE_MAX` quá nhỏ cho số lần đổi task | Tăng `TRACE_MAX`, hoặc vẽ khoảng thời gian ngắn hơn |
+| Mọi cột trống dù `switches recorded` khác 0 | Hai nhánh của tìm kiếm nhị phân bị đảo, nên `lo` luôn về 0 và hàm trả `NULL` | `events[mid].tick <= t` thì `lo = mid + 1` (đi sang phải) |
+
+## Bài tập mở rộng
+
+1. **Đổi ưu tiên.** Cho `log_b` ưu tiên 2 (bằng `comm`). Dự đoán biểu đồ trước khi chạy, rồi kiểm tra.
+2. **Độ phân giải tốt hơn.** Thay `xTaskGetTickCount()` bằng thời gian tính theo micro giây từ `SYST_CVR`, rồi in danh sách
+   sự kiện: mỗi task chạy bao nhiêu micro giây ở tick 0?
+3. **Bộ đệm vòng.** Đổi bộ đệm thành ring buffer giữ 64 sự kiện **mới nhất** (như DSA Lab 2.2). Trường hợp nào cách này hữu
+   ích hơn giữ sự kiện cũ nhất?
+4. **Công cụ thật.** Đọc về Percepio Tracealyzer hoặc SEGGER SystemView: chúng dùng chính các trace macro này. Bạn cần thêm
+   những macro nào để thấy cả ngắt?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong biểu đồ, log_a cần 4 ms CPU nhưng từ lúc bắt đầu (tick 7) tới lúc xong (cuối tick 15) mất 9 tick. Vì sao?"
+  options={[
+    'work_ms đo sai',
+    'log_a chia CPU với log_b (time slicing) và bị ctrl chiếm quyền ở tick 10–11, nên chỉ chạy ở 4 trong 9 tick đó',
+    'Tick bị chậm khi có nhiều task',
+  ]}
+  answer={1}
+>
+Thời gian phản hồi của một task = thời gian CPU của nó **cộng** thời gian các task khác chen vào. Đây là nền của phân tích
+thời gian thực ở Module 8.
+</Quiz>
+
+<Quiz
+  q="Vì sao tìm kiếm nhị phân dùng được trên mảng sự kiện mà không cần sắp xếp?"
+  options={[
+    'Vì FreeRTOS sắp xếp hộ',
+    'Sự kiện được ghi theo thứ tự thời gian, và tick không bao giờ giảm (trong 49 ngày đầu với tick 32 bit, 1 kHz), nên mảng tự nhiên đã sắp xếp',
+    'Vì tìm kiếm nhị phân không cần mảng sắp xếp',
+  ]}
+  answer={1}
+>
+Bộ đếm tick 32 bit ở 1 kHz tràn sau khoảng 49,7 ngày. Một trace chạy lâu hơn thế phải tính tới việc tràn số — cùng lý do
+`xTaskDelayUntil` so sánh tick bằng phép trừ không dấu.
+</Quiz>

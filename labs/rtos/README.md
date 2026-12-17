@@ -13,6 +13,8 @@ The firmware ends the run through Arm semihosting with an exit code.
 | --- | --- | --- |
 | `00-bare-metal/` | 0.1 | No RTOS: `.data`/`.bss` start-up code, CMSDK UART driver, SysTick at 1 kHz |
 | `01-first-tasks/` | 0.2 | First FreeRTOS tasks: priorities, preemption, `xTaskDelayUntil` vs `vTaskDelay` |
+| `02-scheduler-trace/` | 1.1 | `traceTASK_SWITCHED_IN` hook, fixed event buffer, binary search: a who-runs-when chart |
+| `03-task-states/` | 1.2 | `uxTaskGetSystemState`: a `top`-like task table with states, priorities and stack high-water marks |
 
 ## Requirements
 
@@ -45,6 +47,9 @@ make clean
   used by the later labs.
 - `common/freertos.mk`, `common/freertos/` — FreeRTOS kernel sources (ARM_CM3 port, `heap_4`),
   the shared `FreeRTOSConfig.h` and the assert, malloc-failed and stack-overflow hooks.
+  `FreeRTOSConfig.h` includes a lab's own `lab_config.h` when there is one (Lab 1.1 uses it for
+  its trace hook). `work.c` provides `work_ms()`, a busy loop calibrated against SysTick that
+  burns a given number of milliseconds of the calling task's CPU time.
 
 `Reset_Handler` fills `.data` and `.bss` with `0xdeadbeef` before calling the start-up code,
 because QEMU's RAM starts zeroed and would hide a missing `.bss` clear.

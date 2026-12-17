@@ -1,0 +1,152 @@
+---
+title: Task và scheduler
+description: Năm trạng thái của một task FreeRTOS; scheduler chọn task nào và khi nào; preemption, time slicing và tick; task idle; stack của task, high water mark và phát hiện tràn stack; context switch trên Cortex-M3 tốn những gì.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Một task là gì
+
+Với FreeRTOS, một **task** gồm ba thứ:
+
+- **Một hàm** `void fn(void *arg)` không bao giờ trả về.
+- **Một stack riêng**, cấp lúc tạo task. Biến cục bộ, địa chỉ trả về và — khi task bị dừng — toàn bộ thanh ghi CPU của
+  task nằm ở đây.
+- **Một TCB** (task control block): độ ưu tiên, trạng thái, con trỏ tới đỉnh stack, tên, và các "móc" để nằm trong danh
+  sách của scheduler.
+
+Lab 0.2 đã tạo task bằng `xTaskCreate`. Bài này trả lời câu hỏi tiếp theo: khi có nhiều task, **ai chạy**?
+
+## Năm trạng thái
+
+```text
+                 vTaskSuspend()                       vTaskResume()
+        ┌──────────────────────────────►  Suspended  ─────────────────┐
+        │                                                             ▼
+     Running  ◄── scheduler chọn ──  Ready  ◄── hết thời gian chờ / sự kiện xảy ra ──  Blocked
+        │      ─── bị chiếm quyền ──►                                                    ▲
+        └────────────── vTaskDelay(), chờ queue, chờ notification ───────────────────────┘
+```
+
+| Trạng thái | Chữ trong Lab 1.2 | Nghĩa |
+| --- | --- | --- |
+| **Running** | `X` | Đang chạy trên CPU. Một lõi có đúng một task Running |
+| **Ready** | `R` | Sẵn sàng chạy, nhưng có task ưu tiên bằng hoặc cao hơn đang chạy |
+| **Blocked** | `B` | Đang chờ: thời gian (`vTaskDelay`), dữ liệu trong queue, semaphore, notification… Có thể kèm thời hạn |
+| **Suspended** | `S` | Bị `vTaskSuspend()` loại khỏi mọi việc lập lịch, tới khi có `vTaskResume()` |
+| **Deleted** | `D` | Task tự xoá mình, đang chờ task idle giải phóng bộ nhớ |
+
+Task ở trạng thái Blocked **không tốn CPU**. Đây là khác biệt lớn nhất so với super loop: thay vì hỏi "đã tới giờ chưa?"
+mỗi vòng, task nói với kernel "đánh thức tôi lúc 1000 ms" và biến mất khỏi danh sách cần xét.
+
+## Scheduler chọn ai
+
+Quy tắc của FreeRTOS (với `configUSE_PREEMPTION = 1`, cấu hình của track) chỉ có một câu:
+
+> Task **Ready** có **ưu tiên cao nhất** luôn là task chạy.
+
+Ba hệ quả:
+
+- **Preemption.** Một task ưu tiên cao vừa chuyển sang Ready (hết `vTaskDelay`, có dữ liệu trong queue, được ngắt đánh
+  thức) chiếm CPU **ngay**, không đợi task đang chạy nhường.
+- **Time slicing.** Nhiều task Ready cùng ưu tiên cao nhất: mỗi ngắt tick, scheduler chuyển sang task kế tiếp trong
+  nhóm (`configUSE_TIME_SLICING = 1`). Mỗi task được một tick một lần.
+- **Starvation.** Task ưu tiên thấp chỉ chạy khi mọi task ưu tiên cao hơn đều Blocked hoặc Suspended. Một task ưu tiên
+  cao không bao giờ chờ sẽ "bỏ đói" mọi task dưới nó — kể cả task idle.
+
+Scheduler tìm task ưu tiên cao nhất không phải bằng cách duyệt mọi task. Mỗi mức ưu tiên có một danh sách Ready, và một
+bitmap 32 bit đánh dấu mức nào có task; port Cortex-M3 dùng lệnh `CLZ` (đếm số 0 đứng đầu) để tìm bit cao nhất trong một
+lệnh. Đó là lý do `configMAX_PRIORITIES` không quá 32 khi dùng cách này, và là ví dụ thật của DSA Module 8.
+
+### Tick
+
+SysTick ngắt `configTICK_RATE_HZ` lần mỗi giây (1000 trong track). Mỗi tick, kernel tăng bộ đếm, chuyển các task hết
+thời gian chờ sang Ready, và quyết định có cần đổi task không. Tick nhanh hơn cho độ phân giải thời gian tốt hơn nhưng tốn
+CPU hơn cho chính kernel; tick chậm hơn tiết kiệm năng lượng nhưng `vTaskDelay(1)` có thể chỉ là "chờ tới tick sau", tức
+từ gần 0 tới 1 ms.
+
+### Task idle
+
+`vTaskStartScheduler()` tạo task **IDLE** ở ưu tiên 0. Nó chạy khi không ai khác Ready, giải phóng bộ nhớ của task đã tự
+xoá, và gọi idle hook nếu có — chỗ thích hợp để đưa CPU vào chế độ ngủ. Nếu task idle không bao giờ được chạy, bộ nhớ của
+task tự xoá không bao giờ được trả lại.
+
+## Stack của task
+
+Mỗi task có stack cố định, cấp lúc tạo (`xTaskCreate` nhận kích thước theo **word**, 4 byte trên Cortex-M). Quá nhỏ thì
+tràn và ghi đè lên bộ nhớ của thứ nằm cạnh; quá lớn thì phí RAM — trên MCU có 64 KiB RAM, mười task với stack 2 KiB đã là
+gần một phần ba.
+
+Stack chứa:
+
+- Biến cục bộ và địa chỉ trả về của **mọi hàm** task gọi, ở độ sâu lớn nhất (kể cả `printf` hay thư viện).
+- **Ngữ cảnh** khi task bị dừng: trên Cortex-M3, phần cứng tự đẩy 8 thanh ghi (R0–R3, R12, LR, PC, xPSR) khi vào
+  exception, và PendSV của FreeRTOS đẩy thêm 8 (R4–R11): **64 byte** cho mỗi lần dừng.
+
+FreeRTOS giúp bạn đo:
+
+- **High water mark.** Lúc tạo task, stack được tô bằng byte `0xa5`. `uxTaskGetStackHighWaterMark()` đếm từ cuối stack
+  xem còn bao nhiêu word chưa bị ghi đè — tức lượng stack **chưa từng dùng** tới thời điểm đó.
+- **Phát hiện tràn** (`configCHECK_FOR_STACK_OVERFLOW`). Cách 1: mỗi lần đổi task, kiểm tra con trỏ stack có vượt giới hạn
+  không. Cách 2 (track dùng): kiểm tra thêm 16 byte cuối stack vẫn còn là `0xa5`. Nếu không, kernel gọi
+  `vApplicationStackOverflowHook()` — ở Lab 0.2 bạn đã thấy nó in `stack overflow in task blink` khi stack 24 word.
+
+<Aside type="caution" title="Phát hiện tràn không phải là bảo vệ">
+Kiểm tra chỉ chạy lúc đổi task, và chỉ thấy những gì đã ghi vào vùng cuối stack. Một mảng cục bộ lớn có thể nhảy qua 16
+byte đó và ghi thẳng vào bộ nhớ của task khác mà không ai biết. Bảo vệ thật cần MPU (Module 6). Cách an toàn: đo high water
+mark khi chạy những đường code sâu nhất, rồi để dư 25–50%.
+</Aside>
+
+## Context switch tốn gì
+
+Một lần đổi task trên Cortex-M3: vào exception PendSV (phần cứng đẩy 8 thanh ghi), đẩy 8 thanh ghi nữa vào stack task cũ,
+lưu con trỏ stack vào TCB cũ, gọi `vTaskSwitchContext()` để chọn task mới, nạp con trỏ stack từ TCB mới, lấy lại 8 thanh
+ghi, thoát exception (phần cứng lấy lại 8 thanh ghi). Cỡ vài trăm chu kỳ — vài micro giây ở 25 MHz. Rẻ, nhưng không miễn
+phí: một hệ thống đổi task 10 000 lần mỗi giây đã dành một phần đáng kể CPU cho việc đó.
+
+`vTaskSwitchContext()` cũng là nơi các **trace hook** của FreeRTOS chạy, như `traceTASK_SWITCHED_IN()` mà Lab 1.1 dùng để
+vẽ biểu đồ ai chạy khi nào. Module 7 sẽ tự viết lại đoạn PendSV đó.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Task A (ưu tiên 3) đang chạy một vòng tính toán dài, không gọi hàm chờ nào. Task B (ưu tiên 1) và task idle đều Ready. Chuyện gì xảy ra?"
+  options={[
+    'Time slicing chia CPU đều cho A, B và idle',
+    'A chạy mãi; B và idle không bao giờ chạy cho tới khi A chờ hoặc bị suspend',
+    'Scheduler hạ ưu tiên của A sau một thời gian',
+  ]}
+  answer={1}
+>
+Time slicing chỉ áp dụng giữa các task **cùng** ưu tiên. FreeRTOS không có cơ chế "lão hoá" ưu tiên: task ưu tiên cao
+không chờ thì bỏ đói mọi task thấp hơn. Mọi task trong RTOS nên dành phần lớn thời gian ở trạng thái Blocked.
+</Quiz>
+
+<Quiz
+  q="uxTaskGetStackHighWaterMark() trả về 12 cho một task có stack 128 word. Điều đó nghĩa là gì?"
+  options={[
+    'Task đang dùng 12 word',
+    'Ở thời điểm tệ nhất cho tới giờ, task chỉ còn 12 word (48 byte) chưa từng bị ghi: rất sát, nên tăng stack',
+    'Task đã tràn stack 12 word',
+  ]}
+  answer={1}
+>
+High water mark là lượng **còn trống tối thiểu** từng thấy, không phải lượng đang dùng. 12 word là ít hơn một lần lưu ngữ
+cảnh (16 word): một ngắt hay một lời gọi hàm sâu hơn chưa từng xảy ra trong lúc đo có thể làm tràn.
+</Quiz>
+
+<Quiz
+  q="vTaskDelay(1) với tick 1 kHz chờ bao lâu?"
+  options={[
+    'Đúng 1 ms',
+    'Từ gần 0 tới 1 ms: task thức dậy ở tick kế tiếp, mà tick kế tiếp có thể chỉ còn một phần ms nữa',
+    'Ít nhất 2 ms',
+  ]}
+  answer={1}
+>
+Thời gian chờ được đếm bằng số **ngắt tick**, không phải bằng thời gian kể từ lúc gọi. Cần chờ **ít nhất** N ms thì dùng
+`vTaskDelay(pdMS_TO_TICKS(N) + 1)`, hoặc dùng timer phần cứng cho độ chính xác dưới một tick.
+</Quiz>

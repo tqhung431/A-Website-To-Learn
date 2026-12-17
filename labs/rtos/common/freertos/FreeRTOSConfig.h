@@ -34,6 +34,8 @@
 #define INCLUDE_vTaskDelay               1
 #define INCLUDE_xTaskDelayUntil          1
 #define INCLUDE_vTaskDelete              1
+#define INCLUDE_vTaskSuspend             1
+#define INCLUDE_vTaskPrioritySet         1
 #define INCLUDE_uxTaskGetStackHighWaterMark 1
 #define INCLUDE_xTaskGetSchedulerState   1
 
@@ -54,5 +56,12 @@
 /* A failed configASSERT prints where, then ends the QEMU run. */
 void rtos_assert_failed(const char *file, int line);
 #define configASSERT(x) do { if (!(x)) rtos_assert_failed(__FILE__, __LINE__); } while (0)
+
+/* A lab can add or override settings (for example trace hooks) in its own lab_config.h. */
+#if defined(__has_include)
+#if __has_include("lab_config.h")
+#include "lab_config.h"
+#endif
+#endif
 
 #endif /* FREERTOS_CONFIG_H */

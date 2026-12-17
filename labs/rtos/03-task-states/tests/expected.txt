@@ -1,0 +1,45 @@
+Lab 1.2: task states, priorities and stack headroom
+[50 ms] start
+  task        state  prio  stack
+  Tmr Svc     B      4     ok
+  director    X      4     ok
+  sampler     R      3     ok
+  parser      B      2     LOW
+  worker      R      2     ok
+  logger      B      1     ok
+  IDLE        R      0     ok
+[100 ms] vTaskSuspend(sampler)
+  task        state  prio  stack
+  Tmr Svc     B      4     ok
+  director    X      4     ok
+  sampler     S      3     ok
+  parser      B      2     LOW
+  worker      R      2     ok
+  logger      B      1     ok
+  IDLE        R      0     ok
+[150 ms] vTaskPrioritySet(logger, 3)
+  task        state  prio  stack
+  Tmr Svc     B      4     ok
+  director    X      4     ok
+  logger      B      3     ok
+  sampler     S      3     ok
+  parser      B      2     LOW
+  worker      B      2     ok
+  IDLE        R      0     ok
+[200 ms] vTaskDelete(worker)
+  task        state  prio  stack
+  Tmr Svc     B      4     ok
+  director    X      4     ok
+  logger      B      3     ok
+  sampler     S      3     ok
+  parser      B      2     LOW
+  IDLE        R      0     ok
+[250 ms] vTaskResume(sampler)
+  task        state  prio  stack
+  Tmr Svc     B      4     ok
+  director    X      4     ok
+  logger      B      3     ok
+  sampler     R      3     ok
+  parser      B      2     LOW
+  IDLE        R      0     ok
+done
