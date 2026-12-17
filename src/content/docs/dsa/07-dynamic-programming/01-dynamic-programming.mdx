@@ -1,0 +1,136 @@
+---
+title: Quy hoạch động
+description: Bài toán con chồng lặp và cấu trúc con tối ưu; từ đệ quy sang bảng; knapsack 0/1 cho ngân sách flash; edit distance và LCS cho gợi ý lỗi gõ và diff; tiết kiệm bộ nhớ bằng một hoặc hai hàng; dựng lại lời giải.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Ý tưởng
+
+**Quy hoạch động** (dynamic programming, DP) giải một bài toán bằng cách giải các bài toán **con nhỏ hơn**, lưu kết quả
+vào bảng, và ghép lại. Nó áp dụng được khi có hai tính chất:
+
+1. **Cấu trúc con tối ưu:** lời giải tốt nhất của bài lớn được ghép từ lời giải tốt nhất của các bài con.
+2. **Bài toán con chồng lặp:** cùng một bài con xuất hiện nhiều lần. Đệ quy ngây thơ giải lại nó mỗi lần và mất thời gian
+   mũ; bảng chỉ giải mỗi bài con một lần.
+
+Công thức làm bài DP gần như luôn giống nhau:
+
+1. Định nghĩa **trạng thái**: `dp[i][c]` nghĩa là gì, bằng lời, thật chính xác.
+2. Viết **công thức truy hồi**: `dp[i][c]` tính từ những ô nào.
+3. Xác định **ô cơ sở** và **thứ tự điền** sao cho ô cần dùng luôn đã có.
+4. Nếu cần lời giải chứ không chỉ giá trị tối ưu: lưu đủ thông tin để **đi ngược** lại.
+5. Giảm bộ nhớ: nếu hàng `i` chỉ cần hàng `i − 1`, chỉ giữ một hoặc hai hàng.
+
+## Knapsack 0/1: ngân sách flash
+
+Firmware có 1024 KiB flash và 13 tính năng muốn đưa vào, mỗi cái có kích thước và một điểm "cần thiết". Chọn tập con
+vừa flash với tổng điểm lớn nhất. Đây là **knapsack 0/1**: mỗi tính năng lấy hoặc không, không lấy nửa.
+
+Thử mọi tập con: 2¹³ = 8192 — được. Nhưng 40 tính năng là 2⁴⁰ ≈ 10¹². DP:
+
+- **Trạng thái:** `dp[i][c]` = tổng điểm lớn nhất khi chỉ xét `i` tính năng đầu, với dung lượng `c`.
+- **Truy hồi:** tính năng thứ `i` hoặc không lấy (`dp[i−1][c]`), hoặc lấy nếu vừa
+  (`dp[i−1][c − kib] + value`). Lấy cái lớn hơn.
+- **Cơ sở:** `dp[0][c] = 0`.
+
+Thời gian O(n × C), với C là ngân sách. Hàng `i` chỉ cần hàng `i − 1`, nên một mảng `dp[C + 1]` là đủ — **nếu duyệt `c`
+từ lớn xuống nhỏ**. Duyệt từ nhỏ lên, `dp[c − kib]` đã bị cập nhật bởi chính tính năng `i`, và một tính năng được lấy
+nhiều lần (đó là bài **knapsack không giới hạn**, một bài khác).
+
+```text
+ kib = 10, value = 10, budget 30, duyệt TĂNG c:
+   c=10: dp[10] = dp[0]  + 10 = 10
+   c=20: dp[20] = dp[10] + 10 = 20   ← dp[10] đã chứa chính tính năng này: lấy 2 lần
+   c=30: dp[30] = dp[20] + 10 = 30   ← 3 lần
+```
+
+Để biết **chọn những gì**, ghi lại một bit "tính năng `i` cải thiện `dp[c]`" cho mỗi `(i, c)` — n × (C + 1) **bit**, rồi
+đi ngược từ tính năng cuối: nếu bit `(i, w)` bật thì `i` được chọn và `w −= kib[i]`.
+
+<Aside type="note" title="Pseudo-polynomial">
+O(n × C) trông như đa thức, nhưng C là **giá trị** của một số, không phải độ dài input. Ngân sách tính theo byte thay vì KiB
+làm bảng lớn gấp 1024. Chọn đơn vị thô nhất mà bài toán chấp nhận được.
+</Aside>
+
+### Greedy không đủ
+
+Cách "lấy tính năng có điểm trên mỗi KiB cao nhất trước" rất hấp dẫn và thường gần đúng. Với dữ liệu mẫu của Lab 7.1 ở
+1024 KiB, greedy được 555 điểm, DP được 565: greedy lấy `compression` (72 KiB, 25 điểm, tỉ lệ tốt) rồi không còn chỗ cho
+`debug-log` (120 KiB, 35 điểm). Greedy chỉ tối ưu cho knapsack **phân số** (được lấy một phần).
+
+## Edit distance
+
+"Did you mean CONFIG_VFAT_FS?" — `git` gợi ý lệnh gõ sai theo cùng ý tưởng: tìm từ có **khoảng cách chỉnh sửa** nhỏ nhất.
+Khoảng cách Levenshtein là số thao tác chèn, xoá, thay một ký tự ít nhất để biến chuỗi `a` thành `b`.
+
+- **Trạng thái:** `D[i][j]` = khoảng cách giữa `i` ký tự đầu của `a` và `j` ký tự đầu của `b`.
+- **Truy hồi:** `D[i][j] = min(D[i−1][j] + 1` (xoá), `D[i][j−1] + 1` (chèn),
+  `D[i−1][j−1] + (a[i−1] ≠ b[j−1]))` (giữ hoặc thay).
+- **Cơ sở:** `D[0][j] = j`, `D[i][0] = i`.
+
+```text
+        ""  s  i  t  t  i  n  g
+   ""    0  1  2  3  4  5  6  7
+   k     1  1  2  3  4  5  6  7
+   i     2  2  1  2  3  4  5  6
+   t     3  3  2  1  2  3  4  5
+   t     4  4  3  2  1  2  3  4
+   e     5  5  4  3  2  2  3  4
+   n     6  6  5  4  3  3  2  3     kitten → sitting: 3
+```
+
+Mỗi hàng chỉ cần hàng trên: **hai hàng** là đủ, O(|b|) bộ nhớ thay vì O(|a| × |b|).
+
+Vì sao cần nó cho Kconfig? Một fragment có `CONFIG_VFAT_FSS=y` (gõ thừa một chữ) không gây lỗi build nào: Kconfig bỏ qua
+symbol không tồn tại. `merge_config.sh` chỉ in "Value requested for CONFIG_VFAT_FSS not in final .config" ở cuối một
+đống output. Lab 7.2 làm công cụ kiểm tra fragment và gợi ý tên đúng.
+
+## LCS và diff
+
+**Dãy con chung dài nhất** (longest common subsequence) của hai danh sách dòng là những dòng **giữ nguyên**; mọi dòng còn
+lại là `-` hoặc `+`. Diff tối thiểu = LCS dài nhất.
+
+- **Trạng thái:** `L[i][j]` = độ dài LCS của **phần đuôi** `a[i..]` và `b[j..]`.
+- **Truy hồi:** dòng bằng nhau: `L[i+1][j+1] + 1`; khác: `max(L[i+1][j], L[i][j+1])`.
+
+Điền từ cuối lên đầu, rồi đi **xuôi** từ `(0, 0)`: dòng bằng nhau thì in ` `; không thì đi theo hướng giữ LCS lớn hơn.
+Định nghĩa theo phần đuôi cho phép in diff theo đúng thứ tự mà không cần đảo ngược.
+
+Bảng đầy đủ cần (n + 1)(m + 1) ô — với hai file 10 000 dòng là 400 MB `uint32_t`. GNU `diff` và `git diff` dùng thuật toán
+của Myers, O((n + m)·D) với D là số dòng khác nhau, nhanh hơn nhiều khi hai file gần giống nhau.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong knapsack 0/1 dùng một mảng dp[], vì sao phải duyệt dung lượng c từ lớn xuống nhỏ?"
+  options={[
+    'Để nhanh hơn',
+    'Để dp[c − kib] còn là giá trị TRƯỚC khi xét tính năng hiện tại; duyệt tăng sẽ cho phép lấy một tính năng nhiều lần',
+    'Vì mảng được cấp phát ngược',
+  ]}
+  answer={1}
+>
+Đây là lỗi DP phổ biến nhất khi nén bảng 2 chiều thành 1 chiều. Test `each_feature_at_most_once` của Lab 7.1 bắt đúng nó.
+</Quiz>
+
+<Quiz
+  q="Edit distance giữa CONFIG_SPI_BCM2385 và CONFIG_SPI_BCM2835 là bao nhiêu?"
+  options={['1', '2', '4']}
+  answer={1}
+>
+Hai ký tự `3` và `8` đổi chỗ cho nhau: với Levenshtein đó là hai phép thay. Biến thể Damerau–Levenshtein coi "đổi chỗ hai
+ký tự kề nhau" là một thao tác và cho 1.
+</Quiz>
+
+<Quiz
+  q="Knapsack với 30 tính năng và ngân sách 4 MiB tính theo byte: bảng keep (n × (C + 1) bit) lớn khoảng bao nhiêu?"
+  options={['15 KiB', '15 MiB', '15 GiB']}
+  answer={1}
+>
+30 × 4 194 305 bit ≈ 126 triệu bit ≈ 15 MiB. Tính theo KiB thì C = 4096 và bảng chỉ còn khoảng 15 KiB. Đơn vị của
+"trọng lượng" quyết định kích thước bảng.
+</Quiz>

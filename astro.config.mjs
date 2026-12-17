@@ -94,6 +94,7 @@ export default defineConfig({
             mod('Module 4 — Cây & heap', 'dsa/04-trees-heaps'),
             mod('Module 5 — Đồ thị', 'dsa/05-graphs'),
             mod('Module 6 — Sắp xếp & tìm kiếm', 'dsa/06-sorting-searching'),
+            mod('Module 7 — Quy hoạch động', 'dsa/07-dynamic-programming'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

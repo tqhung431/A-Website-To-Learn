@@ -1,0 +1,184 @@
+---
+title: "Lab 7.1: Chọn tính năng cho ngân sách flash — knapsack 0/1"
+description: Cài knapsack 0/1 với một mảng dp và bảng bit để dựng lại lựa chọn, không cấp phát; kiểm chứng với vét cạn; so sánh lời giải tối ưu với greedy trên danh sách tính năng firmware.
+sidebar:
+  order: 2
+lab:
+  duration: 1,5 giờ
+  level: Trung bình
+  requires: [Lab 6.1, 'Bài "Quy hoạch động"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `knapsack()` với **một** mảng `dp[budget + 1]`, duyệt dung lượng đúng chiều.
+- Ghi bảng bit `keep` và **dựng lại** tập tính năng được chọn.
+- Kiểm chứng với vét cạn 2ⁿ tập con, và với các trường hợp biên (không vừa, ngân sách 0, tính năng 0 KiB).
+- Dùng `flashfit` để thấy greedy thua DP trên dữ liệu thật.
+
+## Lý thuyết cần biết
+
+Đọc bài "Quy hoạch động". Giao diện trong `knapsack.h`:
+
+```c
+struct feature { char name[32]; uint32_t kib; uint32_t value; };
+
+uint32_t knapsack(const struct feature *f, size_t n, uint32_t budget,
+                  uint32_t *dp,      /* budget + 1 phần tử */
+                  uint8_t *keep,     /* knapsack_keep_bytes(n, budget) byte */
+                  bool *chosen);     /* n cờ: kết quả */
+```
+
+Mọi bộ nhớ do người gọi đưa vào — test cấp phát **đúng** kích thước để ASan bắt mọi lần ghi lố. Bảng `keep` có n hàng,
+mỗi hàng `(budget + 1 + 7) / 8` byte; bit `c` của hàng `i` nghĩa là "tính năng `i` làm tăng `dp[c]`".
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/13-dp-flash-budget
+   make
+   ```
+
+   ```text
+       FAIL tests/test_knapsack.c:50: run(3, 50) == 220 (got 0, want 220)
+       FAIL tests/test_knapsack.c:51: !chosen[0] && chosen[1] && chosen[2]
+       ...
+   0/5 tests passed, 11/17 checks failed
+   ```
+
+2. **Điền bảng.**
+
+   ```c
+   size_t row = ((size_t)budget + 1 + 7) / 8;
+
+   memset(dp, 0, ((size_t)budget + 1) * sizeof(*dp));
+   memset(keep, 0, n * row);
+   for (size_t i = 0; i < n; i++)
+   	for (uint32_t c = budget; c >= f[i].kib; c--) {
+   		uint32_t with = dp[c - f[i].kib] + f[i].value;
+
+   		if (with > dp[c]) {
+   			dp[c] = with;
+   			keep[i * row + c / 8] |= (uint8_t)(1u << (c % 8));
+   		}
+   		if (c == 0)
+   			break;
+   	}
+   ```
+
+   `if (c == 0) break;` không thừa: với tính năng 0 KiB, điều kiện `c >= 0` luôn đúng với số không dấu, và `c--` từ 0 tràn
+   thành 4 tỉ.
+
+3. **Dựng lại lựa chọn.** Đi từ tính năng **cuối** về đầu với `w = budget`: bit `(i, w)` bật nghĩa là ở bước `i`, lấy
+   tính năng `i` đã cho giá trị tốt nhất tại dung lượng `w`; ghi `chosen[i] = true` và `w -= f[i].kib`. Phải đi ngược vì
+   bit của hàng `i` được tính **sau** mọi hàng trước nó.
+
+4. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   textbook_example
+     ok   each_feature_at_most_once
+     ok   edge_cases
+     ok   matches_brute_force
+     ok   sample_features
+   5/5 tests passed, 0/17 checks failed
+   ```
+
+   `matches_brute_force` chạy 300 bài ngẫu nhiên tới 15 tính năng, so giá trị với vét cạn và kiểm tra tập `chosen` thật sự
+   vừa ngân sách và có đúng tổng điểm trả về.
+
+5. **Chạy trên danh sách tính năng mẫu:**
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   budget 1024 KiB, 13 features, DP table 5777 bytes
+
+   optimal (dynamic programming):
+     bootloader-ota          96 KiB  100
+     tls                    230 KiB   95
+     mqtt-client             64 KiB   90
+     wifi-provisioning      140 KiB   85
+     sensor-drivers         180 KiB   80
+     shell                   48 KiB   30
+     debug-log              120 KiB   35
+     self-test               90 KiB   50
+     total                  968 KiB  565
+
+   greedy (value per KiB):
+     ...
+     compression             72 KiB   25
+     self-test               90 KiB   50
+     total                  920 KiB  555
+   ```
+
+   Bảng DP chỉ tốn 5,7 KB. Thử `make run BUDGET=900` và `BUDGET=700`: ở hai mức đó greedy tình cờ cũng tối ưu. Greedy
+   không sai **luôn luôn** — nó sai **đôi khi**, và bạn không biết khi nào.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | Duyệt `c` tăng dần | `textbook_example`, `each_feature_at_most_once`, `matches_brute_force`, `sample_features` |
+   | Dựng lại từ tính năng **đầu** | `textbook_example`, `matches_brute_force`, `sample_features` |
+   | Bỏ `if (c == 0) break;` | ASan `SEGV` trong `edge_cases` (tính năng 0 KiB) |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `5/5 tests passed`, không có lỗi ASan hay UBSan.
+- `make run` cho DP 565 điểm, greedy 555.
+- Bạn giải thích được vì sao dựng lại phải đi từ tính năng cuối.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `each_feature_at_most_once` trả 100 thay vì 10 | Duyệt `c` tăng dần | Duyệt giảm từ `budget` xuống `kib` |
+| Giá trị đúng nhưng `consistent` sai | Lỗi dựng lại: thứ tự, hoặc quên trừ `w` | Đi từ `n - 1` về 0, `w -= kib` khi chọn |
+| ASan `heap-buffer-overflow` ở `keep` | Hàng dài `budget / 8` byte (thiếu bit cuối) | `(budget + 1 + 7) / 8` |
+| Test treo ở `edge_cases` | `c` không dấu tràn khi `kib == 0` | Thoát vòng khi `c == 0` |
+
+## Bài tập mở rộng
+
+1. **Phụ thuộc.** Trong thực tế `mqtt-client` thường cần `tls`. Thêm cột phụ thuộc vào file và tìm
+   tập tối ưu thoả phụ thuộc (gợi ý: gộp mỗi tính năng với các phụ thuộc bắt buộc của nó thành một "gói").
+2. **Hai ràng buộc.** Thêm RAM (KiB) cho mỗi tính năng và ngân sách RAM 256 KiB. Bảng thành 2 chiều `dp[flash][ram]`;
+   tính bộ nhớ cần và nghĩ cách giảm.
+3. **Không bảng bit.** Dựng lại lựa chọn mà không cần `keep`, bằng cách giữ toàn bộ bảng `dp[n + 1][C + 1]` và so sánh
+   `dp[i][w]` với `dp[i − 1][w]`. So sánh bộ nhớ hai cách.
+
+## Tự kiểm tra
+
+<Quiz
+  q="n = 13 tính năng, ngân sách 1024 KiB. Bảng keep tốn bao nhiêu byte?"
+  options={['13 × 1025 = 13 325', '13 × 129 = 1677', '1025 × 4 = 4100']}
+  answer={1}
+>
+Mỗi hàng `(1024 + 1 + 7) / 8 = 129` byte. Cộng `dp` (1025 × 4 = 4100 byte) là đúng 5777 byte mà `flashfit` in ra.
+</Quiz>
+
+<Quiz
+  q="Thêm một tính năng làm thời gian chạy knapsack tăng thế nào?"
+  options={['Gấp đôi', 'Thêm khoảng budget bước', 'Không đổi']}
+  answer={1}
+>
+O(n × C): mỗi tính năng thêm một lượt qua C + 1 dung lượng. Vét cạn thì mỗi tính năng **nhân đôi** số tập con.
+</Quiz>

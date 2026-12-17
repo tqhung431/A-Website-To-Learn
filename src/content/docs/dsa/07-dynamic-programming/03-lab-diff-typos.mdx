@@ -1,0 +1,204 @@
+---
+title: "Lab 7.2: Bắt lỗi gõ trong config fragment và diff hai .config"
+description: Cài edit distance với hai hàng và diff dòng dựa trên LCS; dùng chúng để gợi ý tên đúng cho symbol CONFIG_ gõ sai (thứ Kconfig âm thầm bỏ qua) và để so hai file .config.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5–2 giờ
+  level: Trung bình
+  requires: [Lab 7.1, Lab 3.2, 'BSP Lab 5.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `edit_distance` chỉ với **hai hàng** của bảng DP.
+- Cài `line_diff`: bảng LCS trên phần đuôi, rồi đi xuôi để in diff, xoá trước chèn khi bằng điểm.
+- Dùng `cfgcheck` để tìm symbol gõ sai trong một fragment và gợi ý tên đúng từ danh sách symbol thật của defconfig arm64.
+- Dùng `minidiff` để so hai `.config`.
+
+## Lý thuyết cần biết
+
+Đọc bài "Quy hoạch động". Ở BSP Lab 5.1 bạn viết config fragment. Một chữ gõ sai — `CONFIG_VFAT_FSS=y` — không gây lỗi gì:
+Kconfig bỏ qua symbol không tồn tại, `merge_config.sh` in một dòng cảnh báo lẫn trong output, và bạn phát hiện ra ba ngày
+sau khi thiết bị không đọc được thẻ nhớ.
+
+Giao diện trong `ediff.h`:
+
+```c
+size_t edit_distance(const char *a, const char *b, size_t *row);  /* row: 2 * (strlen(b) + 1) */
+
+struct edit { char op; size_t ai, bi; };   /* ' ', '-', '+' */
+size_t line_diff(const char *const *a, size_t na, const char *const *b, size_t nb,
+                 uint32_t *table,           /* (na + 1) * (nb + 1) */
+                 struct edit *out);         /* tối đa na + nb */
+```
+
+`suggest()` (cho sẵn) gọi `edit_distance` với mọi tên trong từ điển và trả về tên gần nhất có khoảng cách ≤ `maxdist`.
+`samples/known.txt` có 1586 tên symbol lấy từ `arch/arm64/configs/defconfig` của Linux v6.6.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/14-dp-diff-typos
+   make
+   ```
+
+   ```text
+       FAIL tests/test_ediff.c:52: ed("kitten", "sitting") == 3 (got 0, want 3)
+       FAIL tests/test_ediff.c:53: ed("flaw", "lawn") == 2 (got 0, want 2)
+       ...
+   0/6 tests passed, 18/21 checks failed
+   ```
+
+2. **`edit_distance` với hai hàng.**
+
+   ```c
+   size_t la = strlen(a), lb = strlen(b);
+   size_t *prev = row, *cur = row + lb + 1, *t;
+
+   for (size_t j = 0; j <= lb; j++)
+   	prev[j] = j;
+   for (size_t i = 1; i <= la; i++) {
+   	cur[0] = i;
+   	for (size_t j = 1; j <= lb; j++)
+   		cur[j] = min3(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1]));
+   	t = prev; prev = cur; cur = t;
+   }
+   return prev[lb];
+   ```
+
+   Sau vòng cuối, kết quả nằm ở `prev` vì hai hàng vừa đổi vai.
+
+3. **Bảng LCS.** `L(i, j)` ở `table[i * (nb + 1) + j]`. Điền `i` từ `na` về 0 và `j` từ `nb` về 0 — với `size_t`, viết
+   `for (i = na + 1; i-- > 0;)`. Ô có `i == na` hoặc `j == nb` là 0.
+
+4. **Đi xuôi để in diff.** Từ `i = j = 0`, tới khi hết cả hai:
+
+   - `a[i]` bằng `b[j]`: `' '`, tăng cả hai.
+   - `j == nb`, hoặc `L(i + 1, j) >= L(i, j + 1)`: `'-'`, tăng `i` — bỏ `a[i]` không làm mất LCS.
+   - Còn lại: `'+'`, tăng `j`.
+
+   Dấu `>=` (không phải `>`) quyết định **xoá trước chèn** khi hai hướng như nhau — đúng thói quen của `diff -u`, và test
+   `diff_deletes_before_inserts` kiểm tra điều đó.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   edit_distance_known_pairs
+     ok   edit_distance_matches_full_table
+     ok   diff_small_example
+     ok   diff_deletes_before_inserts
+     ok   diff_is_valid_and_minimal
+     ok   suggest_kconfig_names
+   6/6 tests passed, 0/25 checks failed
+   ```
+
+   `diff_is_valid_and_minimal` tạo 2000 cặp file ngẫu nhiên, kiểm tra các dòng `' '` và `'-'` dựng lại đúng file cũ, các
+   dòng `' '` và `'+'` dựng lại đúng file mới, và số dòng giữ nguyên bằng LCS tính bằng đệ quy vét cạn.
+
+6. **Kiểm tra fragment:**
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   samples/board.cfg:2: CONFIG_VFAT_FSS is not a known symbol; did you mean CONFIG_VFAT_FS?
+   samples/board.cfg:3: CONFIG_USB_SERAL is not a known symbol; did you mean CONFIG_USB_SERIAL?
+   samples/board.cfg:5: CONFIG_SPI_BCM2385 is not a known symbol; did you mean CONFIG_SPI_BCM2835?
+   samples/board.cfg:7: CONFIG_MY_VENDOR_HACK is not a known symbol
+   1586 known symbols, 4 unknown in samples/board.cfg
+   --- samples/old.config
+   +++ samples/new.config
+    CONFIG_LOCALVERSION="-lab"
+    CONFIG_SYSVIPC=y
+    CONFIG_PREEMPT=y
+   -# CONFIG_DEBUG_INFO is not set
+   -CONFIG_USB_SERIAL=m
+   -CONFIG_VFAT_FS=m
+   +CONFIG_DEBUG_INFO=y
+   +CONFIG_VFAT_FS=y
+    CONFIG_LOG_BUF_SHIFT=17
+   +CONFIG_DYNAMIC_DEBUG=y
+    CONFIG_CMDLINE="console=ttyAMA0,115200"
+   6 lines changed, LCS table 324 bytes
+   ```
+
+   `CONFIG_MY_VENDOR_HACK` cách mọi tên thật quá 2 thao tác nên không có gợi ý — có thể đó là symbol của một layer
+   vendor, hoặc một lỗi thật. `known.txt` chỉ chứa symbol **có trong defconfig**; với kiểm tra đầy đủ, lấy danh sách từ mọi
+   file `Kconfig` của cây nguồn bạn build.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | Phép thay luôn tốn 1 (kể cả ký tự giống nhau) | `edit_distance_*`, `suggest_kconfig_names` |
+   | Không đổi vai hai hàng | `edit_distance_*`, `suggest_kconfig_names` |
+   | `>` thay cho `>=` khi chọn hướng | `diff_deletes_before_inserts` |
+   | `L(i, j) = L(i + 1, j)` (bỏ hướng `j + 1`) | `diff_deletes_before_inserts`, `diff_is_valid_and_minimal` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `6/6 tests passed`, không có lỗi ASan hay UBSan.
+- `make run` gợi ý đúng ba tên và in diff 6 dòng thay đổi.
+- Bạn giải thích được vì sao chỉ cần hai hàng cho edit distance nhưng cần cả bảng cho diff.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ed("", "abc")` sai | Quên khởi tạo hàng 0 (`prev[j] = j`) hoặc cột 0 (`cur[0] = i`) | Khởi tạo cả hai |
+| ASan `heap-buffer-overflow` trong `edit_distance` | Đặt `cur = row + lb` (thiếu một ô) | `cur = row + lb + 1` |
+| `diff_is_valid_and_minimal` báo `ia != na` | Vòng đi xuôi dừng khi **một** file hết | `while (i < na \|\| j < nb)` |
+| Đọc `L(i + 1, j)` khi `i == na` | Điều kiện `j == nb` / `i < na` kiểm tra sai thứ tự | Kiểm tra `i < na` trước khi đọc `L(i + 1, ...)` |
+
+## Bài tập mở rộng
+
+1. **Damerau–Levenshtein.** Thêm thao tác đổi chỗ hai ký tự kề nhau với giá 1 (cần thêm một hàng nữa). Với
+   `CONFIG_SPI_BCM2385`, khoảng cách còn 1.
+2. **Dừng sớm.** `suggest` chỉ quan tâm khoảng cách ≤ 2. Nếu giá trị nhỏ nhất trong một hàng đã vượt `maxdist`, kết quả
+   chắc chắn vượt: dừng ngay. Đo tốc độ trên 1586 tên.
+3. **Diff ít bộ nhớ.** Bảng LCS cho hai file 5000 dòng tốn 100 MB. Đọc về thuật toán Hirschberg (LCS với O(n) bộ nhớ bằng
+   chia để trị) hoặc Myers, và ước lượng bộ nhớ cần cho cùng bài.
+4. **Tích hợp.** Gọi `cfgcheck` trong một task Yocto chạy trước `do_configure` của kernel, để fragment có lỗi gõ làm build
+   thất bại ngay.
+
+## Tự kiểm tra
+
+<Quiz
+  q="edit_distance chỉ giữ hai hàng, còn line_diff giữ cả bảng. Vì sao?"
+  options={[
+    'Vì diff cần nhiều bộ nhớ hơn',
+    'Edit distance chỉ cần con số cuối cùng; diff cần đi lại qua bảng để biết dòng nào giữ, xoá hay chèn, nên phải còn mọi ô',
+    'Vì chuỗi ngắn hơn file',
+  ]}
+  answer={1}
+>
+Giá trị tối ưu thường chỉ cần một vài hàng. **Dựng lại** lời giải thì cần nhiều hơn — hoặc lưu bảng, hoặc lưu thông tin
+quyết định (như bảng bit ở Lab 7.1), hoặc tính lại thông minh (Hirschberg).
+</Quiz>
+
+<Quiz
+  q="Hai file 1000 dòng giống hệt nhau trừ một dòng. Bảng LCS trong line_diff có bao nhiêu ô?"
+  options={['Khoảng 2000', 'Khoảng 1 triệu', 'Khoảng 1000']}
+  answer={1}
+>
+1001 × 1001 ô, bất kể hai file giống nhau đến đâu. Thuật toán Myers mà `git diff` dùng có chi phí theo **số dòng khác**,
+nên trường hợp này gần như tức thời.
+</Quiz>

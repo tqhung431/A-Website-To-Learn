@@ -1,0 +1,14 @@
+# name             flash KiB   value (how much the product needs it, 0-100)
+bootloader-ota          96      100
+tls                    230       95
+mqtt-client             64       90
+wifi-provisioning      140       85
+sensor-drivers         180       80
+local-web-ui           410       45
+bluetooth-le           260       60
+shell                   48       30
+debug-log              120       35
+lua-scripting          350       40
+compression             72       25
+fonts-extended         300       15
+self-test               90       50

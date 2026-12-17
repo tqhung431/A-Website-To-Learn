@@ -19,6 +19,8 @@ The lessons themselves are on the website (in Vietnamese):
 | `10-graph-mesh-routes/` | 5.2 | BFS hop routes with a fixed-size queue, union-find connectivity |
 | `11-sort-algorithms/` | 6.1 | Generic insertion, bottom-up merge and heap sort; stability and comparison counts |
 | `12-search-addr2sym/` | 6.2 | Overflow-safe binary search, kallsyms-style address to symbol lookup |
+| `13-dp-flash-budget/` | 7.1 | 0/1 knapsack with one dp row and a bit table to rebuild the choice |
+| `14-dp-diff-typos/` | 7.2 | Two-row edit distance, LCS line diff, Kconfig symbol suggestions |
 
 ## Requirements
 
@@ -66,6 +68,8 @@ Extra targets:
 | 5.2 | `make run FAIL=router-stairs` | Hop counts and routes from the coordinator, optionally after nodes fail |
 | 6.1 | `make bench` | The three sorts and `qsort()` on random and nearly sorted data |
 | 6.2 | `make run MAP=System.map LOG=oops.txt` | Rewrites raw addresses in a log as `function+offset/size` |
+| 7.1 | `make run BUDGET=1024` | Picks features for a flash budget, DP against greedy |
+| 7.2 | `make run` | Flags typos in a config fragment and diffs two `.config` files |
 
 Cross-build for arm64 and run under user-mode QEMU (no sanitizers, static link):
 

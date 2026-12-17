@@ -42,9 +42,9 @@ Linux host.
 | 4 | `dsa/04-trees-heaps` | 4.1 binary-heap timer queue · 4.2 BST memory map with overlap detection |
 | 5 | `dsa/05-graphs` | 5.1 BitBake-style task ordering (topological sort, cycle reporting) · 5.2 mesh routes with BFS and union-find |
 | 6 | `dsa/06-sorting-searching` | 6.1 insertion, merge and heap sort behind a qsort-style API · 6.2 decoding oops addresses with binary search |
+| 7 | `dsa/07-dynamic-programming` | 7.1 0/1 knapsack for a flash budget · 7.2 edit distance for Kconfig typos and an LCS line diff |
 
-Modules 7–8 (dynamic programming and bit
-manipulation) are planned. See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
+Module 8 (bit manipulation) is planned. See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
 are built and tested.
 
 ## Project layout
