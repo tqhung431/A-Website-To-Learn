@@ -1,0 +1,198 @@
+---
+title: "Lab 4.1: Từ ngắt tới task — đo độ trễ, có và không có portYIELD_FROM_ISR"
+description: Cấu hình timer CMSDK và NVIC, viết ISR gửi dấu thời gian vào queue bằng xQueueSendFromISR, rồi đo độ trễ từ ngắt tới task xử lý — tới gần một tick khi quên portYIELD_FROM_ISR, dưới 50 µs khi có.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 2.1, 'Bài "Ngắt và RTOS"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cấu hình một ngoại vi để sinh ngắt: thanh ghi của timer, ưu tiên và bật IRQ trong NVIC.
+- Viết một ISR đúng chuẩn FreeRTOS: ngắn, xoá nguồn ngắt, dùng `FromISR`, truyền `woken`.
+- **Đo** độ trễ từ ngắt tới task, và thấy `portYIELD_FROM_ISR` thay đổi nó thế nào.
+
+## Lý thuyết cần biết
+
+Đọc bài "Ngắt và RTOS". Hai timer CMSDK trên AN385, đếm **xuống** ở 25 MHz:
+
+| Thanh ghi (offset) | Việc |
+| --- | --- |
+| `CTRL` (0x00) | bit 0: chạy, bit 3: cho phép ngắt |
+| `VALUE` (0x04) | giá trị hiện tại |
+| `RELOAD` (0x08) | về 0 thì nạp lại giá trị này và báo ngắt |
+| `INTCLR` (0x0C) | ghi 1: xoá cờ ngắt |
+
+- **TIMER0** (IRQ 8, handler `TIMER0_IRQHandler`) — của bạn: ngắt mỗi `SAMPLE_PERIOD_US` = 1522 µs. Chu kỳ này cố ý **không**
+  chia hết cho tick 1 ms, để ngắt rơi vào mọi vị trí trong một tick.
+- **TIMER1** — `main.c` cho chạy tự do làm đồng hồ: `stamp_now()` đọc `VALUE`, hiệu hai lần đọc chia 25 là micro giây.
+
+`main.c` (cho sẵn) có task `handler` (ưu tiên 3) nhận 20 dấu thời gian từ queue `samples`, tính độ trễ, vẽ biểu đồ — hai
+lần: lần đầu với `yield_from_isr = 0`, lần sau với `1`. Một task `busy` (ưu tiên 1) chạy vòng lặp vô tận, để CPU luôn có
+việc như trong một hệ thật.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/08-isr-latency
+   make run
+   ```
+
+   ```text
+   Lab 4.1: interrupt -> task latency, 20 samples each
+   1) xQueueSendFromISR, no yield: the task runs at the next tick
+     no sample for 100 ms: is TIMER0 interrupting?
+   ...
+   ```
+
+2. **Khởi động timer và NVIC.** Trong `isr.c`:
+
+   ```c
+   void sample_irq_start(void)
+   {
+   	TIMER_RELOAD(TIMER0_BASE) = MPS2_SYSCLK_HZ / 1000000u * SAMPLE_PERIOD_US - 1;
+   	TIMER_VALUE(TIMER0_BASE) = TIMER_RELOAD(TIMER0_BASE);
+   	NVIC_IPR8(TIMER0_IRQn) = IRQ_PRIORITY << (8 - configPRIO_BITS);
+   	TIMER_CTRL(TIMER0_BASE) = TIMER_CTRL_EN | TIMER_CTRL_IRQEN;
+   	NVIC_ISER(0) = 1u << TIMER0_IRQn;
+   }
+   ```
+
+   Thứ tự quan trọng: đặt **ưu tiên trước** khi bật IRQ. `RELOAD` là chu kỳ **trừ 1** vì timer đếm cả giá trị 0.
+
+3. **Viết ISR:**
+
+   ```c
+   void TIMER0_IRQHandler(void)
+   {
+   	uint32_t stamp = stamp_now();
+   	BaseType_t woken = pdFALSE;
+
+   	TIMER_INTCLR(TIMER0_BASE) = 1;
+   	xQueueSendFromISR(samples, &stamp, &woken);
+   	if (yield_from_isr)
+   		portYIELD_FROM_ISR(woken);
+   }
+   ```
+
+   Lấy dấu thời gian **đầu tiên**, trước mọi việc khác. `TIMER0_IRQHandler` là tên do `mps2.h` đặt cho `IRQ8_Handler` — tên
+   mà bảng vector dùng.
+
+4. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 4.1: interrupt -> task latency, 20 samples each
+   1) xQueueSendFromISR, no yield: the task runs at the next tick
+        0-49  us   0
+      50-499  us  ########## 10
+     500-999  us  ########## 10
+     1000+    us   0
+     worst case: about a tick
+   2) with portYIELD_FROM_ISR(woken): the task runs as the ISR returns
+        0-49  us  #################### 20
+      50-499  us   0
+     500-999  us   0
+     1000+    us   0
+     worst case: under 50 us
+   ```
+
+5. **Đọc kết quả.**
+
+   - **Không yield:** ISR đưa `handler` vào Ready, rồi trả về `busy` — task bị ngắt. `handler` chỉ chạy khi SysTick tới và
+     scheduler thấy nó. Ngắt rơi đều khắp trong tick, nên độ trễ trải đều từ 0 tới 1000 µs: trung bình **nửa tick**, xấu
+     nhất **gần một tick**.
+   - **Có yield:** `woken` là `pdTRUE` (handler 3 > busy 1), PendSV được đặt chờ, và khi ISR thoát, CPU vào thẳng `handler`.
+     Độ trễ chỉ còn thời gian ISR, PendSV và context switch.
+   - Không gọi `portYIELD_FROM_ISR` không làm mất dữ liệu — chỉ làm trễ. Vì thế lỗi này hay sống sót qua test chức năng.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ dòng đặt `NVIC_IPR8` (ưu tiên giữ mặc định 0) | `configASSERT failed: .../ARM_CM3/port.c:805` ngay ở ngắt đầu tiên |
+   | Ghi `IRQ_PRIORITY` (6) thẳng vào byte, không dịch | Cũng `port.c:805`: byte `0x06` khẩn cấp hơn `0xA0` |
+   | `xQueueSend(samples, &stamp, 0)` thay cho bản `FromISR` | `configASSERT failed: .../port.c:439` — `vPortEnterCritical` phát hiện đang ở trong ngắt |
+   | Bỏ `TIMER_INTCLR` | Treo: cờ ngắt vẫn bật, ISR chạy lại ngay khi thoát, mãi mãi. `make` báo `no exit after 10s` |
+   | `portYIELD_FROM_ISR(pdTRUE)` luôn luôn | Kết quả giống hệt — nhưng mỗi ngắt tốn một context switch kể cả khi không cần |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được vì sao độ trễ khi không yield trải từ 0 tới gần 1 ms, và vì sao chu kỳ timer được chọn không chia hết
+  cho 1 ms.
+- Bạn biết ba điều ISR phải làm và hai điều nó không được làm.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `no sample for 100 ms` | Timer chưa chạy, chưa bật ngắt trong `CTRL`, hoặc chưa ghi `ISER` | Kiểm tra cả ba bước |
+| `unexpected exception 24` | Ngắt IRQ 8 (exception 16 + 8) tới nhưng không có handler: sai tên hàm | Tên phải là `TIMER0_IRQHandler` (tức `IRQ8_Handler`), không `static` |
+| `configASSERT failed: ...port.c:805` | Ưu tiên ngắt khẩn hơn `configMAX_SYSCALL_INTERRUPT_PRIORITY` | `NVIC_IPR8(n) = p << (8 - configPRIO_BITS)` với `p` từ 5 tới 7 |
+| Treo, không ra gì | Không xoá cờ ngắt: ISR chạy lại liên tục | Ghi `INTCLR` trong mọi lần vào ISR |
+| Độ trễ lớn dù đã yield | Truyền `NULL` thay cho `&woken`, hoặc `woken` không khởi tạo `pdFALSE` | `BaseType_t woken = pdFALSE;` rồi truyền `&woken` |
+
+## Bài tập mở rộng
+
+1. **Handler thấp hơn.** Hạ `handler` xuống ưu tiên 1 (bằng `busy`). Có yield thì độ trễ thế nào? Vì sao `woken` giờ
+   không còn luôn là `pdTRUE`?
+2. **Không có busy.** Xoá task `busy`. Không yield, độ trễ có còn tới gần 1 ms không? (Gợi ý: idle cũng là một task.)
+3. **Đo thời gian ISR.** Lấy thêm một dấu thời gian ở cuối ISR, gửi cả hai. ISR của bạn tốn bao nhiêu micro giây ở `-O0` và
+   `-O2`?
+4. **Queue đầy.** Cho `handler` làm `work_ms(2)` mỗi mẫu. Kiểm tra giá trị trả về của `xQueueSendFromISR` và đếm số mẫu
+   bị mất.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong ISR, xQueueSendFromISR đặt woken = pdTRUE. Context switch xảy ra ở đâu khi gọi portYIELD_FROM_ISR(woken)?"
+  options={[
+    'Ngay giữa ISR, trước khi ISR kết thúc',
+    'Khi ISR (và mọi ISR lồng nhau) kết thúc: PendSV ở mức ưu tiên thấp nhất nên chỉ chạy lúc không còn ngắt nào',
+    'Ở tick tiếp theo',
+  ]}
+  answer={1}
+>
+`portYIELD_FROM_ISR` chỉ **đặt chờ** PendSV. Đặt PendSV ở mức thấp nhất là điều làm context switch an toàn: nó không bao
+giờ cắt ngang một ISR.
+</Quiz>
+
+<Quiz
+  q="Vì sao lấy dấu thời gian ngay dòng đầu ISR, trước khi xoá cờ ngắt?"
+  options={[
+    'Không quan trọng',
+    'Để đo từ thời điểm gần với ngắt nhất; mọi lệnh trước đó cộng thêm vào thời gian đo một sai số phụ thuộc mức tối ưu',
+    'Vì xoá cờ ngắt làm hỏng timer',
+  ]}
+  answer={1}
+>
+Phương pháp đo là một phần của kết quả. Ngay cả lấy dấu ở dòng đầu, độ trễ từ ngắt thật tới dòng đó (khoảng 12 chu kỳ trên
+Cortex-M3) vẫn không được tính.
+</Quiz>

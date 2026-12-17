@@ -61,8 +61,9 @@ are built and tested.
 | 1 | `rtos/01-tasks-scheduler` | 1.1 scheduler trace: a who-runs-when chart from `traceTASK_SWITCHED_IN` · 1.2 a `top`-like task table: states, priorities, stack high-water marks |
 | 2 | `rtos/02-communication` | 2.1 one queue, four setups: depth, drops found by sequence numbers, backpressure · 2.2 a line splitter: stream buffer in, message buffer out |
 | 3 | `rtos/03-synchronization` | 3.1 priority inversion: binary semaphore vs. mutex on a scheduler chart · 3.2 deadlock: a wait-for report, lock ordering, a consistent audit |
+| 4 | `rtos/04-interrupts` | 4.1 timer interrupt to task latency, with and without `portYIELD_FROM_ISR` · 4.2 deferred processing: binary vs. counting semaphore vs. task notification |
 
-Modules 4–9 (interrupts, timers, memory,
+Modules 5–9 (timers, memory,
 kernel internals, real-time analysis, Zephyr) are planned; the roadmap is on the
 [RTOS overview page](https://tqhung431.github.io/A-Website-To-Learn/rtos/). See
 [`labs/rtos/README.md`](labs/rtos/README.md) for how the RTOS labs are built and tested.

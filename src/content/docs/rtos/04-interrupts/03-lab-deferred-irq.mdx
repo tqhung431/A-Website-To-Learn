@@ -1,0 +1,210 @@
+---
+title: "Lab 4.2: Xử lý trì hoãn — semaphore nhị phân, semaphore đếm hay notification"
+description: Kích những loạt ngắt bằng phần mềm qua NVIC_STIR, báo cho một task xử lý bằng bốn cách khác nhau, và đếm sự kiện bị mất khi ngắt tới nhanh hơn task kịp chạy.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: [Lab 4.1, 'Bài "Ngắt và RTOS"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Áp dụng mô hình "ISR báo, task làm" với ba công cụ: semaphore nhị phân, semaphore đếm, task notification.
+- Thấy semaphore nhị phân **làm mất sự kiện** khi ngắt tới thành loạt.
+- Biết `ulTaskNotifyTake(pdTRUE)` và `ulTaskNotifyTake(pdFALSE)` khác nhau thế nào, và khi nào dùng cái nào.
+
+## Lý thuyết cần biết
+
+Đọc bài "Ngắt và RTOS", phần xử lý trì hoãn. IRQ 30 không nối với ngoại vi nào trên AN385; `main.c` kích nó bằng
+`NVIC_STIR = 30`. Ngắt có ưu tiên cao hơn mọi task, nên ISR chạy **ngay tại dòng đó**, trước dòng tiếp theo.
+
+`main.c` (cho sẵn), với mỗi cách trong `enum method`:
+
+- Tạo task `handler` (ưu tiên **2**), lặp: `n = wait_events()`, cộng `n` vào `handled`, `work_ms(n)`.
+- Task `runner` (ưu tiên **3**) bắn **4 loạt × 5 ngắt**, mỗi loạt cách 10 ms.
+
+Vì `runner` cao hơn `handler`, cả loạt 5 ngắt xong **trước** khi `handler` kịp chạy. Đó là điều làm các cách khác nhau.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/09-deferred-irq
+   make run
+   ```
+
+   ```text
+   Lab 4.2: 4 bursts of 5 interrupts; the handler task has a lower priority
+   method                       fired  handled  lost  calls
+   binary semaphore                20        0    20      0
+   ...
+   ```
+
+   IRQ 30 chưa được bật nên ghi `STIR` không làm gì; `wait_events` khởi đầu chỉ ngủ.
+
+2. **Chuẩn bị:**
+
+   ```c
+   static SemaphoreHandle_t binary, counting;
+
+   void events_setup(void)
+   {
+   	binary = xSemaphoreCreateBinary();
+   	counting = xSemaphoreCreateCounting(32, 0);
+   	NVIC_IPR8(EVENT_IRQn) = EVENT_IRQ_PRIORITY << (8 - configPRIO_BITS);
+   	NVIC_ISER(0) = 1u << EVENT_IRQn;
+   }
+   ```
+
+3. **ISR:** chỉ báo, không làm gì khác:
+
+   ```c
+   void EVENT_IRQHandler(void)
+   {
+   	BaseType_t woken = pdFALSE;
+
+   	switch (method) {
+   	case M_BINARY:
+   		xSemaphoreGiveFromISR(binary, &woken);
+   		break;
+   	case M_COUNTING:
+   		xSemaphoreGiveFromISR(counting, &woken);
+   		break;
+   	case M_NOTIFY_ONE:
+   	case M_NOTIFY_ALL:
+   		vTaskNotifyGiveFromISR(handler, &woken);
+   		break;
+   	}
+   	portYIELD_FROM_ISR(woken);
+   }
+   ```
+
+   IRQ do phần mềm kích không có cờ ở ngoại vi để xoá. Với ngoại vi thật, việc đầu tiên vẫn là xoá cờ (Lab 4.1).
+
+4. **Phía task:**
+
+   ```c
+   uint32_t wait_events(void)
+   {
+   	switch (method) {
+   	case M_BINARY:
+   		xSemaphoreTake(binary, portMAX_DELAY);
+   		return 1;
+   	case M_COUNTING:
+   		xSemaphoreTake(counting, portMAX_DELAY);
+   		return 1;
+   	case M_NOTIFY_ONE:
+   		ulTaskNotifyTake(pdFALSE, portMAX_DELAY); /* giảm 1 */
+   		return 1;
+   	case M_NOTIFY_ALL:
+   		return ulTaskNotifyTake(pdTRUE, portMAX_DELAY); /* lấy hết, về 0 */
+   	}
+   	return 0;
+   }
+   ```
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 4.2: 4 bursts of 5 interrupts; the handler task has a lower priority
+   method                       fired  handled  lost  calls
+   binary semaphore                20        4    16      4
+   counting semaphore              20       20     0     20
+   notify, take one (pdFALSE)      20       20     0     20
+   notify, take all (pdTRUE)       20       20     0      4
+   ```
+
+6. **Đọc kết quả.**
+
+   - **Semaphore nhị phân:** lần `Give` đầu của mỗi loạt đặt nó lên 1; bốn lần sau thấy nó đã 1 và trả `pdFAIL` — không
+     ai biết. Task thức 4 lần, xử lý 4 sự kiện, mất 16.
+   - **Semaphore đếm:** đếm lên 5 mỗi loạt; task `Take` 5 lần. Không mất gì, 20 lần gọi.
+   - **Notify, take one:** giá trị notification là một bộ đếm; `pdFALSE` giảm 1 mỗi lần. Giống semaphore đếm, nhưng không cần
+     tạo đối tượng nào — notification nằm sẵn trong TCB.
+   - **Notify, take all:** `pdTRUE` trả về 5 và xoá về 0. Một lần thức xử lý cả loạt: **4 lần gọi** cho 20 sự kiện.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ dòng đặt `NVIC_IPR8` | `configASSERT failed: .../ARM_CM3/port.c:805` ở ngắt đầu tiên |
+   | `xSemaphoreCreateCounting(3, 0)` | Semaphore đếm: `handled 12, lost 8` — đếm tràn ở 3, hai ngắt cuối mỗi loạt mất |
+   | `M_NOTIFY_ALL` gọi `ulTaskNotifyTake(pdTRUE, …)` nhưng trả về 1 | `handled 4, lost 16`: đã xoá hết bộ đếm nhưng chỉ xử lý một |
+   | Bỏ `portYIELD_FROM_ISR(woken)` | Không đổi gì **ở đây**: `handler` thấp hơn `runner`, nên `woken` luôn là `pdFALSE` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được vì sao semaphore nhị phân xử lý đúng 4 sự kiện, không phải 1 hay 20.
+- Bạn chọn được cách phù hợp cho: (a) một nút bấm, (b) mỗi byte UART cần xử lý riêng, (c) một FIFO phần cứng đọc tới khi
+  rỗng.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `handled 0` ở mọi dòng | IRQ chưa bật trong NVIC, hoặc ISR không đúng tên `EVENT_IRQHandler` | `NVIC_ISER(0) = 1u << EVENT_IRQn`; kiểm tra tên |
+| `unexpected exception 46` | IRQ 30 (16 + 30) tới mà không có handler | Định nghĩa `EVENT_IRQHandler`, không `static` |
+| `configASSERT failed: ...tasks.c` trong ISR | `vTaskNotifyGiveFromISR(NULL, …)`: handle của task chưa có | Dùng `handler` do `main.c` gán, sau khi task được tạo |
+| `configASSERT` trong `queue.c` khi `Give` | Semaphore chưa được tạo (`NULL`) | Gọi `events_setup()` trước khi bật IRQ |
+
+## Bài tập mở rộng
+
+1. **Đảo ưu tiên.** Cho `handler` ưu tiên 4 (cao hơn `runner`). Bảng thay đổi thế nào? Giờ bỏ `portYIELD_FROM_ISR` có còn
+   vô hại không?
+2. **Dữ liệu đi kèm.** Mỗi ngắt mang một byte (giả làm UART RX). Cách nào trong bốn cách giữ được byte? Thay bằng
+   `xStreamBufferSendFromISR` (Module 2).
+3. **ISR dài.** Thêm `work_ms(3)` vào ISR. Đếm tick trước và sau mỗi loạt: có tick bị mất không? Vì sao?
+4. **Bit của notification.** Dùng `xTaskNotifyFromISR(handler, 1u << src, eSetBits, &woken)` cho ba nguồn ngắt khác nhau,
+   và `xTaskNotifyWait` ở phía task để biết nguồn nào đã kêu.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một nút bấm có thể rung (bounce) và sinh 5 ngắt cho một lần nhấn. Bạn chỉ quan tâm 'đã có nhấn'. Dùng gì?"
+  options={[
+    'Semaphore đếm, để không mất lần nào',
+    'Semaphore nhị phân hoặc notification với pdTRUE: các ngắt thừa gộp lại thành một lần thức — đúng điều bạn muốn',
+    'Queue',
+  ]}
+  answer={1}
+>
+"Mất sự kiện" chỉ là lỗi khi mỗi sự kiện mang ý nghĩa riêng. Gộp sự kiện có chủ đích là kỹ thuật, không phải lỗi.
+</Quiz>
+
+<Quiz
+  q="Vì sao notification thường được khuyên dùng thay semaphore cho việc ISR báo task?"
+  options={[
+    'Vì semaphore không dùng được trong ISR',
+    'Notification nằm sẵn trong TCB: không cần tạo đối tượng, không tốn RAM thêm, và nhanh hơn. Giới hạn: chỉ báo được cho một task định trước',
+    'Vì notification không bao giờ mất sự kiện',
+  ]}
+  answer={1}
+>
+Module 5 bàn kỹ notification, kể cả dùng giá trị của nó làm bit cờ hoặc một giá trị 32 bit.
+</Quiz>

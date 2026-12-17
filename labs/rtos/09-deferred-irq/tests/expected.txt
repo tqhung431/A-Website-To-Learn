@@ -1,0 +1,6 @@
+Lab 4.2: 4 bursts of 5 interrupts; the handler task has a lower priority
+method                       fired  handled  lost  calls
+binary semaphore                20        4    16      4
+counting semaphore              20       20     0     20
+notify, take one (pdFALSE)      20       20     0     20
+notify, take all (pdTRUE)       20       20     0      4

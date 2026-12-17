@@ -19,6 +19,8 @@ The firmware ends the run through Arm semihosting with an exit code.
 | `05-line-splitter/` | 2.2 | Bytes from a fake UART through a stream buffer, split into lines, passed on through a message buffer |
 | `06-priority-inversion/` | 3.1 | High, mid and low tasks: a binary semaphore lets mid delay high without bound, a mutex's priority inheritance does not |
 | `07-deadlock/` | 3.2 | Two tellers and an auditor over four mutex-guarded accounts: deadlock report, lock ordering, an all-locks audit |
+| `08-isr-latency/` | 4.1 | CMSDK timer interrupt, NVIC priority, `xQueueSendFromISR`: interrupt-to-task latency with and without a yield |
+| `09-deferred-irq/` | 4.2 | Bursts of software-triggered IRQs handed to a task four ways; which ones lose events |
 
 ## Requirements
 
@@ -54,6 +56,9 @@ make clean
   `FreeRTOSConfig.h` includes a lab's own `lab_config.h` when there is one (Lab 1.1 uses it for
   its trace hook). `work.c` provides `work_ms()`, a busy loop calibrated against SysTick that
   burns a given number of milliseconds of the calling task's CPU time.
+
+`boot.c` names the handler of external interrupt *n* `IRQn_Handler` (weak, so a lab can define it);
+`mps2.h` gives the ones the labs use readable names, such as `TIMER0_IRQHandler`.
 
 `Reset_Handler` fills `.data` and `.bss` with `0xdeadbeef` before calling the start-up code,
 because QEMU's RAM starts zeroed and would hide a missing `.bss` clear.

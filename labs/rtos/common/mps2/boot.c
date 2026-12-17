@@ -27,6 +27,40 @@ void DebugMon_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void PendSV_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void SysTick_Handler(void) __attribute__((weak, alias("Default_Handler")));
 
+/* External interrupts: IRQn_Handler for IRQ n (mps2.h names the ones the labs use). */
+void IRQ0_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ1_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ2_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ3_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ4_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ5_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ6_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ7_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ8_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ9_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ10_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ11_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ12_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ13_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ14_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ15_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ16_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ17_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ18_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ19_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ20_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ21_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ22_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ23_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ24_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ25_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ26_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ27_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ28_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ29_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ30_Handler(void) __attribute__((weak, alias("Default_Handler")));
+void IRQ31_Handler(void) __attribute__((weak, alias("Default_Handler")));
+
 __attribute__((section(".vectors"), used))
 void (*const vector_table[16 + 32])(void) = {
 	(void (*)(void))&_estack, /* 0: initial SP */
@@ -42,8 +76,39 @@ void (*const vector_table[16 + 32])(void) = {
 	0,                        /* 13: reserved */
 	PendSV_Handler,           /* 14 */
 	SysTick_Handler,          /* 15 */
-	/* 16..47: external interrupts (IRQ 0..31), Default_Handler until a lab needs one */
-	[16 ... 47] = Default_Handler,
+	/* 16..47: external interrupts IRQ 0..31 */
+	IRQ0_Handler,
+	IRQ1_Handler,
+	IRQ2_Handler,
+	IRQ3_Handler,
+	IRQ4_Handler,
+	IRQ5_Handler,
+	IRQ6_Handler,
+	IRQ7_Handler,
+	IRQ8_Handler,
+	IRQ9_Handler,
+	IRQ10_Handler,
+	IRQ11_Handler,
+	IRQ12_Handler,
+	IRQ13_Handler,
+	IRQ14_Handler,
+	IRQ15_Handler,
+	IRQ16_Handler,
+	IRQ17_Handler,
+	IRQ18_Handler,
+	IRQ19_Handler,
+	IRQ20_Handler,
+	IRQ21_Handler,
+	IRQ22_Handler,
+	IRQ23_Handler,
+	IRQ24_Handler,
+	IRQ25_Handler,
+	IRQ26_Handler,
+	IRQ27_Handler,
+	IRQ28_Handler,
+	IRQ29_Handler,
+	IRQ30_Handler,
+	IRQ31_Handler,
 };
 
 void Reset_Handler(void)

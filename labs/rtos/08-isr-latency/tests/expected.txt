@@ -1,0 +1,13 @@
+Lab 4.1: interrupt -> task latency, 20 samples each
+1) xQueueSendFromISR, no yield: the task runs at the next tick
+     0-49  us   0
+   50-499  us  ########## 10
+  500-999  us  ########## 10
+  1000+    us   0
+  worst case: about a tick
+2) with portYIELD_FROM_ISR(woken): the task runs as the ISR returns
+     0-49  us  #################### 20
+   50-499  us   0
+  500-999  us   0
+  1000+    us   0
+  worst case: under 50 us

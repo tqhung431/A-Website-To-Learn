@@ -1,0 +1,177 @@
+---
+title: Ngắt và RTOS
+description: Ngắt trên Cortex-M — bảng vector, NVIC, độ ưu tiên dạng số, lồng ngắt; mô hình ngắt của FreeRTOS với configKERNEL_INTERRUPT_PRIORITY, configMAX_SYSCALL_INTERRUPT_PRIORITY và BASEPRI; API FromISR, pxHigherPriorityTaskWoken và portYIELD_FROM_ISR; xử lý trì hoãn từ ISR sang task.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Ngắt trên Cortex-M
+
+Lab 0.1 đã có bảng vector: word 0 là stack ban đầu, word 1 là `Reset_Handler`, rồi tới các **exception** của lõi
+(HardFault, SVC, PendSV, SysTick…). Từ vị trí 16 trở đi là **ngắt ngoài** IRQ 0, 1, 2… — mỗi ngoại vi nối vào một số. Trên
+board AN385: UART0 là IRQ 0 và 1, TIMER0 là IRQ 8, TIMER1 là IRQ 9.
+
+Khi một ngắt xảy ra, **phần cứng** tự làm những việc mà nhiều CPU khác bắt phần mềm làm:
+
+1. Đẩy 8 thanh ghi (`r0`–`r3`, `r12`, `lr`, `pc`, `xPSR`) lên stack đang dùng.
+2. Đọc địa chỉ handler từ bảng vector và nhảy tới. `lr` nhận một giá trị đặc biệt (`EXC_RETURN`, ví dụ `0xFFFFFFFD`).
+3. Khi handler `return` (nhảy về `EXC_RETURN`), phần cứng khôi phục 8 thanh ghi đó.
+
+Vì vậy handler trên Cortex-M là **một hàm C bình thường** — không cần `__attribute__((interrupt))`. Từ lúc có ngắt tới lệnh
+đầu tiên của handler mất khoảng **12 chu kỳ** trên Cortex-M3.
+
+### NVIC và độ ưu tiên
+
+NVIC (Nested Vectored Interrupt Controller) bật/tắt từng IRQ và giữ **độ ưu tiên** của nó:
+
+| Thanh ghi | Địa chỉ | Việc |
+| --- | --- | --- |
+| `ISER` | `0xE000E100` | Ghi 1: bật IRQ |
+| `ICER` | `0xE000E180` | Ghi 1: tắt IRQ |
+| `ISPR` | `0xE000E200` | Ghi 1: đặt IRQ ở trạng thái chờ (như thể phần cứng vừa kêu) |
+| `IPR` | `0xE000E400` | Một byte ưu tiên cho mỗi IRQ |
+| `STIR` | `0xE000EF00` | Ghi `n`: kích IRQ `n` bằng phần mềm (Lab 4.2 dùng cái này) |
+
+Hai điều hay gây nhầm:
+
+- **Số nhỏ = khẩn cấp hơn.** Ưu tiên 0 là cao nhất. Ngược với ưu tiên task của FreeRTOS (số lớn = quan trọng hơn).
+- **Chỉ các bit cao của byte có tác dụng.** Chip thường chỉ cài 3 hoặc 4 bit (`__NVIC_PRIO_BITS`). Với 3 bit, các mức là
+  `0x00, 0x20, 0x40, … 0xE0`: muốn mức 6 phải ghi `6 << 5`. Ghi `6` thẳng vào byte là ghi mức **0** — cao nhất. QEMU giữ
+  đủ 8 bit, nhưng kết quả cũng sai như trên chip thật: `0x06` vẫn khẩn cấp hơn mọi mức được dịch.
+
+Một ngắt ưu tiên cao hơn có thể **chen vào** handler của ngắt thấp hơn (lồng ngắt). Hai ngắt chờ cùng lúc thì ngắt khẩn hơn
+chạy trước, và ngắt sau được chạy **nối đuôi** (tail-chaining) mà không cần khôi phục rồi lại đẩy thanh ghi.
+
+**Mặc định sau reset mọi IRQ có ưu tiên 0.** Quên cấu hình ưu tiên là lỗi phổ biến nhất khi dùng ngắt với FreeRTOS — xem
+dưới.
+
+## Mô hình ngắt của FreeRTOS
+
+Hai hằng số trong `FreeRTOSConfig.h` chia các mức ưu tiên thành hai vùng:
+
+```c
+#define configKERNEL_INTERRUPT_PRIORITY      (7 << 5)  /* 0xE0: thấp nhất — SysTick, PendSV */
+#define configMAX_SYSCALL_INTERRUPT_PRIORITY (5 << 5)  /* 0xA0 */
+```
+
+```text
+ ưu tiên   0     1     2     3     4  │  5     6     7
+           ◄──── không bao giờ bị    │  ◄──── được gọi FromISR;
+                kernel che;           │        kernel che khi vào
+                KHÔNG được gọi API    │        vùng găng (BASEPRI)
+```
+
+- **Mức 5–7** (số ≥ `configMAX_SYSCALL_INTERRUPT_PRIORITY`): được gọi các hàm `…FromISR`. Khi kernel vào vùng găng, nó ghi
+  `BASEPRI = 0xA0`, che mọi ngắt từ mức 5 trở xuống — để ISR không chạm vào danh sách task đang sửa dở.
+- **Mức 0–4**: kernel **không bao giờ** che. Độ trễ thấp nhất có thể (điều khiển động cơ, bảo vệ quá dòng), nhưng **không
+  được gọi bất kỳ API FreeRTOS nào** — kể cả `FromISR`.
+- SysTick và PendSV ở mức **thấp nhất** (7): context switch không bao giờ chen vào một ISR.
+
+Với `configASSERT` bật, mỗi hàm `FromISR` gọi `vPortValidateInterruptPriority()` để kiểm tra mức của ngắt đang chạy. IRQ để
+ưu tiên mặc định 0 sẽ dừng ở `configASSERT( ucCurrentPriority >= ucMaxSysCallPriority )` trong `port.c` — Lab 4.1 và 4.2
+đều có mutation này.
+
+## API FromISR
+
+Một ISR không phải task: nó không được **chặn**. Vì vậy mỗi API có thể chặn có một bản riêng cho ngắt:
+
+| Trong task | Trong ISR |
+| --- | --- |
+| `xQueueSend(q, &x, timeout)` | `xQueueSendFromISR(q, &x, &woken)` |
+| `xSemaphoreGive(s)` | `xSemaphoreGiveFromISR(s, &woken)` |
+| `xTaskNotifyGive(t)` | `vTaskNotifyGiveFromISR(t, &woken)` |
+| `taskENTER_CRITICAL()` | `x = taskENTER_CRITICAL_FROM_ISR()` |
+
+Bản `FromISR` không có timeout: queue đầy thì trả `errQUEUE_FULL` ngay. Gọi nhầm bản thường trong ISR thì `configASSERT`
+trong `vPortEnterCritical()` dừng chương trình (Lab 4.1).
+
+### `woken` và `portYIELD_FROM_ISR`
+
+```c
+void TIMER0_IRQHandler(void)
+{
+	BaseType_t woken = pdFALSE;
+
+	TIMER_INTCLR(TIMER0_BASE) = 1;                 /* xoá nguồn ngắt */
+	xQueueSendFromISR(samples, &stamp, &woken);    /* có thể đánh thức một task */
+	portYIELD_FROM_ISR(woken);
+}
+```
+
+Gửi vào queue có thể làm một task chuyển sang Ready. Nếu task đó **cao hơn task bị ngắt**, hàm đặt `woken = pdTRUE`.
+`portYIELD_FROM_ISR(pdTRUE)` đặt PendSV ở trạng thái chờ; vì PendSV ở mức thấp nhất, context switch xảy ra **ngay khi ISR
+(và mọi ISR lồng) kết thúc**, và CPU quay về task vừa được đánh thức thay vì task bị ngắt.
+
+Không gọi `portYIELD_FROM_ISR`: task vẫn Ready, nhưng chỉ chạy khi scheduler được gọi lần sau — thường là **tick tiếp
+theo**. Lab 4.1 đo: dưới 50 µs khi có yield, tới gần 1 ms khi không.
+
+## Xử lý trì hoãn
+
+Quy tắc: **ISR làm ít nhất có thể**. Đọc thanh ghi, xoá cờ ngắt, chép dữ liệu ra, báo cho một task — rồi thoát. Phần việc
+dài (giải mã, tính toán, ghi log) chạy trong task, ở ưu tiên chọn được, có thể chặn, có thể bị chiếm quyền.
+
+Vì sao:
+
+- Khi ISR chạy, mọi ngắt cùng mức hoặc thấp hơn **chờ** — kể cả SysTick. ISR dài hơn 1 ms làm mất tick.
+- ISR không gọi được API có thể chặn: không chờ mutex, không `printf` qua UART có khoá.
+- Lỗi trong ISR khó debug hơn nhiều so với lỗi trong task.
+
+Linux chia đúng như vậy: **top half** (hard IRQ handler, rất ngắn) và **bottom half** (threaded IRQ, workqueue, softirq).
+`request_threaded_irq()` là phiên bản Linux của "ISR báo, task làm".
+
+### Báo cho task bằng gì
+
+Lab 4.2 so sánh bốn cách khi ngắt tới thành **loạt** nhanh hơn task kịp xử lý:
+
+| Cách | Loạt 5 ngắt, task xử lý được | Ghi chú |
+| --- | --- | --- |
+| Semaphore nhị phân | 1 | "Có ít nhất một việc" — đếm bị mất |
+| Semaphore đếm | 5 | Mỗi `Take` một việc; cần một đối tượng riêng |
+| Notification, `ulTaskNotifyTake(pdFALSE)` | 5 | Như semaphore đếm, nhưng không cần tạo gì |
+| Notification, `ulTaskNotifyTake(pdTRUE)` | 5, trong **một** lần thức | Trả về số việc đang chờ, xoá về 0 |
+
+Semaphore nhị phân **chỉ** đúng khi task tự tìm hết việc mỗi lần thức (ví dụ đọc FIFO phần cứng tới khi rỗng). Notification
+nhanh hơn và tốn ít RAM hơn semaphore, nhưng chỉ báo được cho **một** task định trước (Module 5).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một IRQ được bật mà không cấu hình ưu tiên, và handler gọi xSemaphoreGiveFromISR. Chuyện gì xảy ra?"
+  options={[
+    'Chạy bình thường',
+    'Ưu tiên mặc định là 0 — khẩn cấp hơn configMAX_SYSCALL_INTERRUPT_PRIORITY — nên configASSERT trong vPortValidateInterruptPriority dừng chương trình. Không có configASSERT thì dữ liệu của kernel có thể hỏng ngẫu nhiên',
+    'Ngắt không bao giờ chạy',
+  ]}
+  answer={1}
+>
+Không có `configASSERT`, lỗi này không dừng chương trình mà làm hỏng danh sách task **thỉnh thoảng** — khi ngắt rơi đúng vào
+vùng găng của kernel. Luôn bật `configASSERT` khi phát triển.
+</Quiz>
+
+<Quiz
+  q="ISR đánh thức một task ưu tiên 3, trong khi task bị ngắt có ưu tiên 1. ISR không gọi portYIELD_FROM_ISR. Task ưu tiên 3 chạy khi nào?"
+  options={[
+    'Ngay khi ISR kết thúc',
+    'Khi scheduler chạy lần tới — thường là ở tick kế tiếp, tức có thể trễ gần 1 ms; trong lúc đó task ưu tiên 1 chạy tiếp',
+    'Không bao giờ',
+  ]}
+  answer={1}
+>
+Đây là đảo ưu tiên ngắn do chính bạn gây ra: task thấp chạy trong khi task cao đã Ready. Luôn truyền `woken` vào
+`portYIELD_FROM_ISR`.
+</Quiz>
+
+<Quiz
+  q="Chip có 4 bit ưu tiên (__NVIC_PRIO_BITS = 4). Muốn IRQ ở mức 10, ghi gì vào byte IPR?"
+  options={[
+    '10',
+    '10 << 4 = 0xA0',
+    '10 << 5',
+  ]}
+  answer={1}
+>
+Với `n` bit được cài, mức `p` nằm ở `p << (8 - n)`. CMSIS có `NVIC_SetPriority(irq, p)` làm phép dịch này cho bạn.
+</Quiz>

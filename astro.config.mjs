@@ -112,6 +112,7 @@ export default defineConfig({
             mod('Module 1 — Task & scheduler', 'rtos/01-tasks-scheduler'),
             mod('Module 2 — Giao tiếp giữa task', 'rtos/02-communication'),
             mod('Module 3 — Đồng bộ: mutex & deadlock', 'rtos/03-synchronization'),
+            mod('Module 4 — Ngắt và RTOS', 'rtos/04-interrupts'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

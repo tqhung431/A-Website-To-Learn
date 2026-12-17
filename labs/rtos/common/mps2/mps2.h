@@ -22,6 +22,29 @@
 
 #define MPS2_SYSCLK_HZ 25000000u /* the AN385 FPGA image runs the CPU at 25 MHz */
 
+/* CMSDK APB timers (ARM DDI 0479): count down from RELOAD at the system clock. */
+#define TIMER0_BASE      0x40000000u
+#define TIMER1_BASE      0x40001000u
+#define TIMER_CTRL(b)    REG32((b) + 0x00) /* bit 0 enable, bit 3 interrupt enable */
+#define TIMER_VALUE(b)   REG32((b) + 0x04)
+#define TIMER_RELOAD(b)  REG32((b) + 0x08)
+#define TIMER_INTCLR(b)  REG32((b) + 0x0C) /* read: interrupt status; write 1: clear */
+#define TIMER_CTRL_EN    (1u << 0)
+#define TIMER_CTRL_IRQEN (1u << 3)
+
+/* NVIC (ARMv7-M architecture reference manual, B3.4). */
+#define NVIC_ISER(n)  REG32(0xE000E100 + 4 * (n)) /* write 1: enable IRQ */
+#define NVIC_ICER(n)  REG32(0xE000E180 + 4 * (n)) /* write 1: disable IRQ */
+#define NVIC_ISPR(n)  REG32(0xE000E200 + 4 * (n)) /* write 1: make IRQ pending */
+#define NVIC_IPR8(n)  (*(volatile uint8_t *)(0xE000E400 + (n))) /* one priority byte per IRQ */
+#define NVIC_STIR     REG32(0xE000EF00)           /* write n: trigger IRQ n from software */
+
+/* IRQ numbers on AN385, and the names of their handlers (boot.c). */
+#define TIMER0_IRQn 8
+#define TIMER1_IRQn 9
+#define TIMER0_IRQHandler IRQ8_Handler
+#define TIMER1_IRQHandler IRQ9_Handler
+
 void uart_init(void);
 void uart_putc(char c);
 void uart_puts(const char *s);
