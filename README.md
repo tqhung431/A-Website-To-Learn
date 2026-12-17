@@ -63,9 +63,10 @@ are built and tested.
 | 3 | `rtos/03-synchronization` | 3.1 priority inversion: binary semaphore vs. mutex on a scheduler chart · 3.2 deadlock: a wait-for report, lock ordering, a consistent audit |
 | 4 | `rtos/04-interrupts` | 4.1 timer interrupt to task latency, with and without `portYIELD_FROM_ISR` · 4.2 deferred processing: binary vs. counting semaphore vs. task notification |
 | 5 | `rtos/05-timers-events` | 5.1 software timers: debounce from an ISR, heartbeat, a software watchdog · 5.2 event groups: a boot wait with a deadline, a barrier |
+| 6 | `rtos/06-memory` | Bộ nhớ: heap_1–5, phân mảnh, pool, cấp phát tĩnh, MPU stack guard |
 
-Modules 6–9 (memory,
-kernel internals, real-time analysis, Zephyr) are planned; the roadmap is on the
+Modules 7–9 (kernel
+internals, real-time analysis, Zephyr) are planned; the roadmap is on the
 [RTOS overview page](https://tqhung431.github.io/A-Website-To-Learn/rtos/). See
 [`labs/rtos/README.md`](labs/rtos/README.md) for how the RTOS labs are built and tested.
 

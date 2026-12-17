@@ -57,6 +57,7 @@ const rtos: Mod[] = [
   { n: '03', dir: 'rtos/03-synchronization', title: 'Đồng bộ', note: 'Đảo ưu tiên, deadlock ở ngân hàng' },
   { n: '04', dir: 'rtos/04-interrupts', title: 'Ngắt', note: 'Độ trễ ISR → task, xử lý trì hoãn' },
   { n: '05', dir: 'rtos/05-timers-events', title: 'Timer & sự kiện', note: 'Chống rung, watchdog, barrier' },
+  { n: '06', dir: 'rtos/06-memory', title: 'Bộ nhớ', note: 'Phân mảnh heap, pool, MPU stack guard' },
 ];
 const withLinks = (mods: Mod[]) =>
   mods.map((m) => {

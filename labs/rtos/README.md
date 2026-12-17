@@ -23,6 +23,8 @@ The firmware ends the run through Arm semihosting with an exit code.
 | `09-deferred-irq/` | 4.2 | Bursts of software-triggered IRQs handed to a task four ways; which ones lose events |
 | `10-soft-timers/` | 5.1 | One-shot and auto-reload software timers: a debounced button (reset from its ISR), a heartbeat, a watchdog |
 | `11-event-groups/` | 5.2 | Event groups: wait for three subsystems with a deadline and report the missing ones; a three-worker barrier |
+| `12-heap-pool/` | 6.1 | Phân mảnh heap_4 và memory pool khối cố định |
+| `13-static-mpu/` | 6.2 | Không heap: cấp phát tĩnh, MPU stack guard |
 
 ## Requirements
 
@@ -53,7 +55,8 @@ make clean
 - `common/mps2/` — linker script, vector table and reset handler, UART, SysTick and semihosting
   helpers for `mps2-an385`. `startup.c` and `uart.c` here are the Lab 0.1 solutions,
   used by the later labs.
-- `common/freertos.mk`, `common/freertos/` — FreeRTOS kernel sources (ARM_CM3 port, `heap_4`),
+- `common/freertos.mk`, `common/freertos/` — FreeRTOS kernel sources (ARM_CM3 port, `heap_4`;
+  a lab picks another with `FREERTOS_HEAP := heap_1` … `heap_5`, or `none` for a static-only build),
   the shared `FreeRTOSConfig.h` and the assert, malloc-failed and stack-overflow hooks.
   `FreeRTOSConfig.h` includes a lab's own `lab_config.h` when there is one (Lab 1.1 uses it for
   its trace hook). `work.c` provides `work_ms()`, a busy loop calibrated against SysTick that

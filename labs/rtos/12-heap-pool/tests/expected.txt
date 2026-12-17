@@ -1,0 +1,15 @@
+Lab 6.1: heap fragmentation, and a pool that cannot fragment
+1) heap_4, 12 KiB
+  start                : free 9736 bytes in 1 blocks, largest 9736
+  38 messages fit
+  heap full            : free 0 bytes in 0 blocks, largest 0
+  every large one freed: free 7760 bytes in 19 blocks, largest 416
+  pvPortMalloc(1024) -> NULL
+  all freed            : free 9736 bytes in 1 blocks, largest 9736
+  pvPortMalloc(1024) -> ok
+2) pool, 8 blocks of 400 bytes
+  1000 random alloc/free: peak 8 in use, 4 free now, refused 0
+  all 8 taken, one more -> NULL
+  free a stack address  -> refused
+  free block + 4 bytes  -> refused
+  all given back        -> 8 free

@@ -1,0 +1,247 @@
+---
+title: "Lab 6.1: Phân mảnh heap và một memory pool"
+description: Cố ý làm phân mảnh heap_4 tới mức còn 7760 byte trống mà không cấp nổi 1 KB, rồi viết một pool khối cố định với free list nằm trong chính các khối, thời gian O(1), và từ chối con trỏ không thuộc pool.
+sidebar:
+  order: 2
+lab:
+  duration: 45 phút–1 giờ
+  level: Cơ bản
+  requires: [Lab 1.1, 'Bài "Bộ nhớ trong RTOS"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Đọc `vPortGetHeapStats()` và phân biệt "hết bộ nhớ" với "phân mảnh".
+- Viết một memory pool khối cố định: free list nằm trong các khối trống, `alloc`/`free` O(1).
+- Bảo vệ pool khỏi con trỏ sai, và khỏi hai task dùng chung.
+
+## Lý thuyết cần biết
+
+Đọc bài "Bộ nhớ trong RTOS", phần heap và pool. Lab này dùng `heap_4` với heap 12 KiB (`lab_config.h`). `pool.h`:
+
+```c
+struct pool {
+	void *free_list;   /* khối trống đầu tiên; mỗi khối trống chứa con trỏ tới khối kế */
+	uint8_t *start;    /* vùng nhớ của pool: [start, end) */
+	uint8_t *end;
+	size_t block_size;
+	size_t free_count;
+};
+
+void pool_init(struct pool *p, void *storage, size_t block_size, size_t count);
+void *pool_alloc(struct pool *p);           /* NULL nếu hết */
+bool pool_free(struct pool *p, void *block); /* false: con trỏ không phải một khối của pool */
+size_t pool_free_count(const struct pool *p);
+```
+
+`main.c` (cho sẵn) chạy hai phần:
+
+1. **Heap:** cấp xen kẽ bản tin 96 byte và 400 byte tới khi heap đầy, giải phóng mọi bản tin lớn, thử cấp 1 KB; rồi giải phóng
+   hết và thử lại. Phần này không cần code của bạn.
+2. **Pool:** 8 khối 400 byte trong một mảng tĩnh. 1000 thao tác ngẫu nhiên (cố định nhờ một bộ sinh số giả ngẫu nhiên), rồi
+   lấy hết, xin thêm, trả một địa chỉ trên stack, trả một địa chỉ lệch 4 byte, và trả lại tất cả.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/12-heap-pool
+   make run
+   ```
+
+   ```text
+   Lab 6.1: heap fragmentation, and a pool that cannot fragment
+   1) heap_4, 12 KiB
+     start                : free 9736 bytes in 1 blocks, largest 9736
+     38 messages fit
+     heap full            : free 0 bytes in 0 blocks, largest 0
+     every large one freed: free 7760 bytes in 19 blocks, largest 416
+     pvPortMalloc(1024) -> NULL
+     all freed            : free 9736 bytes in 1 blocks, largest 9736
+     pvPortMalloc(1024) -> ok
+   2) pool, 8 blocks of 400 bytes
+     1000 random alloc/free: peak 0 in use, 0 free now, refused 1000
+     all 8 taken, one more -> NULL
+     free a stack address  -> refused
+     free block + 4 bytes  -> refused
+     all given back        -> 0 free
+   ```
+
+   Phần 1 đã hoàn chỉnh — đọc nó trước (bước 6). Phần 2: pool rỗng, mọi yêu cầu bị từ chối.
+
+2. **Khởi tạo: nối mọi khối thành free list.**
+
+   ```c
+   void pool_init(struct pool *p, void *storage, size_t block_size, size_t count)
+   {
+   	uint8_t *b = storage;
+
+   	p->start = b;
+   	p->end = b + block_size * count;
+   	p->block_size = block_size;
+   	p->free_count = count;
+   	p->free_list = count ? b : NULL;
+   	for (size_t i = 0; i < count; i++) {
+   		void **link = (void **)(b + i * block_size);
+
+   		*link = i + 1 < count ? b + (i + 1) * block_size : NULL;
+   	}
+   }
+   ```
+
+   Không tốn byte quản lý nào: con trỏ "khối kế" được ghi vào **4 byte đầu của chính khối trống**. Khi khối được cấp đi, người
+   dùng ghi đè lên nó — không sao, khối đó không còn trong danh sách. Điều kiện duy nhất: `block_size` ít nhất bằng một con
+   trỏ và giữ căn lề (`main.c` dùng mảng `uint64_t`).
+
+3. **Cấp và trả: lấy và đẩy đầu danh sách.**
+
+   ```c
+   void *pool_alloc(struct pool *p)
+   {
+   	void *block;
+
+   	taskENTER_CRITICAL();
+   	block = p->free_list;
+   	if (block) {
+   		p->free_list = *(void **)block;
+   		p->free_count--;
+   	}
+   	taskEXIT_CRITICAL();
+   	return block;
+   }
+
+   bool pool_free(struct pool *p, void *block)
+   {
+   	uint8_t *b = block;
+
+   	if (b < p->start || b >= p->end || (size_t)(b - p->start) % p->block_size != 0)
+   		return false;
+   	taskENTER_CRITICAL();
+   	*(void **)block = p->free_list;
+   	p->free_list = block;
+   	p->free_count++;
+   	taskEXIT_CRITICAL();
+   	return true;
+   }
+   ```
+
+   Critical section vì "đọc đầu danh sách, đọc khối kế, ghi đầu danh sách" là ba bước: hai task xen giữa chúng sẽ nhận **cùng
+   một** khối. Đoạn bảo vệ chỉ vài lệnh, nên tắt ngắt rẻ hơn mutex (bài Module 3). Muốn gọi từ ISR, dùng
+   `taskENTER_CRITICAL_FROM_ISR`.
+
+4. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+5. **Toàn bộ output:**
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   …
+   2) pool, 8 blocks of 400 bytes
+     1000 random alloc/free: peak 8 in use, 4 free now, refused 0
+     all 8 taken, one more -> NULL
+     free a stack address  -> refused
+     free block + 4 bytes  -> refused
+     all given back        -> 8 free
+   ```
+
+6. **Đọc phần 1 — heap.**
+
+   - **`start: 9736`**, không phải 12288: heap đã cấp TCB và stack cho task `main`, idle và timer trước khi `main_task` chạy.
+   - **38 bản tin:** 19 × (96 + 8) + 19 × (400 + 8) = 9728 byte. Mỗi khối tốn thêm 8 byte đầu khối; 8 byte còn lại không
+     đủ cho bản tin nào.
+   - **Giải phóng mọi bản tin lớn:** 7760 byte trống — gần 80 % heap — nhưng trong **19 khối** rời nhau, lớn nhất 416 byte
+     (khối cuối được gộp với 8 byte thừa). Các bản tin nhỏ còn sống nằm chen giữa, nên `heap_4` không gộp được gì.
+     `pvPortMalloc(1024)` trả `NULL`.
+   - **Giải phóng hết:** các khối kề nhau gộp lại, heap trở về **1 khối** 9736 byte, và 1 KB lại cấp được. `heap_4` không rò
+     rỉ — phân mảnh không phải rò rỉ, nó chỉ là **hình dạng** của chỗ trống.
+
+   Trong một thiết bị thật, các "bản tin nhỏ còn sống" là một cấu hình, một kết nối, một bộ đệm ai đó quên trả: phân mảnh tích
+   luỹ dần và hiện ra sau nhiều ngày.
+
+7. **Đọc phần 2 — pool.** 1000 thao tác, **0 lần từ chối** dù đã có lúc dùng hết 8 khối: khối nào trống cũng vừa. Hai con trỏ
+   sai đều bị từ chối, và cuối cùng đủ 8 khối — không khối nào mất, không khối nào có hai lần.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ kiểm tra biên khối (`% block_size`) | `free block + 4 bytes -> accepted (wrong!)`, `all given back -> 9 free`: pool giờ "có" 9 khối, hai khối chồng lên nhau |
+   | Nối khối bằng bước 1 byte thay vì `block_size` (`b + i + 1`) | `peak 3 in use, … refused 757`: các khối chồng lên nhau, danh sách hỏng sau vài lần cấp |
+   | `b > p->end` thay vì `b >= p->end` | Output **không đổi** — nhưng `end` (khối thứ 9, ngay sau pool) sẽ được nhận. Một test không chạm tới biên thì không thấy lỗi biên |
+
+</Steps>
+
+<Aside type="tip">
+Kiểm tra trong `pool_free` bắt được con trỏ **lạ**, nhưng không bắt được **trả hai lần** cùng một khối hợp lệ — lỗi đó làm khối
+xuất hiện hai lần trong danh sách và hai task nhận cùng một khối. Bài tập mở rộng 1 thêm phát hiện này.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được các con số 9736, 38, 7760/19/416 của phần 1.
+- Bạn giải thích được vì sao free list không tốn thêm byte nào, và vì sao cần critical section.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| HardFault ngay ở lần `pool_alloc` đầu | `free_list` chưa khởi tạo hoặc khối cuối không trỏ `NULL` | Kiểm tra vòng lặp trong `pool_init` |
+| `peak` nhỏ, `refused` lớn | Nối các khối sai bước | Khối `i` ở `b + i * block_size` |
+| `free_count` lệch sau phần cuối | Tăng/giảm đếm ngoài critical section, hoặc trả con trỏ sai mà không từ chối | Đếm bên trong critical section; kiểm tra biên trước |
+
+## Bài tập mở rộng
+
+1. **Bắt trả hai lần.** Thêm một bitmap `uint32_t used` (một bit mỗi khối) và từ chối trả một khối đã trống. Tốn bao nhiêu
+   byte? Còn O(1) không?
+2. **Nhiều cỡ.** Làm ba pool 32/128/512 byte và một hàm `msg_alloc(n)` chọn pool nhỏ nhất đủ chỗ. So sánh với slab của Linux
+   (`/proc/slabinfo`).
+3. **Pool có chờ.** Thêm `pool_alloc_wait(p, timeout)` chặn tới khi có khối, bằng một counting semaphore khởi tạo bằng `count`.
+4. **Chống phân mảnh trong heap.** Sửa phần 1 của `main.c` để cấp mọi bản tin nhỏ **trước**, rồi mọi bản tin lớn. Sau khi giải
+   phóng các bản tin lớn, khối trống lớn nhất là bao nhiêu? Bài học gì về thứ tự cấp phát lúc khởi động?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Sau khi giải phóng mọi bản tin lớn, heap còn 7760 byte trống nhưng không cấp nổi 1024. Sau khi giải phóng cả bản tin nhỏ, cấp được. Điều đó chứng tỏ gì?"
+  options={[
+    'heap_4 rò rỉ bộ nhớ',
+    'Không rò rỉ: đó là phân mảnh. Các bản tin nhỏ còn sống chia chỗ trống thành nhiều khối nhỏ; khi chúng đi, heap_4 gộp các khối kề nhau lại',
+    'Heap quá nhỏ',
+  ]}
+  answer={1}
+>
+Rò rỉ làm **tổng** chỗ trống giảm mãi. Phân mảnh giữ nguyên tổng nhưng làm **khối lớn nhất** nhỏ đi.
+</Quiz>
+
+<Quiz
+  q="Pool lưu con trỏ 'khối kế' ở đâu?"
+  options={[
+    'Trong một mảng con trỏ riêng cạnh pool',
+    'Trong 4 byte đầu của chính mỗi khối trống. Khối đang được dùng không cần con trỏ đó, nên người dùng ghi đè lên được',
+    'Trong heap của FreeRTOS',
+  ]}
+  answer={1}
+>
+Vì thế pool không tốn byte quản lý nào ngoài `struct pool`, và `block_size` phải ít nhất bằng `sizeof(void *)`.
+</Quiz>

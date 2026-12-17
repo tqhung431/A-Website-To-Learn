@@ -114,6 +114,7 @@ export default defineConfig({
             mod('Module 3 — Đồng bộ: mutex & deadlock', 'rtos/03-synchronization'),
             mod('Module 4 — Ngắt và RTOS', 'rtos/04-interrupts'),
             mod('Module 5 — Timer, event group, notification', 'rtos/05-timers-events'),
+            mod('Module 6 — Bộ nhớ', 'rtos/06-memory'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

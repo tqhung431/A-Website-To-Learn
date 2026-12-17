@@ -1,0 +1,4 @@
+Lab 6.2: static allocation and an MPU stack guard
+everything static: 864 bytes per task, reserved at link time; no heap in this build
+recurse(2) returned; more than 64 words never used
+MemManage fault in task 'deep': an access inside its stack guard (stack overflow)

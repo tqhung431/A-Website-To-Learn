@@ -1,0 +1,261 @@
+---
+title: "Lab 6.2: Cấp phát tĩnh và MPU stack guard"
+description: Build một firmware không có heap — mọi task, kể cả idle và timer, nằm trong RAM tĩnh — rồi dùng MPU của Cortex-M3 đặt 32 byte chỉ đọc dưới stack của task đang chạy, để tràn stack thành MemManage fault ngay tại lệnh gây lỗi.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 6.1, 'Bài "Bộ nhớ trong RTOS"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Build FreeRTOS với `configSUPPORT_DYNAMIC_ALLOCATION 0`: không heap, RAM biết trước lúc link.
+- Cung cấp bộ nhớ cho task idle và timer của kernel.
+- Lập trình một vùng MPU (PMSAv7) và dời nó theo task đang chạy, để bắt tràn stack **lúc nó xảy ra**.
+
+## Lý thuyết cần biết
+
+Đọc bài "Bộ nhớ trong RTOS", phần cấp phát tĩnh và MPU. Cấu hình của lab (`lab_config.h`):
+
+```c
+#define configSUPPORT_DYNAMIC_ALLOCATION 0      /* không heap; Makefile: FREERTOS_HEAP := none */
+#define configSUPPORT_STATIC_ALLOCATION 1
+#define configNUM_THREAD_LOCAL_STORAGE_POINTERS 1 /* slot 0 = đáy stack của task */
+
+void stack_guard_switch(void *stack_bottom);
+#define traceTASK_SWITCHED_IN() stack_guard_switch(pxCurrentTCB->pvThreadLocalStoragePointers[0])
+```
+
+`traceTASK_SWITCHED_IN` là một **trace macro**: kernel gọi nó trong `vTaskSwitchContext`, ngay sau khi chọn task kế tiếp. Nó
+chạy bên trong PendSV, nên chỉ được làm vài lệnh ghi thanh ghi. `memory.h`:
+
+```c
+#define STACK_WORDS 192 /* 768 byte stack mỗi task ... */
+#define GUARD_BYTES 32  /* ... 32 byte thấp nhất là vùng bảo vệ */
+
+struct task_mem {
+	StackType_t stack[STACK_WORDS] __attribute__((aligned(GUARD_BYTES)));
+	StaticTask_t tcb;
+};
+```
+
+Thanh ghi MPU dùng trong lab (đã định nghĩa trong `mps2.h`):
+
+| Thanh ghi | Địa chỉ | Dùng để |
+| --- | --- | --- |
+| `SCB_SHCSR` | `0xE000ED24` | Bit 16 `MEMFAULTENA`: bật MemManage (không thì leo thang thành HardFault) |
+| `MPU_CTRL` | `0xE000ED94` | `ENABLE`, `PRIVDEFENA` |
+| `MPU_RNR` | `0xE000ED98` | Chọn vùng sẽ ghi |
+| `MPU_RBAR` | `0xE000ED9C` | Địa chỉ gốc |
+| `MPU_RASR` | `0xE000EDA0` | Kích thước, quyền, thuộc tính, bật vùng |
+| `SCB_CFSR`, `SCB_MMFAR` | `0xE000ED28`, `0xE000ED34` | Nguyên nhân fault; địa chỉ vi phạm (hợp lệ khi `CFSR` bit 7 `MMARVALID`) |
+
+`main.c` (cho sẵn) tạo task `runner` (ưu tiên 3), task này tạo task `deep` (ưu tiên 2) hai lần: lần đầu `recurse(2)`, lần sau
+`recurse(20)`. Mỗi mức đệ quy giữ 24 word trên stack. `MemManage_Handler` in task nào gây lỗi và địa chỉ có nằm trong vùng bảo
+vệ của nó không.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/13-static-mpu
+   make run
+   ```
+
+   ```text
+   Lab 6.2: static allocation and an MPU stack guard
+
+   configASSERT failed: ../third_party/FreeRTOS-Kernel/tasks.c:1265
+   ```
+
+   Không có heap, mọi thứ phải đến từ bạn. `vApplicationGetIdleTaskMemory` trả `NULL`, và `xTaskCreateStatic` của task idle
+   (trong `vTaskStartScheduler`) dừng ở `configASSERT( puxStackBuffer != NULL )`.
+
+2. **Bộ nhớ cho task của kernel:**
+
+   ```c
+   static StaticTask_t idle_tcb, timer_tcb;
+   static StackType_t idle_stack[configMINIMAL_STACK_SIZE];
+   static StackType_t timer_stack[configTIMER_TASK_STACK_DEPTH];
+
+   void vApplicationGetIdleTaskMemory(StaticTask_t **tcb, StackType_t **stack, configSTACK_DEPTH_TYPE *words)
+   {
+   	*tcb = &idle_tcb;
+   	*stack = idle_stack;
+   	*words = configMINIMAL_STACK_SIZE;
+   }
+   ```
+
+   `vApplicationGetTimerTaskMemory` giống hệt với `timer_tcb`, `timer_stack`, `configTIMER_TASK_STACK_DEPTH`. Phải là
+   `static`: bộ nhớ sống suốt chương trình, không phải trên stack của hàm.
+
+3. **Tạo task tĩnh và nhớ đáy stack:**
+
+   ```c
+   TaskHandle_t task_create_static(TaskFunction_t fn, const char *name, UBaseType_t prio,
+   				struct task_mem *mem)
+   {
+   	TaskHandle_t t = xTaskCreateStatic(fn, name, STACK_WORDS, NULL, prio, mem->stack, &mem->tcb);
+
+   	vTaskSetThreadLocalStoragePointer(t, 0, mem->stack);
+   	return t;
+   }
+   ```
+
+   `xTaskCreateStatic` không thể thất bại vì hết bộ nhớ — bộ nhớ đã có. Slot thread-local 0 giữ `mem->stack`, là địa chỉ
+   **thấp nhất** của stack: Cortex-M đẩy stack xuống, nên tràn stack đi về phía đó. Task idle và timer không có slot này (giá trị
+   `NULL`), nên không có vùng bảo vệ.
+
+4. **Bật MPU:**
+
+   ```c
+   void mpu_init(void)
+   {
+   	SCB_SHCSR |= SHCSR_MEMFAULTENA;
+   	MPU_CTRL = MPU_CTRL_ENABLE | MPU_CTRL_PRIVDEFENA;
+   	__asm__ volatile("dsb\n isb" ::: "memory");
+   }
+   ```
+
+   Mọi code ở đây chạy privileged. `PRIVDEFENA` nghĩa là: ngoài các vùng đã định nghĩa, dùng bản đồ bộ nhớ mặc định. Không có
+   nó, flash, SRAM và thiết bị đều thành "không vùng nào cho phép" ngay khi MPU bật. `dsb`/`isb` bảo đảm cấu hình mới có hiệu
+   lực trước lệnh tiếp theo.
+
+5. **Dời vùng bảo vệ mỗi lần context switch:**
+
+   ```c
+   void stack_guard_switch(void *stack_bottom)
+   {
+   	MPU_RNR = 0;
+   	if (!stack_bottom) {
+   		MPU_RASR = 0;
+   		return;
+   	}
+   	MPU_RBAR = (uint32_t)stack_bottom;
+   	MPU_RASR = (1u << 28)  /* XN: không thực thi */
+   		 | (5u << 24)  /* AP 0b101: privileged chỉ đọc */
+   		 | (1u << 17)  /* C: bộ nhớ thường, như phần còn lại của SRAM */
+   		 | (4u << 1)   /* SIZE 4: 2^(4+1) = 32 byte */
+   		 | 1u;         /* bật */
+   }
+   ```
+
+   `RBAR` = 0x…40 chia hết cho 32 nhờ `aligned(32)` trong `struct task_mem` — PMSAv7 bắt buộc gốc vùng chia hết cho kích
+   thước. Chỉ một vùng cho mọi task: mỗi lần switch, vùng chuyển tới đáy stack của task sắp chạy.
+
+6. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 6.2: static allocation and an MPU stack guard
+   everything static: 864 bytes per task, reserved at link time; no heap in this build
+   recurse(2) returned; more than 64 words never used
+   MemManage fault in task 'deep': an access inside its stack guard (stack overflow)
+   ```
+
+7. **Đọc kết quả.**
+
+   - **864 byte mỗi task:** 768 byte stack + 96 byte `StaticTask_t`. `arm-none-eabi-nm -S build/static-mpu.elf` cho thấy
+     `deep_mem` và `runner_mem`, mỗi cái `0x360` byte, ở địa chỉ chia hết cho 32. Không có `ucHeap`: không file `heap_N.c` nào
+     được link.
+   - **`recurse(2)`** dùng ít stack, high-water mark còn hơn 64 word.
+   - **`recurse(20)`** cần khoảng 21 × 30 word — gấp ba stack. Lần đẩy stack đầu tiên vào vùng bảo vệ là một lệnh ghi vào
+     vùng chỉ đọc: MPU chặn nó **trước khi** ghi, CPU vào `MemManage_Handler`, và `MMFAR` chỉ đúng địa chỉ trong 32 byte
+     đó. `pcTaskGetName(NULL)` là `deep` vì fault xảy ra ngay trong task gây lỗi, không phải ở lần context switch sau.
+
+   So sánh với `configCHECK_FOR_STACK_OVERFLOW 2`: kernel chỉ kiểm tra lúc switch, **sau khi** stack đã ghi đè những gì nằm ngay
+   dưới nó (ở đây, dưới `deep_mem` ở `0x20000040` là biến `depth` và `uxCriticalNesting` của kernel).
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Không bật MPU (bỏ dòng `MPU_CTRL`) | `recurse(2)` qua, rồi HardFault (exit 3): stack tràn qua vùng bảo vệ, ghi đè bộ nhớ khác |
+   | Bỏ `MEMFAULTENA` | HardFault thay vì MemManage: vẫn bị chặn, nhưng mất thông tin nguyên nhân |
+   | AP = 0 (không ai truy cập, thay vì chỉ đọc) | `MemManage fault in task 'runner'`: phương pháp 2 của kernel **đọc** đáy stack lúc switch, và chính lần đọc đó bị chặn |
+   | Bỏ `PRIVDEFENA` | HardFault ngay khi MPU bật: lệnh kế tiếp nằm ở flash, không vùng nào cho phép |
+   | Không lưu slot thread-local | Vùng bảo vệ không bao giờ bật (`NULL`): HardFault như dòng đầu |
+
+</Steps>
+
+<Aside type="caution">
+Vùng 32 byte chỉ bắt được tràn **chạm vào** nó. Mỗi mức đệ quy ở đây đẩy khoảng 120 byte, nhưng từng word một, nên một lần ghi
+chắc chắn rơi vào vùng bảo vệ. Một hàm có `uint8_t buf[256]` có thể dời con trỏ stack qua vùng bảo vệ trong một lệnh `sub sp`, rồi
+ghi vào bộ nhớ bên dưới. Vùng bảo vệ phải lớn hơn frame lớn nhất.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được vì sao build không có heap vẫn chạy được task idle và timer.
+- Bạn giải thích được vì sao vùng bảo vệ là **chỉ đọc**, không phải "cấm truy cập".
+- Bạn nói được vì sao `aligned(32)` là bắt buộc.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `configASSERT failed: …tasks.c:1265` | `vApplicationGet…TaskMemory` trả `NULL` | Trả buffer `static` (bước 2) |
+| `undefined reference to xTaskCreate` | Gọi API động khi `configSUPPORT_DYNAMIC_ALLOCATION 0` | Dùng bản `…Static` |
+| HardFault ngay sau `mpu_init` | Thiếu `PRIVDEFENA` | `MPU_CTRL = ENABLE \| PRIVDEFENA` |
+| HardFault ở `recurse(20)` thay vì MemManage | Thiếu `MEMFAULTENA`, hoặc vùng không bật (slot thread-local trống) | Bước 3 và 4 |
+| `not in its guard` | `RBAR` không chia hết cho 32, MPU làm tròn xuống địa chỉ khác | Giữ `aligned(GUARD_BYTES)` |
+
+## Bài tập mở rộng
+
+1. **So với phương pháp 2.** Bỏ MPU, đặt `configCHECK_FOR_STACK_OVERFLOW 2` và viết `vApplicationStackOverflowHook`. Hook có
+   được gọi không, hay chương trình chết trước? Xem `arm-none-eabi-nm -n` để biết biến nào nằm ngay dưới `deep_mem`.
+2. **Vùng bảo vệ cho idle.** Cho task idle và timer một slot thread-local trỏ tới `idle_stack`/`timer_stack` (cần
+   `aligned(32)`). Kernel có API nào để đặt slot cho task idle không? (Gợi ý: `xTaskGetIdleTaskHandle`.)
+3. **Bảo vệ NULL.** Thêm vùng 1: 256 byte ở địa chỉ 0, không ai đọc ghi được — nhưng bảng vector nằm ở đó. CPU vẫn đọc được
+   vector khi có ngắt không? Đọc mục "vector fetch" trong ARMv7-M ARM.
+4. **Đo kích thước tĩnh.** Build với `-fstack-usage`, đọc `build/*.su` cho `recurse`, và tính độ sâu đệ quy tối đa vừa 768 − 32
+   byte. Thử `recurse(n)` ngay dưới và ngay trên con số đó.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao fault được báo trong task 'deep', còn phương pháp kiểm tra tràn stack của kernel có thể báo muộn hoặc không bao giờ?"
+  options={[
+    'Vì MPU chạy nhanh hơn kernel',
+    'MPU kiểm tra từng lần truy cập và chặn lệnh ghi đầu tiên vào vùng bảo vệ, ngay trong task gây lỗi; kernel chỉ kiểm tra lúc context switch, sau khi bộ nhớ bên dưới đã bị ghi đè',
+    'Vì deep có ưu tiên thấp hơn runner',
+  ]}
+  answer={1}
+>
+Lỗi được bắt đúng chỗ và đúng lúc là khác biệt lớn nhất giữa bảo vệ bằng phần cứng và kiểm tra bằng phần mềm.
+</Quiz>
+
+<Quiz
+  q="Vùng bảo vệ đặt AP = 0 (không ai truy cập). Fault giờ báo task 'runner'. Vì sao?"
+  options={[
+    'Runner tràn stack',
+    'Lúc chuyển sang runner, kernel (phương pháp 2, configCHECK_FOR_STACK_OVERFLOW) đọc 16 byte cuối stack của task vừa chạy để tìm 0xa5 — lần đọc đó rơi vào vùng cấm và xảy ra khi task hiện tại đã là runner',
+    'MPU báo sai tên task',
+  ]}
+  answer={1}
+>
+Vì thế vùng bảo vệ là **chỉ đọc**: chặn mọi lần ghi của tràn stack, nhưng vẫn cho kernel kiểm tra mẫu `0xa5`.
+</Quiz>

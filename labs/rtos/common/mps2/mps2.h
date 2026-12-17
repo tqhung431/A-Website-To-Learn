@@ -39,6 +39,21 @@
 #define NVIC_IPR8(n)  (*(volatile uint8_t *)(0xE000E400 + (n))) /* one priority byte per IRQ */
 #define NVIC_STIR     REG32(0xE000EF00)           /* write n: trigger IRQ n from software */
 
+/* System control block: fault status and enables (ARMv7-M B3.2). */
+#define SCB_SHCSR       REG32(0xE000ED24) /* bit 16: MemManage fault enable */
+#define SCB_CFSR        REG32(0xE000ED28) /* bits 0-7: MemManage status; bit 7: MMFAR valid */
+#define SCB_MMFAR       REG32(0xE000ED34) /* the address a MemManage fault was about */
+#define SHCSR_MEMFAULTENA (1u << 16)
+
+/* MPU, PMSAv7 (ARMv7-M B3.5): 8 regions on Cortex-M3. */
+#define MPU_TYPE        REG32(0xE000ED90)
+#define MPU_CTRL        REG32(0xE000ED94) /* bit 0 enable, bit 2 PRIVDEFENA: default map for privileged code */
+#define MPU_RNR         REG32(0xE000ED98) /* which region the next two registers talk about */
+#define MPU_RBAR        REG32(0xE000ED9C) /* region base address (aligned to its size) */
+#define MPU_RASR        REG32(0xE000EDA0) /* bit 0 enable, bits 1-5 SIZE (2^(SIZE+1) bytes), bits 24-26 AP, bit 28 XN */
+#define MPU_CTRL_ENABLE     (1u << 0)
+#define MPU_CTRL_PRIVDEFENA (1u << 2)
+
 /* IRQ numbers on AN385, and the names of their handlers (boot.c). */
 #define TIMER0_IRQn 8
 #define TIMER1_IRQn 9

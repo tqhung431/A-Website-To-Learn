@@ -1,0 +1,173 @@
+---
+title: Bộ nhớ trong RTOS — heap, pool, cấp phát tĩnh, MPU
+description: Năm cách quản lý heap của FreeRTOS (heap_1 tới heap_5) và phân mảnh; memory pool kích thước cố định; cấp phát tĩnh và RAM biết trước lúc link; định cỡ stack; MPU của Cortex-M3 và vùng bảo vệ dưới stack.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Vì sao bộ nhớ là chuyện lớn trong firmware
+
+Trên PC, `malloc` hiếm khi thất bại, và nếu thất bại thì chương trình chết, người dùng chạy lại. Trên một bộ điều khiển chạy
+nhiều năm không khởi động lại:
+
+- RAM tính bằng KB, không có swap.
+- `malloc` thất bại sau ba tuần chạy là lỗi **không tái hiện được** trên bàn.
+- Thời gian của `malloc` phụ thuộc trạng thái heap — khó đưa vào phân tích thời gian thực (Module 8).
+
+Vì vậy nhiều chuẩn an toàn (MISRA C, DO-178C, ISO 26262) cấm hoặc hạn chế cấp phát động sau khi khởi động. FreeRTOS cho bạn
+chọn mức độ.
+
+## Năm heap của FreeRTOS
+
+Kernel không gọi `malloc` trực tiếp mà gọi `pvPortMalloc`/`vPortFree`, cài trong **một** file `portable/MemMang/heap_N.c`
+bạn chọn khi build:
+
+| File | Giải phóng | Cách tìm chỗ | Dùng khi |
+| --- | --- | --- | --- |
+| `heap_1` | **Không** | Cắt dần từ một mảng | Mọi thứ tạo lúc khởi động, không bao giờ xoá. Tất định, không phân mảnh |
+| `heap_2` | Có | Khối vừa nhất, **không gộp** khối kề nhau | Cũ; nên dùng `heap_4` |
+| `heap_3` | Có | Gọi `malloc`/`free` của thư viện C, tạm dừng scheduler quanh nó | Đã có allocator tốt từ toolchain |
+| `heap_4` | Có | Khối **đầu tiên** đủ lớn; **gộp** khối trống kề nhau | Lựa chọn mặc định |
+| `heap_5` | Có | Như `heap_4`, trên **nhiều vùng** RAM rời nhau (`vPortDefineHeapRegions`) | SRAM trong chip + SDRAM ngoài |
+
+Heap là một mảng `ucHeap[configTOTAL_HEAP_SIZE]`. Với `heap_4` mỗi khối tốn thêm **8 byte** đầu khối (con trỏ tới khối kế và
+kích thước) và được làm tròn lên bội của 8.
+
+### Phân mảnh
+
+```text
+ sau khi cấp xen kẽ nhỏ / lớn rồi giải phóng mọi khối lớn:
+ [nhỏ][ trống ~400 ][nhỏ][ trống ~400 ][nhỏ][ trống ~400 ] …
+```
+
+Tổng chỗ trống có thể là hàng KB, nhưng **khối trống lớn nhất** chỉ khoảng 400 byte: `pvPortMalloc(1024)` thất bại. Lab 6.1 tái hiện
+đúng điều này: còn 7760 byte trống trong 19 khối, khối lớn nhất 416 byte, cấp 1 KB trả `NULL`. `heap_4` gộp các khối trống
+**kề nhau**, nên khi mọi khối nhỏ cũng được giải phóng, heap trở lại thành một khối.
+
+Hai con số đáng theo dõi trong hệ thật:
+
+- `xPortGetMinimumEverFreeHeapSize()` — điểm thấp nhất từng chạm tới. Gần 0 là cảnh báo.
+- `vPortGetHeapStats()` — gồm khối trống lớn nhất và số khối trống. Khối lớn nhất giảm dần theo thời gian là dấu hiệu phân mảnh.
+
+## Memory pool
+
+Nếu mọi bản tin cùng kích thước, không cần một allocator tổng quát. Một **pool** chia một mảng tĩnh thành `N` khối bằng nhau,
+và nối các khối trống thành danh sách liên kết **nằm ngay trong chính các khối trống**:
+
+```text
+ free_list ─► [khối 3] ─► [khối 0] ─► [khối 5] ─► NULL     (khối đang dùng không nằm trong danh sách)
+```
+
+- `alloc`: lấy khối đầu danh sách. `free`: đẩy khối vào đầu danh sách. Cả hai **O(1)**, thời gian cố định.
+- **Không phân mảnh**: mọi khối như nhau, khối nào trống cũng dùng được.
+- Giới hạn rõ ràng: hết khối là hết, và con số đó biết từ lúc thiết kế.
+
+Linux kernel dùng cùng ý tưởng ở quy mô lớn: **slab allocator** (`kmem_cache_create`) giữ mỗi loại đối tượng trong pool riêng.
+Lab 6.1 viết một pool và cho nó chạy 1000 thao tác ngẫu nhiên.
+
+## Cấp phát tĩnh
+
+```c
+static StackType_t  stack[192];
+static StaticTask_t tcb;
+
+TaskHandle_t t = xTaskCreateStatic(fn, "deep", 192, NULL, 2, stack, &tcb);
+```
+
+Mọi đối tượng FreeRTOS có bản `…Static` (`xQueueCreateStatic`, `xSemaphoreCreateMutexStatic`, `xTimerCreateStatic`…). Với
+`configSUPPORT_STATIC_ALLOCATION 1`, kernel còn hỏi **bạn** bộ nhớ cho các task nó tự tạo, qua
+`vApplicationGetIdleTaskMemory()` và `vApplicationGetTimerTaskMemory()`.
+
+Đặt thêm `configSUPPORT_DYNAMIC_ALLOCATION 0` thì `xTaskCreate` không còn tồn tại và không file `heap_N` nào được link. Lợi ích:
+
+- **Toàn bộ RAM biết lúc link**: `arm-none-eabi-size` cho con số cuối cùng. Thiếu RAM là lỗi link, không phải lỗi chạy.
+- Không bao giờ có "hết heap" lúc chạy.
+- Bạn biết **chính xác** stack của task nằm ở đâu — điều Lab 6.2 cần để đặt vùng bảo vệ.
+
+Cái giá: kích thước phải biết trước, và bộ nhớ của một task đã xoá không tự dùng lại được cho việc khác.
+
+## Định cỡ stack
+
+Nhắc lại Module 1: kernel đổ đầy stack bằng `0xa5` khi tạo task; `uxTaskGetStackHighWaterMark()` đếm số word chưa bao giờ
+bị ghi. Ba nguồn số liệu, nên dùng cả ba:
+
+1. **Đo**: high-water mark sau một bài test dài, có đủ các nhánh hiếm.
+2. **Phân tích tĩnh**: `gcc -fstack-usage` ghi kích thước frame của từng hàm vào file `.su`; cộng theo đồ thị gọi hàm. Đệ quy và
+   con trỏ hàm làm phép cộng này không đóng được.
+3. **Dự phòng**: cộng thêm ngữ cảnh ngắt (8 word mỗi mức lồng, cộng frame của ISR nếu không dùng MSP riêng) và một biên an toàn.
+
+Phát hiện tràn (`configCHECK_FOR_STACK_OVERFLOW`) chỉ kiểm tra **lúc context switch**: cách 1 xem con trỏ stack, cách 2 xem 16
+byte cuối còn là `0xa5` không. Cả hai phát hiện **sau** khi đã ghi đè — và nếu dữ liệu bị ghi đè là của kernel, chương trình có
+thể chết trước khi kịp kiểm tra.
+
+## MPU
+
+Cortex-M3 có **MPU** (Memory Protection Unit, kiến trúc PMSAv7) với 8 vùng. Mỗi vùng:
+
+- **Kích thước** là lũy thừa của 2, từ 32 byte tới 4 GB; **địa chỉ gốc** chia hết cho kích thước.
+- **Quyền** (AP): không ai truy cập, chỉ privileged đọc/ghi, chỉ đọc… và **XN** (không thực thi).
+- `PRIVDEFENA` trong `MPU_CTRL`: ngoài các vùng đã định nghĩa, code privileged dùng bản đồ bộ nhớ mặc định.
+
+Vi phạm sinh **MemManage fault** ngay tại lệnh vi phạm, với địa chỉ trong `MMFAR` — nếu `SHCSR.MEMFAULTENA` được bật. Không bật
+thì fault leo thang thành HardFault.
+
+### Vùng bảo vệ dưới stack
+
+Stack của Cortex-M đi **xuống**. Đặt 32 byte thấp nhất của stack mỗi task thành vùng **chỉ đọc**: tràn stack ghi vào đó là
+MemManage ngay lập tức, đúng ở lệnh gây lỗi, với tên task đúng. Vì chỉ có một vùng cho mọi task, vùng phải được **dời** mỗi lần
+context switch — Lab 6.2 làm việc này trong `traceTASK_SWITCHED_IN`.
+
+Vì sao chỉ đọc mà không phải cấm hẳn: cách 2 của kernel **đọc** 16 byte cuối stack lúc context switch. Cấm đọc thì chính kernel
+gây fault.
+
+<Aside type="caution">
+Một vùng bảo vệ 32 byte chỉ bắt được tràn **chạm vào** nó. Một hàm có mảng cục bộ 1 KB có thể đặt con trỏ stack nhảy qua vùng
+bảo vệ và ghi thẳng vào bộ nhớ bên dưới. Vùng bảo vệ phải lớn hơn frame lớn nhất, hoặc trình biên dịch phải "dò" từng trang
+(`-fstack-clash-protection` trên các kiến trúc hỗ trợ). Linux kernel dùng cùng ý tưởng với **guard page** 4 KB dưới stack của mỗi
+luồng kernel (`CONFIG_VMAP_STACK`).
+</Aside>
+
+FreeRTOS có một port riêng, **FreeRTOS-MPU** (`portable/GCC/ARM_CM3_MPU`), cho task chạy **unprivileged** với vùng nhớ riêng
+và gọi kernel qua SVC — cách ly thật giữa các task, như process trên Linux. Lab 6.2 chỉ dùng MPU để bắt tràn stack, với mọi task
+vẫn privileged.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Heap còn 8 KB trống nhưng pvPortMalloc(2048) trả NULL. Giải thích hợp lý nhất?"
+  options={[
+    'Bug trong heap_4',
+    'Phân mảnh: tổng chỗ trống đủ nhưng không có khối trống liên tục nào từ 2048 byte (cộng 8 byte đầu khối) trở lên',
+    'configTOTAL_HEAP_SIZE quá nhỏ',
+  ]}
+  answer={1}
+>
+`vPortGetHeapStats()` cho biết khối trống lớn nhất. So nó với tổng chỗ trống là cách phân biệt "hết bộ nhớ" với "phân mảnh".
+</Quiz>
+
+<Quiz
+  q="Vì sao cấp phát và giải phóng trong một pool khối cố định có thời gian hằng số, còn heap_4 thì không?"
+  options={[
+    'Vì pool viết bằng assembly',
+    'Pool chỉ lấy/đẩy đầu một danh sách liên kết; heap_4 phải duyệt danh sách khối trống tìm khối đầu tiên đủ lớn, và độ dài danh sách phụ thuộc lịch sử cấp phát',
+    'Vì heap_4 tạm dừng scheduler',
+  ]}
+  answer={1}
+>
+Thời gian hằng số và biết trước là điều phân tích thời gian thực cần. Thời gian "trung bình nhanh" thì không đủ.
+</Quiz>
+
+<Quiz
+  q="Vùng MPU 32 byte ở địa chỉ 0x20000410. Có hợp lệ không?"
+  options={[
+    'Có',
+    'Không: địa chỉ gốc phải chia hết cho kích thước vùng; 0x410 không chia hết cho 32 (0x20). 0x20000400 hoặc 0x20000420 thì được',
+    'Chỉ khi PRIVDEFENA bật',
+  ]}
+  answer={1}
+>
+0x410 = 1040 = 32 × 32,5 — không chia hết. Lab 6.2 khai báo stack với `__attribute__((aligned(32)))` để luôn thoả điều kiện này.
+</Quiz>
