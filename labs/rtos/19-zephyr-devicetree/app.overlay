@@ -1,0 +1,8 @@
+/* app.overlay — Lab 9.2: applied on top of the board's devicetree (mps2_an385.dts). */
+
+/*
+ * TODO (Lab 9.2, step 2):
+ * - a /zephyr,user node with sample-timer = <&timer0> and sample-period-us = <2500>;
+ * - give &timer0 the clock it runs from: clocks = <&sysclk>;
+ * - disable &timer1 (status = "disabled").
+ */

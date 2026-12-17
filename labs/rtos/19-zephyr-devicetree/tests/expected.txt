@@ -1,0 +1,6 @@
+*** Booting Zephyr OS build v4.5.0 ***
+Lab 9.2: devicetree, a driver and our own Kconfig option
+timer1: disabled in the devicetree: no driver instance was built for it
+sample timer: timer@40000000 at 0x40000000, IRQ 8
+  the driver counts at 25000000 Hz: 2500 us = 62500 timer ticks
+  8 periods (CONFIG_APP_SAMPLES), measured with SysTick: 2500 us each

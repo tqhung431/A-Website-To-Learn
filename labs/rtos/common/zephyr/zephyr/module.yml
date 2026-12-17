@@ -1,0 +1,6 @@
+# common/zephyr as a Zephyr module (zephyr.mk adds it to ZEPHYR_MODULES): its Kconfig
+# and CMakeLists.txt are pulled into every Zephyr lab build.
+name: elab
+build:
+  cmake: .
+  kconfig: Kconfig

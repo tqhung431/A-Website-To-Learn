@@ -1,0 +1,237 @@
+---
+title: "Lab 9.2: Devicetree overlay, một driver và một option Kconfig của riêng bạn"
+description: Không viết dòng C nào. Viết một devicetree overlay chọn timer cho ứng dụng, sửa một thiếu sót trong devicetree của board làm chu kỳ sai 4 %, tắt một thiết bị không dùng, và thêm một option Kconfig của ứng dụng; main.c đọc tất cả qua macro và driver counter của Zephyr.
+sidebar:
+  order: 3
+lab:
+  duration: 45 phút–1 giờ
+  level: Trung bình
+  requires: [Lab 9.1]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết một devicetree overlay: node `/zephyr,user`, phandle tới một thiết bị, sửa và tắt node của board.
+- Thêm một option Kconfig cho ứng dụng và đặt nó trong `prj.conf`.
+- Dùng một driver Zephyr (`counter`) qua API chung, và kiểm chứng cấu hình phần cứng bằng đo đạc.
+
+## Lý thuyết cần biết
+
+Đọc bài "Zephyr — một RTOS kiểu Linux", phần devicetree và Kconfig. Trong lab này, **`main.c` cho sẵn** và bạn chỉ viết cấu
+hình: `app.overlay`, `Kconfig`, `prj.conf`. `main.c` đọc chúng như sau:
+
+```c
+#define USER_NODE  DT_PATH(zephyr_user)
+#define TIMER_NODE DT_PHANDLE(USER_NODE, sample_timer)   /* node mà sample-timer trỏ tới */
+#define PERIOD_US  DT_PROP(USER_NODE, sample_period_us)  /* dấu - trong DT thành _ trong C */
+
+static const struct device *const timer = DEVICE_DT_GET(TIMER_NODE);
+```
+
+rồi in tên node, địa chỉ (`DT_REG_ADDR`), IRQ (`DT_IRQN`), tần số mà driver tin là timer chạy (`counter_get_frequency`), và
+đặt một **top value** `counter_us_to_ticks(timer, PERIOD_US)` với callback mỗi lần timer về 0. Callback (ngữ cảnh ngắt) đưa
+semaphore; thread `main` đếm `CONFIG_APP_SAMPLES` lần và đo chu kỳ thật bằng `k_cycle_get_32()` — bộ đếm chu kỳ của SysTick,
+25 MHz, độc lập với timer đang đo.
+
+Khi chưa có cấu hình, `main.c` dùng `#if DT_NODE_HAS_PROP(...)`, `defined(CONFIG_COUNTER)`, `defined(CONFIG_APP_SAMPLES)` để
+vẫn build được và nói thiếu gì.
+
+Trong devicetree của board (`boards/arm/mps2/mps2_base.dtsi`):
+
+```dts
+sysclk: system-clock {
+	compatible = "fixed-clock";
+	clock-frequency = <25000000>;
+	#clock-cells = <0>;
+};
+
+timer0: timer@40000000 {
+	compatible = "arm,cmsdk-timer";
+	reg = <0x40000000 0x1000>;
+	interrupts = <8 3>;
+};
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với cấu hình khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/19-zephyr-devicetree
+   make run
+   ```
+
+   ```text
+   *** Booting Zephyr OS build v4.5.0 ***
+   Lab 9.2: devicetree, a driver and our own Kconfig option
+   timer1: enabled
+   not configured yet: no sample-timer in /zephyr,user; CONFIG_COUNTER is off; no CONFIG_APP_SAMPLES
+   ```
+
+2. **Overlay.** `app.overlay` trong thư mục ứng dụng được tự động áp lên devicetree của board:
+
+   ```dts
+   / {
+   	zephyr,user {
+   		sample-timer = <&timer0>;
+   		sample-period-us = <2500>;
+   	};
+   };
+
+   &timer0 {
+   	clocks = <&sysclk>;
+   };
+
+   &timer1 {
+   	status = "disabled";
+   };
+   ```
+
+   - `<&timer0>` là một **phandle**: tham chiếu tới node có nhãn `timer0`, không phải một con số.
+   - `&timer0 { … }` **sửa** một node đã có: thêm thuộc tính `clocks`. Dòng này sẽ được giải thích ở bước 6 — tạm thời cứ thêm nó.
+   - `status = "disabled"`: node vẫn trong cây, nhưng không driver nào được build cho nó.
+
+   Kết quả ghép nằm ở `build/zephyr-devicetree/zephyr/zephyr.dts` — đọc nó để thấy overlay đã đổi gì.
+
+3. **Kconfig của ứng dụng.** Trong `Kconfig`, trước dòng `source "Kconfig.zephyr"`:
+
+   ```kconfig
+   config APP_SAMPLES
+   	int "How many timer periods to measure"
+   	range 2 32
+   	default 4
+   	help
+   	  The main thread waits for this many counter top-value callbacks.
+   ```
+
+   và trong `prj.conf`:
+
+   ```ini
+   CONFIG_COUNTER=y
+   CONFIG_APP_SAMPLES=8
+   ```
+
+   `CONFIG_COUNTER` bật **lớp** driver counter. Driver cụ thể (`CONFIG_TIMER_TMR_CMSDK_APB`) tự bật vì nó `default y` và
+   `depends on DT_HAS_ARM_CMSDK_TIMER_ENABLED` — tức là "có ít nhất một node `arm,cmsdk-timer` đang `okay`". Devicetree quyết
+   định Kconfig, không chỉ ngược lại.
+
+4. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   *** Booting Zephyr OS build v4.5.0 ***
+   Lab 9.2: devicetree, a driver and our own Kconfig option
+   timer1: disabled in the devicetree: no driver instance was built for it
+   sample timer: timer@40000000 at 0x40000000, IRQ 8
+     the driver counts at 25000000 Hz: 2500 us = 62500 timer ticks
+     8 periods (CONFIG_APP_SAMPLES), measured with SysTick: 2500 us each
+   ```
+
+5. **Đọc kết quả.** `0x40000000` và IRQ 8 là đúng hai hằng số `TIMER0_BASE` và `TIMER0_IRQn` mà Lab 4.1 viết tay trong `mps2.h`.
+   Ở đây chúng đến từ devicetree, và đổi sang `&timer1` trong overlay là ứng dụng dùng timer khác (`0x40001000`, IRQ 9) mà không
+   sửa một dòng C nào — chỉ cần bỏ dòng tắt `timer1`.
+
+6. **Vì sao cần `clocks`.** Xoá dòng `clocks = <&sysclk>;` khỏi overlay và chạy lại:
+
+   ```text
+     the driver counts at 24000000 Hz: 2500 us = 60000 timer ticks
+     8 periods (CONFIG_APP_SAMPLES), measured with SysTick: 2400 us each
+   ```
+
+   Driver CMSDK timer lấy tần số từ node mà `clocks` trỏ tới; không có `clocks`, nó dùng giá trị dự phòng **24 MHz**
+   (`TIMER_CMSDK_FREQ` trong `drivers/counter/timer_tmr_cmsdk_apb.c`). Timer thật chạy 25 MHz, nên mọi chu kỳ ngắn đi 4 %. Đây là
+   một thiếu sót của devicetree board trong Zephyr v4.5.0, và overlay là cách sửa nó trong ứng dụng mà không đụng vào cây Zephyr.
+
+   <Aside type="tip">
+   Đây là lý do lab đo chu kỳ bằng một đồng hồ **khác** (SysTick) thay vì tin con số driver báo. "Driver nói 62500 tick" chỉ
+   đúng nếu driver biết đúng tần số.
+   </Aside>
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ `clocks = <&sysclk>` | `24000000 Hz`, `2400 us each` (bước 6) |
+   | `CONFIG_APP_SAMPLES=40` | Build dừng: `user value 40 on the int symbol APP_SAMPLES … ignored due to being outside the active range ([2, 32])`, rồi `Aborting due to Kconfig warnings` |
+   | Bỏ `CONFIG_COUNTER=y` | `not configured yet: CONFIG_COUNTER is off` — node `okay` nhưng lớp driver tắt, nên không có device |
+   | Gọi `counter_set_top_value` **trước** `counter_start` (trong `main.c`) | Treo: `start()` của driver này ghi `CTRL = enable`, xoá bit cho phép ngắt mà `set_top_value()` vừa bật. Callback không bao giờ đến |
+
+</Steps>
+
+<Aside type="caution">
+Dòng cuối là một đặc điểm của **driver này**, không phải của API counter: tài liệu API không nói thứ tự nào là bắt buộc. Driver
+trong một RTOS lớn cũng là code — khi một tính năng không chạy, đọc driver (ở đây khoảng 250 dòng) thường nhanh hơn đoán.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn chỉ ra được trong `build/…/zephyr/zephyr.dts` ba thay đổi overlay đã làm.
+- Bạn giải thích được vì sao bỏ `clocks` làm chu kỳ thành 2400 µs, bằng các con số 24 MHz, 25 MHz và 60000.
+- Bạn giải thích được chuỗi: node `okay` → `DT_HAS_ARM_CMSDK_TIMER_ENABLED` → driver được build → `DEVICE_DT_GET` có device.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `devicetree error: …app.overlay:8 (column 2): parse error: expected ';' or ','` | Thiếu `;` sau thuộc tính hoặc sau `}` | Mỗi thuộc tính và mỗi node kết thúc bằng `;` |
+| `devicetree error: /zephyr,user: undefined node label 'timer'` | Sai nhãn trong phandle | Nhãn là `timer0`, `timer1`, `sysclk` (phần trước dấu `:` trong `.dtsi`) |
+| `error: '__device_dts_ord_8' undeclared` | Node được tham chiếu bị `disabled`, hoặc lớp driver tắt | Bật node, `CONFIG_COUNTER=y` |
+| `APP_SAMPLES` không được nhận | `config APP_SAMPLES` đặt **sau** `source "Kconfig.zephyr"`, hoặc file không tên đúng `Kconfig` | Đặt trước, trong `Kconfig` ở thư mục ứng dụng |
+
+## Bài tập mở rộng
+
+1. **Đổi timer.** Cho `sample-timer` trỏ tới `&timer1` (và đừng tắt nó). Output đổi những dòng nào? Có cần thêm `clocks` cho
+   `timer1` không?
+2. **Binding của riêng bạn.** Thay `/zephyr,user` bằng một node `sampler { compatible = "elab,sampler"; … }` và viết binding
+   `dts/bindings/elab,sampler.yaml` trong thư mục ứng dụng, với `sample-period-us` kiểu `int`, `required: true`. Lỗi gì hiện ra khi
+   thiếu thuộc tính?
+3. **menuconfig.** Chạy `ninja -C build/zephyr-devicetree menuconfig` (cần gói Python `kconfiglib`, hoặc dùng `guiconfig`). Tìm
+   `APP_SAMPLES` và đọc phần help của nó.
+4. **So với Linux.** Trong track BSP, Module 6, một overlay `.dtso` được áp lúc **boot** lên DTB. Liệt kê ba khác biệt với overlay
+   ở đây.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong main.c, DT_PROP(DT_PATH(zephyr_user), sample_period_us) trả về gì, và lúc nào?"
+  options={[
+    'Một con trỏ tới chuỗi "2500", đọc từ flash lúc chạy',
+    'Hằng số nguyên 2500, thay vào lúc biên dịch: devicetree đã được sinh thành macro trong devicetree_generated.h',
+    'Giá trị mặc định 0 nếu chưa gọi hàm khởi tạo devicetree',
+  ]}
+  answer={1}
+>
+Không có hàm khởi tạo devicetree nào trong Zephyr: không có gì để khởi tạo lúc chạy.
+</Quiz>
+
+<Quiz
+  q="Đặt status = &quot;disabled&quot; cho timer1 tiết kiệm được gì?"
+  options={[
+    'Không gì: node vẫn được build',
+    'Không có instance driver nào cho nó: không struct device, không dữ liệu driver, không hàm ngắt nối vào IRQ 9; và nếu không còn node arm,cmsdk-timer nào okay, cả driver cũng không được build',
+    'Chỉ tắt ngắt của nó lúc chạy',
+  ]}
+  answer={1}
+>
+"Chỉ trả cho cái mình dùng" là một nguyên tắc thiết kế của Zephyr, thực hiện bằng devicetree và Kconfig lúc build.
+</Quiz>

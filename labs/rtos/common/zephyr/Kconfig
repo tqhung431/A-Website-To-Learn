@@ -1,0 +1,8 @@
+# Options shared by the Zephyr labs.
+
+config ELAB_QEMU_IDLE
+	bool "Poll instead of WFI in the idle thread (QEMU -icount workaround)"
+	default y
+	select ARM_ON_ENTER_CPU_IDLE_HOOK
+	help
+	  See qemu_idle.c. Say n on real hardware.

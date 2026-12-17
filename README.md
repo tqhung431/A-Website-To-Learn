@@ -66,9 +66,9 @@ are built and tested.
 | 6 | `rtos/06-memory` | 6.1 heap_4 fragmentation and a fixed-block pool · 6.2 no heap at all: static allocation and an MPU stack guard |
 | 7 | `rtos/07-kernel-internals` | 7.1 a context switch by hand: initial frame and `PendSV_Handler`, no FreeRTOS · 7.2 a priority scheduler: ready bitmap + CLZ, time slicing, a delay list across tick wrap-around |
 | 8 | `rtos/08-real-time-analysis` | 8.1 response-time analysis vs. measured response times from the critical instant · 8.2 tickless idle: our own `vPortSuppressTicksAndSleep`, checked against an independent clock |
+| 9 | `rtos/09-zephyr` | 9.1 Zephyr threads and a message queue: absolute sleeps, drops, Kconfig · 9.2 a devicetree overlay, a counter driver and our own Kconfig option |
 
-Module 9 (Zephyr) is
-planned; the roadmap is on the
+All ten RTOS modules (0–9) are written; the overview is on the
 [RTOS overview page](https://tqhung431.github.io/A-Website-To-Learn/rtos/). See
 [`labs/rtos/README.md`](labs/rtos/README.md) for how the RTOS labs are built and tested.
 

@@ -29,6 +29,8 @@ The firmware ends the run through Arm semihosting with an exit code.
 | `15-mini-scheduler/` | 7.2 | Per-priority ready lists, a bitmap + CLZ, time slicing, a sorted delay list; the tick counter wraps mid-run |
 | `16-response-time/` | 8.1 | Utilization, the Liu & Layland bound and RTA for four task sets, then each set run on FreeRTOS and measured |
 | `17-tickless/` | 8.2 | `configUSE_TICKLESS_IDLE 2`: sleep on TIMER1, step the tick count, survive early wake-ups; the dual timer as a reference clock |
+| `18-zephyr-threads/` | 9.1 | Zephyr: producer and consumer over `k_msgq`, `K_TIMEOUT_ABS_MS` periods, the tick rate set in `prj.conf` |
+| `19-zephyr-devicetree/` | 9.2 | Zephyr: an `app.overlay` (`/zephyr,user`, clocks, a disabled node), the CMSDK timer through the counter API, a Kconfig option with a range |
 
 ## Requirements
 
@@ -41,6 +43,22 @@ sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm make 
 The FreeRTOS labs clone [FreeRTOS-Kernel](https://github.com/FreeRTOS/FreeRTOS-Kernel) tag
 `V11.1.0` into `third_party/` on the first build (ignored by git). To use a copy you already
 have, pass `FREERTOS_DIR=/path/to/FreeRTOS-Kernel`.
+
+### Zephyr labs (18, 19)
+
+Labs 18 and 19 are Zephyr applications for the `mps2/an385` board. They need a few more tools:
+
+```bash
+sudo apt install cmake ninja-build device-tree-compiler python3-venv
+python3 -m venv ~/zephyr-venv
+~/zephyr-venv/bin/pip install pyelftools PyYAML pykwalify jsonschema packaging anytree tabulate
+export PYTHON=~/zephyr-venv/bin/python3
+```
+
+The first build clones Zephyr tag `v4.5.0` into `third_party/zephyr` and the `cmsis_6` module
+into `third_party/zephyr-modules/` (both ignored by git); no `west` workspace is needed. Pass
+`ZEPHYR_DIR=/path/to/zephyr` to use a copy you already have. `make`, `make SOL=1`, `make run`
+and `make clean` work as for the other labs.
 
 ## Running a lab
 
@@ -65,6 +83,12 @@ make clean
   `FreeRTOSConfig.h` includes a lab's own `lab_config.h` when there is one (Lab 1.1 uses it for
   its trace hook). `work.c` provides `work_ms()`, a busy loop calibrated against SysTick that
   burns a given number of milliseconds of the calling task's CPU time.
+
+- `common/zephyr.mk` — build and test rules for the Zephyr labs: CMake + Ninja, the same
+  QEMU options and output check.
+- `common/zephyr/` — `lab.h` (semihosting exit, dual-timer wall clock), a GCC 13 shim for
+  `__rbit`, and a small Zephyr module (`elab`) whose idle hook polls the NVIC instead of `WFI`,
+  because `WFI` under `-icount` can miss timer expiries.
 
 `boot.c` names the handler of external interrupt *n* `IRQn_Handler` (weak, so a lab can define it);
 `mps2.h` gives the ones the labs use readable names, such as `TIMER0_IRQHandler`.

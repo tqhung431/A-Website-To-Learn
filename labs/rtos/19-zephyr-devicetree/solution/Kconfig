@@ -1,0 +1,11 @@
+# Kconfig — Lab 9.2: this application's own option, next to Zephyr's.
+mainmenu "Lab 9.2"
+
+config APP_SAMPLES
+	int "How many timer periods to measure"
+	range 2 32
+	default 4
+	help
+	  The main thread waits for this many counter top-value callbacks.
+
+source "Kconfig.zephyr"

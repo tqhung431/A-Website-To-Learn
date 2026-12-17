@@ -1,0 +1,19 @@
+/* app.overlay — Lab 9.2: applied on top of the board's devicetree (mps2_an385.dts). */
+
+/ {
+	/* Settings for this application, read with DT_PROP(DT_PATH(zephyr_user), ...). */
+	zephyr,user {
+		sample-timer = <&timer0>;
+		sample-period-us = <2500>;
+	};
+};
+
+/* The board forgot to say what clocks the timer: the driver then assumes 24 MHz. */
+&timer0 {
+	clocks = <&sysclk>;
+};
+
+/* Not used by this application: no driver instance, no RAM, no interrupt. */
+&timer1 {
+	status = "disabled";
+};

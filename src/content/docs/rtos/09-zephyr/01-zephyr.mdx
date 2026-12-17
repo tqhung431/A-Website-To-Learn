@@ -1,0 +1,188 @@
+---
+title: Zephyr — một RTOS kiểu Linux
+description: Zephyr khác FreeRTOS ở đâu; build bằng CMake, Kconfig và devicetree biên dịch thành macro C; thread, ưu tiên cooperative/preemptive, timeout và các đối tượng kernel; bảng chuyển đổi từ API FreeRTOS; cài đặt để build Zephyr cho cùng board QEMU của các lab trước.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Kernel và hệ điều hành
+
+FreeRTOS là một **kernel**: scheduler, queue, semaphore, timer. Driver, chồng mạng, file system là việc của bạn hoặc của SDK
+nhà sản xuất chip. Module 0–8 viết driver UART, timer, MPU bằng tay vì lẽ đó.
+
+**Zephyr** (Linux Foundation, Apache-2.0) là một **hệ điều hành** hoàn chỉnh cho vi điều khiển:
+
+- Kernel với các khái niệm quen thuộc — thread, message queue, semaphore, mutex có priority inheritance, timer, tickless.
+- Mô hình driver thống nhất (`gpio`, `uart`, `i2c`, `spi`, `counter`, `sensor`…) với hàng trăm driver có sẵn.
+- Bluetooth LE, mạng IP (cả Thread, Matter), USB, file system, shell, logging, cập nhật firmware (MCUboot).
+- **Kconfig** và **devicetree** — chính hai công cụ của Linux kernel mà track BSP dùng.
+
+Cái giá: build phức tạp hơn nhiều, và một ứng dụng nhỏ kéo theo một cây mã nguồn 700 MB. Với ai đã qua track BSP/Yocto,
+Zephyr là cầu nối: cùng tư duy cấu hình như Linux, trên một con chip có 64 KB RAM.
+
+## Build: CMake, Kconfig, devicetree
+
+Một ứng dụng Zephyr tối thiểu:
+
+```text
+app/
+├── CMakeLists.txt   find_package(Zephyr) và danh sách file nguồn
+├── prj.conf         các lựa chọn Kconfig của ứng dụng
+├── app.overlay      (tuỳ chọn) sửa devicetree của board
+├── Kconfig          (tuỳ chọn) option riêng của ứng dụng
+└── src/main.c
+```
+
+`west build -b <board> app` (hoặc `cmake` trực tiếp, như các lab) chạy theo thứ tự:
+
+1. **Devicetree**: ghép `.dts` của board với các overlay, kiểm tra theo **binding** YAML (`dts/bindings/`), rồi sinh
+   `devicetree_generated.h` — toàn bộ cây thành **macro C**.
+2. **Kconfig**: ghép `defconfig` của board với `prj.conf`, giải các ràng buộc (`depends on`, `select`, `range`), sinh `autoconf.h`
+   với các `CONFIG_…`.
+3. Biên dịch kernel, driver và ứng dụng với hai header đó. Chỉ driver có node `okay` **và** được bật trong Kconfig được build.
+
+### Devicetree lúc build, không phải lúc chạy
+
+Trên Linux, bootloader truyền một DTB cho kernel, và kernel **đọc nó lúc chạy** để tìm thiết bị (track BSP, Module 6). Zephyr
+không có chỗ cho một parser trong 64 KB RAM, nên nó làm ngược lại: devicetree được biên dịch thành macro, và code đọc nó bằng
+macro.
+
+```c
+#define TIMER_NODE DT_NODELABEL(timer0)
+
+DT_REG_ADDR(TIMER_NODE)        /* 0x40000000, một hằng số lúc biên dịch */
+DT_IRQN(TIMER_NODE)            /* 8 */
+DEVICE_DT_GET(TIMER_NODE)      /* con trỏ tới struct device do driver tạo, cũng lúc biên dịch */
+```
+
+Đó là những con số Module 4 viết tay trong `mps2.h` (`TIMER0_BASE`, `TIMER0_IRQn`). Ở đây chúng đến từ một mô tả phần cứng
+dùng chung, mà một overlay sửa được mà không đụng tới code.
+
+<Aside type="tip">
+Node đặc biệt `/zephyr,user` giữ cấu hình của chính ứng dụng — chân GPIO nào, timer nào, chu kỳ bao nhiêu — mà không cần viết
+binding. Lab 9.2 dùng nó.
+</Aside>
+
+## Thread và ưu tiên
+
+**Số nhỏ hơn = khẩn cấp hơn** — ngược với FreeRTOS. Và có hai loại:
+
+| Ưu tiên | Loại | Bị chiếm CPU khi |
+| --- | --- | --- |
+| Âm (`K_PRIO_COOP(n)`) | **Cooperative** | Không bao giờ bởi thread khác: chỉ khi nó tự chặn, ngủ hoặc `k_yield()`. Ngắt vẫn chạy |
+| 0 trở lên (`K_PRIO_PREEMPT(n)`) | **Preemptible** | Một thread có số nhỏ hơn sẵn sàng; time slicing giữa các thread cùng ưu tiên |
+
+Cooperative có ích cho đoạn code không muốn bị cắt mà không phải khoá ngắt; FreeRTOS không có khái niệm này cho từng task.
+Thread `main` chạy ở ưu tiên 0 theo mặc định.
+
+Mọi đối tượng kernel có thể **định nghĩa lúc build**, như cấp phát tĩnh của Module 6:
+
+```c
+K_MSGQ_DEFINE(samples, sizeof(struct sample), 4, 4);       /* tên, cỡ phần tử, số phần tử, căn lề */
+K_SEM_DEFINE(done, 0, 1);                                  /* giá trị đầu, giới hạn */
+K_THREAD_DEFINE(producer_tid, 1024, producer, NULL, NULL, NULL,
+		5, 0, 10);                                 /* stack, hàm, 3 tham số, ưu tiên, options, trễ ms */
+```
+
+### Timeout
+
+Mọi lời gọi có thể chặn nhận một `k_timeout_t`: `K_NO_WAIT`, `K_FOREVER`, `K_MSEC(n)`, hoặc mốc tuyệt đối `K_TIMEOUT_ABS_MS(t)`.
+Kernel mặc định **tickless** (`CONFIG_TICKLESS_KERNEL`, như Lab 8.2 làm tay), và tần số tick là một option Kconfig:
+`CONFIG_SYS_CLOCK_TICKS_PER_SEC`. Timeout được làm tròn **lên** theo tick — trên board của các lab, mặc định 100 Hz, `K_MSEC(25)` thành 30 ms.
+
+### Từ ISR
+
+Không có bản `…FromISR`: cùng một hàm gọi được từ ISR nếu nó không chặn (`k_sem_give`, `k_msgq_put(…, K_NO_WAIT)`). Kernel
+tự biết mình đang trong ISR (`k_is_in_isr()`) và tự xử lý việc đổi thread khi ISR kết thúc.
+
+## Từ FreeRTOS sang Zephyr
+
+| FreeRTOS | Zephyr | Ghi chú |
+| --- | --- | --- |
+| `xTaskCreate`, `xTaskCreateStatic` | `k_thread_create`, `K_THREAD_DEFINE` | Ưu tiên ngược chiều |
+| `vTaskDelay(pdMS_TO_TICKS(n))` | `k_msleep(n)`, `k_sleep(K_MSEC(n))` | |
+| `xTaskDelayUntil` | `k_sleep(K_TIMEOUT_ABS_MS(t))` | Mốc tuyệt đối |
+| Queue | `k_msgq` | Sao chép phần tử, như FreeRTOS |
+| Stream / message buffer | `k_pipe` | |
+| Semaphore | `k_sem` | |
+| Mutex | `k_mutex` | Priority inheritance, đệ quy |
+| Event group | `k_event` | |
+| Task notification | Không có bản tương đương trực tiếp | `k_sem`, `k_event`, `k_poll` |
+| Software timer | `k_timer` | Callback chạy **trong ngữ cảnh ngắt** của system clock, không trong một timer task |
+| Deferred interrupt (Module 4) | `k_work`, work queue hệ thống | |
+| heap_4 / pool (Module 6) | `k_heap`, `k_mem_slab` | `k_mem_slab` chính là pool khối cố định của Lab 6.1 |
+| Stack guard MPU (Lab 6.2) | `CONFIG_MPU_STACK_GUARD`, userspace | Cách ly thread bằng MPU có sẵn |
+| Tickless (Lab 8.2) | `CONFIG_TICKLESS_KERNEL` | Mặc định bật |
+
+## Cài đặt cho các lab
+
+Các lab Module 9 build Zephyr **v4.5.0** cho board `mps2/an385` — đúng board QEMU của Module 0–8 — bằng chính
+`arm-none-eabi-gcc` đã cài, không cần Zephyr SDK. Lần `make` đầu tiên tự clone Zephyr (khoảng 700 MB) và module CMSIS_6 vào
+`labs/rtos/third_party/`. Ngoài công cụ đã có, cần CMake, Ninja và vài gói Python:
+
+```bash
+sudo apt install cmake ninja-build device-tree-compiler python3-venv
+```
+
+```bash
+python3 -m venv ~/elab/.venv-zephyr
+```
+
+```bash
+~/elab/.venv-zephyr/bin/pip install pyelftools PyYAML pykwalify jsonschema packaging
+```
+
+```bash
+export PYTHON=~/elab/.venv-zephyr/bin/python3
+```
+
+<Aside type="note">
+Hai điểm riêng của môi trường lab, đều nằm trong `labs/rtos/common/zephyr/`:
+
+- `arm-none-eabi-gcc` 13 của Ubuntu thiếu intrinsic `__rbit` mà header của Zephyr dùng (GCC 14 của Zephyr SDK có);
+  `gcc13_compat.h` bổ sung nó.
+- Dưới `-icount` của QEMU, `WFI` đôi khi bỏ lỡ lần hết hạn đầu của timer CMSDK (Lab 8.2 gặp cùng hiện tượng). Một module
+  Zephyr nhỏ bật `CONFIG_ARM_ON_ENTER_CPU_IDLE_HOOK` để thread idle chờ bằng cách hỏi NVIC thay vì `WFI`. Trên phần cứng
+  thật, đặt `CONFIG_ELAB_QEMU_IDLE=n`.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một thread Zephyr ưu tiên 5 và một thread ưu tiên 7 cùng sẵn sàng. Thread nào chạy?"
+  options={[
+    'Thread ưu tiên 7, vì số lớn hơn',
+    'Thread ưu tiên 5: trong Zephyr số nhỏ hơn là khẩn cấp hơn (ngược với FreeRTOS)',
+    'Chúng chia CPU theo time slicing',
+  ]}
+  answer={1}
+>
+Time slicing chỉ áp dụng giữa các thread **cùng** ưu tiên preemptible.
+</Quiz>
+
+<Quiz
+  q="Vì sao Zephyr biên dịch devicetree thành macro C thay vì đọc DTB lúc chạy như Linux?"
+  options={[
+    'Vì Zephyr không hỗ trợ thiết bị gắn thêm',
+    'Không cần parser và cây trong RAM: địa chỉ, IRQ, thuộc tính là hằng số lúc biên dịch, driver chỉ được build cho node okay, và lỗi cấu hình hiện ra lúc build',
+    'Vì định dạng DTB không chạy trên Cortex-M',
+  ]}
+  answer={1}
+>
+Cái giá: đổi phần cứng là build lại, không chỉ đổi một file DTB.
+</Quiz>
+
+<Quiz
+  q="Callback của một k_timer chạy ở đâu?"
+  options={[
+    'Trong một timer task riêng, như FreeRTOS',
+    'Trong ngữ cảnh ngắt của system clock: không được chặn; việc dài phải đẩy sang thread hoặc k_work',
+    'Trong thread đã khởi động timer',
+  ]}
+  answer={1}
+>
+Khác biệt đáng nhớ khi chuyển code từ FreeRTOS: một callback gọi hàm có thể chặn sẽ lỗi.
+</Quiz>

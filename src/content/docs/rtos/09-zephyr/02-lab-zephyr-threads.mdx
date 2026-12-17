@@ -1,0 +1,214 @@
+---
+title: "Lab 9.1: Pipeline cảm biến trên Zephyr — thread, message queue, Kconfig"
+description: Viết lại pipeline producer/consumer của Lab 2.1 bằng Zephyr — K_THREAD_DEFINE, K_MSGQ_DEFINE, timeout tuyệt đối — trên cùng board QEMU, và thấy một dòng Kconfig (tần số tick) đổi hành vi của chương trình thế nào.
+sidebar:
+  order: 2
+lab:
+  duration: 45 phút–1 giờ
+  level: Cơ bản
+  requires: [Lab 2.1, 'Bài "Zephyr — một RTOS kiểu Linux"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Build và chạy một ứng dụng Zephyr cho `mps2/an385` dưới QEMU.
+- Dùng đối tượng kernel định nghĩa lúc build: thread, message queue, semaphore.
+- Đặt một option Kconfig trong `prj.conf` và thấy hậu quả của nó; ngủ theo mốc tuyệt đối.
+
+## Lý thuyết cần biết
+
+Đọc bài "Zephyr — một RTOS kiểu Linux", và làm phần **cài đặt** ở cuối bài đó (CMake, Ninja, gói Python, biến `PYTHON`).
+Thư mục lab là một ứng dụng Zephyr:
+
+```text
+18-zephyr-threads/
+├── Makefile         include ../common/zephyr.mk: make, make SOL=1, make run, make clean
+├── CMakeLists.txt
+├── prj.conf         của bạn (bước 1)
+├── src/main.c       của bạn: ba hàm nhỏ (bước 2–4); phần còn lại cho sẵn
+└── solution/        một ứng dụng hoàn chỉnh khác
+```
+
+`main.c` dựng lại thí nghiệm của Lab 2.1:
+
+- **producer** (ưu tiên 5): mỗi 25 ms đọc "cảm biến" (3 ms, `k_busy_wait`), gửi mẫu vào queue **không chờ**, đếm số mẫu bị bỏ.
+  16 mẫu.
+- **consumer** (ưu tiên 7 — *kém* khẩn cấp hơn): lấy mẫu, xử lý 40 ms CPU mỗi mẫu.
+- Queue sâu 4. Consumer chậm hơn producer, nên queue sẽ đầy.
+
+Ba hàm bạn viết:
+
+```c
+static int send(const struct sample *s);  /* đưa vào queue, không chờ: 0 hoặc -ENOMSG */
+static void receive(struct sample *s);    /* lấy mẫu kế tiếp, chờ bao lâu cũng được */
+static void wait_next(int64_t *next);     /* ngủ tới mốc chu kỳ kế tiếp */
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu.** Lần đầu, `make` clone Zephyr v4.5.0 và CMSIS_6 vào `labs/rtos/third_party/` (vài phút), rồi
+   build (khoảng 30 giây):
+
+   ```bash
+   cd ~/elab/labs/rtos/18-zephyr-threads
+   make run
+   ```
+
+   ```text
+   *** Booting Zephyr OS build v4.5.0 ***
+   Lab 9.1: Zephyr threads, a message queue and Kconfig
+   tick: 100 Hz; producer priority 5, consumer 7, main 0
+     sample times, ms: 0 40 80 120 160 200 240 280 320 360 400 440 480 520 560 600
+     sent 0, dropped 16 (queue of 4 full)
+     consumer got:
+   ```
+
+   Chu kỳ 40 ms chứ không phải 25: 3 ms đọc cảm biến, cộng `K_MSEC(25)` làm tròn **lên** theo tick 10 ms thành 30, cộng một tick
+   Zephyr thêm vào mọi timeout tương đối để bảo đảm *ít nhất* 25 ms.
+
+2. **Kconfig: tick 1 ms.** Thêm vào `prj.conf`:
+
+   ```ini
+   CONFIG_SYS_CLOCK_TICKS_PER_SEC=1000
+   ```
+
+   `prj.conf` được ghép **trên** `mps2_an385_defconfig` của board. Xem kết quả cuối cùng trong `build/zephyr-threads/zephyr/.config`
+   — mọi option, kể cả những option bạn không đặt.
+
+3. **Message queue:**
+
+   ```c
+   K_MSGQ_DEFINE(samples, sizeof(struct sample), DEPTH, 4);
+
+   static int send(const struct sample *s)
+   {
+   	return k_msgq_put(&samples, s, K_NO_WAIT); /* 0, hoặc -ENOMSG nếu queue đầy */
+   }
+
+   static void receive(struct sample *s)
+   {
+   	k_msgq_get(&samples, s, K_FOREVER);
+   }
+   ```
+
+   `K_MSGQ_DEFINE` tạo cả bộ đệm `DEPTH × sizeof(struct sample)` lẫn đối tượng queue **lúc build** — không có lời gọi khởi tạo,
+   không có heap. Như queue của FreeRTOS, phần tử được **sao chép** vào và ra.
+
+4. **Ngủ theo mốc tuyệt đối:**
+
+   ```c
+   static void wait_next(int64_t *next)
+   {
+   	*next += PERIOD_MS;
+   	k_sleep(K_TIMEOUT_ABS_MS(*next));
+   }
+   ```
+
+   Tương đương `xTaskDelayUntil` của Lab 0.2: mốc thức dậy không phụ thuộc vào thời gian vừa làm việc.
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   *** Booting Zephyr OS build v4.5.0 ***
+   Lab 9.1: Zephyr threads, a message queue and Kconfig
+   tick: 1000 Hz; producer priority 5, consumer 7, main 0
+     sample times, ms: 0 25 50 75 100 125 150 175 200 225 250 275 300 325 350 375
+     sent 14, dropped 2 (queue of 4 full)
+     consumer got: 0 1 2 3 4 5 6 7 8 9 10 12 13 15
+   ```
+
+6. **Đọc kết quả.**
+
+   - **Chu kỳ đúng 25 ms**, không trôi, dù mỗi chu kỳ tốn 3 ms đọc cảm biến.
+   - **Producer luôn đúng giờ** dù consumer bận 40 ms liền: ưu tiên 5 khẩn cấp hơn 7, nên producer chiếm CPU ngay khi thức.
+   - **Mất mẫu 11 và 14:** consumer chậm hơn 15 ms mỗi mẫu, nên tồn đọng lớn dần; tới mẫu 11 queue đã có 4 mẫu, `k_msgq_put`
+     trả `-ENOMSG`. Sau đó cứ mỗi lần consumer lấy một mẫu là có một chỗ trống — và mẫu 14 lại rơi vào lúc queue đầy. Đúng
+     kiểu mất dữ liệu của Lab 2.1, đọc được qua số thứ tự.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `k_sleep(K_MSEC(PERIOD_MS))` trong `wait_next` | `sample times 0 29 58 87 …`: 3 ms làm việc + 25 ms + 1 tick mỗi chu kỳ, trôi dần; chỉ mất 1 mẫu vì producer chậm đi |
+   | `k_msgq_put(…, K_FOREVER)` | `sent 16, dropped 0`, nhưng `… 300 325 363 403`: producer chờ chỗ trống — backpressure làm nó trễ hạn |
+   | Consumer ưu tiên 3 (khẩn cấp hơn producer) | `sample times 0 43 86 …`: mỗi mẫu, producer chờ consumer xử lý xong 40 ms mới chạy lại được |
+   | Bỏ dòng tick 1000 Hz (giữ phần còn lại) | Mốc tuyệt đối vẫn là bội của 25, nhưng làm tròn lên tick 10 ms: `0 30 50 80 100 …` |
+
+</Steps>
+
+<Aside type="note">
+Kết quả giống hệt mỗi lần chạy: QEMU chạy với `-icount`, nên thời gian ảo chỉ phụ thuộc số lệnh đã thực thi. `k_busy_wait` vẫn đếm
+đúng 3 ms và 40 ms vì nó dựa trên bộ đếm chu kỳ SysTick, cũng là thời gian ảo.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được con số 40 ms của code khởi đầu.
+- Bạn giải thích được vì sao mất đúng mẫu 11 và 14.
+- Bạn tìm được `CONFIG_SYS_CLOCK_TICKS_PER_SEC` trong `.config` và trong `mps2_an385_defconfig` hoặc giá trị mặc định của nó.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ModuleNotFoundError: No module named 'elftools'` (hoặc `yaml`, `pykwalify`) | CMake dùng Python khác với venv đã cài gói | `export PYTHON=~/elab/.venv-zephyr/bin/python3`, rồi `make clean` |
+| `make` dừng ở bước cấu hình | Gõ sai tên option: `warning: attempt to assign the value '1000' to the undefined symbol …`, rồi `Aborting due to Kconfig warnings` | Đọc dòng `warning` đầu tiên; tên đúng có tiền tố `CONFIG_` |
+| `undefined reference to 'samples'` | Gọi `k_msgq_put(&samples, …)` mà chưa `K_MSGQ_DEFINE` | Bước 3 |
+| `make` sau khi sửa `CMakeLists.txt` vẫn build cũ | Thư mục build giữ cấu hình CMake | `make clean` |
+
+## Bài tập mở rộng
+
+1. **Cooperative.** Đổi consumer thành `K_PRIO_COOP(1)` (ưu tiên âm). Producer còn chiếm CPU được không? Giải thích bằng bảng
+   ưu tiên trong bài lý thuyết.
+2. **Thread tạo lúc chạy.** Thay `K_THREAD_DEFINE` của consumer bằng `K_THREAD_STACK_DEFINE` + `k_thread_create`. Lời gọi nào
+   tương ứng với `xTaskCreateStatic`?
+3. **Shell.** Bật `CONFIG_SHELL=y` và `CONFIG_KERNEL_SHELL=y`, chạy `make run` rồi gõ `kernel` và Tab để xem các lệnh con; tìm lệnh liệt kê
+   thread và so với bảng task của Lab 1.2.
+4. **Stack.** Bật `CONFIG_THREAD_ANALYZER=y` và gọi `thread_analyzer_print(0)` cuối `main`. 1024 byte cho producer có thừa không?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Tick 100 Hz. Một thread gọi k_sleep(K_MSEC(25)) ngay sau một tick. Nó ngủ bao lâu?"
+  options={[
+    'Đúng 25 ms',
+    'Khoảng 30–40 ms: 25 ms làm tròn lên bội của 10 ms, và timeout tương đối thêm một tick để bảo đảm không ngủ ít hơn yêu cầu',
+    '20 ms',
+  ]}
+  answer={1}
+>
+Vì vậy tần số tick là một quyết định thiết kế, và lab đặt nó trong `prj.conf` như mọi lựa chọn khác.
+</Quiz>
+
+<Quiz
+  q="K_MSGQ_DEFINE(samples, 8, 4, 4) cấp phát bộ nhớ lúc nào?"
+  options={[
+    'Lúc main() chạy, từ heap',
+    'Lúc build: macro định nghĩa một mảng tĩnh 32 byte và đối tượng queue; linker đặt chúng vào RAM như mọi biến toàn cục',
+    'Lần đầu gọi k_msgq_put',
+  ]}
+  answer={1}
+>
+Giống cấp phát tĩnh của Lab 6.2: lượng RAM biết trước khi chạy, và không có "hết bộ nhớ" lúc chạy.
+</Quiz>

@@ -1,0 +1,6 @@
+*** Booting Zephyr OS build v4.5.0 ***
+Lab 9.1: Zephyr threads, a message queue and Kconfig
+tick: 1000 Hz; producer priority 5, consumer 7, main 0
+  sample times, ms: 0 25 50 75 100 125 150 175 200 225 250 275 300 325 350 375
+  sent 14, dropped 2 (queue of 4 full)
+  consumer got: 0 1 2 3 4 5 6 7 8 9 10 12 13 15
