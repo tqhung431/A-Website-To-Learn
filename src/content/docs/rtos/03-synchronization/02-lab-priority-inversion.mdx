@@ -1,0 +1,211 @@
+---
+title: "Lab 3.1: Đảo ưu tiên — semaphore nhị phân và mutex trên cùng một biểu đồ"
+description: Tái hiện kịch bản high/mid/low kinh điển, khoá tài nguyên bằng semaphore nhị phân rồi bằng mutex, đo thời gian task ưu tiên cao phải chờ và thấy kế thừa ưu tiên trên biểu đồ scheduler.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: [Lab 1.1, 'Bài "Đồng bộ"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tạo đúng semaphore nhị phân và mutex, và biết vì sao trạng thái ban đầu của chúng khác nhau.
+- Đo thời gian chờ khoá của một task.
+- Thấy **đảo ưu tiên không giới hạn** trên biểu đồ scheduler, và thấy **kế thừa ưu tiên** sửa nó.
+
+## Lý thuyết cần biết
+
+Đọc bài "Đồng bộ", phần đảo ưu tiên. `main.c` (cho sẵn) chạy cùng một kịch bản hai lần, mỗi lần với một loại khoá:
+
+| Task | Ưu tiên | Bắt đầu ở tick | Làm gì |
+| --- | --- | --- | --- |
+| `low` | 1 | 0 | `use_shared(lock, 4)`: giữ khoá 4 ms |
+| `high` | 3 | 1 | `use_shared(lock, 1)`: giữ khoá 1 ms |
+| `mid` | 2 | 2 | 10 ms tính toán, **không** đụng tới khoá |
+
+Biểu đồ dùng trace của Lab 1.1 (`trace.c` cho sẵn là lời giải của lab đó). Bạn viết `lock.c`:
+
+```c
+enum lock_kind { LOCK_BINARY_SEMAPHORE, LOCK_MUTEX };
+
+struct use_stats {
+	TickType_t waited;               /* số tick nằm trong xSemaphoreTake */
+	UBaseType_t prio_before_release; /* ưu tiên của task ngay trước khi nhả khoá */
+};
+
+SemaphoreHandle_t lock_create(enum lock_kind kind);
+void use_shared(SemaphoreHandle_t lock, unsigned hold_ms, struct use_stats *st);
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/06-priority-inversion
+   make run
+   ```
+
+   ```text
+   1) binary semaphore
+   tick        0         1
+               01234567890123456789
+   high  (3)   .#..................
+   mid   (2)   ..##########........
+   low   (1)   #...........###.....
+   high waited 0 ms for the lock; low gave it back at priority 1
+   ```
+
+   `use_shared` khởi đầu không khoá gì: `high` chạy ngay ở tick 1, giữa lúc `low` đang dùng tài nguyên. Không ai chờ —
+   và dữ liệu chung bị hai task sửa cùng lúc.
+
+2. **Tạo khoá:**
+
+   ```c
+   SemaphoreHandle_t lock_create(enum lock_kind kind)
+   {
+   	SemaphoreHandle_t s;
+
+   	if (kind == LOCK_MUTEX)
+   		return xSemaphoreCreateMutex();
+
+   	s = xSemaphoreCreateBinary(); /* tạo ra ở trạng thái 0 */
+   	xSemaphoreGive(s);            /* mở nó */
+   	return s;
+   }
+   ```
+
+3. **Dùng tài nguyên:**
+
+   ```c
+   void use_shared(SemaphoreHandle_t lock, unsigned hold_ms, struct use_stats *st)
+   {
+   	TickType_t t0 = xTaskGetTickCount();
+
+   	xSemaphoreTake(lock, portMAX_DELAY);
+   	st->waited = xTaskGetTickCount() - t0;
+   	work_ms(hold_ms);
+   	st->prio_before_release = uxTaskPriorityGet(NULL);
+   	xSemaphoreGive(lock);
+   }
+   ```
+
+   Đọc ưu tiên **trước** khi nhả: ngay sau `xSemaphoreGive` của mutex, kernel đã hạ ưu tiên về như cũ.
+
+4. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 3.1: priority inversion (low holds the lock high needs; mid runs in between)
+
+   1) binary semaphore
+   tick        0         1
+               01234567890123456789
+   high  (3)   ..............#.....
+   mid   (2)   ..##########........
+   low   (1)   ##..........##......
+   high waited 13 ms for the lock; low gave it back at priority 1
+
+   2) mutex
+   tick        0         1
+               01234567890123456789
+   high  (3)   ....#...............
+   mid   (2)   .....##########.....
+   low   (1)   ####................
+   high waited 3 ms for the lock; low gave it back at priority 3
+   ```
+
+5. **Đọc biểu đồ.**
+
+   - **Semaphore nhị phân:** ở tick 1 `high` thức dậy, thử khoá, bị chặn (quá ngắn để hiện trên biểu đồ). `low` chạy
+     tiếp. Ở tick 2 `mid` tới và chiếm CPU **suốt 10 ms** — `low` đứng yên với khoá trong tay, `high` chờ một task không
+     liên quan. Chỉ khi `mid` xong (tick 12), `low` mới làm nốt 2 ms và nhả khoá. `high` chờ **13 ms**.
+   - **Mutex:** ở tick 1 `high` bị chặn và kernel nâng `low` lên ưu tiên 3. `mid` thức dậy ở tick 2 nhưng không chiếm
+     được quyền: `low` chạy liền tick 0–3, nhả khoá, `high` chạy ở tick 4. `high` chờ **3 ms** — đúng phần việc còn lại
+     của `low`. `mid` chạy sau đó, trễ 3 ms: cái giá công bằng.
+   - Dòng cuối mỗi phần xác nhận: `low` nhả khoá ở ưu tiên **1** với semaphore, **3** với mutex.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ `xSemaphoreGive(s)` sau `xSemaphoreCreateBinary()` | `stuck: a task is still waiting for the lock after 200 ms`: `low` và `high` chờ một khoá chưa bao giờ mở |
+   | `xSemaphoreCreateCounting(1, 1)` thay cho semaphore nhị phân | Giống hệt semaphore nhị phân: 13 ms. Mọi semaphore đều không có kế thừa ưu tiên |
+   | Đo `waited` **sau** `work_ms` | 14 ms và 4 ms: bạn đang đo thời gian chờ **cộng** thời gian giữ |
+   | Đọc ưu tiên **sau** `xSemaphoreGive` | Mutex báo ưu tiên 1: kế thừa đã kết thúc ngay khi nhả |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn chỉ được trên biểu đồ semaphore khoảng thời gian `high` chờ vì `mid`, và giải thích vì sao gọi là "không giới hạn".
+- Bạn giải thích được vì sao với mutex, `mid` không chạy ở tick 2 dù nó cao hơn `low`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `stuck: ... after 200 ms` | Semaphore nhị phân chưa được `Give` lần đầu, hoặc quên `Give` sau khi dùng | `Give` một lần sau khi tạo; mọi đường ra khỏi vùng găng đều `Give` |
+| `configASSERT failed: ...tasks.c` khi nhả mutex | Một task `Give` mutex mà nó không giữ | Chỉ chủ được nhả; dùng semaphore nếu cần báo hiệu giữa hai task |
+| Hai phần cho kết quả giống nhau | `lock_create` bỏ qua `kind` | Trả về `xSemaphoreCreateMutex()` cho `LOCK_MUTEX` |
+| `undefined reference to uxTaskPriorityGet` | `INCLUDE_uxTaskPriorityGet` là 0 | Đã bật trong `FreeRTOSConfig.h` chung của các lab |
+
+## Bài tập mở rộng
+
+1. **Nhiều task trung bình.** Thêm `mid2` (ưu tiên 2, 10 ms, thức ở tick 3). Với semaphore, `high` chờ bao lâu? Với mutex?
+   Đây là ý nghĩa của "không giới hạn".
+2. **Timeout.** Cho `high` chờ khoá tối đa 5 ms. Với semaphore thì sao? Với mutex, `vTaskPriorityDisinheritAfterTimeout`
+   làm gì nếu hết thời gian?
+3. **Vùng găng bằng `vTaskSuspendAll`.** Thay khoá bằng `vTaskSuspendAll()`/`xTaskResumeAll()` quanh `work_ms`. `high` chờ
+   bao lâu? Cái giá là gì đối với một task thứ tư không dùng tài nguyên?
+4. **Priority ceiling.** Không dùng mutex, cho `low` tự nâng mình lên ưu tiên 3 bằng `vTaskPrioritySet` trước khi vào vùng
+   găng và hạ xuống khi ra. So sánh biểu đồ với kế thừa ưu tiên.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Với mutex, high vẫn phải chờ 3 ms. Vì sao kế thừa ưu tiên không làm thời gian chờ bằng 0?"
+  options={[
+    'Vì FreeRTOS cài đặt chưa tốt',
+    'Vì low đang giữ tài nguyên và phải làm xong phần việc của mình; kế thừa chỉ ngăn task khác chen vào thời gian đó',
+    'Vì tick là 1 ms',
+  ]}
+  answer={1}
+>
+Chờ chủ khoá làm xong là **chặn có giới hạn** và không tránh được. Thứ kế thừa ưu tiên loại bỏ là phần chờ **thêm** vì các
+task ưu tiên trung bình.
+</Quiz>
+
+<Quiz
+  q="Một ngắt cần báo cho task rằng dữ liệu đã sẵn sàng. Dùng mutex hay semaphore nhị phân?"
+  options={[
+    'Mutex, vì có kế thừa ưu tiên',
+    'Semaphore nhị phân: ngắt không phải task nên không thể là chủ của mutex; đây là báo hiệu, không phải loại trừ lẫn nhau',
+    'Cả hai đều được',
+  ]}
+  answer={1}
+>
+Quy tắc: **khoá** tài nguyên thì dùng mutex; **báo hiệu** một sự kiện thì dùng semaphore (hoặc task notification, Module 5).
+</Quiz>

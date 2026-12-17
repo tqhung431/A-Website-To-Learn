@@ -1,0 +1,224 @@
+---
+title: "Lab 3.2: Deadlock ở ngân hàng — đồ thị chờ và thứ tự khoá"
+description: Hai giao dịch viên chuyển tiền ngược chiều nhau và kẹt cứng; đọc đồ thị chờ mà chương trình in ra, sửa bằng một thứ tự khoá duy nhất, rồi viết bản audit khoá mọi tài khoản cùng lúc để có một ảnh chụp nhất quán.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: [Lab 3.1, 'Bài "Đồng bộ"', 'DSA Module 5 (đồ thị, chu trình) — nên đọc']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Gây ra, quan sát và **đọc** một deadlock thật: ai giữ gì, ai chờ gì.
+- Sửa bằng **thứ tự khoá toàn cục**, và hiểu vì sao nó chặn được mọi chu trình.
+- Lấy một **ảnh chụp nhất quán** của nhiều tài nguyên bằng cách giữ mọi khoá cùng lúc.
+- Thấy vì sao test qua chưa chắc là code đúng khi có race condition.
+
+## Lý thuyết cần biết
+
+Đọc bài "Đồng bộ", phần deadlock. `bank.h`:
+
+```c
+#define N_ACCOUNTS 4
+#define TOTAL      400   /* tổng tiền; chuyển khoản không bao giờ đổi nó */
+
+struct account { int32_t balance; SemaphoreHandle_t lock; /* mutex */ };
+extern struct account acct[N_ACCOUNTS];
+
+void acct_lock(int i);    /* cho sẵn: Take mutex, rồi 1 ms "đọc sổ cái" */
+void acct_unlock(int i);
+
+bool transfer(int from, int to, int32_t amount);  /* CỦA BẠN: false nếu không đủ tiền */
+int32_t audit(void);                              /* CỦA BẠN: tổng mọi số dư */
+```
+
+`main.c` (cho sẵn), mỗi tài khoản bắt đầu với 100:
+
+| Task | Ưu tiên | Làm gì |
+| --- | --- | --- |
+| `teller_a` | 2 | 40 lần chuyển `i → i+1` (vòng quanh 0, 1, 2, 3) |
+| `teller_b` | 2 | 40 lần chuyển `i+1 → i` — **ngược chiều** |
+| `auditor` | 2 | Mỗi 15 ms gọi `audit()`, đếm số lần tổng khác 400 |
+| `director` | 4 | Nếu 50 ms không có chuyển khoản nào xong: in **đồ thị chờ** và dừng |
+
+`acct_lock` ghi lại task đang chờ tài khoản nào, và `xSemaphoreGetMutexHolder()` cho biết ai đang giữ — đủ để `director`
+in ra ai giữ gì, chờ gì.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/07-deadlock
+   make run
+   ```
+
+   ```text
+   Lab 3.2: four accounts, two tellers, one auditor
+   DEADLOCK: no transfer finished for 50 ms
+     teller_a  holds acct0, waits for acct1
+     teller_b  holds acct1, waits for acct0
+     auditor   holds nothing
+   ```
+
+   `transfer` khởi đầu khoá `from` rồi `to`. Ở lần chuyển đầu tiên, `teller_a` (0 → 1) khoá `acct0`, mất 1 ms đọc sổ — đủ
+   để time slicing chuyển sang `teller_b` (1 → 0), khoá `acct1`. Giờ mỗi bên chờ cái bên kia giữ.
+
+2. **Đọc đồ thị chờ.** Vẽ mũi tên `task → tài khoản nó chờ → task giữ tài khoản đó`:
+
+   ```text
+   teller_a ──chờ──► acct1 ──giữ bởi──► teller_b ──chờ──► acct0 ──giữ bởi──► teller_a
+   ```
+
+   Một **chu trình**: đủ cả bốn điều kiện Coffman. Không timeout, không ai tước được khoá: hai task kẹt mãi mãi.
+
+3. **Sửa `transfer`: một thứ tự cho mọi người.** Luôn khoá tài khoản số **nhỏ** trước:
+
+   ```c
+   bool transfer(int from, int to, int32_t amount)
+   {
+   	int first = from < to ? from : to;
+   	int second = from < to ? to : from;
+   	bool ok;
+
+   	acct_lock(first);
+   	acct_lock(second);
+   	ok = acct[from].balance >= amount;
+   	if (ok) {
+   		acct[from].balance -= amount;
+   		acct[to].balance += amount;
+   	}
+   	acct_unlock(second);
+   	acct_unlock(first);
+   	return ok;
+   }
+   ```
+
+   Thứ tự khoá theo **số tài khoản**, không theo vai trò (`from`/`to`). Kiểm tra số dư **bên trong** vùng găng: đọc ở
+   ngoài thì giá trị có thể đã cũ khi bạn dùng nó.
+
+   Chạy `make run` lúc này: không còn deadlock, nhưng dòng `auditor` báo mọi lần audit đều sai — vì `audit()` vẫn trả 0.
+
+4. **Viết `audit`:** khoá **tất cả**, theo cùng thứ tự, rồi mới cộng:
+
+   ```c
+   int32_t audit(void)
+   {
+   	int32_t sum = 0;
+
+   	for (int i = 0; i < N_ACCOUNTS; i++)
+   		acct_lock(i);
+   	for (int i = 0; i < N_ACCOUNTS; i++)
+   		sum += acct[i].balance;
+   	for (int i = N_ACCOUNTS - 1; i >= 0; i--)
+   		acct_unlock(i);
+   	return sum;
+   }
+   ```
+
+   Giữ cả bốn khoá nghĩa là không chuyển khoản nào có thể đang **làm dở**: tổng là một ảnh chụp thật.
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 3.2: four accounts, two tellers, one auditor
+   teller_a: 40 transfers, 3 refused
+   teller_b: 40 transfers, 1 refused
+   auditor:  13 audits, 0 with a total other than 400
+   final audit: 400 = 28 122 140 110
+   ```
+
+   Vài lần chuyển bị từ chối vì không đủ tiền — đúng như mong đợi. Tổng luôn là 400.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `audit` khoá từ 3 xuống 0 | Deadlock ba bên: `teller_a holds acct2, waits for acct3`, `auditor holds acct3, waits for acct2`, `teller_b` chờ `acct3` |
+   | `audit` khoá, cộng, nhả **từng tài khoản một** | `12 audits, 10 with a total other than 400`: một chuyển khoản lọt vào giữa — tiền bị đếm hai lần hoặc không lần nào |
+   | `audit` không khoá gì, chỉ cộng | `0 with a total other than 400` — nhưng test vẫn FAIL vì thời gian thay đổi. Không sai lần nào ở đây chỉ là **may**: bốn lệnh cộng chạy rất nhanh, chưa tick nào rơi vào giữa |
+   | Nhả khoá theo cùng thứ tự đã lấy (`first` rồi `second`) | Output giống hệt: thứ tự **nhả** không gây deadlock |
+
+   Dòng thứ ba là bài học khó nhất của module: race condition chạy đúng 10 trên 10 lần vẫn là lỗi. Chỉ lập luận ("ai có
+   thể sửa dữ liệu này khi tôi đang đọc?") mới cho câu trả lời chắc chắn.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Từ output của code khởi đầu, bạn vẽ được đồ thị chờ và chỉ ra chu trình.
+- Bạn giải thích được vì sao thứ tự khoá theo số tài khoản làm chu trình không thể xảy ra, và vì sao `audit` phải dùng
+  **cùng** thứ tự đó.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `DEADLOCK` với `teller_a` và `teller_b` | Khoá theo `from` rồi `to` | Khoá theo số tài khoản nhỏ trước |
+| `DEADLOCK` có `auditor` trong chu trình | `audit` lấy khoá theo thứ tự khác `transfer` | Một thứ tự duy nhất cho mọi chỗ trong chương trình |
+| `final audit` khác 400 | Sửa `balance` ngoài vùng găng, hoặc chỉ khoá một trong hai tài khoản | Giữ **cả hai** khoá trong lúc đọc và sửa |
+| Số dư âm, hoặc chuyển khoản bị từ chối sai | Kiểm tra `balance >= amount` trước khi khoá: số dư đã cũ khi dùng | Kiểm tra bên trong vùng găng |
+| `configASSERT failed` khi nhả | Nhả một tài khoản chưa khoá, hoặc nhả hai lần | Mỗi `acct_lock` đúng một `acct_unlock` |
+
+## Bài tập mở rộng
+
+1. **Tìm chu trình bằng code.** Viết `find_cycle()`: từ mỗi task, đi theo `waiting_for[w]` → chủ của tài khoản đó → … tới
+   khi gặp lại chính nó (chu trình) hoặc một task không chờ gì. Đây là DFS trên một đồ thị mà mỗi đỉnh có tối đa một cạnh
+   ra (DSA Module 5).
+2. **Timeout thay cho thứ tự.** Giữ thứ tự `from` rồi `to`, nhưng lấy khoá thứ hai với timeout 2 ms; thất bại thì nhả khoá
+   thứ nhất, `vTaskDelay(1)`, và thử lại. Deadlock có biến mất không? Có thấy livelock không? Bỏ `vTaskDelay` thì sao?
+3. **Chuyển cho chính mình.** `transfer(2, 2, 10)` làm gì với code của bạn? Mutex của FreeRTOS không đệ quy: lần khoá thứ
+   hai chặn mãi. Sửa `transfer` để xử lý trường hợp này.
+4. **Một khoá lớn.** Thay bốn mutex bằng một mutex cho cả ngân hàng. Đo tổng thời gian hai teller xong việc trong cả hai
+   cách. Khi nào khoá lớn là lựa chọn đúng?
+
+## Tự kiểm tra
+
+<Quiz
+  q="teller_a chuyển 3 → 0 và teller_b chuyển 0 → 3, cả hai đều khoá số nhỏ trước. Có thể deadlock không?"
+  options={[
+    'Có, vì hai giao dịch ngược chiều',
+    'Không: cả hai cùng khoá acct0 trước. Ai lấy được acct0 sẽ lấy được acct3; bên kia chờ ở acct0 mà không giữ gì',
+    'Chỉ khi auditor đang chạy',
+  ]}
+  answer={1}
+>
+Với thứ tự toàn cục, task đang chờ khoá `k` chỉ giữ các khoá nhỏ hơn `k`. Chủ của `k` không bao giờ chờ khoá nhỏ hơn `k`,
+nên không thể có vòng.
+</Quiz>
+
+<Quiz
+  q="Bản audit khoá từng tài khoản một cho tổng sai, dù mỗi lần đọc đều được khoá. Vì sao?"
+  options={[
+    'Vì mutex không hoạt động',
+    'Mỗi lần đọc riêng lẻ đúng, nhưng giữa hai lần đọc một chuyển khoản có thể đưa tiền từ tài khoản chưa đếm sang tài khoản đã đếm (hoặc ngược lại)',
+    'Vì auditor ưu tiên thấp',
+  ]}
+  answer={1}
+>
+Khoá bảo vệ một **bất biến** ("tổng = 400"), không chỉ từng biến. Bất biến trải trên bốn tài khoản thì ảnh chụp phải giữ cả
+bốn khoá cùng lúc.
+</Quiz>

@@ -36,6 +36,8 @@
 #define INCLUDE_vTaskDelete              1
 #define INCLUDE_vTaskSuspend             1
 #define INCLUDE_vTaskPrioritySet         1
+#define INCLUDE_uxTaskPriorityGet        1
+#define INCLUDE_xSemaphoreGetMutexHolder 1
 #define INCLUDE_uxTaskGetStackHighWaterMark 1
 #define INCLUDE_xTaskGetSchedulerState   1
 

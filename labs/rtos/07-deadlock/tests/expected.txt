@@ -1,0 +1,5 @@
+Lab 3.2: four accounts, two tellers, one auditor
+teller_a: 40 transfers, 3 refused
+teller_b: 40 transfers, 1 refused
+auditor:  13 audits, 0 with a total other than 400
+final audit: 400 = 28 122 140 110

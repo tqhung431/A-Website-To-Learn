@@ -1,0 +1,183 @@
+---
+title: Đồng bộ — semaphore, mutex, đảo ưu tiên, deadlock
+description: Vùng găng và race condition; ba cách bảo vệ dữ liệu chung trong FreeRTOS; semaphore nhị phân và đếm để báo hiệu; mutex để loại trừ lẫn nhau, quyền sở hữu và kế thừa ưu tiên; đảo ưu tiên không giới hạn; deadlock và cách phòng bằng thứ tự khoá.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Race condition
+
+Module 2 chuyển dữ liệu **giữa** các task. Module này bàn về dữ liệu nhiều task **cùng sửa**. Ví dụ một tài khoản:
+
+```c
+acct.balance -= amount;   /* đọc balance, trừ, ghi lại: ba lệnh máy */
+```
+
+Trên Cortex-M3 đó là `LDR`, `SUBS`, `STR`. Nếu tick đến giữa `LDR` và `STR`, và task được chọn tiếp theo cũng sửa
+`balance`, thì một trong hai lần sửa bị mất:
+
+| Thời điểm | Task A | Task B | `balance` |
+| --- | --- | --- | --- |
+| 1 | đọc 100 | | 100 |
+| 2 | *(bị chiếm quyền)* | đọc 100, trừ 30, ghi 70 | 70 |
+| 3 | trừ 10, ghi **90** | | 90 — lần trừ 30 biến mất |
+
+Đoạn code đọc-sửa-ghi dữ liệu chung là **vùng găng** (critical section). Lỗi kiểu này hiếm, phụ thuộc thời điểm, và
+thường không lộ ra khi chạy test — Lab 3.2 cho thấy một bản audit sai vẫn qua được bước kiểm tra của chính nó.
+
+## Ba cách bảo vệ vùng găng
+
+| Cách | Chặn gì | Dùng khi |
+| --- | --- | --- |
+| `taskENTER_CRITICAL()` / `taskEXIT_CRITICAL()` | Ngắt (tới `configMAX_SYSCALL_INTERRUPT_PRIORITY`) và mọi context switch | Vài lệnh, cần cả với ngắt. Giữ **rất ngắn**: nó làm trễ ngắt |
+| `vTaskSuspendAll()` / `xTaskResumeAll()` | Context switch; ngắt vẫn chạy | Đoạn dài hơn chỉ chia sẻ giữa các task, không được gọi API có thể chặn |
+| Mutex | Chỉ những task cần **cùng** tài nguyên đó | Trường hợp chung. Task khác vẫn chạy bình thường |
+
+Hai cách đầu chặn **mọi người** để bảo vệ một biến. Mutex chỉ chặn những ai thật sự cần biến đó — nhưng có hai cái bẫy
+riêng: đảo ưu tiên và deadlock.
+
+## Semaphore: báo hiệu
+
+Semaphore là một bộ đếm có hàng chờ. `xSemaphoreGive` tăng, `xSemaphoreTake` giảm, hoặc chặn nếu đang bằng 0.
+
+- **Semaphore nhị phân** (đếm tối đa 1): "có chuyện xảy ra". Tạo bằng `xSemaphoreCreateBinary()` — **bắt đầu ở 0**. Cách
+  dùng điển hình: ngắt `Give`, task `Take` và xử lý (Module 4).
+- **Semaphore đếm** `xSemaphoreCreateCounting(max, initial)`: đếm sự kiện chưa xử lý, hoặc đếm tài nguyên giống nhau
+  (ví dụ 4 bộ đệm DMA).
+
+Semaphore không có **chủ**: task nào cũng `Give` được, kể cả task chưa từng `Take`. Đó là điều cần cho báo hiệu, và là lý
+do nó không thích hợp để khoá tài nguyên.
+
+## Mutex: loại trừ lẫn nhau
+
+```c
+SemaphoreHandle_t m = xSemaphoreCreateMutex();   /* bắt đầu ở trạng thái mở */
+
+xSemaphoreTake(m, portMAX_DELAY);
+/* vùng găng */
+xSemaphoreGive(m);
+```
+
+Khác với semaphore nhị phân:
+
+- **Có chủ.** Task đã `Take` là chủ; chỉ chủ được `Give`. FreeRTOS kiểm tra điều này bằng `configASSERT` trong
+  `xTaskPriorityDisinherit()`.
+- **Kế thừa ưu tiên** — phần quan trọng nhất, xem dưới.
+- **Không dùng trong ngắt**: ngắt không phải task, không thể là chủ, không thể chờ.
+- `xSemaphoreCreateRecursiveMutex()` cho phép chủ `Take` lại nhiều lần (phải `Give` đủ chừng ấy lần) — tiện cho hàm gọi
+  lồng nhau, nhưng thường là dấu hiệu thiết kế khoá chưa rõ ràng.
+
+## Đảo ưu tiên
+
+Ba task: **high** (3), **mid** (2), **low** (1). `high` và `low` dùng chung một tài nguyên; `mid` thì không.
+
+1. `low` khoá tài nguyên.
+2. `high` thức dậy, cần tài nguyên, phải chờ `low`. Chuyện này **không tránh được** và có giới hạn: bằng thời gian
+   `low` giữ khoá.
+3. `mid` thức dậy. Nó cao hơn `low`, nên chiếm CPU. `low` không chạy, nên không nhả khoá, nên `high` tiếp tục chờ —
+   **chờ một task không liên quan gì tới nó**.
+
+Bước 3 là **đảo ưu tiên không giới hạn**: `high` chờ bao lâu tuỳ vào `mid` (và mọi task ưu tiên trung bình khác) chạy bao
+lâu. Lab 3.1 đo: `high` chờ 13 ms cho một tài nguyên chỉ bị giữ 4 ms.
+
+### Kế thừa ưu tiên
+
+Với mutex, khi `high` phải chờ, FreeRTOS **nâng `low` lên ưu tiên của `high`**. Giờ `mid` không chiếm được quyền của `low`;
+`low` làm xong, nhả khoá, trở về ưu tiên 1, và `high` chạy ngay. Thời gian chờ quay về mức có giới hạn: 3 ms trong Lab 3.1.
+
+Chi tiết của FreeRTOS:
+
+- Chủ được nâng lên ưu tiên của task **cao nhất** đang chờ.
+- Ưu tiên chỉ được hạ khi chủ **không còn giữ mutex nào** (`uxMutexesHeld == 0`) — một cách đơn giản hoá: task giữ hai mutex
+  có thể giữ ưu tiên cao lâu hơn cần.
+- Nếu task chờ hết timeout, `vTaskPriorityDisinheritAfterTimeout()` hạ ưu tiên của chủ xuống mức phù hợp.
+
+Kế thừa ưu tiên không làm thời gian chờ bằng 0; nó làm thời gian chờ **có giới hạn** và **tính được**: thời gian dài nhất
+mà các task thấp hơn giữ khoá. Muốn nhỏ thì giữ khoá ngắn.
+
+<Aside>
+**Mars Pathfinder (1997)**: tàu đổ bộ liên tục bị watchdog khởi động lại. Nguyên nhân là đảo ưu tiên quanh một mutex của
+VxWorks được tạo **không** bật kế thừa ưu tiên. Đội phát triển tái hiện lỗi trên bản sao dưới mặt đất, rồi bật cờ đó từ xa.
+Linux có cùng cơ chế: `rt_mutex` trong kernel, `PTHREAD_PRIO_INHERIT` trong user space.
+</Aside>
+
+## Deadlock
+
+Hai giao dịch viên chuyển tiền giữa hai tài khoản, mỗi tài khoản một mutex:
+
+```text
+teller_a: khoá acct0 ... khoá acct1   (chuyển 0 → 1)
+teller_b: khoá acct1 ... khoá acct0   (chuyển 1 → 0)
+```
+
+Nếu mỗi bên kịp khoá tài khoản đầu tiên, cả hai chờ nhau mãi mãi. Deadlock cần đủ **bốn điều kiện** (Coffman):
+
+1. **Loại trừ lẫn nhau** — tài nguyên chỉ một chủ.
+2. **Giữ và chờ** — giữ một khoá trong khi chờ khoá khác.
+3. **Không tước đoạt** — không ai lấy được khoá khỏi chủ.
+4. **Chờ vòng** — A chờ B, B chờ A (hoặc dài hơn).
+
+Phá bất kỳ điều kiện nào là đủ. Cách thực tế nhất phá điều kiện 4: **mọi task lấy khoá theo cùng một thứ tự** (ví dụ theo
+số tài khoản). Khi đó không thể có vòng: ai đang chờ khoá số `k` thì chỉ giữ các khoá nhỏ hơn `k`, và chủ của `k` không bao
+giờ chờ một khoá nhỏ hơn `k`.
+
+Các cách khác:
+
+- **Timeout** thay cho `portMAX_DELAY`: `Take` thất bại thì nhả mọi khoá đang giữ và thử lại sau. Phá điều kiện 2, nhưng
+  cần xử lý lỗi ở mọi nơi, và có thể **livelock** (hai bên cùng nhả, cùng thử lại, mãi mãi).
+- **Một khoá lớn** cho cả nhóm tài nguyên: đơn giản, mất song song.
+- **Phát hiện**: dựng **đồ thị chờ** (task → khoá nó chờ → chủ của khoá) và tìm chu trình (DSA Module 5). Lab 3.2 in đúng
+  đồ thị này khi phát hiện không có tiến triển.
+
+Linux kernel có **lockdep**: ghi lại thứ tự mọi cặp khoá từng được lấy, và cảnh báo ngay khi thấy một thứ tự ngược — trước
+khi deadlock thật xảy ra.
+
+## Quy tắc khi dùng mutex
+
+- Giữ khoá **ngắn nhất có thể**. Không `vTaskDelay`, không chờ queue khi đang giữ khoá.
+- Một chỗ duy nhất định nghĩa **thứ tự khoá**, và ghi nó ra (trong comment hoặc tài liệu).
+- Nhả theo thứ tự ngược lại là thói quen tốt cho dễ đọc; thứ tự **nhả** không gây deadlock — thứ tự **lấy** mới gây.
+- Đừng dùng semaphore nhị phân để khoá tài nguyên: không có kế thừa ưu tiên, không có kiểm tra chủ.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong kịch bản high/mid/low, kế thừa ưu tiên làm gì với task mid?"
+  options={[
+    'Hạ ưu tiên của mid xuống 0',
+    'Không làm gì với mid: nó nâng low lên ưu tiên của high, nên mid không chiếm được quyền của low nữa',
+    'Cho mid giữ khoá thay low',
+  ]}
+  answer={1}
+>
+Kế thừa ưu tiên chỉ thay đổi ưu tiên của **chủ khoá**. `mid` vẫn chạy — chỉ là sau khi `high` đã xong.
+</Quiz>
+
+<Quiz
+  q="Bạn tạo khoá bằng xSemaphoreCreateBinary() rồi Take ngay. Task bị chặn mãi. Vì sao?"
+  options={[
+    'Semaphore nhị phân hỏng',
+    'Semaphore nhị phân được tạo ở trạng thái 0 (đã bị lấy); phải Give một lần trước. Mutex thì bắt đầu ở trạng thái mở',
+    'Phải gọi vTaskStartScheduler trước',
+  ]}
+  answer={1}
+>
+Trạng thái đầu khác nhau vì mục đích khác nhau: semaphore báo hiệu "chưa có gì xảy ra", mutex báo "tài nguyên đang rảnh".
+Lab 3.1 có đúng mutation này.
+</Quiz>
+
+<Quiz
+  q="Ba task, ba mutex A < B < C. Task 1 khoá A rồi C; task 2 khoá B rồi C; task 3 khoá C rồi A. Có thể deadlock không?"
+  options={[
+    'Không, vì mỗi task chỉ khoá hai mutex',
+    'Có: task 3 lấy C trước A, ngược với thứ tự A < C của task 1. Task 1 giữ A chờ C, task 3 giữ C chờ A',
+    'Chỉ khi ba task cùng ưu tiên',
+  ]}
+  answer={1}
+>
+Chỉ cần **một** chỗ vi phạm thứ tự là đủ để có chu trình. Đó là lý do lockdep kiểm tra từng cặp khoá, không chờ deadlock
+thật xảy ra.
+</Quiz>

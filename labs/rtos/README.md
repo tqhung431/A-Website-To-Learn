@@ -17,6 +17,8 @@ The firmware ends the run through Arm semihosting with an exit code.
 | `03-task-states/` | 1.2 | `uxTaskGetSystemState`: a `top`-like task table with states, priorities and stack high-water marks |
 | `04-queue-pipeline/` | 2.1 | Producer and consumer over a queue in four setups: priorities, queue length, drop vs. backpressure |
 | `05-line-splitter/` | 2.2 | Bytes from a fake UART through a stream buffer, split into lines, passed on through a message buffer |
+| `06-priority-inversion/` | 3.1 | High, mid and low tasks: a binary semaphore lets mid delay high without bound, a mutex's priority inheritance does not |
+| `07-deadlock/` | 3.2 | Two tellers and an auditor over four mutex-guarded accounts: deadlock report, lock ordering, an all-locks audit |
 
 ## Requirements
 
