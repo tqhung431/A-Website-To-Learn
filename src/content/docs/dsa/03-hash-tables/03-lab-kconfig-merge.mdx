@@ -1,0 +1,282 @@
+---
+title: "Lab 3.2: Bảng symbol Kconfig và công cụ gộp config fragment"
+description: Cài hlist kiểu kernel với pprev và bảng symbol băm bằng FNV-1a, rồi dùng chúng trong kcfgmerge — công cụ gộp .config với fragment theo cách của merge_config.sh, chạy thử trên defconfig arm64 thật.
+sidebar:
+  order: 3
+lab:
+  duration: 2–2,5 giờ
+  level: Trung bình
+  requires: [Lab 1.2, Lab 3.1, 'BSP Lab 5.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `hlist_add_head` và `hlist_del` với con trỏ `pprev`, đúng thiết kế của `include/linux/list.h`.
+- Cài FNV-1a 32 bit và một bảng symbol chaining: tìm, thêm, thay giá trị, giải phóng — không rò bộ nhớ.
+- Giữ **hai cấu trúc trên cùng một phần tử**: hash bucket để tra nhanh, và danh sách theo thứ tự để in ra.
+- Dùng bảng đó trong `kcfgmerge` để gộp config fragment như `scripts/kconfig/merge_config.sh`, và đo phân bố bucket trên
+  defconfig arm64 thật.
+
+## Lý thuyết cần biết
+
+Ở [BSP Lab 5.1](../../../bsp/05-kernel/02-lab-kernel-config/) bạn đã thêm file `.cfg` vào `SRC_URI`, và Yocto gộp chúng
+vào `.config` của kernel bằng `merge_config.sh`. Bước gộp đó thực chất là: đọc từng dòng `CONFIG_X=v`, **tra** `CONFIG_X`
+trong những gì đã có, rồi thêm mới hoặc thay giá trị và báo lại:
+
+```text
+Value of CONFIG_VFAT_FS is redefined by fragment samples/frag.cfg:
+Previous  value: CONFIG_VFAT_FS=m
+New value:       CONFIG_VFAT_FS=y
+```
+
+Một defconfig arm64 có khoảng 1600 symbol; `.config` đầy đủ có hơn 8000. Tìm tuyến tính cho mỗi dòng là O(n²). Lab này
+dùng hash table, và mỗi symbol nằm trong **hai** cấu trúc cùng lúc — đúng kiểu intrusive của kernel:
+
+```c
+struct sym {
+	char *name;                /* "CONFIG_VFAT_FS" */
+	char *value;               /* "y", "m", "n", hoặc chuỗi như "\"-lab\"" */
+	struct hlist_node hnode;   /* trong bucket của nó */
+	struct list_head order;    /* trong danh sách theo thứ tự gặp đầu tiên */
+};
+
+struct symtab {
+	struct hlist_head buckets[SYMTAB_SIZE];   /* 512 bucket, 1 con trỏ mỗi bucket */
+	struct list_head all;
+	size_t count;
+};
+```
+
+Vì sao cần `order`? Hash table không có thứ tự. Nếu in theo bucket, `.config` gộp ra bị xáo trộn và `diff` với bản gốc vô
+nghĩa. `list_head` (từ Lab 1.2, đưa sẵn trong `list.h`) giữ thứ tự mà không tốn thêm lần cấp phát nào.
+
+Những gì đã viết sẵn, bạn **không** sửa:
+
+| File | Nội dung |
+| --- | --- |
+| `list.h`, `list_common.h` | Danh sách vòng hai chiều của Lab 1.2 (bản lời giải) |
+| `hlist.h` | Cấu trúc `hlist_head`/`hlist_node`, `hlist_for_each_entry` |
+| `symtab.h`, `symtab.c` một phần | `symtab_init`, `symtab_free`, `symtab_stats`, hàm `bucket()` |
+| `kconfig.c` | Đọc dòng `.config` (kể cả `# CONFIG_X is not set` → giá trị `n`), gộp file, in kết quả |
+| `tools/kcfgmerge.c` | Chương trình dòng lệnh |
+
+Bạn sửa `hlist.c` (hai hàm) và ba hàm trong `symtab.c`: `fnv1a`, `symtab_find`, `symtab_set`.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/06-hash-kconfig-merge
+   make
+   ```
+
+   ```text
+       FAIL tests/test_symtab.c:20: fnv1a("") == 0x811c9dc5u (got 0, want 2166136261)
+       FAIL tests/test_symtab.c:21: fnv1a("a") == 0xe40c292cu (got 0, want 3826002220)
+       ...
+   1/8 tests passed, 32/48 checks failed
+   ```
+
+   Test duy nhất qua là `parse_config_lines` — nó kiểm tra phần đã cho sẵn.
+
+2. **`hlist_add_head`.** Bốn phép gán, theo thứ tự này:
+
+   ```c
+   void hlist_add_head(struct hlist_node *n, struct hlist_head *h)
+   {
+   	struct hlist_node *first = h->first;
+
+   	n->next = first;
+   	if (first)
+   		first->pprev = &n->next;   /* node cũ giờ được trỏ tới bởi n->next */
+   	h->first = n;
+   	n->pprev = &h->first;
+   }
+   ```
+
+   Vẽ ra giấy với bucket rỗng, rồi với bucket có một node. `pprev` luôn là **địa chỉ của ô nhớ đang trỏ tới node**.
+
+3. **`hlist_del`.** `*n->pprev = n->next` nối "người trỏ tới n" thẳng tới node sau. Nếu có node sau, sửa `pprev` của nó
+   thành `n->pprev`. Cuối cùng đặt cả hai con trỏ của `n` về `NULL`. Không có trường hợp đặc biệt cho node đầu bucket.
+
+   Test `hlist_add_and_del` xoá lần lượt node giữa, node đầu và node cuối, kiểm tra từng con trỏ.
+
+   <Aside type="note">
+   Kernel không đặt về `NULL` mà đặt `LIST_POISON1`/`LIST_POISON2` — địa chỉ không ánh xạ được, để dùng lại một node đã
+   xoá gây oops ngay thay vì hỏng dữ liệu âm thầm. Trong user space, `NULL` cho cùng hiệu quả: ASan sẽ báo.
+   </Aside>
+
+4. **`fnv1a`.** Xem bài "Hash table". Ép từng byte sang `uint8_t` trước khi XOR: vector `"\xff"` trong test chỉ qua khi
+   bạn làm đúng.
+
+5. **`symtab_find`.** Duyệt bucket bằng `hlist_for_each_entry(s, bucket(t, name), hnode)`, so bằng `strcmp`. Hai tên khác
+   nhau có thể cùng bucket — test `colliding_names_share_a_bucket` tự tìm một cặp như vậy và kiểm tra cả hai.
+
+6. **`symtab_set`.** Bốn kết quả:
+
+   | Trường hợp | Làm gì | Trả về |
+   | --- | --- | --- |
+   | Có rồi, cùng giá trị | Không gì cả | `2` |
+   | Có rồi, giá trị khác | `strdup` giá trị mới **trước**, thành công mới `free` giá trị cũ | `1` |
+   | Chưa có | `calloc` một `struct sym`, `strdup` tên và giá trị, `hlist_add_head`, `list_add_tail`, `count++` | `0` |
+   | Hết bộ nhớ | Giải phóng những gì vừa cấp, bảng giữ nguyên | `-ENOMEM` |
+
+   Thay giá trị **không** di chuyển symbol trong `all`: `.config` gộp giữ vị trí lần đầu symbol xuất hiện, giống
+   `merge_config.sh`.
+
+7. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   fnv1a_vectors
+     ok   hlist_add_and_del
+     ok   set_find_replace
+     ok   colliding_names_share_a_bucket
+     ok   ten_thousand_symbols
+     ok   first_seen_order_is_kept
+     ok   parse_config_lines
+     ok   merge_sample_fragments
+   8/8 tests passed, 0/59 checks failed
+   ```
+
+   `ten_thousand_symbols` thêm 10 000 symbol (khoảng 19,5 mỗi bucket), kiểm tra không bucket nào dài quá 40, rồi gọi
+   `symtab_free`. Nếu bạn quên `free` thứ gì, **LeakSanitizer** báo khi chương trình thoát và `make` thất bại dù mọi
+   dòng `ok` đều hiện.
+
+8. **Gộp hai file mẫu:**
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Value of CONFIG_VFAT_FS is redefined by fragment samples/frag.cfg:
+   Previous  value: CONFIG_VFAT_FS=m
+   New value:       CONFIG_VFAT_FS=y
+
+   Value of CONFIG_DEBUG_INFO is redefined by fragment samples/frag.cfg:
+   Previous  value: # CONFIG_DEBUG_INFO is not set
+   New value:       CONFIG_DEBUG_INFO=y
+
+   Value of CONFIG_USB_SERIAL is redefined by fragment samples/frag.cfg:
+   Previous  value: CONFIG_USB_SERIAL=m
+   New value:       # CONFIG_USB_SERIAL is not set
+
+   symbols 11, buckets 512, load 0.02, empty 501, longest chain 1
+   CONFIG_LOCALVERSION="-lab"
+   ...
+   CONFIG_LOG_BUF_SHIFT=17
+   CONFIG_DYNAMIC_DEBUG=y
+   ```
+
+   `CONFIG_LOG_BUF_SHIFT=17` có trong cả hai file với cùng giá trị nên không có thông báo (`symtab_set` trả `2`).
+   `CONFIG_DYNAMIC_DEBUG` mới, nên đứng cuối. Thông báo đi ra `stderr`, `.config` ra `stdout`: `> merged.config` chỉ lấy
+   phần sau.
+
+9. **Chạy trên defconfig thật.** Tải defconfig arm64 của kernel v6.6 rồi gộp với fragment mẫu:
+
+   ```bash
+   curl -fLO https://raw.githubusercontent.com/torvalds/linux/v6.6/arch/arm64/configs/defconfig
+   make run FILES="defconfig samples/frag.cfg" > /dev/null
+   ```
+
+   ```text
+   Value of CONFIG_USB_SERIAL is redefined by fragment samples/frag.cfg:
+   Previous  value: CONFIG_USB_SERIAL=m
+   New value:       # CONFIG_USB_SERIAL is not set
+
+   symbols 1589, buckets 512, load 3.10, empty 21, longest chain 11
+   ```
+
+   Với 1586 symbol vào 512 bucket, nếu băm "ngẫu nhiên lý tưởng" thì số bucket rỗng kỳ vọng là 512 × e^−3,1 ≈ 23. Đo được
+   21: FNV-1a rải tên `CONFIG_*` gần như ngẫu nhiên, dù chúng có tiền tố chung dài 7 ký tự. Kiểm tra thêm rằng gộp một file
+   với chính nó không làm mất gì:
+
+   ```bash
+   ./build/kcfgmerge defconfig 2>/dev/null | diff defconfig - && echo giống hệt
+   ```
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `8/8 tests passed`, không có báo cáo của LeakSanitizer.
+- `make run` in đúng ba thông báo `redefined`, và `CONFIG_DYNAMIC_DEBUG` đứng cuối `.config` gộp.
+- Trên defconfig arm64, `--stats` cho số bucket rỗng gần 23 và chuỗi dài nhất khoảng 10–12.
+</Checkpoint>
+
+<Aside type="caution" title="Đây chưa phải merge_config.sh">
+Script thật còn chạy `make olddefconfig` sau khi gộp để **giải phụ thuộc Kconfig** (một symbol `y` có thể bị hạ xuống vì
+`depends on` không thoả), rồi cảnh báo nếu giá trị bạn yêu cầu không có trong `.config` cuối. `kcfgmerge` chỉ làm bước
+gộp văn bản — nhưng đó chính là phần cần hash table.
+</Aside>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `fnv1a("\xff")` sai, ba vector còn lại đúng | XOR với `*s` kiểu `char` có dấu | `h ^= (uint8_t)*s;` |
+| `hlist_add_and_del` báo `a.node.pprev == &c.node.next` sai | `hlist_del` quên sửa `pprev` của node đứng sau | `if (next) next->pprev = n->pprev;` |
+| ASan `SEGV on unknown address 0x000000000000` trong `hlist_del`, gọi từ `symtab_free` | `hlist_add_head` quên đặt `n->pprev`, nên `*n->pprev` ghi vào `NULL` | Đủ bốn phép gán ở bước 2 |
+| `ERROR: LeakSanitizer: detected memory leaks`, mọi test đều `ok` | Nhánh "giá trị khác" quên `free` giá trị cũ, hoặc nhánh lỗi quên `free` | Đọc stack trace của LSan: dòng `strdup` nào tạo ra khối bị rò |
+| `first_seen_order_is_kept` sai | Thay giá trị bằng cách thêm symbol mới, hoặc gọi `list_add_tail` lại | Thay giá trị tại chỗ, không đụng tới `order` |
+| `ten_thousand_symbols` báo `longest < 40` sai | `fnv1a` sai hoặc `bucket()` bị sửa, mọi tên dồn vào ít bucket | Kiểm tra `fnv1a_vectors` trước |
+
+## Bài tập mở rộng
+
+1. **Chế độ strict.** Thêm cờ `--strict` như `merge_config.sh -s`: trả mã thoát khác 0 nếu có symbol bị định nghĩa lại.
+   Đây là cách CI phát hiện hai fragment xung đột nhau.
+2. **Không demote.** Thêm cờ `-y` như script thật: không bao giờ hạ `y` xuống `m`, chỉ in cảnh báo.
+3. **diffconfig.** Viết `kcfgdiff a.config b.config` in các symbol thêm, bớt, đổi giá trị — giống
+   bước `diffconfig` ở BSP Lab 5.1 (kernel có sẵn `scripts/diffconfig`). Hai bảng symbol, mỗi bảng tra theo tên của bảng kia.
+4. **Open addressing cho chuỗi.** Viết lại bảng symbol bằng kỹ thuật của Lab 3.1: mảng slot chứa `uint32_t hash` và con
+   trỏ `struct sym *`. So sánh hash 32 bit trước khi `strcmp` — vì sao điều đó làm tra cứu nhanh hơn nhiều khi có va chạm?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong struct sym, vì sao hnode và order là hai trường riêng thay vì một?"
+  options={[
+    'Một trường là đủ, hai trường chỉ để dễ đọc',
+    'Vì symbol nằm trong hai cấu trúc khác nhau cùng lúc — một bucket và danh sách thứ tự — và mỗi cấu trúc cần con trỏ riêng của nó',
+    'Vì hlist_node và list_head không tương thích kiểu',
+  ]}
+  answer={1}
+>
+Đây là sức mạnh của cấu trúc intrusive: một đối tượng có thể nằm trong nhiều danh sách, cây, bảng băm cùng lúc mà không
+cấp phát thêm. `struct task_struct` của kernel có hàng chục trường như vậy.
+</Quiz>
+
+<Quiz
+  q="symtab_set thay giá trị bằng cách free(s->value) trước rồi mới strdup(value). Có vấn đề gì?"
+  options={[
+    'Không vấn đề gì',
+    'Nếu strdup thất bại, s->value đã bị giải phóng: symbol trỏ tới vùng nhớ đã free, và bảng không còn hợp lệ',
+    'Chậm hơn',
+  ]}
+  answer={1}
+>
+Thứ tự "cấp cái mới, thành công rồi mới bỏ cái cũ" giữ cho cấu trúc luôn hợp lệ, kể cả khi lỗi. Kernel làm vậy khắp nơi,
+vì `-ENOMEM` là chuyện thật trên thiết bị ít RAM.
+</Quiz>
+
+<Quiz
+  q="Bảng có 512 bucket và 1586 symbol. Tra một tên KHÔNG có trong bảng tốn trung bình bao nhiêu lần strcmp?"
+  options={['1', 'Khoảng 3 — độ dài trung bình một bucket', 'Khoảng 793 — nửa số symbol', '1586']}
+  answer={1}
+>
+Tra không thấy phải duyệt **hết** bucket, dài trung bình α = 1586/512 ≈ 3,1. Tra thấy dừng sớm hơn, trung bình khoảng
+1 + α/2 ≈ 2,5. So với tìm tuyến tính (793 hoặc 1586 lần), đó là lý do `scripts/kconfig/symbol.c` giữ symbol trong hash table.
+(`merge_config.sh` thì là script shell dùng `grep` cho từng symbol — đủ nhanh cho vài fragment, nhưng là O(n × m).)
+</Quiz>

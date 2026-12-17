@@ -11,6 +11,8 @@ The lessons themselves are on the website (in Vietnamese):
 | `02-intrusive-list/` | 1.2 | Linux-style `list_head` and `container_of` |
 | `03-stack-dts-check/` | 2.1 | Fixed-size stack: bracket checker for device tree sources |
 | `04-ring-buffer/` | 2.2 | Lock-free single-producer/single-consumer ring buffer |
+| `05-hash-open-addressing/` | 3.1 | Fixed-capacity hash map: linear probing, tombstones, probe statistics |
+| `06-hash-kconfig-merge/` | 3.2 | Kernel-style `hlist`, FNV-1a symbol table, `.config` fragment merging |
 
 ## Requirements
 
@@ -29,6 +31,7 @@ NN-name/
 ├── name.h / name.c     # starter code: fill in the TODOs
 ├── tests/test_name.c   # the tests your code must pass
 ├── solution/           # reference solution (try first, then compare)
+├── *_common.c, ...     # given code shared by starter and solution (some labs; do not edit)
 └── Makefile
 ```
 
@@ -49,6 +52,8 @@ Extra targets:
 | 0.1 | `make demo-plain` / `make demo-asan` | The same off-by-one bug, silent vs caught by AddressSanitizer |
 | 2.1 | `make run FILES="a.dts b.dtsi"` | Runs the checker as a command-line tool |
 | 2.2 | `make tsan` | Runs the two-thread test under ThreadSanitizer |
+| 3.1 | `make stats` | Probe counts for identity vs golden-ratio hashing (`-O2`, no sanitizers) |
+| 3.2 | `make run FILES="base.config frag.cfg"` | Merges config fragments like `merge_config.sh`, prints bucket statistics |
 
 Cross-build for arm64 and run under user-mode QEMU (no sanitizers, static link):
 

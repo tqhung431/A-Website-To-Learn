@@ -90,6 +90,7 @@ export default defineConfig({
             mod('Module 0 — Nền tảng', 'dsa/00-getting-started'),
             mod('Module 1 — Mảng & danh sách liên kết', 'dsa/01-arrays-lists'),
             mod('Module 2 — Stack, queue & ring buffer', 'dsa/02-stack-queue'),
+            mod('Module 3 — Hash table', 'dsa/03-hash-tables'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

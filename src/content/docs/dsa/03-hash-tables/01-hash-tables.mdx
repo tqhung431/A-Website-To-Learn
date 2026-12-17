@@ -1,0 +1,275 @@
+---
+title: Hash table
+description: Hàm băm (identity, golden ratio của kernel, FNV-1a), load factor, chaining với hlist và DEFINE_HASHTABLE, open addressing với linear probing và tombstone; số liệu đo thật, và cách chọn cho firmware.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Vì sao cần hash table
+
+Mảng cho truy cập O(1) **theo chỉ số**. Nhưng khoá thật hiếm khi là chỉ số nhỏ liên tiếp: tên symbol `CONFIG_VFAT_FS`,
+địa chỉ MMIO `0xfe201000`, PID, số hiệu IRQ của một bộ điều khiển ngắt 1024 đường, địa chỉ MAC. Tìm tuyến tính trong
+mảng là O(n); mảng đã sắp xếp với tìm nhị phân là O(log n) nhưng chèn O(n).
+
+Hash table biến khoá thành chỉ số bằng một **hàm băm**, rồi dùng mảng. Trung bình tra, chèn, xoá đều O(1) — với điều
+kiện hàm băm rải khoá đều và bảng không quá đầy. Hai điều kiện đó là toàn bộ nội dung bài này.
+
+```text
+ khoá  ──hash()──►  h (32 bit)  ──& (size-1)──►  bucket 0 … size-1
+```
+
+Kernel dùng hash table ở khắp nơi: dentry cache, inode cache, bảng kết nối TCP, bảng symbol của `kconfig`. Bạn
+đã gặp nó ở BSP Module 5 mà không thấy: `merge_config.sh` và `make olddefconfig` đều phải tra hàng nghìn tên `CONFIG_*`.
+
+## Hàm băm
+
+Hàm băm tốt cho hash table cần: **nhanh**, **tất định**, và **rải đều** với *chính những khoá bạn có*. Không cần an toàn
+mật mã như SHA-256.
+
+### Identity: lấy vài bit thấp
+
+Với khoá số nguyên, cách đơn giản nhất là `key & (size - 1)`. Nhanh, và rất tốt nếu khoá vốn liên tiếp (PID 1, 2, 3...).
+Nhưng nó **chỉ nhìn bit thấp**. Địa chỉ con trỏ và địa chỉ thanh ghi thường căn lề 8, 16, 64 byte, nên bit thấp luôn là 0:
+
+```text
+ key = 0x40000000, 0x40000040, 0x40000080, ...   (bước 64)
+ key & 1023     =  0,          64,         128, ...   → chỉ 16 trên 1024 bucket được dùng
+```
+
+### Golden ratio: nhân rồi lấy bit cao
+
+Kernel giải quyết bằng phép nhân với một hằng số lẻ "trông ngẫu nhiên", rồi lấy **bit cao** — nơi mọi bit của khoá đã
+góp phần (`include/linux/hash.h`):
+
+```c
+#define GOLDEN_RATIO_32 0x61C88647
+
+static inline u32 __hash_32_generic(u32 val)
+{
+	return val * GOLDEN_RATIO_32;
+}
+
+static inline u32 hash_32(u32 val, unsigned int bits)
+{
+	/* High bits are more random, so use them. */
+	return __hash_32(val) >> (32 - bits);
+}
+```
+
+`0x61C88647` ≈ 2³² × (1 − 1/φ), với φ là tỉ lệ vàng. Đây là **hash nhân** (multiplicative hashing) của Knuth: một
+phép nhân và một phép dịch, rất rẻ trên Cortex-M lẫn Cortex-A.
+
+### FNV-1a cho chuỗi
+
+Với chuỗi, cần trộn từng byte. FNV-1a 32 bit là lựa chọn phổ biến: ngắn, không bảng tra, đủ tốt cho tên và đường dẫn.
+
+```c
+uint32_t fnv1a(const char *s)
+{
+	uint32_t h = 2166136261u;          /* offset basis */
+	for (; *s; s++) {
+		h ^= (uint8_t)*s;
+		h *= 16777619u;                /* FNV prime = 0x01000193 */
+	}
+	return h;
+}
+```
+
+Chính `scripts/kconfig/symbol.c` của kernel băm tên symbol bằng hàm này (`strhash`, chú thích `/* fnv32 hash */`), vào
+một bảng `SYMBOL_HASHSIZE` = 9973 bucket — một số nguyên tố, nên dùng phép `%` thay vì mặt nạ.
+
+<Aside type="caution" title="char có dấu">
+`strhash` của kernel viết `hash ^ *s` với `*s` kiểu `char`. Trên x86 `char` có dấu: byte `0xff` thành `-1` rồi mở rộng
+thành `0xffffffff` trước khi XOR. Với tên `CONFIG_*` chỉ có ASCII nên không sao. Code của bạn phải ép `(uint8_t)` — test
+của Lab 3.2 có một vector với byte `0xff` để bắt đúng lỗi này. Và lưu ý: trên ARM, `char` mặc định **không dấu**, nên cùng
+một hàm cho hai kết quả khác nhau trên hai kiến trúc.
+</Aside>
+
+## Load factor
+
+**Load factor** α = số phần tử / số bucket. Nó quyết định độ dài trung bình của một lần tìm:
+
+| Cách giải va chạm | α hợp lý | Khi α tăng |
+| --- | --- | --- |
+| Chaining (danh sách mỗi bucket) | 1 – 4, vẫn chạy khi lớn hơn | Chậm dần tuyến tính, không bao giờ "đầy" |
+| Open addressing, linear probing | ≤ 0,75 | Chậm vọt lên khi gần 1; tại α = 1 không chèn được nữa |
+
+Bảng của kernel thường có **kích thước cố định** chọn từ đầu (ví dụ `DEFINE_HASHTABLE(name, 10)` là 1024 bucket). Thư viện
+chuẩn của các ngôn ngữ khác thì **rehash**: khi α vượt ngưỡng, cấp phát bảng gấp đôi và chèn lại mọi phần tử — O(n) cho
+lần đó, O(1) trung bình khấu hao. Trong firmware, một lần dừng O(n) không báo trước thường không chấp nhận được, nên bảng
+cố định với giới hạn rõ ràng (`-ENOSPC`) là lựa chọn phổ biến.
+
+## Chaining: hlist
+
+Mỗi bucket là một danh sách liên kết; va chạm thì nối thêm. Kernel dùng `hlist_head`/`hlist_node` thay vì `list_head`:
+
+```c
+struct hlist_head { struct hlist_node *first; };              /* 1 con trỏ */
+struct hlist_node { struct hlist_node *next, **pprev; };
+```
+
+Đầu bucket chỉ **một con trỏ** thay vì hai, nên một bảng 4096 bucket tốn 32 KiB thay vì 64 KiB trên máy 64 bit. Cái giá:
+không có con trỏ `prev` thường, nên node lưu `pprev` — **địa chỉ của con trỏ đang trỏ tới nó**, có thể là `head->first`
+hoặc `next` của node đứng trước:
+
+```text
+ head            node A                 node B
+┌───────┐       ┌──────┬───────┐       ┌──────┬───────┐
+│ first ├──────►│ next ├──────────────►│ next │ NULL  │
+└───▲───┘       │pprev │       │       │pprev │       │
+    │           └──┬───┴───▲───┘       └──┬───┴───────┘
+    └──────────────┘       └──────────────┘
+```
+
+Xoá node `n` không cần biết nó có đứng đầu bucket hay không: `*n->pprev = n->next`. Không có `if (n == head->first)`.
+
+Trên nền đó, `include/linux/hashtable.h` cho một API gọn:
+
+```c
+static DEFINE_HASHTABLE(dev_table, 6);          /* 64 bucket */
+
+hash_add(dev_table, &dev->hnode, dev->base);     /* băm bằng hash_32/hash_long */
+hash_for_each_possible(dev_table, d, hnode, base)
+	if (d->base == base)
+		return d;
+hash_del(&dev->hnode);
+```
+
+`hash_for_each_possible` duyệt **cả bucket**, nên vòng lặp vẫn phải so khoá: hai khoá khác nhau có thể vào cùng bucket.
+
+## Open addressing: linear probing
+
+Không có danh sách: mọi phần tử nằm ngay trong mảng slot. Va chạm thì thử slot kế tiếp, `i = (i + 1) & (cap - 1)`, cho
+tới khi gặp khoá cần tìm hoặc một slot trống.
+
+```text
+ cap = 8, hash(k) = k & 7, chèn 3, 11, 19 (đều băm về 3):
+
+ slot   0   1   2   3    4    5    6   7
+      ┌───┬───┬───┬────┬────┬────┬───┬───┐
+      │   │   │   │ 3  │ 11 │ 19 │   │   │
+      └───┴───┴───┴────┴────┴────┴───┴───┘
+                    └─ tìm 19: thử 3, 4, 5 → thấy (3 probe)
+                       tìm 27: thử 3, 4, 5, 6 → trống, không có
+```
+
+Ưu điểm lớn: **liền bộ nhớ**. Một lần tìm đọc vài slot nằm cạnh nhau, thường cùng một cache line; không có con trỏ nào
+để đuổi theo, không `malloc` cho từng phần tử. Bộ nhớ dùng biết trước: `cap × sizeof(slot)`. Rất hợp với firmware.
+
+### Xoá: tombstone
+
+Xoá 11 ở ví dụ trên bằng cách đánh dấu slot 4 là **trống** sẽ cắt đứt chuỗi: tìm 19 dừng ở slot 4 và kết luận "không có".
+Thay vào đó, slot được đánh dấu **DELETED** (tombstone):
+
+- `get` **đi qua** tombstone, chỉ dừng ở slot EMPTY.
+- `put` một khoá mới có thể **dùng lại** tombstone đầu tiên gặp trên đường đi — nhưng chỉ sau khi đã chắc khoá chưa có ở
+  phía sau.
+
+Tombstone tích tụ làm chuỗi dài ra dù số phần tử không tăng. Thư viện thật dọn chúng bằng cách rehash định kỳ; một cách
+khác là "backward shift deletion", dời các phần tử phía sau lên lấp chỗ trống.
+
+### Clustering
+
+Linear probing có nhược điểm **primary clustering**: các khoá va chạm nối thành dải dài, và một dải dài thì càng dễ bị khoá
+mới rơi vào để dài thêm. Đây là lý do giữ α ≤ 0,75, và là lý do hàm băm quan trọng hơn với open addressing so với chaining.
+
+## Số liệu đo thật
+
+Đây là kết quả `make SOL=1 stats` của Lab 3.1: bảng 1024 slot, linear probing, đếm số slot phải đọc cho mỗi lần tìm
+**thấy**:
+
+```text
+hash      keys              n  probes per successful lookup
+identity  sequential      512  avg   1.00  worst    1
+golden    sequential      512  avg   1.00  worst    1
+identity  aligned x64     512  avg  16.50  worst   32
+golden    aligned x64     512  avg   1.00  worst    1
+identity  random          512  avg   1.49  worst    8
+golden    random          512  avg   1.47  worst   12
+identity  sequential      768  avg   1.00  worst    1
+golden    sequential      768  avg   1.06  worst    3
+identity  aligned x64     768  avg  24.50  worst   48
+golden    aligned x64     768  avg   1.08  worst    2
+identity  random          768  avg   2.57  worst   43
+golden    random          768  avg   2.18  worst   32
+```
+
+Ba điều đáng nhớ:
+
+1. **Khoá căn lề + identity là thảm hoạ.** 512 khoá bước 64 chỉ rơi vào 16 slot gốc, mỗi slot gốc kéo theo một dải 32 khoá.
+   Trung bình 16,5 probe — bảng băm đã thành tìm tuyến tính. Golden ratio vẫn 1,00.
+2. **Với khoá ngẫu nhiên, hai hàm như nhau.** Lý thuyết cho linear probing dự đoán khoảng ½(1 + 1/(1−α)): 1,5 ở α = 0,5
+   và 2,5 ở α = 0,75. Số đo khớp.
+3. **Trung bình đẹp, trường hợp xấu nhất thì không.** Ở α = 0,75, có khoá cần 32–43 probe. Với code có hạn chót thời gian
+   (ISR, vòng điều khiển), cái bạn phải ghi vào ngân sách là con số *worst*.
+
+## Hash flooding
+
+Nếu khoá đến từ bên ngoài (gói tin mạng, tên file người dùng) và hàm băm cố định, kẻ tấn công có thể **chọn trước** những
+khoá cùng bucket, biến mọi thao tác thành O(n) và làm treo thiết bị. Đó là tấn công *hash flooding*. Phòng thủ chuẩn là băm
+có **khoá bí mật** sinh ngẫu nhiên lúc boot: bảng kết nối TCP của kernel trộn một seed bí mật vào `jhash`, và
+`siphash` được dùng ở những chỗ cần mạnh hơn. Với khoá do chính
+bạn sinh ra (địa chỉ thanh ghi, ID nội bộ), golden ratio hay FNV-1a là đủ.
+
+## Chọn gì cho firmware
+
+| Tình huống | Gợi ý |
+| --- | --- |
+| Khoá số nguyên, số lượng tối đa biết trước, không `malloc` | Open addressing, mảng tĩnh, `cap` lũy thừa 2, hash nhân |
+| Phần tử đã là struct lớn có sẵn ở nơi khác, số lượng thay đổi | Chaining với `hlist` intrusive (node nằm trong struct) |
+| Khoá là chuỗi | FNV-1a (hoặc `full_name_hash` trong kernel) |
+| Khoá đến từ mạng hoặc người dùng | Hash có khoá bí mật (`siphash`) |
+| Ít hơn khoảng 16 phần tử | Mảng và tìm tuyến tính: thường nhanh hơn, và đơn giản hơn nhiều |
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bảng 256 bucket dùng hash = key & 255. Khoá là địa chỉ của các struct đều căn lề 64 byte. Bao nhiêu bucket có thể được dùng?"
+  options={['256', '64', '4', '1']}
+  answer={2}
+>
+Căn lề 64 nghĩa là 6 bit thấp luôn bằng 0. Trong 8 bit thấp chỉ còn 2 bit thay đổi: 4 bucket. Đây là lý do kernel
+`hash_ptr()` nhân với golden ratio rồi lấy bit **cao**.
+</Quiz>
+
+<Quiz
+  q="Trong bảng linear probing, xoá một khoá bằng cách đặt slot về EMPTY. Lỗi gì xảy ra?"
+  options={[
+    'Không lỗi gì, chỉ tốn chỗ',
+    'Các khoá chèn sau khoá đó trên cùng chuỗi probe trở nên "không tìm thấy", vì get dừng ở slot trống',
+    'Bảng bị đầy sớm',
+  ]}
+  answer={1}
+>
+Chuỗi probe là một dải liền nhau tính từ slot gốc. Một ô trống ở giữa cắt dải đó. Tombstone giữ cho dải liền mạch khi
+tìm, và vẫn dùng lại được khi chèn.
+</Quiz>
+
+<Quiz
+  q="Vì sao hlist_node có pprev (con trỏ tới con trỏ) thay vì prev (con trỏ tới node đứng trước)?"
+  options={[
+    'Để duyệt ngược nhanh hơn',
+    'Vì đầu bucket chỉ là một con trỏ, không phải một node: pprev trỏ được tới cả head->first lẫn next của node trước, nên xoá không cần trường hợp đặc biệt',
+    'Để tiết kiệm bộ nhớ trong node',
+  ]}
+  answer={1}
+>
+`prev` phải trỏ tới một `hlist_node`, nhưng node đầu tiên không có node nào đứng trước — chỉ có `hlist_head`. `pprev`
+trỏ tới **ô nhớ chứa con trỏ** tới mình, ô đó tồn tại cho mọi node.
+</Quiz>
+
+<Quiz
+  q="Bảng open addressing 1024 slot, ISR phải tra trong tối đa 2 µs, mỗi probe tốn 50 ns. Load factor 0,75 và trung bình 2,2 probe. Có đạt không?"
+  options={[
+    'Đạt: 2,2 × 50 ns = 110 ns',
+    'Chưa biết: phải kiểm tra trường hợp xấu nhất — số đo cho thấy có khoá cần hơn 40 probe, tức trên 2 µs',
+    'Không bao giờ đạt với hash table',
+  ]}
+  answer={1}
+>
+Hạn chót được tính theo trường hợp xấu nhất. Giảm load factor, đổi hàm băm, hoặc giới hạn độ dài probe (và từ chối
+chèn khi vượt) để có cận trên bạn kiểm soát được.
+</Quiz>

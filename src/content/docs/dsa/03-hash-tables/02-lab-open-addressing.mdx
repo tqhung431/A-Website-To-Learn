@@ -1,0 +1,229 @@
+---
+title: "Lab 3.1: Hash map open addressing không cấp phát"
+description: Cài hash map khoá/giá trị 32 bit trên một mảng slot tĩnh với linear probing, tombstone và giới hạn load factor; kiểm chứng bằng mô hình tham chiếu 100 000 thao tác và đo số probe với hai hàm băm.
+sidebar:
+  order: 2
+lab:
+  duration: 1,5–2 giờ
+  level: Trung bình
+  requires: [Lab 1.1, 'Bài "Hash table"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `hmap_put`, `hmap_get`, `hmap_del` cho một hash map **không gọi `malloc`**: bộ nhớ do người gọi đưa vào.
+- Xử lý va chạm bằng **linear probing** có quay vòng, và xoá bằng **tombstone**.
+- Đảm bảo mọi lần tìm **luôn dừng**, kể cả khi bảng không còn slot trống.
+- Đo số probe thật với `hash_identity` và `hash_golden`, và giải thích vì sao khoá căn lề làm hỏng identity hash.
+
+## Lý thuyết cần biết
+
+Đọc bài "Hash table" trước. Hợp đồng trong `hmap.h`:
+
+```c
+enum slot_state { SLOT_EMPTY = 0, SLOT_USED, SLOT_DELETED };
+
+struct hmap_slot {
+	uint32_t key, value;
+	uint8_t state;
+};
+
+struct hmap {
+	struct hmap_slot *slots;   /* do người gọi cấp, ví dụ mảng static */
+	uint32_t cap;              /* lũy thừa của 2 */
+	unsigned bits;             /* cap == 1u << bits */
+	uint32_t used, deleted;
+	uint32_t max_used;         /* 3/4 cap */
+	hmap_hash_fn hash;         /* hash_identity hoặc hash_golden */
+};
+```
+
+Trạng thái nằm trong trường `state` riêng, nên **mọi** giá trị khoá đều hợp lệ, kể cả `0` — slot trống cũng có `key == 0`
+sau `memset`, và test kiểm tra rằng bạn không nhầm hai trường hợp đó.
+
+`hmap_common.c` đã viết sẵn hai hàm băm, `hmap_init` và `hmap_probes` (đếm số slot đọc cho một lần tìm). Bạn chỉ sửa
+`hmap.c`. Ba hàm cùng đi một chuỗi probe:
+
+```c
+uint32_t i = m->hash(key, m->bits);
+for (uint32_t n = 0; n < m->cap; n++, i = (i + 1) & (m->cap - 1)) {
+	/* EMPTY: dừng, không có. DELETED: đi tiếp. USED và key khớp: thấy. */
+}
+```
+
+`n < m->cap` là **cận trên** của vòng lặp. Không có nó, một bảng chỉ còn slot USED và DELETED sẽ làm `get` lặp mãi.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/05-hash-open-addressing
+   make
+   ```
+
+   ```text
+       FAIL tests/test_hmap.c:16: hmap_get(&m, 42, &v) == -ENOENT (got -38, want -2)
+       FAIL tests/test_hmap.c:17: hmap_put(&m, 42, 1) == 0 (got -38, want 0)
+       ...
+   0/8 tests passed, 65/71 checks failed
+   ```
+
+   `-38` là `-ENOSYS` ("chưa cài"), `-2` là `-ENOENT`. Mã lỗi âm theo kiểu kernel giúp đọc log test dễ hơn.
+
+2. **Viết hàm tìm nội bộ.** Cả ba hàm đều cần đi chuỗi probe, nên viết một lần:
+
+   ```c
+   /* Trả về chỉ số slot USED chứa key, hoặc -1. Báo thêm tombstone đầu tiên
+    * và slot EMPTY đã kết thúc chuỗi, cho hmap_put dùng. */
+   static long find(const struct hmap *m, uint32_t key, long *first_deleted, long *empty);
+   ```
+
+   Gặp `SLOT_DELETED`: ghi nhớ nếu là tombstone đầu tiên, rồi `continue` — khoá có thể nằm phía sau.
+
+3. **`hmap_get` và `hmap_del`.** `get` gọi `find`, chép `value` nếu con trỏ khác `NULL`. `del` đặt slot thành
+   `SLOT_DELETED` (không phải `SLOT_EMPTY`), giảm `used`, tăng `deleted`.
+
+4. **`hmap_put`.** Thứ tự quan trọng:
+
+   1. Khoá đã có → cập nhật `value`, trả `0`. Không kiểm tra giới hạn ở đây: cập nhật không làm bảng đầy hơn.
+   2. `used == max_used` → `-ENOSPC`.
+   3. Có tombstone trên đường đi → dùng nó (`deleted--`); nếu không, dùng slot EMPTY. `used++`.
+
+   Lý do phải tìm **hết** chuỗi trước khi dùng tombstone: khoá có thể đã nằm sau tombstone. Chèn ngay vào tombstone sẽ tạo
+   **hai bản** của cùng một khoá.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   put_get_update
+     ok   any_key_value_is_allowed
+     ok   collisions_and_tombstones
+     ok   probe_wraps_around_the_end
+     ok   load_limit
+     ok   table_without_empty_slots
+     ok   matches_reference_model
+     ok   golden_hash_spreads_aligned_keys
+   8/8 tests passed, 0/66 checks failed
+   ```
+
+   - `collisions_and_tombstones` dùng `hash_identity` và `cap` 16 để biết chính xác slot: khoá 3, 19, 35 vào slot 3, 4, 5;
+     xoá 19 để lại tombstone ở 4; tìm 35 phải đi **qua** nó; chèn 51 phải **dùng lại** slot 4.
+   - `table_without_empty_slots` dựng một bảng 4 slot không còn ô EMPTY nào: chỉ cận `n < cap` cứu được bạn.
+   - `matches_reference_model` chạy 100 000 thao tác ngẫu nhiên (`put`/`get`/`del` trên 300 khoá) và so từng kết quả với
+     một mảng đơn giản. Đây là cách rẻ nhất để tìm lỗi trong cấu trúc dữ liệu: một **mô hình** chậm mà hiển nhiên đúng.
+
+6. **Đo số probe.** Target `stats` build với `-O2`, không sanitizer:
+
+   ```bash
+   make stats
+   ```
+
+   ```text
+   hash      keys              n  probes per successful lookup
+   identity  sequential      512  avg   1.00  worst    1
+   golden    sequential      512  avg   1.00  worst    1
+   identity  aligned x64     512  avg  16.50  worst   32
+   golden    aligned x64     512  avg   1.00  worst    1
+   ...
+   identity  random          768  avg   2.57  worst   43
+   golden    random          768  avg   2.18  worst   32
+   ```
+
+   Hàng `aligned x64` là khoá kiểu địa chỉ thanh ghi: `0x40000000 + i * 64`. Với `hash_identity`, `key & 1023` chỉ cho 16
+   giá trị khác nhau, nên 512 khoá chen nhau thành 16 dải dài 32. Golden ratio trộn mọi bit vào bit cao: vẫn 1 probe.
+
+7. **Phá có chủ đích, xem test bắt.** Lần lượt thử từng thay đổi (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | `find` dừng ở tombstone như ở slot trống | `collisions_and_tombstones`, `matches_reference_model` |
+   | `del` đặt `SLOT_EMPTY` thay vì `SLOT_DELETED` | hai test trên |
+   | `put` không kiểm tra khoá đã có trước khi chèn | `put_get_update`, `load_limit`, `collisions_and_tombstones`, `matches_reference_model` |
+   | Bỏ cận `n < cap` | `make` treo ở `table_without_empty_slots` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `8/8 tests passed`, không có lỗi ASan hay UBSan.
+- `make stats` cho thấy `identity` với khoá `aligned x64` cần hơn 16 probe trung bình, còn `golden` gần 1.
+- Bạn giải thích được vì sao `del` không được đặt slot về `SLOT_EMPTY`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `make` treo, không in gì sau `./build/test_hmap` | Vòng probe không có cận, bảng không còn slot EMPTY | `for (n = 0; n < m->cap; ...)`; dừng bằng `Ctrl-C` |
+| `any_key_value_is_allowed` báo `hmap_get(&m, 0, &v) == -ENOENT` sai | So `s->key == key` mà không xem `state`, nên slot trống "chứa" khoá 0 | Kiểm tra `state` trước, chỉ so khoá với slot `SLOT_USED` |
+| `m.used == 3` sai sau khi cập nhật khoá 35 | Chèn vào tombstone trước khi tìm hết chuỗi: khoá có hai bản | Gọi `find` đầy đủ trước, chỉ dùng tombstone khi khoá chắc chắn chưa có |
+| `probe_wraps_around_the_end` lỗi ASan `stack-buffer-overflow` | Dùng `i + 1` mà không `& (cap - 1)` | Luôn quay vòng bằng mặt nạ |
+| `load_limit` báo `hmap_put(&m, 0, 77) == 0` sai | Kiểm tra `used == max_used` trước khi tìm khoá cũ | Cập nhật khoá có sẵn trước, giới hạn chỉ áp dụng cho khoá **mới** |
+
+## Bài tập mở rộng
+
+1. **Backward shift deletion.** Thay tombstone bằng cách dời các phần tử phía sau lên: sau khi xoá slot `i`, duyệt tiếp;
+   phần tử nào có slot gốc không nằm trong khoảng `(i, j]` (tính vòng) thì chuyển về `i`. Bảng không bao giờ còn
+   tombstone. Chạy lại `matches_reference_model` để kiểm chứng.
+2. **Robin Hood hashing.** Khi chèn, nếu phần tử đang ở slot "nghèo" hơn (gần slot gốc hơn) phần tử mới, đổi chỗ. Đo lại
+   cột `worst` ở α = 0,75: nó giảm bao nhiêu?
+3. **Cận probe cứng.** Thêm `max_probe` vào `struct hmap`: `put` trả `-ENOSPC` nếu phải đi xa hơn. Đổi lại, `get` có cận
+   thời gian chạy biết trước — điều ISR cần.
+4. **Hai kiến trúc.** Build `stats` cho ARM64 như ở Lab 2.2 rồi chạy bằng QEMU:
+
+   ```bash
+   aarch64-linux-gnu-gcc -std=c11 -O2 -static -I. -Isolution -I../common -o build/stats-arm64 \
+       stats.c hmap_common.c solution/hmap.c
+   qemu-aarch64 build/stats-arm64
+   ```
+
+   Số probe có đổi không? Vì sao (gợi ý: hàm băm chỉ dùng `uint32_t` và phép nhân tràn được định nghĩa rõ)?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bảng có tombstone ở slot 4. Gọi hmap_put với một khoá mới có slot gốc 3; slot 3 USED khoá khác, slot 4 DELETED, slot 5 EMPTY. Khoá mới vào đâu?"
+  options={['Slot 3, ghi đè', 'Slot 4, dùng lại tombstone', 'Slot 5', 'Không chèn được']}
+  answer={1}
+>
+Sau khi đi tới slot 5 (EMPTY) và chắc chắn khoá chưa có, `put` dùng tombstone **đầu tiên** trên đường đi. Dùng lại
+tombstone làm chuỗi probe của các khoá sau ngắn đi.
+</Quiz>
+
+<Quiz
+  q="Vì sao bài lab cấm put vượt quá 3/4 cap, dù vẫn còn slot trống?"
+  options={[
+    'Để tiết kiệm bộ nhớ',
+    'Vì với linear probing, số probe tăng vọt khi load factor tiến gần 1; giới hạn giữ thời gian tìm ở mức chấp nhận được và luôn còn slot EMPTY để chuỗi dừng sớm',
+    'Vì hash_golden chỉ hoạt động tới 75%',
+  ]}
+  answer={1}
+>
+Lý thuyết cho số probe trung bình khi tìm thấy khoảng ½(1 + 1/(1−α)): 1,5 ở α = 0,5, 2,5 ở 0,75, nhưng 10,5 ở 0,95. Với
+tìm **không thấy**, công thức là ½(1 + 1/(1−α)²): còn tệ hơn nhiều.
+</Quiz>
+
+<Quiz
+  q="Test matches_reference_model dùng khoá k * 64 thay vì k. Vì sao?"
+  options={[
+    'Để test chạy nhanh hơn',
+    'Để khoá giống địa chỉ căn lề — trường hợp thực tế dễ làm lộ lỗi va chạm, nhất là nếu ai đó đổi sang hash_identity',
+    'Vì khoá nhỏ không hợp lệ',
+  ]}
+  answer={1}
+>
+Một test tốt dùng dữ liệu **giống thật** và đủ va chạm để đi qua mọi nhánh: tombstone, quay vòng, bảng đầy. Khoá liên
+tiếp 0, 1, 2... với một hàm băm tốt hầu như không bao giờ va chạm, nên ít khi chạm tới những nhánh đó.
+</Quiz>
