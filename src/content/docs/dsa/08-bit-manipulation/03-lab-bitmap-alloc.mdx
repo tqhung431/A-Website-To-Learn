@@ -1,0 +1,230 @@
+---
+title: "Lab 8.2: Bitmap allocator cho vùng nhớ liên tục — như CMA"
+description: Viết bitmap_set/clear theo từng từ, find_next_bit và find_next_zero_bit không đọc quá cuối mảng, bitmap_find_next_zero_area có căn lề, và một allocator first-fit từ chối double free; kiểm chứng với mô hình mảng bool; mô phỏng phân mảnh của một vùng CMA 256 MiB.
+sidebar:
+  order: 3
+lab:
+  duration: 2 giờ
+  level: Trung bình
+  requires: [Lab 8.1, 'Bài "Thao tác bit"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `bitmap_set` và `bitmap_clear` xử lý cả từ đầu, từ giữa và từ cuối.
+- Viết `find_next_bit` và `find_next_zero_bit` xét từng từ 64 bit, không bao giờ trả về bit ≥ `size` và không đọc quá
+  `BITS_TO_LONGS(size)` từ.
+- Viết `bitmap_find_next_zero_area` có căn lề và allocator `pool_alloc`/`pool_free`.
+- Đọc output của `make stats`: vì sao 128 MiB trống mà không cấp được 8 MiB.
+
+## Lý thuyết cần biết
+
+Đọc phần "Bitmap" của bài "Thao tác bit". Giao diện trong `bitmap.h`:
+
+```c
+#define BITS_PER_LONG (8 * sizeof(unsigned long))
+#define BITS_TO_LONGS(n) (((n) + BITS_PER_LONG - 1) / BITS_PER_LONG)
+static inline bool test_bit(size_t n, const unsigned long *map);   /* cho sẵn */
+
+void   bitmap_set(unsigned long *map, size_t start, size_t len);
+void   bitmap_clear(unsigned long *map, size_t start, size_t len);
+size_t find_next_bit(const unsigned long *map, size_t size, size_t start);       /* size nếu không có */
+size_t find_next_zero_bit(const unsigned long *map, size_t size, size_t start);
+size_t bitmap_find_next_zero_area(const unsigned long *map, size_t size, size_t start,
+                                  size_t nr, size_t align_mask);                 /* size nếu không có */
+
+struct bitmap_pool { unsigned long *map; size_t nbits; };
+long pool_alloc(struct bitmap_pool *p, size_t nr, unsigned align_order);  /* chỉ số, -EINVAL, -ENOMEM */
+int  pool_free(struct bitmap_pool *p, size_t start, size_t nr);           /* 0 hoặc -EINVAL */
+```
+
+Hai quy ước quan trọng:
+
+- Bit **sau `size`** trong từ cuối có thể chứa rác. Test cố tình điền ngẫu nhiên vào đó.
+- Mảng trong test được cấp **đúng** `BITS_TO_LONGS(size)` từ, nên đọc thêm một từ là ASan báo ngay.
+
+Bản kernel của `bitmap_find_next_zero_area` trả về giá trị **lớn hơn** `size` khi không tìm thấy; bản của lab trả về đúng
+`size` cho dễ kiểm tra. Bạn được dùng `__builtin_ctzl` (tương đương `__ffs` của kernel) — điểm chính của lab là duyệt theo
+từ, không phải đếm bit.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/16-bits-bitmap-alloc
+   make
+   ```
+
+   ```text
+       FAIL tests/test_bitmap.c:70: m[0] == 0xf000000000000000UL
+       FAIL tests/test_bitmap.c:71: m[1] == 0x3fUL
+       FAIL tests/test_bitmap.c:73: m[0] == 0x3000000000000000UL
+   ...
+   0/5 tests passed, 40/44 checks failed
+   ```
+
+2. **Hai mask cho từ đầu và từ cuối.**
+
+   ```c
+   #define FIRST_WORD_MASK(start) (~0UL << ((start) % BITS_PER_LONG))
+   #define LAST_WORD_MASK(end)    (~0UL >> (-(end) % BITS_PER_LONG))
+   ```
+
+   `-(end) % BITS_PER_LONG` là số bit **thừa** ở đầu cao của từ cuối: `end = 70` cho 58, giữ lại 6 bit thấp (64..69).
+   Khi `end` chia hết cho 64 thì nó bằng 0 và mask là cả từ. `bitmap_set`:
+
+   ```c
+   size_t end = start + len, i = start / BITS_PER_LONG;
+   unsigned long mask = FIRST_WORD_MASK(start);
+
+   if (!len)
+   	return;
+   while (i < (end - 1) / BITS_PER_LONG) {   /* (end - 1) / 64 là từ chứa bit cuối */
+   	map[i++] |= mask;
+   	mask = ~0UL;
+   }
+   map[i] |= mask & LAST_WORD_MASK(end);
+   ```
+
+   `bitmap_clear` giống hệt, với `&= ~mask`.
+
+3. **Tìm theo từ.** Một hàm cho cả hai: XOR từ với `~0UL` biến "tìm bit 0" thành "tìm bit 1".
+
+   ```c
+   if (start >= size)
+   	return size;
+   i = start / BITS_PER_LONG;
+   w = (map[i] ^ invert) & FIRST_WORD_MASK(start);   /* bỏ các bit trước start */
+   while (!w) {
+   	if (++i >= BITS_TO_LONGS(size))
+   		return size;
+   	w = map[i] ^ invert;
+   }
+   start = i * BITS_PER_LONG + __builtin_ctzl(w);
+   return start < size ? start : size;               /* có thể là bit rác sau size */
+   ```
+
+4. **Tìm vùng.** Theo thuật toán trong bài lý thuyết. Kiểm tra "vừa" bằng `index >= size || nr > size - index` thay vì
+   `index + nr > size` để không tràn số khi `nr` rất lớn. Kiểm tra vùng bận bằng
+   `find_next_bit(map, index + nr, index)` — giới hạn `size` là `index + nr` nên hàm dừng đúng ở cuối vùng.
+
+5. **Allocator.** `pool_alloc`: `-EINVAL` nếu `nr == 0` hoặc `align_order >= BITS_PER_LONG`; tìm vùng với
+   `align_mask = (1UL << align_order) - 1`; `-ENOMEM` nếu không có; `bitmap_set` rồi trả về chỉ số. `pool_free`:
+   `-EINVAL` nếu vùng rỗng, ra ngoài pool (viết sao cho `start + nr` không tràn), hoặc có bit **chưa cấp** trong vùng —
+   kiểm tra bằng `find_next_zero_bit(map, start + nr, start) < start + nr` **trước khi** xoá gì.
+
+6. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   set_and_clear_ranges
+     ok   find_next_matches_model
+     ok   zero_area_matches_model
+     ok   pool_matches_model
+     ok   pool_edges
+   5/5 tests passed, 0/29 checks failed
+   ```
+
+   `pool_matches_model` chạy 20000 thao tác cấp và trả trên pool 1000 bit, so mọi bit với một allocator mô hình dùng mảng
+   `bool`, và thử trả lại lần hai mỗi vùng vừa trả (phải bị từ chối). Nếu một vòng tìm kiếm không bao giờ dừng, test tự
+   dừng sau 20 giây với `FAIL timed out`.
+
+7. **Mô phỏng phân mảnh:**
+
+   ```bash
+   make stats
+   ```
+
+   ```text
+   region 256 MiB = 65536 pages, 200000 rounds, 1925 buffers live, 8264 small allocations failed
+   free: 32809 pages (128 MiB), largest free run 1024 pages (4096 KiB)
+   map: +++++++++++++++++++++++#++++++#+++++++++++++#.#+++++++#+++@##++#
+     contiguous  1024 KiB ( 256 pages): ok
+     contiguous  2048 KiB ( 512 pages): ok
+     contiguous  4096 KiB (1024 pages): ok
+     contiguous  8192 KiB (2048 pages): -ENOMEM
+   ```
+
+   Buffer 1 đến 256 trang (căn lề theo kích thước, tối đa 2⁸ trang như `CONFIG_CMA_ALIGNMENT=8`) được cấp và trả khi vùng
+   đầy khoảng 95%, rồi trả ngẫu nhiên tới khi còn một nửa. Mỗi ký tự của `map` là 1/64 vùng (`.` trống, `+` 25–75%,
+   `#` hơn 75%, `@` đầy). Một nửa bộ nhớ trống, nhưng nằm rải khắp nơi: không có ô 4 MiB nào trống hẳn để ghép thành 8 MiB.
+   So với `make stats ROUNDS=0` — vùng sạch, cấp được cả 256 MiB.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | Không kẹp kết quả về `size` | `find_next_matches_model` |
+   | `++i > BITS_TO_LONGS(size)` (đọc thêm một từ) | ASan: `heap-buffer-overflow` |
+   | Bỏ `& FIRST_WORD_MASK(start)` | `find_next_matches_model`, rồi `FAIL timed out` |
+   | Vòng `bitmap_set` dừng ở `end / BITS_PER_LONG` | `set_and_clear_ranges`, `pool_matches_model` |
+   | `LAST_WORD_MASK` dùng `end % BITS_PER_LONG` | `set_and_clear_ranges`, `pool_matches_model`, `pool_edges` |
+   | Bỏ căn lề | `zero_area_matches_model`, `pool_matches_model`, `pool_edges` |
+   | Kiểm tra vùng bận tới `end - 1` | `zero_area_matches_model`, `pool_matches_model`, `pool_edges` |
+   | `index + nr > size + 1` | ASan: `heap-buffer-overflow` |
+   | `pool_free` không kiểm tra bit chưa cấp | `pool_matches_model`, `pool_edges` |
+   | `pool_free` kiểm tra `start + nr > nbits` (tràn số) | `pool_edges` |
+
+   Có một thay đổi **không** làm test nào hỏng: tiếp tục tìm từ `busy` thay vì `busy + 1`. Vì sao? Xem câu hỏi cuối bài.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `5/5 tests passed`, không có lỗi ASan hay UBSan.
+- `make stats` cho thấy yêu cầu 8 MiB thất bại dù còn 128 MiB trống.
+- Bạn giải thích được vì sao `find_next_*` phải kẹp kết quả về `size`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `bitmap_set(m, 0, 64)` xoá sạch hoặc ghi vào `m[1]` | Vòng dừng ở `end / 64`, từ cuối tính sai khi `end` chia hết cho 64 | Từ cuối là `(end - 1) / 64` |
+| `find_next_bit` trả 72 với `size = 70` | Bit rác sau `size` | `return start < size ? start : size;` |
+| Test treo rồi `FAIL timed out` | `start` không tăng giữa hai vòng tìm vùng | Kiểm tra mask từ đầu, và `start = busy + 1` |
+| `pool_edges` sai ở `pool_free(&p, 98, 2)` | Đã xoá bit 98 trước khi thấy bit 99 chưa cấp | Kiểm tra toàn vùng trước, xoá sau |
+
+## Bài tập mở rộng
+
+1. **`order_per_bit`.** CMA có thể dùng một bit cho 2ᵏ trang để bitmap nhỏ hơn. Thêm tham số đó vào `cmasim` và đo bộ
+   nhớ bitmap tiết kiệm được so với số trang bị lãng phí do làm tròn.
+2. **Next-fit.** Bắt đầu tìm từ chỗ vừa cấp lần trước thay vì từ 0. Chạy `make stats` và so sánh vùng trống lớn nhất.
+3. **Tách theo kích thước.** Cho buffer nhỏ (≤ 16 trang) cấp từ **cuối** vùng, buffer lớn từ **đầu**. Phân mảnh thay đổi
+   thế nào?
+4. **Đọc kernel.** Đọc `bitmap_find_next_zero_area_off()` trong `lib/bitmap.c` và `cma_alloc()` trong `mm/cma.c`. CMA làm
+   gì khi `alloc_contig_range()` thất bại ở vùng tìm được?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong bitmap_find_next_zero_area, đổi start = busy + 1 thành start = busy. Test vẫn qua. Vì sao?"
+  options={[
+    'Vì test chưa đủ',
+    'Vòng sau gọi find_next_zero_bit từ busy; bit busy đang bật nên bị bỏ qua ngay, kết quả như nhau, chỉ tốn thêm một bước',
+    'Vì busy luôn bằng index',
+  ]}
+  answer={1}
+>
+`find_next_zero_bit` không bao giờ trả về một bit đang bật, nên bắt đầu ở `busy` hay `busy + 1` cho cùng `index`. Không
+phải thay đổi nào cũng là lỗi; mutation testing giúp phân biệt.
+</Quiz>
+
+<Quiz
+  q="Một vùng CMA 64 MiB, mỗi bit là một trang 4 KiB. Bitmap tốn bao nhiêu bộ nhớ?"
+  options={['16384 byte', '2048 byte', '64 KiB']}
+  answer={1}
+>
+64 MiB / 4 KiB = 16384 trang = 16384 bit = 2048 byte. Với `order_per_bit = 2` (một bit cho 4 trang) chỉ còn 512 byte.
+</Quiz>

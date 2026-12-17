@@ -48,6 +48,7 @@ const dsa: Mod[] = [
   { n: '05', dir: 'dsa/05-graphs', title: 'Đồ thị', note: 'Thứ tự task BitBake, route mesh' },
   { n: '06', dir: 'dsa/06-sorting-searching', title: 'Sắp xếp & tìm kiếm', note: 'Merge/heap sort, giải mã oops' },
   { n: '07', dir: 'dsa/07-dynamic-programming', title: 'Quy hoạch động', note: 'Ngân sách flash, diff & gợi ý lỗi gõ' },
+  { n: '08', dir: 'dsa/08-bit-manipulation', title: 'Thao tác bit', note: 'GENMASK & GPIO, bitmap allocator' },
 ];
 const withLinks = (mods: Mod[]) =>
   mods.map((m) => {
@@ -242,7 +243,6 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
                     </a>
                   </li>
                 ))}
-                <li class="mods__soon"><span class="mods__n">08</span><span class="mods__t">Thao tác bit, bitmap allocator…</span><span class="mods__d">Đang viết</span></li>
               </ol>
             </div>
           </div>
@@ -440,14 +440,12 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .list-title { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--el-text-faint); padding-bottom: 0.9rem; border-bottom: 1px solid var(--el-border-strong); }
   .mods { list-style: none; margin: 0; padding: 0; }
   .mods li { border-bottom: 1px solid var(--el-border); }
-  .mods a, .mods__soon { display: grid; grid-template-columns: 2.6rem 1fr; column-gap: 0.75rem; padding: 0.85rem 0; text-decoration: none; }
+  .mods a { display: grid; grid-template-columns: 2.6rem 1fr; column-gap: 0.75rem; padding: 0.85rem 0; text-decoration: none; }
   .mods a { transition: padding var(--el-dur) var(--el-ease-ui); }
   .mods a:hover .mods__t { color: var(--el-accent-strong); }
   .mods__n { grid-row: span 2; font: 600 var(--el-text-sm) / 1.5 var(--el-font-mono); color: var(--el-accent); }
   .mods__t { font-weight: 700; letter-spacing: -0.01em; transition: color var(--el-dur-fast) var(--el-ease-ui); }
   .mods__d { font-size: var(--el-text-sm); color: var(--el-text-muted); }
-  .mods__soon { opacity: 0.6; }
-  .mods__soon .mods__n { color: var(--el-text-faint); }
 
   .final { padding-block: clamp(4rem, 8vw, 6rem); }
   .final__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--el-space-6); }

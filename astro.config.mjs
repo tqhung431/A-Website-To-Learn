@@ -95,6 +95,7 @@ export default defineConfig({
             mod('Module 5 — Đồ thị', 'dsa/05-graphs'),
             mod('Module 6 — Sắp xếp & tìm kiếm', 'dsa/06-sorting-searching'),
             mod('Module 7 — Quy hoạch động', 'dsa/07-dynamic-programming'),
+            mod('Module 8 — Thao tác bit', 'dsa/08-bit-manipulation'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

@@ -43,8 +43,9 @@ Linux host.
 | 5 | `dsa/05-graphs` | 5.1 BitBake-style task ordering (topological sort, cycle reporting) · 5.2 mesh routes with BFS and union-find |
 | 6 | `dsa/06-sorting-searching` | 6.1 insertion, merge and heap sort behind a qsort-style API · 6.2 decoding oops addresses with binary search |
 | 7 | `dsa/07-dynamic-programming` | 7.1 0/1 knapsack for a flash budget · 7.2 edit distance for Kconfig typos and an LCS line diff |
+| 8 | `dsa/08-bit-manipulation` | 8.1 register fields, GENMASK and GPIO function select · 8.2 a CMA-style bitmap allocator |
 
-Module 8 (bit manipulation) is planned. See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
+See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
 are built and tested.
 
 ## Project layout

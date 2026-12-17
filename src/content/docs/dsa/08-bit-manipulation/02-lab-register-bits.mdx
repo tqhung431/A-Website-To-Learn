@@ -1,0 +1,220 @@
+---
+title: "Lab 8.1: Bit cho thanh ghi — GENMASK, FIELD_GET và chọn chức năng GPIO"
+description: Viết lại GENMASK, FIELD_GET/FIELD_PREP, read-modify-write, popcount, ffs/fls, roundup_pow_of_two và bswap chỉ bằng dịch và mask; kiểm chứng với builtin của GCC; cấu hình GPIO14/15 thành UART trên BCM2711; giải mã thanh ghi PL011.
+sidebar:
+  order: 2
+lab:
+  duration: 1,5 giờ
+  level: Cơ bản
+  requires: [Lab 0.1, 'Bài "Thao tác bit"', 'BSP Module 9 (driver)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `genmask32`, `field_get`, `field_prep`, `reg_update` không có hành vi không định nghĩa.
+- Viết `popcount32`, `ffs32`, `fls32`, `is_pow2`, `roundup_pow2`, `bswap32` chỉ bằng dịch và mask.
+- Đặt GPIO14 và GPIO15 của Raspberry Pi 4 thành ALT0 (UART0) bằng read-modify-write trên `GPFSEL1`.
+- Dùng `regdump` để đọc giá trị thanh ghi PL011 thành từng trường.
+
+## Lý thuyết cần biết
+
+Đọc bài "Thao tác bit". Giao diện trong `bits.h` (rút gọn):
+
+```c
+uint32_t genmask32(unsigned h, unsigned l);              /* 0 <= l <= h <= 31 */
+uint32_t field_get(uint32_t mask, uint32_t reg);
+uint32_t field_prep(uint32_t mask, uint32_t val);
+uint32_t reg_update(uint32_t reg, uint32_t mask, uint32_t val);
+unsigned popcount32(uint32_t x), ffs32(uint32_t x), fls32(uint32_t x);
+bool     is_pow2(uint32_t x);
+uint32_t roundup_pow2(uint32_t x);                       /* 1 <= x <= 0x80000000 */
+uint32_t bswap32(uint32_t x);
+void     gpio_set_function(uint32_t *gpfsel, unsigned pin, enum gpio_func func);
+```
+
+Trên BCM2711, `GPFSEL0`..`GPFSEL5` chọn chức năng cho 58 GPIO: mỗi thanh ghi 10 chân, mỗi chân 3 bit. Chân `p` nằm ở
+`GPFSEL[p / 10]`, bit `3*(p%10)+2` đến `3*(p%10)`. `000` là input, `001` output, `100` ALT0, `101` ALT1, `110` ALT2,
+`111` ALT3, `011` ALT4, `010` ALT5 — thứ tự ALT không theo số, nên `enum gpio_func` ghi rõ giá trị.
+
+Test dùng `__builtin_popcount`, `__builtin_ffs`, `__builtin_clz` và `__builtin_bswap32` làm đáp án; code của bạn **không**
+dùng chúng.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/15-bits-register
+   make
+   ```
+
+   ```text
+       FAIL tests/test_bits.c:43: genmask32(h, l) == want (got 0, want 1)
+       FAIL tests/test_bits.c:43: genmask32(h, l) == want (got 0, want 3)
+       FAIL tests/test_bits.c:43: genmask32(h, l) == want (got 0, want 2)
+       FAIL tests/test_bits.c:45: bad == 0 (got 528, want 0)
+   ...
+   0/7 tests passed, 40/51 checks failed
+   ```
+
+   528 là số cặp `(h, l)` với `0 ≤ l ≤ h ≤ 31`: test kiểm tra hết.
+
+2. **Mask và trường.**
+
+   ```c
+   uint32_t genmask32(unsigned h, unsigned l)
+   {
+   	return (~UINT32_C(0) >> (31 - h)) & (~UINT32_C(0) << l);
+   }
+
+   uint32_t field_get(uint32_t mask, uint32_t reg)
+   {
+   	return (reg & mask) >> (ffs32(mask) - 1);
+   }
+   ```
+
+   `field_prep` là chiều ngược lại: dịch lên rồi `& mask` để bỏ bit thừa. `reg_update` xoá trường bằng `reg & ~mask` rồi
+   OR giá trị mới vào. `field_get` dựa vào `ffs32`, nên viết `ffs32` sớm.
+
+3. **ffs, fls, popcount.** Tìm kiếm nhị phân cho `ffs32`:
+
+   ```c
+   if (!x)
+   	return 0;
+   n = 1;
+   if (!(x & 0xffffu)) { x >>= 16; n += 16; }   /* nửa thấp trống: bit nằm ở nửa cao */
+   if (!(x & 0xffu))   { x >>= 8;  n += 8; }
+   ...                                          /* 4, 2, 1 */
+   ```
+
+   `fls32` đối xứng: kiểm tra nửa **cao** (`0xffff0000`, `0xff000000`, `0xf0000000`, `0xc0000000`, `0x80000000`) và dịch
+   trái. Với `popcount32`, vòng `while (x) { x &= x - 1; n++; }` là đủ; cách nhanh hơn cộng bit song song (từng cặp, từng
+   nibble, rồi nhân `0x01010101` để cộng bốn byte) — xem lời giải.
+
+4. **Lũy thừa của 2 và bswap.** `is_pow2`: `x && !(x & (x - 1))`. `roundup_pow2`: `x--`, rồi `x |= x >> 1`, `>> 2`, `>> 4`,
+   `>> 8`, `>> 16`, rồi `x + 1`. `bswap32`: bốn byte, mỗi byte một phép dịch và một mask.
+
+5. **GPIO.** `shift = (pin % 10) * 3`; `gpfsel[pin / 10] = reg_update(gpfsel[pin / 10], genmask32(shift + 2, shift), func)`.
+
+6. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   genmask_all_ranges
+     ok   field_get_and_prep
+     ok   reg_update_keeps_other_bits
+     ok   popcount_ffs_fls_match_builtins
+     ok   powers_of_two
+     ok   bswap_reads_fdt_header
+     ok   gpio_uart_pins
+   7/7 tests passed, 0/39 checks failed
+   ```
+
+   `gpio_uart_pins` kiểm tra: GPIO14 và GPIO15 ở ALT0 cho `GPFSEL1 = 0x00024000`; đổi GPIO14 từ output sang ALT5 chỉ đổi
+   đúng 3 bit của nó; chân 9, 10, 19, 57 ở mép thanh ghi.
+
+7. **Giải mã thanh ghi.** `regdump` đọc một file mô tả trường (`NAME HI:LO mô tả`) và một giá trị:
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   PL011 UARTLCR_H (line control, offset 0x2c) = 0x00000070
+     BRK      [ 0]    = 0      send break
+     PEN      [ 1]    = 0      parity enable
+     EPS      [ 2]    = 0      even parity select
+     STP2     [ 3]    = 0      two stop bits
+     FEN      [ 4]    = 1      FIFOs enabled
+     WLEN     [ 6:5 ] = 3      word length: 0=5 1=6 2=7 3=8 bits
+     SPS      [ 7]    = 0      stick parity
+     3 bits set
+   ```
+
+   `0x70` là 8N1 có FIFO — giá trị driver `amba-pl011` thường ghi. Thử thêm:
+
+   ```bash
+   make run REGS=samples/gpfsel1.regs VAL=0x24000
+   ```
+
+   ```bash
+   make run VAL=0x170
+   ```
+
+   Lệnh thứ hai in `warning: bits 0x00000100 are set outside every field` — bit 8 không thuộc trường nào của `UARTLCR_H`.
+   Khi dump thanh ghi trên board thật, cảnh báo kiểu này thường nghĩa là bạn đọc nhầm offset.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | `genmask32` viết `((1u << (h + 1)) - 1) & ...` | UBSan: `shift exponent 32 is too large` |
+   | `field_get` bỏ `& mask` | `field_get_and_prep`, `gpio_uart_pins` |
+   | `reg_update` không xoá trường cũ (`reg \| field_prep(...)`) | `reg_update_keeps_other_bits`, `gpio_uart_pins` |
+   | `fls32` kiểm tra `0x80000000` ở bước 2 bit | `popcount_ffs_fls_match_builtins` |
+   | `roundup_pow2` bỏ `x--` | `powers_of_two` |
+   | `bswap32` đổi chỗ hai mask giữa | `bswap_reads_fdt_header` |
+   | `gpio_get_function` dùng `pin % 8` | `gpio_uart_pins` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `7/7 tests passed`, không có lỗi UBSan.
+- `make run REGS=samples/pl011_cr.regs VAL=0x301` cho biết UART đang bật cả TX và RX.
+- Bạn giải thích được vì sao `reg | field_prep(mask, val)` sai khi trường đã có giá trị.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `runtime error: left shift of 1 by 31 places cannot be represented in type 'int'` | Viết `1 << n` | `UINT32_C(1) << n` |
+| `field_get(0x60, 0x70)` trả 1 thay vì 3; UBSan báo `shift exponent 32` với mask `0x80000000` | Dịch `ffs32(mask)` thay vì `ffs32(mask) - 1` | `ffs` đếm từ 1 |
+| `roundup_pow2(1)` trả về 2 | Quên `x--`, hoặc làm `x--` sau khi "tràn" bit | `x--` trước tiên |
+| `gpio_uart_pins` sai ở chân 19 | Mask `genmask32(shift + 3, shift)` (4 bit) | Trường rộng 3 bit: `shift + 2` |
+
+## Bài tập mở rộng
+
+1. **Kiểm tra lúc biên dịch.** Viết macro `FIELD_PREP_CONST(mask, val)` dùng `_Static_assert` để báo lỗi khi `val` là
+   hằng số quá rộng cho `mask`, giống `FIELD_PREP` của kernel.
+2. **Thanh ghi set/clear.** Viết `gpio_write(uint32_t *gpset, uint32_t *gpclr, unsigned pin, bool high)` chỉ **ghi** (không
+   đọc) vào `GPSET0/1` hoặc `GPCLR0/1`. Vì sao hàm này không cần khoá còn `gpio_set_function` thì cần?
+3. **Đo.** So thời gian `popcount32` (cộng song song), vòng `x &= x - 1` và `__builtin_popcount` trên 10⁸ số với `-O2`.
+   Thử thêm `-march=native` trên x86 hoặc `-mcpu=cortex-a72` khi cross-build.
+4. **Device tree.** Đọc 40 byte đầu của một file `.dtb` (Module 6) và in `magic`, `totalsize`, `off_dt_struct` bằng
+   `bswap32` (hoặc `be32toh`).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Thread và IRQ handler cùng gọi gpio_set_function cho hai chân khác nhau trong cùng GPFSEL1. Có vấn đề gì?"
+  options={[
+    'Không, hai chân dùng hai trường khác nhau',
+    'Có: cả hai đọc, sửa, ghi cùng một thanh ghi; nếu IRQ chen giữa đọc và ghi của thread, thay đổi của IRQ bị ghi đè',
+    'Có, nhưng chỉ trên CPU đa nhân',
+  ]}
+  answer={1}
+>
+Read-modify-write không nguyên tử. Ngay cả trên một nhân, IRQ có thể chen giữa `readl` và `writel`. Cần
+`spin_lock_irqsave` (driver `pinctrl-bcm2835` khoá như vậy), hoặc dùng `regmap`, vốn tự khoá.
+</Quiz>
+
+<Quiz
+  q="x = 0x00ff0000. x & -x bằng bao nhiêu?"
+  options={['0x00ff0000', '0x00010000', '0xff010000']}
+  answer={1}
+>
+`-x` (bù hai) đảo mọi bit rồi cộng 1, nên chỉ bit bật thấp nhất trùng giữa `x` và `-x`: `0x00010000`. Đó là
+`1u << (ffs(x) - 1)`.
+</Quiz>

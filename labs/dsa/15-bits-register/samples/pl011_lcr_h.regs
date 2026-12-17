@@ -1,0 +1,8 @@
+# PL011 UARTLCR_H (line control, offset 0x2c)
+BRK   0    send break
+PEN   1    parity enable
+EPS   2    even parity select
+STP2  3    two stop bits
+FEN   4    FIFOs enabled
+WLEN  6:5  word length: 0=5 1=6 2=7 3=8 bits
+SPS   7    stick parity

@@ -21,6 +21,8 @@ The lessons themselves are on the website (in Vietnamese):
 | `12-search-addr2sym/` | 6.2 | Overflow-safe binary search, kallsyms-style address to symbol lookup |
 | `13-dp-flash-budget/` | 7.1 | 0/1 knapsack with one dp row and a bit table to rebuild the choice |
 | `14-dp-diff-typos/` | 7.2 | Two-row edit distance, LCS line diff, Kconfig symbol suggestions |
+| `15-bits-register/` | 8.1 | GENMASK, FIELD_GET/FIELD_PREP, popcount/ffs/fls, bswap, BCM2711 GPIO function select |
+| `16-bits-bitmap-alloc/` | 8.2 | Word-at-a-time bitmap search, aligned zero areas, first-fit allocator |
 
 ## Requirements
 
@@ -70,6 +72,8 @@ Extra targets:
 | 6.2 | `make run MAP=System.map LOG=oops.txt` | Rewrites raw addresses in a log as `function+offset/size` |
 | 7.1 | `make run BUDGET=1024` | Picks features for a flash budget, DP against greedy |
 | 7.2 | `make run` | Flags typos in a config fragment and diffs two `.config` files |
+| 8.1 | `make run REGS=samples/pl011_lcr_h.regs VAL=0x70` | Decodes a register value field by field |
+| 8.2 | `make stats` | Simulates fragmentation of a 256 MiB CMA-like region (`-O2`, no sanitizers) |
 
 Cross-build for arm64 and run under user-mode QEMU (no sanitizers, static link):
 

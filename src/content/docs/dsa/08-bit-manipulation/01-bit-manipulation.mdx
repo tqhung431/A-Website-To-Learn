@@ -1,0 +1,187 @@
+---
+title: Thao tác bit
+description: Phép toán bit và những chỗ C cho phép compiler làm bất cứ điều gì; mask và trường thanh ghi (GENMASK, FIELD_GET, FIELD_PREP); read-modify-write và thanh ghi set/clear; popcount, ffs, fls, lũy thừa của 2; endianness; bitmap và allocator vùng liên tục như CMA.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Vì sao bit quan trọng với BSP
+
+Driver nói chuyện với phần cứng qua **thanh ghi**: một từ 32 bit, chia thành nhiều **trường**. Trong `UARTLCR_H` của
+PL011 (UART trên Raspberry Pi và QEMU `virt`), bit 4 bật FIFO, bit 6:5 là số bit dữ liệu. Đọc sai một trường, hoặc ghi
+đè lên trường bên cạnh, là lỗi khó tìm nhất trong firmware: không crash, chỉ là phần cứng làm điều khác.
+
+Bitmap — một bit cho mỗi trang, mỗi IRQ, mỗi ID — là cấu trúc dữ liệu gọn nhất kernel có: 256 MiB bộ nhớ CMA với trang
+4 KiB chỉ cần 65536 bit = 8 KiB.
+
+## Phép toán và cái bẫy của C
+
+| Phép | Ý nghĩa | Dùng cho |
+| --- | --- | --- |
+| `x & m` | giữ các bit có trong `m` | đọc trường, kiểm tra bit |
+| `x \| m` | bật các bit trong `m` | set bit |
+| `x & ~m` | tắt các bit trong `m` | clear bit |
+| `x ^ m` | đảo các bit trong `m` | toggle, so sánh |
+| `x << n`, `x >> n` | dịch | đặt trường vào vị trí, lấy trường ra |
+
+Ba chỗ C **không định nghĩa** hành vi — compiler được phép sinh mã bất kỳ, và UBSan (đã bật trong các lab) bắt được:
+
+- **Dịch bằng hoặc quá độ rộng.** `x << 32` với `x` 32 bit là UB. Trên x86 lệnh dịch chỉ lấy 5 bit thấp của số lần dịch,
+  nên `1u << 32` thường ra `1`, không phải `0`. Đây là lý do `GENMASK(31, 0)` không viết được bằng `(1u << 32) - 1`.
+- **Dịch 1 vào bit dấu.** `1 << 31` là `int`, và 2³¹ không biểu diễn được bằng `int`: UB. Kernel dùng `BIT(n)` =
+  `1UL << n`; trong lab dùng `UINT32_C(1) << n`.
+- **Tràn số có dấu.** Dùng kiểu không dấu cho mọi thứ là bit.
+
+Thêm một cái bẫy không phải UB nhưng hay gặp: **integer promotion**. `uint8_t b = 0x0f;` thì `~b` là `int` `0xfffffff0`,
+không phải `0xf0`, và `~b == 0xf0` sai. Ép lại: `(uint8_t)~b`.
+
+<Aside type="caution" title="Đừng dùng bitfield của C cho thanh ghi">
+`struct { unsigned en : 1; unsigned wlen : 2; }` trông gọn, nhưng thứ tự bit, padding và độ rộng truy cập do compiler
+quyết định. Kernel không dùng bitfield cho thanh ghi phần cứng; dùng mask và dịch.
+</Aside>
+
+## Mask và trường: GENMASK, FIELD_GET, FIELD_PREP
+
+`GENMASK(h, l)` (trong `<linux/bits.h>`) tạo mask có bit `h` đến `l` bật. Cách viết an toàn với mọi `h ≤ 31`:
+
+```c
+(~0u >> (31 - h)) & (~0u << l)     /* GENMASK(6, 5) = 0x60 */
+```
+
+`FIELD_GET(mask, reg)` và `FIELD_PREP(mask, val)` (trong `<linux/bitfield.h>`) lấy độ dịch từ chính mask, nên code không
+có số "magic" nào ngoài định nghĩa mask:
+
+```c
+#define PL011_LCRH_WLEN GENMASK(6, 5)
+
+wlen = FIELD_GET(PL011_LCRH_WLEN, lcrh);           /* (lcrh & 0x60) >> 5 */
+lcrh = (lcrh & ~PL011_LCRH_WLEN) | FIELD_PREP(PL011_LCRH_WLEN, 3);
+```
+
+Bản kernel còn kiểm tra lúc biên dịch: mask phải là hằng số, và giá trị hằng không được rộng hơn trường.
+
+## Read-modify-write và thanh ghi set/clear
+
+Đổi một trường mà giữ nguyên các trường khác cần ba bước: **đọc**, **sửa** trong biến, **ghi**. Kernel có sẵn
+`regmap_update_bits(map, reg, mask, val)` làm đúng việc này. Hai điều cần nhớ:
+
+1. **Không nguyên tử.** Hai ngữ cảnh (thread và IRQ, hai CPU) cùng RMW một thanh ghi thì một bên ghi đè thay đổi của bên
+   kia. Cần spinlock — `regmap` tự khoá; code `readl`/`writel` trần phải tự lo.
+2. **Không phải thanh ghi nào cũng đọc lại được giá trị đã ghi.** Thanh ghi trạng thái kiểu **W1C** (write-1-to-clear):
+   đọc ra cờ ngắt đang bật, ghi lại nguyên giá trị đó là **xoá tất cả** các cờ, kể cả cờ bạn chưa xử lý. Với W1C, chỉ ghi
+   bit muốn xoá.
+
+Nhiều SoC tránh RMW bằng cặp thanh ghi **set/clear**: BCM2711 có `GPSET0` và `GPCLR0` — ghi 1 vào bit `n` của `GPSET0`
+bật GPIO `n`, bit 0 không ảnh hưởng gì. Một lần ghi, không cần đọc, không cần khoá.
+
+## popcount, ffs, fls, lũy thừa của 2
+
+| Hàm (kernel) | Ý nghĩa | `0x00000058` |
+| --- | --- | --- |
+| `hweight32(x)` | số bit bật (popcount) | 3 |
+| `ffs(x)` | vị trí bit bật **thấp nhất**, đếm từ 1; 0 nếu `x == 0` | 4 |
+| `__ffs(x)` | như trên nhưng đếm từ 0; **không định nghĩa** khi `x == 0` | 3 |
+| `fls(x)` | vị trí bit bật **cao nhất**, đếm từ 1 | 7 |
+| `is_power_of_2(x)` | đúng một bit bật | sai |
+| `roundup_pow_of_two(x)` | lũy thừa 2 nhỏ nhất ≥ `x` | 128 |
+
+Ba mẹo đáng thuộc:
+
+- `x & (x - 1)` **xoá bit bật thấp nhất**. `x` là lũy thừa của 2 khi `x != 0` và kết quả bằng 0.
+- `x & -x` **giữ lại** bit bật thấp nhất.
+- `roundup_pow2`: lấy `x - 1`, "tràn" bit cao nhất xuống mọi bit thấp hơn (`x |= x >> 1; x |= x >> 2; … >> 16`), rồi cộng 1.
+  Bước `- 1` là để `x` vốn đã là lũy thừa của 2 giữ nguyên.
+
+`ffs`/`fls` viết tay bằng **tìm kiếm nhị phân** trên các nửa (16, 8, 4, 2, 1 bit): 5 bước thay vì 32. Trên phần cứng
+thật compiler dùng lệnh riêng — arm64 có `CLZ`, và đếm số 0 ở cuối bằng `RBIT` (đảo bit) rồi `CLZ`. Viết tay một lần để
+hiểu; trong code thật dùng hàm kernel hoặc `__builtin_ctz`/`__builtin_clz`/`__builtin_popcount`.
+
+## Endianness
+
+`0x11223344` lưu trong bộ nhớ little-endian là `44 33 22 11`, big-endian là `11 22 33 44`. arm64 và x86 chạy little-endian,
+nhưng nhiều định dạng là big-endian:
+
+- **Device tree blob**: mọi số trong DTB là big-endian, bắt đầu bằng magic `0xd00dfeed` — byte đầu file là `d0`. libfdt
+  dùng `fdt32_to_cpu()`.
+- **Mạng**: thứ tự byte mạng là big-endian (`htonl`, `ntohl`).
+
+`readl()`/`writel()` của kernel coi thanh ghi là little-endian và tự đổi trên CPU big-endian; thiết bị big-endian dùng
+`ioread32be()`. Hàm đảo byte là `swab32()`; thường bạn gọi `be32_to_cpu()` để code đúng trên mọi CPU.
+
+## Bitmap
+
+Bitmap `n` bit là mảng `BITS_TO_LONGS(n)` từ `unsigned long`. Bit `i` nằm ở từ `i / BITS_PER_LONG`, vị trí
+`i % BITS_PER_LONG`. Các thao tác chính trong `lib/bitmap.c` và `lib/find_bit.c`:
+
+- `bitmap_set(map, start, len)` / `bitmap_clear`: từ đầu và cuối dùng mask một phần, các từ giữa ghi `~0UL` hoặc `0` —
+  một lệnh cho 64 bit.
+- `find_next_bit(map, size, start)` / `find_next_zero_bit`: xét **từng từ**. Từ toàn 0 (hoặc toàn 1 khi tìm số 0) bỏ qua
+  ngay; từ đầu tiên có kết quả thì `__ffs` cho vị trí. 64 lần nhanh hơn duyệt từng bit khi bitmap thưa.
+- `bitmap_find_next_zero_area(map, size, start, nr, align_mask)`: tìm `nr` bit 0 **liên tiếp**, bắt đầu ở chỉ số chia
+  hết cho `align_mask + 1`.
+
+Thuật toán tìm vùng:
+
+```text
+again:
+    index = find_next_zero_bit(map, size, start)
+    index = round_up(index, align)
+    if index + nr > size: không có
+    busy = find_next_bit(map, index + nr, index)      // có bit bật trong [index, index + nr)?
+    if busy < index + nr: start = busy + 1; goto again
+    return index
+```
+
+Bước nhảy tới `busy + 1` an toàn: mọi vị trí căn lề từ `index` đến `busy` đều chứa `busy` trong vùng `nr` bit của nó.
+
+<Aside type="note" title="Bitmap trong kernel">
+CMA (`mm/cma.c`) quản lý vùng nhớ liên tục cho camera, GPU, display bằng một bitmap, mỗi bit là `2^order_per_bit` trang,
+và gọi `bitmap_find_next_zero_area_off()`. `lib/genalloc.c` (`gen_pool`, thường dùng cho SRAM trên chip) cũng dựa trên
+bitmap, và bộ cấp vector ngắt theo từng CPU (`kernel/irq/matrix.c`, dùng trên x86) cũng vậy.
+</Aside>
+
+### Phân mảnh
+
+Allocator first-fit trên bitmap đơn giản và không tốn metadata, nhưng **phân mảnh ngoài**: sau một thời gian cấp và trả
+những buffer nhỏ, bộ nhớ trống nằm rải rác. Ở Lab 8.2, vùng 256 MiB còn trống 128 MiB, nhưng vùng trống liên tục lớn nhất
+chỉ 4 MiB — yêu cầu 8 MiB thất bại. Đó là lý do CMA thường được đặt riêng cho vài driver cần buffer lớn, và driver nên cấp
+buffer lớn **sớm** (lúc probe) thay vì mỗi lần mở thiết bị.
+
+## Tự kiểm tra
+
+<Quiz
+  q="genmask32(h, l) viết là ((1u << (h + 1)) - 1) & (~0u << l). Test nào hỏng?"
+  options={[
+    'Không test nào, công thức đúng',
+    'h = 31: dịch 1u đi 32 bit là hành vi không định nghĩa; trên x86 thường ra (1 - 1) = 0 thay vì 0xffffffff',
+    'l = 0: ~0u << 0 là UB',
+  ]}
+  answer={1}
+>
+Dịch một số 32 bit đi 32 vị trí là UB. UBSan báo `shift exponent 32 is too large for 32-bit type 'unsigned int'`. Dịch
+`~0u` **sang phải** `31 − h` lần thì số lần dịch luôn trong 0..31.
+</Quiz>
+
+<Quiz
+  q="Thanh ghi trạng thái ngắt là W1C. Code làm st = readl(STATUS); xử lý bit 0; writel(st, STATUS). Chuyện gì xảy ra?"
+  options={[
+    'Đúng: ghi lại giá trị đã đọc thì không đổi gì',
+    'Ghi 1 vào mọi bit đang bật nên xoá luôn các cờ ngắt chưa xử lý — mất ngắt',
+    'Thanh ghi W1C không đọc được',
+  ]}
+  answer={1}
+>
+Với W1C, bit 1 khi ghi nghĩa là "xoá cờ này". Chỉ ghi bit đã xử lý: `writel(BIT(0), STATUS)`.
+</Quiz>
+
+<Quiz
+  q="Bitmap 1000 bit, chỉ bit 999 bật. find_next_bit(map, 1000, 0) xét bao nhiêu từ 64 bit?"
+  options={['1000', '16', '1']}
+  answer={1}
+>
+`BITS_TO_LONGS(1000)` = 16 từ; 15 từ đầu bằng 0 bị bỏ qua mỗi từ một phép so sánh, từ thứ 16 cho kết quả bằng `__ffs`.
+Duyệt từng bit cần 1000 phép kiểm tra.
+</Quiz>

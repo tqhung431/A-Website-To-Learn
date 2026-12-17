@@ -1,0 +1,13 @@
+# PL011 UARTCR (control, offset 0x30)
+UARTEN  0   UART enable
+SIREN   1   SIR (IrDA) enable
+SIRLP   2   SIR low-power mode
+LBE     7   loopback enable
+TXE     8   transmit enable
+RXE     9   receive enable
+DTR     10  data transmit ready
+RTS     11  request to send
+OUT1    12  out1 modem output
+OUT2    13  out2 modem output
+RTSEN   14  RTS hardware flow control
+CTSEN   15  CTS hardware flow control
