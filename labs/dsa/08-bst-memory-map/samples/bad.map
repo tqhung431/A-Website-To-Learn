@@ -1,0 +1,3 @@
+# Added by a later fragment: the second UART was given the wrong base.
+uart1           0xfe201100   0x100
+watchdog        0xfe100000   0x114

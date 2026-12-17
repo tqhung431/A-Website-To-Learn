@@ -39,8 +39,9 @@ Linux host.
 | 1 | `dsa/01-arrays-lists` | 1.1 dynamic array · 1.2 Linux-style `list_head` |
 | 2 | `dsa/02-stack-queue` | 2.1 bracket checker for `.dts` files · 2.2 lock-free SPSC ring buffer |
 | 3 | `dsa/03-hash-tables` | 3.1 allocation-free open-addressing hash map · 3.2 Kconfig symbol table and config-fragment merge tool |
+| 4 | `dsa/04-trees-heaps` | 4.1 binary-heap timer queue · 4.2 BST memory map with overlap detection |
 
-Modules 4–8 (trees and heaps, graphs, sorting, dynamic programming, bit
+Modules 5–8 (graphs, sorting, dynamic programming, bit
 manipulation) are planned. See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
 are built and tested.
 

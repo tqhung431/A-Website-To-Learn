@@ -1,0 +1,11 @@
+# Peripheral map of an imaginary SoC (addresses in the style of a BCM2711 "legacy" map).
+# NAME          BASE         SIZE
+gpio            0xfe200000   0xb4
+uart0           0xfe201000   0x200
+spi0            0xfe204000   0x200
+pwm0            0xfe20c000   0x28
+mailbox         0xfe00b880   0x40
+i2c1            0xfe804000   0x1000
+gic_dist        0xff841000   0x1000
+gic_cpu         0xff842000   0x2000
+dram            0x00000000   0x3c000000

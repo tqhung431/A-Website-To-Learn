@@ -1,0 +1,234 @@
+---
+title: Cây nhị phân, heap và rbtree
+description: Cây tìm kiếm nhị phân và vì sao nó có thể thoái hoá thành danh sách; cây đỏ-đen và rbtree của kernel; binary heap trên mảng cho hàng đợi ưu tiên và hàng đợi timer; so sánh với danh sách sắp xếp bằng số đo thật.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Hai bài toán, hai loại cây
+
+Module này giải hai bài toán rất hay gặp trong firmware và kernel:
+
+1. **"Cái gì đến hạn sớm nhất?"** — timer kế tiếp, task có độ ưu tiên cao nhất, gói tin có deadline gần nhất. Chỉ cần
+   lấy **phần tử nhỏ nhất** thật nhanh. Đây là việc của **heap**.
+2. **"Địa chỉ này thuộc vùng nào? Có vùng nào chồng lên nhau không? Liệt kê theo thứ tự."** — cần tìm theo khoá, chèn,
+   xoá, **và** duyệt có thứ tự. Đây là việc của **cây tìm kiếm nhị phân**, mà trong kernel gần như luôn là `rbtree`.
+
+Hash table của Module 3 nhanh hơn cho tra cứu đúng khoá, nhưng không trả lời được "phần tử nhỏ nhất", "phần tử kế tiếp"
+hay "vùng nào chứa địa chỉ X" — vì nó đã cố tình xoá thứ tự.
+
+## Cây tìm kiếm nhị phân (BST)
+
+Mỗi node có tối đa hai con. **Quy tắc BST:** mọi khoá trong cây con trái nhỏ hơn khoá của node, mọi khoá trong cây con
+phải lớn hơn. Tìm kiếm đi một đường từ gốc xuống:
+
+```text
+              0x5000                    tìm 0x6400:
+           /          \                   0x5000 → phải (lớn hơn)
+      0x3000          0x7000              0x7000 → trái (nhỏ hơn)
+      /    \          /    \              0x6000 → phải
+  0x2000 0x4000   0x6000  0x8000          0x6500 → trái → NULL: không có
+                       \
+                      0x6500
+```
+
+Chi phí là **chiều cao** h của cây. Nếu cây cân bằng, h ≈ log₂ n: 1 triệu phần tử chỉ cần khoảng 20 bước.
+
+**Duyệt in-order** (trái → node → phải) cho các khoá **theo thứ tự tăng dần**. Với con trỏ `parent`, bước "kế tiếp"
+không cần stack hay đệ quy:
+
+- Nếu node có cây con phải: phần tử kế tiếp là node **trái nhất** của cây con đó.
+- Nếu không: đi lên cha cho tới khi đi lên **từ con trái**; cha đó là phần tử kế tiếp.
+
+Đó chính là `rb_next()` trong `lib/rbtree.c`.
+
+### Thoái hoá
+
+BST không tự cân bằng thì hình dạng phụ thuộc **thứ tự chèn**. Chèn khoá đã sắp xếp — và dữ liệu thật thường đã sắp
+xếp: địa chỉ thanh ghi đọc từ device tree, số hiệu IRQ, timestamp — mỗi node mới đều thành con phải của node trước:
+
+```text
+ chèn 1, 2, 3, 4, 5:     1
+                          \
+                           2
+                            \
+                             3        chiều cao = n: tìm kiếm O(n), như danh sách
+                              \
+                               4
+                                \
+                                 5
+```
+
+Test `sorted_input_degenerates` của Lab 4.2 đo đúng điều này: 512 vùng chèn theo thứ tự tăng cho cây cao **512**; cùng
+512 vùng chèn ngẫu nhiên cho cây cao khoảng 20.
+
+### Xoá node có hai con
+
+Xoá lá hay node một con thì dễ: nối con (nếu có) lên chỗ của nó. Node có **hai con** thì thay bằng **phần tử kế tiếp**
+(node trái nhất của cây con phải), vì nó lớn hơn mọi node bên trái và nhỏ hơn mọi node còn lại bên phải.
+
+Sách giáo khoa thường "chép khoá của node kế tiếp vào node cần xoá, rồi xoá node kế tiếp". Với cây **intrusive** kiểu
+kernel, điều đó sai: node nằm bên trong một struct mà code khác đang giữ con trỏ tới. Phải **di chuyển chính node** — đổi
+các con trỏ `left`, `right`, `parent` — chứ không chép dữ liệu.
+
+## Cây đỏ-đen và rbtree của kernel
+
+Cây đỏ-đen giữ cân bằng bằng một bit màu ở mỗi node và bốn quy tắc:
+
+1. Mỗi node đỏ hoặc đen; gốc đen.
+2. Node đỏ không có con đỏ.
+3. Mọi đường từ một node xuống `NULL` đi qua **cùng số node đen**.
+
+Hệ quả: đường dài nhất không quá hai lần đường ngắn nhất, nên **h ≤ 2·log₂(n + 1)**. Với 512 node, cây không bao giờ cao
+quá 18, dù chèn theo thứ tự nào. Sau mỗi lần chèn hay xoá, vài phép **xoay** (rotation) và đổi màu khôi phục quy tắc —
+tối đa 2 phép xoay khi chèn, 3 khi xoá.
+
+`include/linux/rbtree.h` có một thiết kế đáng học: thư viện **không biết khoá**. Bạn tự viết vòng tìm kiếm, rồi gọi
+thư viện để gắn và cân bằng:
+
+```c
+struct region *cur;
+struct rb_node **link = &root->rb_node, *parent = NULL;
+
+while (*link) {
+	parent = *link;
+	cur = rb_entry(parent, struct region, node);
+	if (new->base < cur->base)
+		link = &parent->rb_left;
+	else
+		link = &parent->rb_right;
+}
+rb_link_node(&new->node, parent, link);   /* gắn vào chỗ NULL vừa tìm được */
+rb_insert_color(&new->node, root);        /* xoay và đổi màu */
+```
+
+Không có con trỏ hàm so sánh, không cấp phát. Lab 4.2 dùng đúng hình dạng này (`bst_link_node`), chỉ bỏ phần
+`rb_insert_color`.
+
+`struct rb_root_cached` thêm một con trỏ tới node **trái nhất**, nên "phần tử nhỏ nhất" là O(1). Một vài nơi dùng
+rbtree trong kernel:
+
+| Nơi dùng | Khoá | Vì sao cần cây |
+| --- | --- | --- |
+| `hrtimer` (qua `struct timerqueue_head`) | Thời điểm hết hạn | Lấy timer sớm nhất (leftmost) và xoá timer bất kỳ khi bị huỷ |
+| `vmalloc` (`vmap_area_root`) | Địa chỉ ảo | Tìm vùng chứa một địa chỉ, tìm chỗ trống |
+| Bộ lập lịch CFS / EEVDF | Thời gian chạy ảo | Chọn task kế tiếp, chèn/xoá liên tục |
+| `interval_tree` | Đoạn `[start, last]` | Tìm mọi đoạn chồng lên một đoạn cho trước |
+
+<Aside type="note" title="Không phải lúc nào cũng cần cây">
+`memblock`, bộ cấp phát bộ nhớ lúc boot sớm, giữ các vùng RAM trong **mảng đã sắp xếp** (`INIT_MEMBLOCK_REGIONS` = 128
+phần tử). Lúc đó chưa có bộ cấp phát nào để tạo node, và với vài chục vùng thì tìm nhị phân trên mảng là đủ.
+</Aside>
+
+## Binary heap
+
+Heap là cây nhị phân **đầy đủ** (complete: lấp từng tầng từ trái sang) với quy tắc **cha ≤ con**. Phần tử nhỏ nhất luôn ở
+gốc. Khác với BST, heap không sắp xếp anh em với nhau, và chính vì đòi hỏi ít hơn nên nó rẻ hơn.
+
+Vì cây đầy đủ, heap nằm gọn trong **mảng**, không cần con trỏ:
+
+```text
+ mảng:  [ 10 | 20 | 15 | 40 | 30 | 50 | 18 ]
+ index:    0    1    2    3    4    5    6
+
+              10            parent(i) = (i - 1) / 2
+            /    \          left(i)   = 2i + 1
+          20      15        right(i)  = 2i + 2
+         /  \    /  \
+       40   30  50   18
+```
+
+Hai thao tác nền tảng, mỗi cái O(log n):
+
+- **Sift up**: phần tử ở `i` nhỏ hơn cha thì đổi chỗ, lặp lại. Dùng khi **thêm** (đặt vào cuối mảng rồi sift up).
+- **Sift down**: phần tử ở `i` lớn hơn con nhỏ hơn của nó thì đổi chỗ, lặp lại. Dùng khi **lấy gốc ra** (đưa phần tử
+  cuối lên gốc rồi sift down).
+
+Muốn **huỷ một phần tử bất kỳ** — huỷ một timer chưa hết hạn — phải biết nó đang ở đâu trong mảng. Cách chuẩn: mỗi phần tử
+lưu chỉ số của mình, và mọi lần dịch chuyển đều cập nhật chỉ số đó. Phần tử cuối mảng đưa vào chỗ trống có thể phải đi
+**lên hoặc xuống**: Lab 4.1 có một test dựng đúng trường hợp phải đi lên.
+
+Kernel có `include/linux/min_heap.h` cho heap trên mảng với hàm so sánh do người dùng cung cấp; perf dùng nó để trộn
+sự kiện từ nhiều nguồn theo thứ tự thời gian.
+
+## Hàng đợi timer
+
+Mọi RTOS và event loop đều phải trả lời mỗi tick: "timer nào đã đến hạn?". Ba cách phổ biến:
+
+| Cấu trúc | Thêm | Lấy sớm nhất | Huỷ | Ví dụ |
+| --- | --- | --- | --- | --- |
+| Danh sách sắp xếp | O(n) | O(1) | O(1) | FreeRTOS giữ task đang delay trong list sắp xếp theo thời điểm thức dậy |
+| Binary heap | O(log n) | O(log n) | O(log n) | Lab 4.1; nhiều event loop ở user space |
+| rbtree (leftmost cached) | O(log n) | O(1) xem, O(log n) lấy | O(log n) | `hrtimer` |
+| Timer wheel | O(1) | O(1) mỗi tick | O(1) | `timer_list` của kernel, cho timeout thô |
+
+Số đo thật từ `make bench` của Lab 4.1 (thêm n timer với deadline ngẫu nhiên, rồi lấy hết, µs, x86-64 `-O2`):
+
+```text
+  timers  sorted list us  binary heap us
+     100               4               4
+    1000             328              52
+   10000           74131             863
+   50000         3116409            6220
+```
+
+Với 100 timer, hai cách như nhau — danh sách còn đơn giản hơn, nên FreeRTOS chọn nó là hợp lý. Ở 50 000 timer, danh sách
+mất **3 giây**, heap mất 6 ms. Chọn cấu trúc theo **n thật sự** của hệ thống bạn.
+
+### Bộ đếm tick quay vòng
+
+Bộ đếm tick 32 bit ở 1 kHz quay về 0 sau khoảng 49,7 ngày. So sánh `a < b` sai ngay lúc đó: deadline `3` (sau khi quay
+vòng) bị coi là **sớm hơn** `0xfffffff0`. Kernel so sánh `jiffies` bằng hiệu có dấu:
+
+```c
+#define time_after(a,b)  (typecheck(unsigned long, a) && \
+                          typecheck(unsigned long, b) && \
+                          ((long)((b) - (a)) < 0))
+#define time_before(a,b) time_after(b,a)
+```
+
+Phép trừ không dấu luôn đúng theo modulo 2³², và ép sang có dấu cho biết hướng — miễn là hai thời điểm cách nhau dưới
+2³¹ tick. Lab 4.1 đặt bộ đếm ngay trước điểm quay vòng để kiểm tra bạn.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một driver đọc 300 vùng reg từ device tree (đã sắp xếp theo địa chỉ) và chèn lần lượt vào một BST không cân bằng. Tìm kiếm tốn bao nhiêu bước trong trường hợp xấu nhất?"
+  options={['Khoảng 9 (log₂ 300)', 'Khoảng 17 (2·log₂ 300)', '300']}
+  answer={2}
+>
+Chèn theo thứ tự tăng biến BST thành danh sách. Một rbtree sẽ giữ chiều cao dưới 2·log₂(301) ≈ 16,5 — đó là lý do kernel
+dùng cây tự cân bằng, không phải BST trần.
+</Quiz>
+
+<Quiz
+  q="Trong heap trên mảng, phần tử ở index 9 có cha ở index nào?"
+  options={['3', '4', '5']}
+  answer={1}
+>
+`parent(i) = (i - 1) / 2` với phép chia nguyên: (9 − 1) / 2 = 4. Kiểm tra ngược: con của 4 là 9 và 10.
+</Quiz>
+
+<Quiz
+  q="Vì sao heap không thay thế được BST cho bài toán 'địa chỉ X thuộc vùng nào'?"
+  options={[
+    'Heap chậm hơn',
+    'Heap chỉ đảm bảo cha ≤ con, không sắp xếp giữa các nhánh, nên không biết phải đi xuống nhánh nào: tìm một khoá bất kỳ là O(n)',
+    'Heap không lưu được số 64 bit',
+  ]}
+  answer={1}
+>
+Heap đổi khả năng tìm kiếm lấy chi phí thấp cho đúng một câu hỏi: phần tử nhỏ nhất là gì.
+</Quiz>
+
+<Quiz
+  q="Bộ đếm tick 32 bit đang là 0xFFFFFFF0. Timer A hết hạn ở 0xFFFFFFF8, timer B ở 0x00000004. Với tick_before(a, b) = (int32_t)(a - b) < 0, timer nào sớm hơn?"
+  options={['A', 'B', 'Không xác định được']}
+  answer={0}
+>
+A − B = 0xFFFFFFF4, ép sang `int32_t` là −12 &lt; 0, nên A sớm hơn B 12 tick. So sánh `0xFFFFFFF8 < 0x00000004` thông thường
+sẽ cho kết quả ngược lại.
+</Quiz>

@@ -1,0 +1,278 @@
+---
+title: "Lab 4.2: Bản đồ vùng nhớ bằng cây tìm kiếm nhị phân"
+description: Cài BST intrusive với con trỏ parent theo kiểu rbtree của kernel — duyệt in-order, xoá ba trường hợp — rồi dùng nó để phát hiện vùng địa chỉ chồng nhau trong bản đồ ngoại vi của SoC; quan sát cây thoái hoá khi chèn dữ liệu đã sắp xếp.
+sidebar:
+  order: 3
+lab:
+  duration: 2–2,5 giờ
+  level: Nâng cao
+  requires: [Lab 1.2, Lab 4.1, 'BSP Module 6 (device tree)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `bst_first`, `bst_next`, `bst_erase` cho một BST **intrusive** có con trỏ `parent`, cùng hình dạng với `rb_node`.
+- Viết vòng chèn kiểu kernel (`struct bst_node **link`, `bst_link_node`) và phát hiện **chồng lấn** ngay trong lúc đi
+  xuống cây.
+- Xử lý đúng biên: vùng chạm nhau không chồng lấn, vùng kết thúc đúng tại 2⁶⁴, kích thước gây tràn số.
+- Dùng công cụ `memmap` để tìm hai node device tree có `reg` chồng nhau, và thấy BST thoái hoá khi dữ liệu đã sắp xếp.
+
+## Lý thuyết cần biết
+
+Ở BSP Module 6 bạn đã đọc thuộc tính `reg = <base size>` của từng node trong device tree. Hai node có `reg` chồng nhau
+là lỗi thật: hai driver cùng `ioremap` một vùng thanh ghi, và driver thứ hai thường thất bại ở
+`devm_ioremap_resource()` với `-EBUSY`. Kernel giữ các vùng tài nguyên trong một cây (`struct resource`), còn vmalloc giữ vùng địa chỉ ảo trong
+rbtree. Lab này xây phiên bản nhỏ của ý đó.
+
+Hợp đồng trong `bst.h` và `region.h`:
+
+```c
+struct bst_node { struct bst_node *left, *right, *parent; };
+struct bst_root { struct bst_node *node; };
+
+struct region {
+	uint64_t base, size;
+	const char *name;
+	struct bst_node node;      /* nhúng trong struct, như rb_node */
+};
+
+static inline uint64_t region_last(const struct region *r)
+{
+	return r->base + r->size - 1;   /* byte cuối, tính bao gồm */
+}
+```
+
+Vì sao dùng **byte cuối** thay vì `base + size`? Một vùng `[0xFFFFFFFFFFFFF000, 2⁶⁴)` có `base + size` tràn về `0`, và mọi
+phép so sánh dựa trên nó đều sai. Byte cuối `0xFFFFFFFFFFFFFFFF` thì biểu diễn được.
+
+Các vùng trong cây **không bao giờ chồng nhau** và được xếp theo `base`. Vì vậy khi chèn vùng mới `r`, tại mỗi node `cur`
+chỉ có ba khả năng:
+
+```text
+ r kết thúc trước cur bắt đầu   (last(r) < cur.base)       → đi trái
+ r bắt đầu sau cur kết thúc     (r.base > last(cur))       → đi phải
+ còn lại                                                    → chồng lấn với cur
+```
+
+Không cần kiểm tra các node khác: nếu `r` chồng lấn một node ở xa, nó cũng phải chồng lấn hoặc kẹp giữa một node trên
+đường đi xuống — điều không thể xảy ra khi các vùng đã có rời nhau. Test so với mô hình duyệt hết mọi cặp sẽ cho bạn tự tin
+điều đó.
+
+Cho sẵn: `bst_link_node` (giống `rb_link_node`), `bst_height`, `bst_check_links` (kiểm tra mọi con trỏ `parent`, trả số
+node) và `region_erase`. Bạn sửa `bst.c` và `region.c`.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/08-bst-memory-map
+   make
+   ```
+
+   ```text
+       FAIL tests/test_region.c:32: region_insert(&root, &a, NULL) == 0 (got -38, want 0)
+       FAIL tests/test_region.c:33: region_insert(&root, &b, NULL) == 0 (got -38, want 0)
+       ...
+   0/6 tests passed, 29/34 checks failed
+   ```
+
+2. **`region_insert`.** Kiểm tra `size == 0` và tràn số (`r->base + (r->size - 1) < r->base`) trước, trả `-EINVAL`. Rồi
+   vòng chèn kiểu kernel:
+
+   ```c
+   struct bst_node **link = &root->node, *parent = NULL;
+
+   while (*link) {
+   	struct region *cur = bst_entry(*link, struct region, node);
+
+   	parent = *link;
+   	if (region_last(r) < cur->base)
+   		link = &(*link)->left;
+   	else if (r->base > region_last(cur))
+   		link = &(*link)->right;
+   	else {
+   		if (clash)
+   			*clash = cur;
+   		return -EEXIST;
+   	}
+   }
+   bst_link_node(&r->node, parent, link);
+   return 0;
+   ```
+
+   `link` là **địa chỉ của con trỏ** sẽ trỏ tới node mới — cùng ý tưởng với `pprev` của `hlist` ở Lab 3.2. Nhờ nó, gốc
+   rỗng không phải trường hợp đặc biệt.
+
+3. **`region_find`.** Cùng vòng đi xuống, so `addr` với `cur->base` và `region_last(cur)`. Sau bước này
+   `insert_and_find` và `rejects_overlaps_and_bad_sizes` qua.
+
+4. **`bst_first` và `bst_next`.** `bst_first` đi trái tới hết. `bst_next`:
+
+   ```c
+   if (node->right)
+   	return leftmost(node->right);
+   while ((p = node->parent) && node == p->right)
+   	node = p;              /* đi lên từ con phải: cha đã được duyệt rồi */
+   return p;                  /* NULL nếu node là phần tử lớn nhất */
+   ```
+
+5. **`bst_erase`.** Viết hàm phụ `transplant(root, u, v)` đặt cây con `v` vào chỗ của `u` trong cha của `u` (hoặc làm gốc),
+   rồi cập nhật `v->parent` nếu `v` khác `NULL`. Ba trường hợp:
+
+   - Không có con trái: `transplant(z, z->right)`.
+   - Không có con phải: `transplant(z, z->left)`.
+   - Hai con: `y = leftmost(z->right)`. Nếu `y` không phải con trực tiếp của `z`, trước hết `transplant(y, y->right)` và
+     cho `y` nhận cây con phải của `z`. Sau đó `transplant(z, y)` và cho `y` nhận cây con trái của `z`.
+
+   Cuối cùng đặt ba con trỏ của `z` về `NULL`. Test `erase_all_cases` dựng cây này và xoá lần lượt lá (20), node một con
+   (60), node hai con có kế tiếp là con trực tiếp (70), và gốc có kế tiếp nằm sâu (50):
+
+   ```text
+                 50
+              /      \
+            30        70
+           /  \     /   \
+         20    40  60    80
+                     \
+                      65
+   ```
+
+   Sau khi xoá 50, gốc phải là **node** 65 — test kiểm tra `root.node == &r[7].node`, không phải "một node có khoá 65".
+
+6. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   insert_and_find
+     ok   rejects_overlaps_and_bad_sizes
+     ok   in_order_iteration
+     ok   erase_all_cases
+     ok   matches_reference_model
+     ok   sorted_input_degenerates
+   6/6 tests passed, 0/46 checks failed
+   ```
+
+   `sorted_input_degenerates` chèn 512 vùng theo thứ tự địa chỉ tăng và kiểm tra cây cao đúng **512**, rồi chèn 512 vùng
+   theo thứ tự ngẫu nhiên và kiểm tra cây cao dưới 40. Test này cố ý **yêu cầu** cây thoái hoá: nó ghi lại hành vi của BST
+   trần để bạn so sánh với rbtree ở phần mở rộng.
+
+7. **Kiểm tra một bản đồ ngoại vi:**
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   samples/bad.map:2: uart1 [0xfe201100-0xfe2011ff] overlaps uart0 [0xfe201000-0xfe2011ff]
+   name         first              last                       size
+   dram         0x0000000000000000 0x000000003bffffff   0x3c000000
+     (gap)                                              0xc200b880
+   mailbox      0x00000000fe00b880 0x00000000fe00b8bf         0x40
+   ...
+   uart0        0x00000000fe201000 0x00000000fe2011ff        0x200
+     (gap)                                                  0x2e00
+   spi0         0x00000000fe204000 0x00000000fe2041ff        0x200
+   ...
+   gic_cpu      0x00000000ff842000 0x00000000ff843fff       0x2000
+   10 regions, tree height 7
+   ```
+
+   `samples/soc.map` là bản đồ của một SoC giả định (địa chỉ phỏng theo kiểu BCM2711); `samples/bad.map` là một "fragment"
+   thêm `uart1` với base sai. Bản đồ in ra theo thứ tự địa chỉ nhờ `bst_first`/`bst_next`, kèm các khoảng trống. Lệnh thoát
+   với mã 1 khi có chồng lấn, nên dùng được trong CI.
+
+8. **Phá có chủ đích.** Lần lượt thử (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | `bst_next` leo lên khi `node == p->left` | `in_order_iteration`, `erase_all_cases`, `matches_reference_model` |
+   | `transplant` quên cập nhật `v->parent` | `erase_all_cases`, `matches_reference_model` |
+   | So sánh bằng `base + size` (biên mở) | `rejects_overlaps_and_bad_sizes`: vùng tận cùng 2⁶⁴ |
+   | `region_last(r) <= cur->base` thay cho `<` | `rejects_overlaps_and_bad_sizes`: vùng chung đúng một byte |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `6/6 tests passed`, không có lỗi ASan hay UBSan.
+- `make run` báo `uart1` chồng lên `uart0` và in bản đồ 10 vùng theo thứ tự địa chỉ.
+- Bạn giải thích được vì sao xoá node hai con phải **di chuyển node** kế tiếp, không chép khoá của nó.
+</Checkpoint>
+
+<Aside type="tip" title="Từ BST tới rbtree">
+Mọi thứ bạn vừa viết vẫn giữ nguyên khi chuyển sang `rbtree` của kernel: vòng chèn với `**link`, `rb_link_node`,
+`rb_first`/`rb_next`, `rb_erase`. Khác biệt duy nhất là gọi thêm `rb_insert_color()` sau khi gắn node, và thư viện tự xoay
+cây để chiều cao luôn dưới 2·log₂(n + 1).
+</Aside>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `make` treo ở `erase_all_cases` hoặc `matches_reference_model` | `bst_next` đi vào vòng lặp vì con trỏ `parent` sai sau khi xoá | Xem `bst_check_links` báo sai ở bước xoá nào; kiểm tra `transplant` cập nhật `v->parent` |
+| `bst_check_links(&root) == 7` sai (got -1) ngay sau khi xoá lá | Xoá lá nhưng không xoá con trỏ của cha tới nó | `transplant(root, z, NULL)` sửa con trỏ trong **cha** |
+| `root.node == &r[7].node` sai, nhưng duyệt vẫn đúng thứ tự | Chép `base`/`size` của node kế tiếp vào node bị xoá | Di chuyển node: đổi `left`/`right`/`parent`, không đụng dữ liệu |
+| ASan `SEGV on unknown address 0x000000000010` trong `bst_erase` | Trường hợp hai con: truy cập `y->right->parent` khi `y->right` là `NULL` | Chỉ `y->right = z->right` (luôn khác `NULL`) mới cần sửa `parent`; `transplant` tự kiểm tra `v` |
+| Vùng ở đỉnh không gian địa chỉ bị `-EINVAL` | Kiểm tra tràn bằng `base + size < base` (sai khi `base + size` đúng bằng 2⁶⁴) | Kiểm tra `base + (size - 1) < base` |
+
+## Bài tập mở rộng
+
+1. **rbtree thật.** Viết `rb_insert_color` cho cây của bạn (thêm một bit màu vào `struct bst_node`, ba trường hợp khi chú
+   của node mới màu đỏ hoặc đen). Chạy lại `sorted_input_degenerates` và sửa kỳ vọng: chiều cao với dữ liệu sắp xếp phải
+   ≤ 18.
+2. **Tìm chỗ trống.** Viết `region_find_free(root, size, align, lo, hi)` trả về base thấp nhất trong `[lo, hi]` còn trống
+   đủ `size` byte, căn lề `align`. Duyệt in-order và xét khoảng trống giữa hai vùng kề nhau — đó là việc `vmalloc` làm
+   (nhanh hơn, bằng cây tăng cường lưu khoảng trống lớn nhất của mỗi cây con).
+3. **Đọc từ device tree.** Dùng `dtc -I dtb -O dts` trên một DTB từ BSP Module 6, rồi viết script trích tên node và cặp
+   `reg` thành file `.map` cho `memmap`. Lưu ý `#address-cells` và `#size-cells`, và việc `reg` của node con là địa chỉ
+   **trên bus của cha** (`ranges`).
+4. **Xoá theo khoảng.** Viết `region_erase_range(root, lo, hi)` xoá mọi vùng nằm hoàn toàn trong `[lo, hi]`. Cẩn thận:
+   lấy `bst_next` **trước** khi xoá node hiện tại.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Cây có các vùng [0x1000-0x1fff] và [0x3000-0x3fff]. Chèn vùng [0x2000-0x2fff]. Kết quả?"
+  options={['-EEXIST, chạm vào cả hai vùng', '0: vùng chạm nhau nhưng không có byte chung', '-EINVAL']}
+  answer={1}
+>
+Chồng lấn nghĩa là có **byte chung**. `region_last` của vùng trước là `0x1fff` &lt; `0x2000`. Đây là lý do dùng byte cuối
+bao gồm và so sánh chặt.
+</Quiz>
+
+<Quiz
+  q="Trong vòng chèn, vì sao dùng struct bst_node **link thay vì struct bst_node *cur?"
+  options={[
+    'Để nhanh hơn',
+    'Vì khi vòng lặp dừng, link là địa chỉ đúng của con trỏ NULL cần ghi node mới vào — kể cả khi đó là root->node — nên không cần nhớ đã đi trái hay phải',
+    'Vì rbtree bắt buộc',
+  ]}
+  answer={1}
+>
+Với `*cur`, khi gặp `NULL` bạn đã mất thông tin "con trái hay con phải của ai". Con trỏ tới con trỏ giữ đúng vị trí đó.
+Cùng kỹ thuật với `pprev` trong `hlist`.
+</Quiz>
+
+<Quiz
+  q="Một hệ thống chỉ cần tra 'địa chỉ X thuộc vùng nào' cho 40 vùng cố định, nạp một lần lúc boot. Cấu trúc nào hợp lý nhất?"
+  options={[
+    'rbtree',
+    'Mảng sắp xếp theo base, tìm nhị phân: không con trỏ, liền bộ nhớ, đặt được trong flash',
+    'Hash table theo địa chỉ',
+  ]}
+  answer={1}
+>
+Cây đáng giá khi có chèn và xoá liên tục. Dữ liệu tĩnh thì mảng sắp xếp (như `memblock`) đơn giản và nhanh hơn. Hash table
+không trả lời được câu hỏi "vùng nào **chứa** X" vì X hiếm khi trùng đúng base.
+</Quiz>

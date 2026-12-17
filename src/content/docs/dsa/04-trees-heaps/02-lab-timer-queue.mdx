@@ -1,0 +1,241 @@
+---
+title: "Lab 4.1: Hàng đợi timer bằng binary heap"
+description: Cài hàng đợi timer kiểu RTOS trên min-heap trong mảng tĩnh, có huỷ timer O(log n), thứ tự ổn định cho deadline bằng nhau và so sánh tick an toàn khi bộ đếm quay vòng; đo với danh sách sắp xếp.
+sidebar:
+  order: 2
+lab:
+  duration: 1,5–2 giờ
+  level: Trung bình
+  requires: [Lab 3.1, 'Bài "Cây nhị phân, heap và rbtree"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `tq_add`, `tq_cancel`, `tq_pop_expired` cho một hàng đợi timer trên **min-heap** trong mảng do người gọi cấp.
+- Giữ chỉ số `idx` của mỗi timer luôn đúng, để **huỷ** một timer bất kỳ trong O(log n).
+- So sánh deadline bằng `tick_before()` để đúng cả khi bộ đếm tick **quay vòng** qua 2³².
+- Đo khi nào heap thắng danh sách sắp xếp, và giải thích vì sao RTOS nhỏ vẫn dùng danh sách.
+
+## Lý thuyết cần biết
+
+Đọc bài "Cây nhị phân, heap và rbtree". Hợp đồng trong `timerq.h`:
+
+```c
+struct timer {
+	uint32_t expires;   /* tick hết hạn, có thể quay vòng */
+	uint32_t seq;       /* do tq_add gán: deadline bằng nhau thì timer thêm trước chạy trước */
+	long idx;           /* vị trí trong heap, -1 khi không nằm trong hàng đợi */
+	void *data;
+};
+
+struct timerq {
+	struct timer **heap;   /* heap[0] chạy trước nhất */
+	size_t n, cap;
+	uint32_t next_seq;
+};
+```
+
+Heap chứa **con trỏ** tới timer, không chứa bản sao: timer là của người dùng (thường nằm trong struct driver), hàng đợi
+chỉ sắp xếp chúng. Đây cũng là kiểu "không sở hữu" của các cấu trúc intrusive ở Module 1.
+
+`timer_less(a, b)` (đã viết sẵn) so `expires` bằng `tick_before`, rồi so `seq` nếu bằng nhau. Heap vốn **không ổn định**:
+không có `seq`, hai timer cùng deadline có thể chạy theo thứ tự bất kỳ — một lỗi khó tái hiện nếu chúng điều khiển hai
+chân GPIO phải bật theo thứ tự.
+
+`timerq_common.c` cho sẵn `tq_init`, `timer_init`, `tq_peek` và `tq_check` — hàm kiểm tra quy tắc heap và mọi `idx`, mà
+test gọi sau gần như mỗi thao tác.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/07-heap-timer-queue
+   make
+   ```
+
+   ```text
+       FAIL tests/test_timerq.c:26: tq_add(&q, &tm[i], exp[i]) == 0 (got -38, want 0)
+       ...
+   0/8 tests passed, 52/61 checks failed
+   ```
+
+2. **Một hàm `place`.** Mọi lần ghi vào mảng đều phải cập nhật `idx`. Gom lại một chỗ để không thể quên:
+
+   ```c
+   static void place(struct timerq *q, size_t i, struct timer *t)
+   {
+   	q->heap[i] = t;
+   	t->idx = (long)i;
+   }
+   ```
+
+3. **`sift_up` và `sift_down`.** Thay vì đổi chỗ từng cặp (ba phép ghi mỗi tầng), giữ timer đang di chuyển trong một biến
+   và dời các phần tử khác vào "lỗ":
+
+   ```c
+   static void sift_up(struct timerq *q, size_t i)
+   {
+   	struct timer *t = q->heap[i];
+
+   	while (i > 0) {
+   		size_t parent = (i - 1) / 2;
+
+   		if (!timer_less(t, q->heap[parent]))
+   			break;
+   		place(q, i, q->heap[parent]);   /* cha xuống, lỗ đi lên */
+   		i = parent;
+   	}
+   	place(q, i, t);
+   }
+   ```
+
+   `sift_down` là ảnh gương: chọn **con sớm hơn** trong hai con (`2i + 1` và `2i + 2`, nhớ kiểm tra con phải có tồn tại),
+   dừng khi con đó không sớm hơn `t`.
+
+4. **`tq_add`.** `-EBUSY` nếu `t->idx >= 0`, `-ENOSPC` nếu đầy. Gán `expires`, `seq = q->next_seq++`, đặt ở cuối, sift up.
+
+5. **`tq_cancel`.** Kiểm tra `t->idx` nằm trong `[0, n)` **và** `q->heap[t->idx] == t` — nếu không, timer không thuộc hàng
+   đợi này: `-ENOENT`. Lấy phần tử cuối `last`, giảm `n`. Nếu `last != t`, đặt `last` vào chỗ của `t`, rồi:
+
+   ```c
+   if (i > 0 && timer_less(last, q->heap[(i - 1) / 2]))
+   	sift_up(q, i);
+   else
+   	sift_down(q, i);
+   ```
+
+   Nhiều bản cài chỉ `sift_down` ở đây vì "phần tử cuối là lớn nhất". Sai: phần tử cuối chỉ lớn hơn **tổ tiên của nó**,
+   không lớn hơn mọi node ở nhánh khác. Test `cancel_may_need_sift_up` dựng heap `[1, 10, 2, 11, 12, 3, 4]` rồi huỷ `12`:
+   `4` lên chỗ đó, nằm dưới `10`, và phải đi **lên**.
+
+6. **`tq_pop_expired`.** Nếu `tq_peek` cho timer có `tick_before(now, t->expires)` thì chưa tới hạn, trả `NULL`. Ngược lại
+   gỡ nó như `tq_cancel` và trả về. Tick handler gọi trong vòng lặp:
+
+   ```c
+   while ((t = tq_pop_expired(&q, now)))
+   	t_callback(t);
+   ```
+
+7. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   pops_in_deadline_order
+     ok   due_exactly_at_expires
+     ok   equal_deadlines_fire_in_add_order
+     ok   tick_counter_wraps_around
+     ok   error_cases
+     ok   cancel_may_need_sift_up
+     ok   matches_reference_model
+     ok   periodic_timers_fire_on_time
+   8/8 tests passed, 0/94 checks failed
+   ```
+
+   - `tick_counter_wraps_around` đặt deadline `UINT32_MAX - 5`, `UINT32_MAX`, `3`, `10`: hai cái sau là **sau** khi bộ đếm
+     quay vòng, nên phải chạy sau.
+   - `matches_reference_model` chạy 200 000 thao tác ngẫu nhiên, bắt đầu từ tick `UINT32_MAX - 30000` để bộ đếm quay vòng
+     giữa chừng, và so từng kết quả với một mảng duyệt tuyến tính.
+   - `periodic_timers_fire_on_time` mô phỏng tick handler 100 000 tick với 20 timer tuần hoàn. Mỗi timer được đặt lại từ
+     **deadline cũ** (`t->expires + period`), không phải từ `now`, để không trôi.
+
+8. **Đo với danh sách sắp xếp:**
+
+   ```bash
+   make bench
+   ```
+
+   ```text
+     timers  sorted list us  binary heap us
+        100               4               4
+       1000             328              52
+      10000           74131             863
+      50000         3116409            6220
+   ```
+
+   Số của bạn sẽ khác, nhưng tỉ lệ thì không: danh sách tăng theo n², heap theo n log n.
+
+9. **Phá có chủ đích.** Lần lượt thử (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | `tq_cancel` chỉ gọi `sift_down` | `cancel_may_need_sift_up`, `matches_reference_model` |
+   | `tq_pop_expired` dùng `now < t->expires` | `tick_counter_wraps_around`, `matches_reference_model` |
+   | Không gán `seq` (luôn là 0) | `equal_deadlines_fire_in_add_order`, `matches_reference_model` |
+   | `sift_up` ghi `q->heap[i] = ...` mà không qua `place` | `pops_in_deadline_order`, `cancel_may_need_sift_up`, `matches_reference_model` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `8/8 tests passed`, không có lỗi ASan hay UBSan.
+- `make bench` cho thấy heap nhanh hơn danh sách sắp xếp hàng chục lần ở 10 000 timer.
+- Bạn giải thích được vì sao `tq_cancel` có khi phải sift **up**.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `tq_check(&q)` sai ngay sau `tq_add` | Đổi chỗ trong mảng nhưng quên cập nhật `idx` | Mọi lần ghi `heap[i]` đều qua `place()` |
+| ASan `heap-buffer-overflow` hoặc `global-buffer-overflow` trong `sift_down` | Đọc con phải `2i + 2` mà không kiểm tra `< n` | `if (c + 1 < q->n && ...)` |
+| `error_cases` báo `tq_cancel(&other, &tm[0]) == -ENOENT` sai | Chỉ kiểm tra `idx >= 0`, không kiểm tra timer có thật trong **hàng đợi này** | Thêm `q->heap[t->idx] == t` |
+| `periodic_timers...` báo `late == 0` sai | Điều kiện tới hạn lệch một tick, ví dụ `tick_before(t->expires, now)`: timer có `expires == now` bị để sang tick sau | Chưa tới hạn khi và chỉ khi `tick_before(now, t->expires)` |
+| `tq_add` thứ hai trên cùng timer làm hỏng heap | Gán `expires` trước khi kiểm tra `-EBUSY` | Kiểm tra lỗi trước, sửa timer sau |
+
+## Bài tập mở rộng
+
+1. **`tq_mod`.** Thêm hàm đổi deadline của một timer đang chờ, như `mod_timer()` của kernel: sửa `expires` rồi sift lên
+   hoặc xuống từ vị trí hiện tại, không gỡ ra rồi thêm lại.
+2. **Ngủ chính xác.** Viết hàm `tq_ticks_until_next(q, now)` trả số tick tới timer sớm nhất. Một RTOS tickless dùng nó để
+   lập trình timer phần cứng và cho CPU ngủ sâu thay vì thức dậy mỗi tick.
+3. **Heap 4 nhánh.** Đổi thành heap mỗi node 4 con (`4i + 1 … 4i + 4`). Cây thấp hơn một nửa, các con nằm cạnh nhau trong
+   cache. Đo lại `make bench`.
+4. **Timer wheel.** Cài một timer wheel một tầng 256 ô (`expires & 255`) và so với heap: khi nào wheel thắng, và nó trả giá
+   gì cho timer xa hơn 256 tick?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Heap có 1000 timer. Huỷ một timer ở giữa mảng tốn bao nhiêu phép so sánh trong trường hợp xấu nhất?"
+  options={['Khoảng 10 × 2 (sift xuống, mỗi tầng so hai con)', '1000', '1']}
+  answer={0}
+>
+Chiều cao heap 1000 phần tử là ⌈log₂ 1001⌉ = 10. Sift up tốn tối đa 10 phép so sánh, sift down tối đa khoảng 20 (hai so
+sánh mỗi tầng). Nhờ `idx` mà không phải tìm timer trước.
+</Quiz>
+
+<Quiz
+  q="Vì sao periodic_timers_fire_on_time đặt lại timer bằng t->expires + period thay vì now + period?"
+  options={[
+    'Hai cách như nhau',
+    'Nếu tick handler chạy trễ, now + period cộng dồn độ trễ vào mọi chu kỳ sau; t->expires + period giữ đúng nhịp tuyệt đối',
+    'Để tránh tràn số',
+  ]}
+  answer={1}
+>
+Đây là lỗi "trôi" kinh điển của timer tuần hoàn. `vTaskDelayUntil()` của FreeRTOS tồn tại chính vì lý do này, khác với
+`vTaskDelay()`.
+</Quiz>
+
+<Quiz
+  q="RTOS của bạn có tối đa 8 timer. Nên dùng heap hay danh sách sắp xếp?"
+  options={[
+    'Heap, vì O(log n) luôn tốt hơn O(n)',
+    'Danh sách: với n = 8, chênh lệch không đo được, còn danh sách ít code hơn, dễ kiểm chứng hơn và lấy phần tử đầu là O(1)',
+    'Hash table',
+  ]}
+  answer={1}
+>
+Big-O mô tả cách chi phí **tăng**, không nói gì về n nhỏ. Bảng đo ở bước 8 cho thấy ở 100 timer hai cách bằng nhau.
+</Quiz>

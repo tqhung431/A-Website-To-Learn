@@ -13,6 +13,8 @@ The lessons themselves are on the website (in Vietnamese):
 | `04-ring-buffer/` | 2.2 | Lock-free single-producer/single-consumer ring buffer |
 | `05-hash-open-addressing/` | 3.1 | Fixed-capacity hash map: linear probing, tombstones, probe statistics |
 | `06-hash-kconfig-merge/` | 3.2 | Kernel-style `hlist`, FNV-1a symbol table, `.config` fragment merging |
+| `07-heap-timer-queue/` | 4.1 | Min-heap timer queue: O(log n) cancel, stable ties, wrap-safe ticks |
+| `08-bst-memory-map/` | 4.2 | Intrusive BST with parent pointers (rbtree shape), address-range overlap checks |
 
 ## Requirements
 
@@ -54,6 +56,8 @@ Extra targets:
 | 2.2 | `make tsan` | Runs the two-thread test under ThreadSanitizer |
 | 3.1 | `make stats` | Probe counts for identity vs golden-ratio hashing (`-O2`, no sanitizers) |
 | 3.2 | `make run FILES="base.config frag.cfg"` | Merges config fragments like `merge_config.sh`, prints bucket statistics |
+| 4.1 | `make bench` | Sorted linked list vs binary heap as the number of timers grows (`-O2`, no sanitizers) |
+| 4.2 | `make run FILES="a.map b.map"` | Checks address ranges for overlaps and prints the sorted map |
 
 Cross-build for arm64 and run under user-mode QEMU (no sanitizers, static link):
 
