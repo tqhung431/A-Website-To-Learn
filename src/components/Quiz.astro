@@ -1,19 +1,21 @@
 ---
 /**
- * Câu hỏi tự kiểm tra (chạy hoàn toàn phía trình duyệt).
- * <Quiz q="..." options={['A','B','C']} answer={1}>Giải thích...</Quiz>
+ * Self-check question, fully client-side.
+ * <Quiz q="..." options={['A', 'B', 'C']} answer={1}>Explanation shown on the right answer.</Quiz>
+ * `answer` is 0-based.
  */
 interface Props { q: string; options: string[]; answer: number }
 const { q, options, answer } = Astro.props;
 ---
 <div class="quiz not-content" data-answer={answer}>
-  <p class="quiz-q">❓ {q}</p>
+  <p class="quiz-eyebrow">Tự kiểm tra</p>
+  <p class="quiz-q">{q}</p>
   <ol class="quiz-options">
     {options.map((o, i) => (
       <li><button type="button" data-idx={i}>{o}</button></li>
     ))}
   </ol>
-  <div class="quiz-explain" hidden><slot /></div>
+  <div class="quiz-explain" hidden aria-live="polite"><slot /></div>
 </div>
 
 <script>

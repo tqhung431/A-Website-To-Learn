@@ -1,0 +1,81 @@
+/*
+ * Design tokens shared by the landing page and the Starlight docs.
+ * Identity: "copper on warm graphite" — copper traces of a PCB on a dark board.
+ * Neutrals carry a slight warm bias; one accent colour; dark is the default theme.
+ */
+:root {
+  /* Typography */
+  --el-font-sans: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --el-font-serif: 'Source Serif 4 Variable', Georgia, serif;
+  --el-font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', monospace;
+
+  --el-text-xs: clamp(0.72rem, 0.7rem + 0.1vw, 0.78rem);
+  --el-text-sm: clamp(0.84rem, 0.82rem + 0.1vw, 0.9rem);
+  --el-text-base: clamp(1rem, 0.96rem + 0.2vw, 1.0625rem);
+  --el-text-lg: clamp(1.125rem, 1.05rem + 0.35vw, 1.3rem);
+  --el-text-xl: clamp(1.35rem, 1.2rem + 0.6vw, 1.7rem);
+  --el-text-2xl: clamp(1.75rem, 1.45rem + 1.2vw, 2.4rem);
+  --el-text-3xl: clamp(2.2rem, 1.7rem + 2.2vw, 3.4rem);
+  --el-text-4xl: clamp(2.6rem, 1.8rem + 3.6vw, 4.6rem);
+
+  /* Spacing (8px grid) */
+  --el-space-1: 0.25rem; --el-space-2: 0.5rem; --el-space-3: 0.75rem; --el-space-4: 1rem;
+  --el-space-6: 1.5rem; --el-space-8: 2rem; --el-space-12: 3rem; --el-space-16: 4rem;
+  --el-space-24: 6rem; --el-space-32: 8rem;
+  --el-section: clamp(5rem, 10vw, 8rem);
+
+  /* Radii: sharp for editorial/structural elements, soft for interactive ones */
+  --el-radius-0: 0; --el-radius-sm: 4px; --el-radius-md: 8px; --el-radius-lg: 16px;
+
+  /* Motion */
+  --el-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --el-ease-ui: cubic-bezier(0.25, 1, 0.5, 1);
+  --el-dur-fast: 150ms; --el-dur: 250ms; --el-dur-slow: 500ms;
+
+  /* Colour — dark (default) */
+  --el-bg: #121110;
+  --el-surface: #1a1816;
+  --el-surface-2: #23201d;
+  --el-code-bg: #0e0d0c;
+  --el-border: #2f2b27;
+  --el-border-strong: #45403a;
+  --el-text: #e8e3db;
+  --el-text-muted: #a49c90;
+  --el-text-faint: #7a7268;
+  --el-accent: #d9824a;
+  --el-accent-strong: #f0a370;
+  --el-accent-soft: #2b1c12;
+  --el-accent-ink: #1a0f08;
+  --el-ok: #6fae7e;
+  --el-ok-soft: #15271a;
+  --el-bad: #d86a62;
+  --el-bad-soft: #2c1513;
+  --el-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.25);
+  color-scheme: dark;
+}
+
+:root[data-theme='light'] {
+  --el-bg: #faf8f4;
+  --el-surface: #f3efe8;
+  --el-surface-2: #ebe5db;
+  --el-code-bg: #fdfcfa;
+  --el-border: #e1dacf;
+  --el-border-strong: #cbc2b4;
+  --el-text: #1c1a17;
+  --el-text-muted: #5d564c;
+  --el-text-faint: #857d71;
+  --el-accent: #a4501c;
+  --el-accent-strong: #7d3a10;
+  --el-accent-soft: #f6e6d7;
+  --el-accent-ink: #ffffff;
+  --el-ok: #2f7a45;
+  --el-ok-soft: #e3f1e6;
+  --el-bad: #b23b34;
+  --el-bad-soft: #f8e4e2;
+  --el-shadow: 0 1px 2px rgba(92, 70, 45, 0.08), 0 8px 24px rgba(92, 70, 45, 0.1);
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --el-dur-fast: 0ms; --el-dur: 0ms; --el-dur-slow: 0ms; }
+}

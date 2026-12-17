@@ -1,0 +1,121 @@
+---
+title: Cách thêm bài học / thêm track mới
+description: Hướng dẫn cho người viết nội dung — cấu trúc thư mục, frontmatter, các component lab.
+---
+
+import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
+
+## Cấu trúc thư mục
+
+<FileTree>
+- src/
+  - pages/
+    - index.astro trang chủ (landing page, không dùng layout của Starlight)
+  - content/docs/
+    - introduction.mdx
+    - contributing.mdx trang này
+    - bsp/ **track BSP & Firmware**
+      - 00-getting-started/
+      - 01-foundations/
+      - 02-yocto-basics/
+      - 03-layer-recipe/
+      - 04-custom-image/
+      - 05-kernel/
+      - 06-device-tree/
+      - 07-u-boot/
+      - 08-bsp-layer/
+      - 09-driver/
+      - 10-sdk-devtool-debug/
+      - 11-buildroot/
+      - 12-advanced/
+    - dsa/ **track DSA**
+      - index.mdx tổng quan & lộ trình
+      - 00-getting-started/
+      - 01-arrays-lists/
+      - 02-stack-queue/
+  - components/
+    - Checkpoint.astro hộp "kết quả mong đợi"
+    - Quiz.astro câu hỏi tự kiểm tra
+    - LabPageTitle.astro khung thông tin lab + nút "đã hoàn thành"
+  - styles/
+    - tokens.css màu, font, khoảng cách dùng chung
+    - docs.css giao diện các trang bài học
+- labs/dsa/ starter code, test và lời giải của các lab DSA
+- astro.config.mjs menu bên trái (sidebar)
+</FileTree>
+
+<Aside type="note" title="Quy ước đặt tên">
+Tên thư mục, tên file, code và tài liệu trong repo viết bằng **tiếng Anh** (`02-lab-first-image.mdx`). Nội dung bài
+học, tiêu đề hiển thị và menu viết bằng **tiếng Việt**. Tên file quyết định URL, nên URL cũng là tiếng Anh, không dấu.
+</Aside>
+
+## Thêm một bài vào module có sẵn
+
+<Steps>
+
+1. Tạo file `.mdx` trong thư mục module, ví dụ `src/content/docs/bsp/03-layer-recipe/04-lab-apply-patch.mdx`.
+2. Viết frontmatter. Phần `lab` là tuỳ chọn — có nó thì đầu trang hiện khung thông tin lab:
+
+   ```yaml
+   ---
+   title: "Lab 3.4: Áp patch vào mã nguồn"
+   description: Mô tả ngắn, hiện trong kết quả tìm kiếm.
+   sidebar:
+     order: 4            # thứ tự trong module
+   lab:
+     duration: 45 phút
+     level: Trung bình   # Cơ bản | Trung bình | Nâng cao
+     requires: [Lab 3.2]
+   ---
+   ```
+
+3. Bài tự xuất hiện trong menu (menu module được sinh tự động từ thư mục).
+
+</Steps>
+
+## Khuôn mẫu một bài lab
+
+```mdx
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+## Lý thuyết cần biết
+## Các bước thực hành
+<Steps>
+1. ...
+</Steps>
+## Checkpoint
+<Checkpoint>...</Checkpoint>
+## Gỡ lỗi thường gặp
+## Bài tập mở rộng
+## Tự kiểm tra
+<Quiz q="Câu hỏi?" options={['A', 'B', 'C']} answer={1}>
+Giải thích hiện ra khi chọn đúng (answer tính từ 0).
+</Quiz>
+```
+
+Lưu ý khi viết MDX: trong đoạn văn thường, ký tự `{`, `}` và `<` có ý nghĩa đặc biệt. Hãy để
+`${VAR}` và các đoạn code trong dấu backtick (`` `...` ``) hoặc khối code.
+
+## Thêm một track mới (ví dụ RTOS, Rust nhúng...)
+
+<Steps>
+
+1. Tạo thư mục `src/content/docs/<track-name>/` (tên tiếng Anh) và các thư mục module bên trong.
+2. Mở `astro.config.mjs`, thêm một nhóm vào `sidebar`:
+
+   ```js
+   {
+     label: 'Tên track',
+     items: [
+       mod('Module 1 — ...', '<track-name>/01-...'),
+     ],
+   },
+   ```
+
+3. Thêm track vào trang chủ `src/pages/index.astro` (mảng module và thẻ track). Số bài và số lab được đếm tự động.
+4. Nếu track có code để chạy, đặt nó trong `labs/<track-name>/` kèm test, như `labs/dsa/`.
+
+</Steps>

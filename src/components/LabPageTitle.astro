@@ -8,26 +8,45 @@ const lab = entry.data.lab;
 {
   lab && (
     <div class="lab-meta not-content">
-      <span class="lab-tag">🧪 LAB</span>
-      <span>⏱ {lab.duration}</span>
-      <span>📶 {lab.level}</span>
-      {lab.requires.length > 0 && <span>🔗 Cần trước: {lab.requires.join(', ')}</span>}
-      <button class="lab-done" data-lab-id={id} type="button">☐ Đánh dấu đã hoàn thành</button>
+      <span class="lab-meta__badge">LAB</span>
+      <span class="lab-meta__item">
+        <span class="lab-meta__k">Thời lượng</span>
+        <span class="lab-meta__v">{lab.duration}</span>
+      </span>
+      <span class="lab-meta__item">
+        <span class="lab-meta__k">Mức độ</span>
+        <span class="lab-meta__v">{lab.level}</span>
+      </span>
+      {lab.requires.length > 0 && (
+        <span class="lab-meta__item">
+          <span class="lab-meta__k">Cần trước</span>
+          <span class="lab-meta__v">{lab.requires.join(' · ')}</span>
+        </span>
+      )}
+      <button class="lab-done" data-lab-id={id} type="button" aria-pressed="false">
+        <span class="lab-done__box" aria-hidden="true"></span>
+        <span class="lab-done__label">Đánh dấu hoàn thành</span>
+      </button>
     </div>
   )
 }
 
 <script>
+  // Progress is stored per browser; the key is shared with the landing page.
   const KEY = 'embedded-lab:done';
   const read = (): Record<string, boolean> => {
     try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
   };
   for (const btn of document.querySelectorAll<HTMLButtonElement>('.lab-done')) {
     const id = btn.dataset.labId!;
+    const box = btn.querySelector<HTMLElement>('.lab-done__box')!;
+    const label = btn.querySelector<HTMLElement>('.lab-done__label')!;
     const render = () => {
       const done = !!read()[id];
-      btn.textContent = done ? '✅ Đã hoàn thành' : '☐ Đánh dấu đã hoàn thành';
+      label.textContent = done ? 'Đã hoàn thành' : 'Đánh dấu hoàn thành';
+      box.textContent = done ? '✓' : '';
       btn.classList.toggle('is-done', done);
+      btn.setAttribute('aria-pressed', String(done));
     };
     btn.addEventListener('click', () => {
       const s = read();

@@ -4,46 +4,96 @@ import starlight from '@astrojs/starlight';
 import bitbake from './src/langs/bitbake.mjs';
 import dts from './src/langs/dts.mjs';
 
+/**
+ * Sidebar group for one module whose pages are auto-listed from a folder.
+ * Collapsed by default; Starlight opens the group that contains the current page.
+ */
+const mod = (label, directory) => ({ label, collapsed: true, items: [{ autogenerate: { directory } }] });
+
 export default defineConfig({
-  // GitHub Pages: https://tqhung431.github.io/A-Website-To-Learn/
+  // Deployed to GitHub Pages: https://tqhung431.github.io/A-Website-To-Learn/
   site: 'https://tqhung431.github.io',
   base: '/A-Website-To-Learn',
   integrations: [
     starlight({
       title: 'Embedded Lab',
-      description: 'Học BSP, Yocto và lập trình firmware theo dạng lab — bằng tiếng Việt.',
+      description: 'Học BSP, Yocto, firmware và DSA theo dạng lab — bằng tiếng Việt.',
+      // The site content is Vietnamese; the repository (folders, code, docs) is English.
       defaultLocale: 'root',
       locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },
-      // tabWidth: 0 = giu nguyen ky tu Tab (Makefile can Tab that khi nguoi hoc copy)
-      expressiveCode: { tabWidth: 0, shiki: { langs: [bitbake, dts] } },
-      customCss: ['./src/styles/custom.css'],
+      logo: { src: './src/assets/logo.svg', replacesTitle: false },
+      social: [
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/tqhung431/A-Website-To-Learn' },
+      ],
+      expressiveCode: {
+        // tabWidth: 0 keeps real Tab characters (Makefiles need them when learners copy code).
+        tabWidth: 0,
+        themes: ['vitesse-black', 'vitesse-light'],
+        shiki: { langs: [bitbake, dts] },
+        styleOverrides: {
+          borderRadius: '8px',
+          borderColor: 'var(--el-border)',
+          codeFontFamily: "'JetBrains Mono Variable', ui-monospace, monospace",
+          codeFontSize: '0.875rem',
+          codeLineHeight: '1.65',
+          uiFontFamily: "'Be Vietnam Pro', system-ui, sans-serif",
+          frames: {
+            editorBackground: 'var(--el-code-bg)',
+            terminalBackground: 'var(--el-code-bg)',
+            editorTabBarBackground: 'var(--el-surface-2)',
+            terminalTitlebarBackground: 'var(--el-surface-2)',
+            editorActiveTabBackground: 'var(--el-code-bg)',
+            editorActiveTabIndicatorTopColor: 'var(--el-accent)',
+            frameBoxShadowCssValue: 'none',
+          },
+        },
+      },
+      customCss: [
+        '@fontsource/be-vietnam-pro/300.css',
+        '@fontsource/be-vietnam-pro/400.css',
+        '@fontsource/be-vietnam-pro/500.css',
+        '@fontsource/be-vietnam-pro/700.css',
+        '@fontsource/be-vietnam-pro/800.css',
+        '@fontsource-variable/source-serif-4/wght-italic.css',
+        '@fontsource-variable/jetbrains-mono/index.css',
+        './src/styles/tokens.css',
+        './src/styles/docs.css',
+      ],
       components: {
-        // Hiển thị khung thông tin lab ở đầu mỗi bài có frontmatter `lab`
+        // Renders the lab info strip under the title of pages whose frontmatter has `lab`.
         PageTitle: './src/components/LabPageTitle.astro',
       },
       sidebar: [
-        { label: 'Bắt đầu', items: [{ label: 'Giới thiệu & lộ trình', slug: 'gioi-thieu' }] },
+        { label: 'Bắt đầu', items: [{ label: 'Giới thiệu & lộ trình', slug: 'introduction' }] },
         {
           label: 'BSP & Firmware (Yocto)',
           items: [
-            { label: 'Module 0 — Chuẩn bị', items: [{ autogenerate: { directory: 'bsp/00-chuan-bi' } }] },
-            { label: 'Module 1 — Nền tảng Embedded Linux', items: [{ autogenerate: { directory: 'bsp/01-nen-tang' } }] },
-            { label: 'Module 2 — Yocto cơ bản', items: [{ autogenerate: { directory: 'bsp/02-yocto-co-ban' } }] },
-            { label: 'Module 3 — Layer & Recipe', items: [{ autogenerate: { directory: 'bsp/03-layer-recipe' } }] },
-            { label: 'Module 4 — Tuỳ biến image', items: [{ autogenerate: { directory: 'bsp/04-tuy-bien-image' } }] },
-            { label: 'Module 5 — Linux kernel', items: [{ autogenerate: { directory: 'bsp/05-kernel' } }] },
-            { label: 'Module 6 — Device tree', items: [{ autogenerate: { directory: 'bsp/06-device-tree' } }] },
-            { label: 'Module 7 — U-Boot', items: [{ autogenerate: { directory: 'bsp/07-u-boot' } }] },
-            { label: 'Module 8 — BSP layer & MACHINE', items: [{ autogenerate: { directory: 'bsp/08-bsp-layer' } }] },
-            { label: 'Module 9 — Driver', items: [{ autogenerate: { directory: 'bsp/09-driver' } }] },
-            { label: 'Module 10 — SDK, devtool, debug', items: [{ autogenerate: { directory: 'bsp/10-sdk-devtool-debug' } }] },
-            { label: 'Module 11 — Buildroot', items: [{ autogenerate: { directory: 'bsp/11-buildroot' } }] },
-            { label: 'Module 12 — Nâng cao: OTA, secure boot, boot time', items: [{ autogenerate: { directory: 'bsp/12-nang-cao' } }] },
+            mod('Module 0 — Chuẩn bị', 'bsp/00-getting-started'),
+            mod('Module 1 — Nền tảng Embedded Linux', 'bsp/01-foundations'),
+            mod('Module 2 — Yocto cơ bản', 'bsp/02-yocto-basics'),
+            mod('Module 3 — Layer & Recipe', 'bsp/03-layer-recipe'),
+            mod('Module 4 — Tuỳ biến image', 'bsp/04-custom-image'),
+            mod('Module 5 — Linux kernel', 'bsp/05-kernel'),
+            mod('Module 6 — Device tree', 'bsp/06-device-tree'),
+            mod('Module 7 — U-Boot', 'bsp/07-u-boot'),
+            mod('Module 8 — BSP layer & MACHINE', 'bsp/08-bsp-layer'),
+            mod('Module 9 — Driver', 'bsp/09-driver'),
+            mod('Module 10 — SDK, devtool, debug', 'bsp/10-sdk-devtool-debug'),
+            mod('Module 11 — Buildroot', 'bsp/11-buildroot'),
+            mod('Module 12 — Nâng cao: OTA, secure boot, boot time', 'bsp/12-advanced'),
           ],
         },
-        // Track mới: tạo thư mục src/content/docs/<track>/ rồi thêm một nhóm như dưới đây.
-        { label: 'DSA (sắp có)', collapsed: true, items: [{ autogenerate: { directory: 'dsa' } }] },
-        { label: 'Đóng góp nội dung', items: [{ label: 'Cách thêm bài / thêm track', slug: 'dong-gop' }] },
+        {
+          label: 'DSA cho kỹ sư firmware (C)',
+          items: [
+            { label: 'Tổng quan & lộ trình', slug: 'dsa' },
+            mod('Module 0 — Nền tảng', 'dsa/00-getting-started'),
+            mod('Module 1 — Mảng & danh sách liên kết', 'dsa/01-arrays-lists'),
+            mod('Module 2 — Stack, queue & ring buffer', 'dsa/02-stack-queue'),
+          ],
+        },
+        // New track: create src/content/docs/<track>/ and add a group like the ones above.
+        { label: 'Đóng góp nội dung', items: [{ label: 'Cách thêm bài / thêm track', slug: 'contributing' }] },
       ],
     }),
   ],

@@ -39,23 +39,29 @@ Mỗi bài lab đều theo cùng một khuôn:
 - `~/yocto` là thư mục làm việc chung cho mọi lab Yocto.
 </Aside>
 
+## Track DSA cho kỹ sư firmware
+
+Track thứ hai dạy cấu trúc dữ liệu & giải thuật bằng C, theo kiểu lab có test tự động và sanitizer, với ví dụ lấy từ
+kernel và firmware: `list_head`, ring buffer của UART, kiểm tra ngoặc trong file device tree. Hai track độc lập — bạn có
+thể học song song. Xem [tổng quan & lộ trình DSA](../dsa/).
+
 ## Lộ trình track BSP & Firmware
 
-| Module | Nội dung | Trạng thái |
-| --- | --- | --- |
-| 0 | BSP là gì, chuẩn bị máy host | ✅ Có bài |
-| 1 | Nền tảng: quá trình boot, cross-compile, device tree | ✅ Có bài |
-| 2 | Yocto cơ bản: kiến trúc, build image đầu tiên, khám phá thư mục build | ✅ Có bài |
-| 3 | Viết layer, recipe, bbappend | ✅ Có bài |
-| 4 | Tuỳ biến image: cú pháp BitBake, packagegroup, systemd, user & image production | ✅ Có bài |
-| 5 | Linux kernel trong Yocto: menuconfig, config fragment, patch kernel | ✅ Có bài |
-| 6 | Device tree: DTS của board thật, DTB riêng với devicetree.bbclass, LED trên GPIO | ✅ Có bài |
-| 7 | U-Boot: build & tuỳ biến, boot Linux bằng tay, debug DTB, boot.scr + wic | ✅ Có bài |
-| 8 | BSP layer & MACHINE riêng: mylab-qemu, Raspberry Pi 4 thật (thẻ SD, UART), mylab-rpi4 | ✅ Có bài |
-| 9 | Driver: kernel module với inherit module, platform driver + device tree, /dev/mylab | ✅ Có bài |
-| 10 | SDK, devtool, debug (gdb, strace, perf) | ✅ Có bài |
-| 11 | So sánh nhanh: Buildroot | ✅ Có bài |
-| 12 | Chủ đề nâng cao: OTA update, secure boot, giảm thời gian boot | ✅ Có bài |
+| Module | Nội dung |
+| --- | --- |
+| 0 | BSP là gì, chuẩn bị máy host |
+| 1 | Nền tảng: quá trình boot, cross-compile, device tree |
+| 2 | Yocto cơ bản: kiến trúc, build image đầu tiên, khám phá thư mục build |
+| 3 | Viết layer, recipe, bbappend |
+| 4 | Tuỳ biến image: cú pháp BitBake, packagegroup, systemd, user & image production |
+| 5 | Linux kernel trong Yocto: menuconfig, config fragment, patch kernel |
+| 6 | Device tree: DTS của board thật, DTB riêng với devicetree.bbclass, LED trên GPIO |
+| 7 | U-Boot: build & tuỳ biến, boot Linux bằng tay, debug DTB, boot.scr + wic |
+| 8 | BSP layer & MACHINE riêng: mylab-qemu, Raspberry Pi 4 thật (thẻ SD, UART), mylab-rpi4 |
+| 9 | Driver: kernel module với inherit module, platform driver + device tree, /dev/mylab |
+| 10 | SDK, devtool, debug (gdb, strace, perf) |
+| 11 | So sánh nhanh: Buildroot |
+| 12 | Chủ đề nâng cao: OTA update, secure boot, giảm thời gian boot |
 
 <Aside>
 Các lab Yocto trong trang này dùng bản **Scarthgap (Yocto 5.0, LTS)** — bản hỗ trợ dài hạn,

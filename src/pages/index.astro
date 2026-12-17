@@ -1,0 +1,460 @@
+---
+/**
+ * Landing page. Built outside Starlight so the layout is not template-bound,
+ * but it shares tokens, fonts and the theme key with the docs.
+ */
+import '@fontsource/be-vietnam-pro/300.css';
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/500.css';
+import '@fontsource/be-vietnam-pro/700.css';
+import '@fontsource/be-vietnam-pro/800.css';
+import '@fontsource-variable/source-serif-4/wght-italic.css';
+import '@fontsource-variable/jetbrains-mono/index.css';
+import '../styles/tokens.css';
+import { getCollection } from 'astro:content';
+import logo from '../assets/logo.svg?raw';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const url = (slug: string) => `${base}/${slug.replace(/^\/|\/$/g, '')}/`;
+
+const docs = await getCollection('docs');
+const pagesIn = (dir: string) =>
+  docs
+    .filter((d) => d.id.startsWith(dir + '/'))
+    .sort((a, b) => (a.data.sidebar?.order ?? 0) - (b.data.sidebar?.order ?? 0) || a.id.localeCompare(b.id));
+
+type Mod = { n: string; dir: string; title: string; note: string };
+const bsp: Mod[] = [
+  { n: '00', dir: 'bsp/00-getting-started', title: 'Chuẩn bị', note: 'BSP là gì, dựng máy host' },
+  { n: '01', dir: 'bsp/01-foundations', title: 'Nền tảng Embedded Linux', note: 'Boot, cross-compile, device tree' },
+  { n: '02', dir: 'bsp/02-yocto-basics', title: 'Yocto cơ bản', note: 'Image đầu tiên chạy trên QEMU' },
+  { n: '03', dir: 'bsp/03-layer-recipe', title: 'Layer & recipe', note: 'meta-mylab, recipe, bbappend' },
+  { n: '04', dir: 'bsp/04-custom-image', title: 'Tuỳ biến image', note: 'BitBake, systemd, image production' },
+  { n: '05', dir: 'bsp/05-kernel', title: 'Linux kernel', note: 'Config fragment, patch kernel' },
+  { n: '06', dir: 'bsp/06-device-tree', title: 'Device tree', note: 'Đọc DTS thật, DTB riêng' },
+  { n: '07', dir: 'bsp/07-u-boot', title: 'U-Boot', note: 'Build, tuỳ biến, boot bằng tay' },
+  { n: '08', dir: 'bsp/08-bsp-layer', title: 'BSP layer & MACHINE', note: 'mylab-qemu, Raspberry Pi 4' },
+  { n: '09', dir: 'bsp/09-driver', title: 'Driver', note: 'Kernel module, platform driver' },
+  { n: '10', dir: 'bsp/10-sdk-devtool-debug', title: 'SDK, devtool, debug', note: 'gdb, strace, perf' },
+  { n: '11', dir: 'bsp/11-buildroot', title: 'Buildroot', note: 'So sánh, BR2_EXTERNAL' },
+  { n: '12', dir: 'bsp/12-advanced', title: 'Nâng cao', note: 'OTA A/B, secure boot, boot time' },
+];
+const dsa: Mod[] = [
+  { n: '00', dir: 'dsa/00-getting-started', title: 'Nền tảng', note: 'Big-O, bộ nhớ, test harness' },
+  { n: '01', dir: 'dsa/01-arrays-lists', title: 'Mảng & danh sách liên kết', note: 'Dynamic array, list_head' },
+  { n: '02', dir: 'dsa/02-stack-queue', title: 'Stack, queue & ring buffer', note: 'Ring buffer SPSC cho UART' },
+];
+const withLinks = (mods: Mod[]) =>
+  mods.map((m) => {
+    const pages = pagesIn(m.dir);
+    return { ...m, href: pages[0] ? url(pages[0].id) : undefined, count: pages.length, labs: pages.filter((p) => p.data.lab).length };
+  });
+const bspMods = withLinks(bsp);
+const dsaMods = withLinks(dsa).filter((m) => m.count > 0);
+
+const bspLabs = bspMods.reduce((s, m) => s + m.labs, 0);
+const dsaLabs = dsaMods.reduce((s, m) => s + m.labs, 0);
+const totalPages = docs.length;
+
+const bootLog: { t: string; tag?: string; href?: string; cls?: string }[] = [
+  { t: 'U-Boot 2024.01-mylab', tag: 'M7 · U-Boot', href: 'bsp/07-u-boot', cls: 'dim' },
+  { t: 'Hit any key to stop autoboot:  0' },
+  { t: 'mylab=> load virtio 0:1 ${kernel_addr_r} /boot/Image', cls: 'cmd' },
+  { t: 'mylab=> booti ${kernel_addr_r} - ${fdt_addr}', cls: 'cmd' },
+  { t: 'Starting kernel ...', tag: 'M5 · Kernel', href: 'bsp/05-kernel' },
+  { t: '[    0.000000] Machine model: Embedded Lab QEMU virt board', tag: 'M6 · Device tree', href: 'bsp/06-device-tree', cls: 'dim' },
+  { t: '[    1.284113] mylab mylab-dev: san sang: /dev/mylab, revision 3', tag: 'M9 · Driver', href: 'bsp/09-driver', cls: 'dim' },
+  { t: 'Poky (Yocto Project Reference Distro) 5.0 mylab ttyAMA0', tag: 'M4 · Image', href: 'bsp/04-custom-image' },
+  { t: 'mylab login: root', cls: 'cmd' },
+];
+const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
+---
+
+<!doctype html>
+<html lang="vi" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Embedded Lab — Học BSP, Yocto và DSA theo dạng lab</title>
+    <meta name="description" content="Lộ trình BSP với Yocto và DSA cho kỹ sư firmware, viết bằng tiếng Việt. Mỗi bài là một lab chạy được trên QEMU." />
+    <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
+    <script is:inline>
+      (() => {
+        const t = localStorage.getItem('starlight-theme');
+        const theme = t || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Bỏ qua tới nội dung</a>
+
+    <header class="nav">
+      <div class="wrap nav__inner">
+        <a class="brand" href={`${base}/`} aria-label="Embedded Lab — trang chủ">
+          <span class="brand__mark" set:html={logo} />
+          <span>Embedded Lab</span>
+        </a>
+        <nav class="nav__links" aria-label="Chính">
+          <a href={url('introduction')}>Giới thiệu</a>
+          <a href="#lo-trinh">Lộ trình</a>
+          <a href={url('dsa')}>DSA</a>
+          <a href="https://github.com/tqhung431/A-Website-To-Learn" rel="noopener">GitHub</a>
+          <button class="theme" type="button" aria-label="Đổi giao diện sáng/tối">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- HERO: split, text left 56% / annotated boot log right -->
+      <section class="hero">
+        <div class="wrap hero__grid">
+          <div class="hero__copy" data-reveal>
+            <p class="eyebrow">BSP · Yocto · Firmware · DSA — tiếng Việt</p>
+            <h1>Hiểu Embedded Linux qua từng dòng <em>log boot</em>.</h1>
+            <p class="lead">
+              Mỗi bài là một lab chạy được trên QEMU: lý thuyết vừa đủ, lệnh thật, output để đối chiếu.
+              Không cần board để bắt đầu.
+            </p>
+            <div class="cta">
+              <a class="btn btn--primary" href={firstLab}>Bắt đầu Lab 0 <span aria-hidden="true">→</span></a>
+              <a class="btn btn--ghost" href="#lo-trinh">Xem lộ trình</a>
+            </div>
+            <dl class="stats">
+              <div><dt>Module BSP</dt><dd>{bspMods.length}</dd></div>
+              <div><dt>Bài lab</dt><dd>{bspLabs + dsaLabs}</dd></div>
+              <div><dt>Board cần mua</dt><dd>0</dd></div>
+            </dl>
+          </div>
+
+          <figure class="term" data-reveal aria-label="Log boot mẫu của máy mylab-qemu trong các lab">
+            <div class="term__bar"><span></span><span></span><span></span><code>qemu-system-aarch64 — mylab-qemu</code></div>
+            <ol class="term__body">
+              {bootLog.map((l, i) => (
+                <li style={`--i:${i}`} class={l.cls}>
+                  <code>{l.t}</code>
+                  {l.tag && <a class="term__tag" href={url(pagesIn(l.href!)[0]?.id ?? l.href!)}>{l.tag}</a>}
+                </li>
+              ))}
+            </ol>
+            <figcaption>Mỗi dòng ở trên là một module bạn sẽ tự dựng lại.</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- TRACKS: asymmetric bento, 2 cards -->
+      <section class="tracks">
+        <div class="wrap">
+          <header class="sec-head" data-reveal>
+            <p class="eyebrow">Hai lộ trình</p>
+            <h2>Một cho nghề, một cho nền tảng.</h2>
+          </header>
+          <div class="bento">
+            <a class="card card--bsp" href={url('introduction')} data-reveal>
+              <span class="card__k">Track 01</span>
+              <h3>BSP & Firmware với Yocto</h3>
+              <p>
+                Từ quá trình boot tới layer, recipe, kernel, device tree, U-Boot, driver và OTA A/B.
+                Một máy ảo <code>mylab-qemu</code> đi xuyên suốt {bspMods.length} module.
+              </p>
+              <ul class="chips" aria-label="Chủ đề chính">
+                <li>BitBake</li><li>Device tree</li><li>U-Boot</li><li>Kernel module</li><li>RAUC</li><li>FIT ký số</li>
+              </ul>
+              <span class="card__more">{bspLabs} lab · {bspMods.reduce((s, m) => s + m.count, 0)} bài <span aria-hidden="true">→</span></span>
+            </a>
+            <a class="card card--dsa" href={url('dsa')} data-reveal>
+              <span class="card__k">Track 02 <b class="new">Mới</b></span>
+              <h3>DSA cho kỹ sư firmware</h3>
+              <p>
+                Cấu trúc dữ liệu viết bằng C, đo bằng test và sanitizer. Ví dụ lấy từ chính kernel:
+                <code>list_head</code>, ring buffer, <code>rbtree</code>.
+              </p>
+              <span class="card__more">{dsaLabs} lab đã mở <span aria-hidden="true">→</span></span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- BREATHING: pulled quote -->
+      <section class="quote">
+        <div class="wrap">
+          <blockquote data-reveal>
+            <p>Đọc mười trang về device tree không bằng một lần tự sửa node, build lại DTB và thấy driver probe.</p>
+          </blockquote>
+        </div>
+      </section>
+
+      <!-- HOW A LAB WORKS: 4 steps on a copper trace -->
+      <section class="how">
+        <div class="wrap">
+          <header class="sec-head" data-reveal>
+            <p class="eyebrow">Một bài lab</p>
+            <h2>Bốn nhịp, lặp lại ở mọi bài.</h2>
+          </header>
+          <ol class="steps">
+            <li data-reveal><span class="steps__n">01</span><h3>Lý thuyết vừa đủ</h3><p>Chỉ những gì cần để hiểu lệnh sắp gõ.</p></li>
+            <li data-reveal><span class="steps__n">02</span><h3>Làm từng bước</h3><p>Lệnh copy được, kèm lý do vì sao gõ nó.</p></li>
+            <li data-reveal><span class="steps__n">03</span><h3>Checkpoint</h3><p>Output thật để đối chiếu, và bảng gỡ lỗi khi lệch.</p></li>
+            <li data-reveal><span class="steps__n">04</span><h3>Tự kiểm tra</h3><p>Câu hỏi có giải thích, không chỉ đúng/sai.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- CURRICULUM -->
+      <section class="curr" id="lo-trinh">
+        <div class="wrap curr__grid">
+          <header class="sec-head sec-head--side" data-reveal>
+            <p class="eyebrow">Lộ trình</p>
+            <h2>Học theo thứ tự. Mỗi module dựa trên module trước.</h2>
+            <p class="muted">Tổng cộng {totalPages} trang, viết bằng tiếng Việt, kiểm chứng trên QEMU.</p>
+          </header>
+          <div class="curr__lists">
+            <div>
+              <h3 class="list-title">BSP & Firmware</h3>
+              <ol class="mods">
+                {bspMods.map((m) => (
+                  <li>
+                    <a href={m.href}>
+                      <span class="mods__n">{m.n}</span>
+                      <span class="mods__t">{m.title}</span>
+                      <span class="mods__d">{m.note}</span>
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div>
+              <h3 class="list-title">DSA</h3>
+              <ol class="mods">
+                {dsaMods.map((m) => (
+                  <li>
+                    <a href={m.href}>
+                      <span class="mods__n">{m.n}</span>
+                      <span class="mods__t">{m.title}</span>
+                      <span class="mods__d">{m.note}</span>
+                    </a>
+                  </li>
+                ))}
+                <li class="mods__soon"><span class="mods__n">03+</span><span class="mods__t">Hash table, cây, heap, đồ thị…</span><span class="mods__d">Đang viết</span></li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FINAL CTA -->
+      <section class="final">
+        <div class="wrap final__inner" data-reveal>
+          <h2>Mở terminal. Bắt đầu từ Lab 0.</h2>
+          <a class="btn btn--primary" href={firstLab}>Dựng máy host <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot__inner">
+        <span class="brand brand--sm"><span class="brand__mark" set:html={logo} />Embedded Lab</span>
+        <nav aria-label="Chân trang">
+          <a href={url('introduction')}>Giới thiệu</a>
+          <a href={url('contributing')}>Đóng góp</a>
+          <a href="https://github.com/tqhung431/A-Website-To-Learn" rel="noopener">Mã nguồn trên GitHub</a>
+        </nav>
+      </div>
+    </footer>
+
+    <script>
+      // Theme toggle shares Starlight's storage key so the docs follow the choice.
+      document.querySelector('.theme')?.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem('starlight-theme', next);
+      });
+      // Progressive-enhancement reveal: content is visible without JS.
+      const els = document.querySelectorAll<HTMLElement>('[data-reveal]');
+      if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('js-reveal');
+        const io = new IntersectionObserver(
+          (entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }),
+          { rootMargin: '0px 0px -10% 0px' },
+        );
+        els.forEach((el) => io.observe(el));
+      }
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body {
+    margin: 0;
+    background: var(--el-bg);
+    color: var(--el-text);
+    font: 400 var(--el-text-base) / 1.65 var(--el-font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--el-accent); outline-offset: 3px; }
+  code { font-family: var(--el-font-mono); font-size: 0.9em; font-variant-ligatures: none; font-feature-settings: 'liga' 0, 'calt' 0; }
+</style>
+
+<style>
+  .wrap { max-width: 1200px; margin-inline: auto; padding-inline: clamp(1.25rem, 5vw, 3rem); }
+  .skip { position: absolute; left: -9999px; }
+  .skip:focus { left: 1rem; top: 1rem; z-index: 10; background: var(--el-accent); color: var(--el-accent-ink); padding: 0.5rem 1rem; }
+  .eyebrow {
+    margin: 0 0 var(--el-space-4);
+    font: 600 var(--el-text-xs) / 1.2 var(--el-font-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--el-accent-strong);
+  }
+  .muted { color: var(--el-text-muted); }
+
+  /* Nav */
+  .nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--el-bg) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--el-border); }
+  .nav__inner { display: flex; align-items: center; justify-content: space-between; height: 4rem; }
+  .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; }
+  .brand__mark :global(svg) { width: 1.6rem; height: 1.6rem; display: block; }
+  .brand--sm { font-size: var(--el-text-sm); }
+  .nav__links { display: flex; align-items: center; gap: clamp(0.75rem, 2.5vw, 2rem); font-size: var(--el-text-sm); }
+  .nav__links a { text-decoration: none; color: var(--el-text-muted); transition: color var(--el-dur-fast) var(--el-ease-ui); }
+  .nav__links a:hover { color: var(--el-text); }
+  .theme { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--el-radius-md); border: 1px solid var(--el-border); background: transparent; color: var(--el-text-muted); cursor: pointer; }
+  .theme:hover { color: var(--el-text); border-color: var(--el-border-strong); }
+  @media (max-width: 640px) { .nav__links a:not(:last-of-type) { display: none; } }
+
+  /* Hero */
+  .hero { padding-block: clamp(4rem, 9vw, 7.5rem) clamp(4rem, 8vw, 6.5rem); }
+  .hero__grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(2.5rem, 5vw, 4.5rem); align-items: center; }
+  @media (max-width: 960px) { .hero__grid { grid-template-columns: 1fr; } }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.4rem, 1.7rem + 2.6vw, 3.9rem);
+    font-weight: 800;
+    line-height: 1.06;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+  h1 em { font-family: var(--el-font-serif); font-style: italic; font-weight: 500; letter-spacing: -0.02em; color: var(--el-accent-strong); }
+  .lead { margin: var(--el-space-6) 0 0; max-width: 34rem; font-size: var(--el-text-lg); font-weight: 300; color: var(--el-text-muted); line-height: 1.6; }
+  .cta { display: flex; flex-wrap: wrap; gap: var(--el-space-3); margin-top: var(--el-space-8); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    padding: 0.8rem 1.3rem; border-radius: var(--el-radius-md);
+    font-weight: 600; font-size: var(--el-text-sm); text-decoration: none;
+    transition: transform var(--el-dur) var(--el-ease-ui), box-shadow var(--el-dur) var(--el-ease-ui), border-color var(--el-dur) var(--el-ease-ui);
+  }
+  .btn--primary { background: var(--el-accent); color: var(--el-accent-ink); }
+  .btn--primary:hover { transform: translateY(-2px); box-shadow: var(--el-shadow); }
+  .btn--primary:active { transform: translateY(0) scale(0.98); transition-duration: 100ms; }
+  .btn--ghost { border: 1px solid var(--el-border-strong); color: var(--el-text); }
+  .btn--ghost:hover { border-color: var(--el-text-muted); }
+  .stats { display: flex; gap: 0; margin: var(--el-space-12) 0 0; border-top: 1px solid var(--el-border); }
+  .stats div { padding: var(--el-space-4) var(--el-space-8) 0 0; margin-right: var(--el-space-8); border-right: 1px solid var(--el-border); }
+  .stats div:last-child { border-right: 0; }
+  .stats dt { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--el-text-faint); }
+  .stats dd { margin: 0.5rem 0 0; font-size: var(--el-text-2xl); font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+
+  /* Terminal */
+  .term { margin: 0; border: 1px solid var(--el-border-strong); border-radius: var(--el-radius-md); background: var(--el-code-bg); box-shadow: var(--el-shadow); overflow: hidden; }
+  .term__bar { display: flex; align-items: center; gap: 6px; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--el-border); background: var(--el-surface); }
+  .term__bar span { width: 9px; height: 9px; border-radius: 50%; background: var(--el-border-strong); }
+  .term__bar code { margin-left: 0.6rem; font-size: var(--el-text-xs); color: var(--el-text-faint); }
+  .term__body { list-style: none; margin: 0; padding: 1rem 0.9rem 1.1rem; font-size: clamp(0.7rem, 0.66rem + 0.2vw, 0.8rem); line-height: 1.95; }
+  .term__body li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; white-space: nowrap; }
+  .term__body li code { overflow: hidden; text-overflow: ellipsis; color: var(--el-text); font-size: inherit; }
+  .term__body li.dim code { color: var(--el-text-muted); }
+  .term__body li.cmd code { color: var(--el-accent-strong); }
+  .term__tag {
+    flex: none; font: 600 0.68rem / 1 var(--el-font-mono); letter-spacing: 0.04em; text-decoration: none;
+    padding: 0.25rem 0.45rem; border: 1px solid var(--el-border-strong); border-radius: var(--el-radius-sm); color: var(--el-text-muted);
+    transition: color var(--el-dur-fast) var(--el-ease-ui), border-color var(--el-dur-fast) var(--el-ease-ui);
+  }
+  .term__tag:hover { color: var(--el-accent-strong); border-color: var(--el-accent); }
+  .term figcaption { padding: 0.7rem 0.9rem; border-top: 1px solid var(--el-border); font-size: var(--el-text-xs); color: var(--el-text-faint); }
+  :global(.js-reveal) .term__body li { opacity: 0; transform: translateY(6px); }
+  :global(.js-reveal) .term.is-in .term__body li { animation: line 420ms var(--el-ease-out) forwards; animation-delay: calc(var(--i) * 110ms + 150ms); }
+  @keyframes line { to { opacity: 1; transform: none; } }
+
+  /* Sections */
+  section { position: relative; }
+  .sec-head { max-width: 40rem; margin-bottom: clamp(2rem, 4vw, 3.5rem); }
+  h2 { margin: 0; font-size: var(--el-text-3xl); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
+  h3 { margin: 0; }
+
+  .tracks { padding-block: var(--el-section); background: var(--el-surface); border-block: 1px solid var(--el-border); }
+  .bento { display: grid; grid-template-columns: 1.6fr 1fr; gap: var(--el-space-4); }
+  @media (max-width: 860px) { .bento { grid-template-columns: 1fr; } }
+  .card {
+    display: flex; flex-direction: column; gap: var(--el-space-4);
+    padding: clamp(1.5rem, 3vw, 2.5rem); text-decoration: none;
+    border: 1px solid var(--el-border); border-radius: var(--el-radius-lg); background: var(--el-bg);
+    transition: transform var(--el-dur) var(--el-ease-ui), border-color var(--el-dur) var(--el-ease-ui);
+  }
+  .card:hover { transform: translateY(-3px); border-color: var(--el-accent); }
+  .card--bsp { min-height: 22rem; }
+  .card--dsa { border-radius: var(--el-radius-0); border-top: 3px solid var(--el-accent); }
+  .card__k { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--el-text-faint); }
+  .new { margin-left: 0.5rem; padding: 0.15rem 0.4rem; background: var(--el-accent); color: var(--el-accent-ink); font-weight: 700; }
+  .card h3 { font-size: var(--el-text-2xl); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
+  .card p { margin: 0; color: var(--el-text-muted); max-width: 36rem; }
+  .card p code { color: var(--el-text); }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0; }
+  .chips li { font: 500 var(--el-text-xs) / 1 var(--el-font-mono); padding: 0.4rem 0.55rem; border: 1px solid var(--el-border); border-radius: var(--el-radius-sm); color: var(--el-text-muted); }
+  .card__more { margin-top: auto; font-weight: 600; font-size: var(--el-text-sm); color: var(--el-accent-strong); }
+
+  .quote { padding-block: clamp(5rem, 11vw, 9rem); }
+  .quote blockquote { margin: 0 auto; max-width: 52rem; }
+  .quote p {
+    margin: 0; font-family: var(--el-font-serif); font-style: italic; font-weight: 400;
+    font-size: var(--el-text-3xl); line-height: 1.25; letter-spacing: -0.015em; text-wrap: balance;
+  }
+  .quote p::before { content: '“'; color: var(--el-accent); margin-right: 0.05em; }
+
+  .how { padding-block: 0 var(--el-section); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid var(--el-accent); }
+  @media (max-width: 860px) { .steps { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
+  .steps li { padding: var(--el-space-6) var(--el-space-6) 0 0; position: relative; }
+  .steps li::before { content: ''; position: absolute; top: -7px; left: 0; width: 12px; height: 12px; background: var(--el-bg); border: 2px solid var(--el-accent); }
+  .steps__n { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); color: var(--el-text-faint); letter-spacing: 0.1em; }
+  .steps h3 { margin: 0.75rem 0 0.4rem; font-size: var(--el-text-lg); font-weight: 700; letter-spacing: -0.015em; }
+  .steps p { margin: 0; color: var(--el-text-muted); font-size: var(--el-text-sm); }
+
+  .curr { padding-block: var(--el-section); background: var(--el-surface); border-top: 1px solid var(--el-border); }
+  .curr__grid { display: grid; grid-template-columns: 0.8fr 1.6fr; gap: clamp(2rem, 5vw, 4rem); }
+  @media (max-width: 960px) { .curr__grid { grid-template-columns: 1fr; } }
+  .sec-head--side { position: sticky; top: 6rem; align-self: start; }
+  .sec-head--side h2 { font-size: var(--el-text-2xl); }
+  .curr__lists { display: grid; grid-template-columns: 1.3fr 1fr; gap: clamp(1.5rem, 3vw, 2.5rem); }
+  @media (max-width: 700px) { .curr__lists { grid-template-columns: 1fr; } }
+  .list-title { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--el-text-faint); padding-bottom: 0.9rem; border-bottom: 1px solid var(--el-border-strong); }
+  .mods { list-style: none; margin: 0; padding: 0; }
+  .mods li { border-bottom: 1px solid var(--el-border); }
+  .mods a, .mods__soon { display: grid; grid-template-columns: 2.6rem 1fr; column-gap: 0.75rem; padding: 0.85rem 0; text-decoration: none; }
+  .mods a { transition: padding var(--el-dur) var(--el-ease-ui); }
+  .mods a:hover .mods__t { color: var(--el-accent-strong); }
+  .mods__n { grid-row: span 2; font: 600 var(--el-text-sm) / 1.5 var(--el-font-mono); color: var(--el-accent); }
+  .mods__t { font-weight: 700; letter-spacing: -0.01em; transition: color var(--el-dur-fast) var(--el-ease-ui); }
+  .mods__d { font-size: var(--el-text-sm); color: var(--el-text-muted); }
+  .mods__soon { opacity: 0.6; }
+  .mods__soon .mods__n { color: var(--el-text-faint); }
+
+  .final { padding-block: clamp(4rem, 8vw, 6rem); }
+  .final__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--el-space-6); }
+  .final h2 { font-size: var(--el-text-2xl); }
+
+  .foot { border-top: 1px solid var(--el-border); padding-block: var(--el-space-8); font-size: var(--el-text-sm); color: var(--el-text-muted); }
+  .foot__inner { display: flex; flex-wrap: wrap; gap: var(--el-space-4); align-items: center; justify-content: space-between; }
+  .foot nav { display: flex; flex-wrap: wrap; gap: var(--el-space-6); }
+  .foot a { text-decoration: none; }
+  .foot a:hover { color: var(--el-text); }
+
+  /* Reveal (only when JS added .js-reveal) */
+  :global(.js-reveal) [data-reveal] { opacity: 0; transform: translateY(24px); transition: opacity var(--el-dur-slow) var(--el-ease-out), transform var(--el-dur-slow) var(--el-ease-out); }
+  :global(.js-reveal) [data-reveal].is-in { opacity: 1; transform: none; }
+</style>
