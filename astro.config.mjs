@@ -5,8 +5,9 @@ import bitbake from './src/langs/bitbake.mjs';
 import dts from './src/langs/dts.mjs';
 
 export default defineConfig({
-  // Đổi thành domain thật khi deploy (cần cho sitemap)
-  site: 'https://example.com',
+  // GitHub Pages: https://tqhung431.github.io/A-Website-To-Learn/
+  site: 'https://tqhung431.github.io',
+  base: '/A-Website-To-Learn',
   integrations: [
     starlight({
       title: 'Embedded Lab',
