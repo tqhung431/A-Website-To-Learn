@@ -1,0 +1,215 @@
+---
+title: "Lab 6.2: Giải mã địa chỉ trong oops bằng tìm kiếm nhị phân"
+description: Cài partition point không tràn số, comparator đúng cho địa chỉ 64 bit và tra symbol kiểu kallsyms; dùng công cụ addr2sym để biến call trace thô của một kernel oops thành function+offset/size.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5 giờ
+  level: Trung bình
+  requires: [Lab 6.1, 'BSP Module 10 (debug)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `partition_point` — dạng tổng quát của tìm kiếm nhị phân — đúng với mọi `n` tới `SIZE_MAX`.
+- Viết comparator cho `qsort` không tràn số với địa chỉ 64 bit.
+- Cài `sym_lookup`: symbol chứa một địa chỉ, offset và kích thước hàm, xử lý đúng các symbol trùng địa chỉ (alias).
+- Dùng `addr2sym` để đọc call trace của một oops khi kernel không có `CONFIG_KALLSYMS`.
+
+## Lý thuyết cần biết
+
+Khi driver gây oops trên một kernel build tối giản (không `CONFIG_KALLSYMS`), call trace chỉ còn địa chỉ:
+
+```text
+[    2.913701] pc : 0xffff80000800231c
+[    2.913790] Call trace:
+[    2.913830]  0xffff80000800231c
+[    2.913830]  0xffff800008002154
+...
+```
+
+Bạn có `System.map` (hoặc output của `nm vmlinux`) từ đúng bản build đó. Định dạng mỗi dòng: `địa-chỉ loại tên`.
+`nm` mặc định **sắp xếp theo tên**, không theo địa chỉ, nên bước đầu là `qsort` theo địa chỉ. Sau đó mỗi địa chỉ cần tra
+là một lần tìm kiếm nhị phân: symbol có địa chỉ lớn nhất ≤ địa chỉ đó.
+
+```text
+ ... ffff800008002100 mydrv_probe      ffff800008002300 mydrv_read_reg      ffff8000080025c0 mydrv_irq_handler ...
+                                                 ▲
+                                   0xffff80000800231c  →  mydrv_read_reg+0x1c/0x2c0
+```
+
+`0x2c0` là kích thước, tính bằng khoảng cách tới symbol kế tiếp — đó cũng là cách kallsyms làm, vì bảng không lưu kích
+thước.
+
+`symbols_common.c` cho sẵn `symtab_load` (chỉ giữ symbol code: `T`, `t`, `W`, `w`) và `symtab_free`. Công cụ
+`tools/addr2sym.c` thay mọi chuỗi `0x…` trong log bằng kết quả tra.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/12-search-addr2sym
+   make
+   ```
+
+   ```text
+       FAIL tests/test_search.c:27: partition_point(n, below, &k) == k (got 0, want 1)
+       ...
+   0/6 tests passed, 210/243 checks failed
+   ```
+
+2. **`partition_point`.** Bất biến: điều kiện đúng ở `[0, lo)`, sai ở `[hi, n)`. Mỗi vòng thu hẹp `[lo, hi)`:
+
+   ```c
+   size_t lo = 0, hi = n;
+
+   while (lo < hi) {
+   	size_t mid = lo + (hi - lo) / 2;
+   	if (pred(mid, ctx))
+   		lo = mid + 1;
+   	else
+   		hi = mid;
+   }
+   return lo;
+   ```
+
+   Test `partition_point_huge_n` dùng `n = SIZE_MAX - 3` — không có mảng nào cả, chỉ có hàm điều kiện `i < k`. Với
+   `(lo + hi) / 2`, tổng tràn và `mid` nhảy về gần 0.
+
+3. **`sym_cmp`.** So địa chỉ bằng `<` và `>`, bằng nhau thì `strcmp` tên. Sắp theo tên khi trùng địa chỉ làm kết quả
+   **tái lập được** dù `qsort` không ổn định.
+
+4. **`sym_lookup`.** Hàm điều kiện nhận `const void *ctx`, nên gói những gì nó cần vào một struct nhỏ:
+
+   ```c
+   struct key { const struct sym *s; uint64_t addr; };
+
+   static bool addr_le(size_t i, const void *ctx)
+   {
+   	const struct key *k = ctx;
+   	return k->s[i].addr <= k->addr;
+   }
+   ```
+
+   `ub = partition_point(t->n, addr_le, &k)` là vị trí đầu tiên có địa chỉ **lớn hơn**. `ub == 0`: địa chỉ nằm trước mọi
+   symbol, trả `NULL`. Ngược lại, địa chỉ cần tìm là `s[ub - 1].addr`; nhưng có thể nhiều symbol cùng địa chỉ đó (như
+   `__memcpy` và `memcpy` trên arm64), và quy ước là lấy symbol **đầu tiên**: một `partition_point` thứ hai trên `[0, ub)`
+   với điều kiện `addr < s[ub - 1].addr`.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   partition_point_small
+     ok   partition_point_huge_n
+     ok   sym_cmp_orders_64bit_addresses
+     ok   lookup_edges
+     ok   sample_system_map
+     ok   matches_linear_scan
+   6/6 tests passed, 0/243 checks failed
+   ```
+
+   `matches_linear_scan` tạo 5000 symbol ngẫu nhiên (nhiều địa chỉ trùng nhau) và so 20 000 lần tra với một vòng duyệt
+   tuyến tính.
+
+6. **Giải mã oops mẫu:**
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   [    2.913318] Unable to handle kernel NULL pointer dereference at virtual address 0000000000000008
+   [    2.913422] Internal error: Oops: 0000000096000005 [#1] PREEMPT SMP
+   [    2.913701] pc : mydrv_read_reg+0x1c/0x2c0
+   [    2.913745] lr : mydrv_probe+0x54/0x200
+   [    2.913790] Call trace:
+   [    2.913830]  mydrv_read_reg+0x1c/0x2c0
+   [    2.913830]  mydrv_probe+0x54/0x200
+   [    2.913830]  platform_drv_probe+0x58/0x140
+   [    2.913830]  really_probe+0xe8/0x100
+   [    2.913830]  __driver_attach+0x74/0x140
+   [    2.913830]  bus_for_each_dev+0x60/0x140
+   [    2.913830]  driver_attach+0x20/0x100
+   [    2.913830]  do_one_initcall+0x48/0x80
+   [    2.913830]  kernel_init+0x24/0x80
+   [    2.913990]  0xffff800000001000 (?)
+   ```
+
+   Đọc từ dưới lên: `kernel_init` → initcall của driver → probe → `mydrv_read_reg` đọc trường ở offset 8 của một con trỏ
+   NULL. Địa chỉ cuối nằm trước symbol đầu tiên trong bảng, nên công cụ để nguyên. `samples/System.map` là bảng rút gọn
+   với địa chỉ minh hoạ; với kernel thật, dùng `System.map` trong thư mục build của kernel (trong Yocto: thư mục `${B}` của recipe kernel,
+   xem bằng `bitbake -e virtual/kernel | grep ^B=`).
+
+7. **Bước tiếp theo trong thực tế.** Có `vmlinux` kèm debug info thì `addr2line` hay `scripts/faddr2line` của kernel cho
+   cả **dòng code**:
+
+   ```bash
+   ./scripts/faddr2line vmlinux mydrv_read_reg+0x1c/0x2c0
+   ```
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | `mid = (lo + hi) / 2` | `partition_point_huge_n` |
+   | `return (int)(x->addr - y->addr);` | `sym_cmp_orders_64bit_addresses` |
+   | Trả `s[ub - 1]` (alias **cuối**) | `lookup_edges`, `sample_system_map`, `matches_linear_scan` |
+   | `size = ub <= t->n ? …` | ASan `stack-buffer-overflow`: đọc `s[n]` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `6/6 tests passed`, không có lỗi ASan hay UBSan.
+- `make run` in call trace với tên hàm, offset và kích thước.
+- Bạn giải thích được vì sao `lo + (hi - lo) / 2` không tràn.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `partition_point_huge_n` sai, các test nhỏ đúng | `(lo + hi) / 2` tràn | `lo + (hi - lo) / 2` |
+| Vòng lặp không dừng | `lo = mid` thay vì `mid + 1` | Khi `pred(mid)` đúng, `mid` đã chắc chắn nằm bên trái điểm chuyển: `lo = mid + 1` |
+| Kết quả lệch một symbol | Dùng "`addr < x`" (lower bound) thay vì "`addr <= x`" | Cần vị trí đầu tiên **lớn hơn** x, rồi lùi một |
+| `sym_cmp...` sai với `above_4g` | Ép hiệu 64 bit về `int` | So sánh bằng `<`/`>` |
+
+## Bài tập mở rộng
+
+1. **Đọc `/proc/kallsyms`.** Trên máy Linux của bạn, `sudo cat /proc/kallsyms` có cùng định dạng. Thử `addr2sym` với
+   địa chỉ lấy từ `cat /proc/self/stack` (cần root). Lưu ý KASLR: địa chỉ thay đổi mỗi lần boot.
+2. **Module.** Oops thường có `[mydrv]` sau tên hàm trong module. Mở rộng công cụ để nhận thêm bảng symbol của module và
+   địa chỉ nạp của nó (`/sys/module/mydrv/sections/.text`).
+3. **Nén như kallsyms.** Với `CONFIG_KALLSYMS_BASE_RELATIVE`, kernel không lưu 64 bit cho mỗi địa chỉ: nó lưu offset 32 bit so với một địa chỉ gốc. Đổi
+   `struct sym` để làm vậy và tính bộ nhớ tiết kiệm được cho 100 000 symbol.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bảng có symbol ở 0x1000 (a), 0x1040 (b), 0x1100 (c). Tra 0x1100. Kết quả?"
+  options={['b+0xc0/0xc0', 'c+0x0, không biết kích thước', 'NULL']}
+  answer={1}
+>
+`0x1100` đúng là địa chỉ của `c`, nên offset 0. `c` là symbol cuối, không có symbol kế tiếp để tính kích thước. Kernel
+dùng `_etext` (cuối vùng code) làm mốc cuối cho trường hợp này.
+</Quiz>
+
+<Quiz
+  q="Tìm kiếm nhị phân trên 4 tỉ phần tử cần tối đa bao nhiêu lần gọi điều kiện?"
+  options={['Khoảng 32', 'Khoảng 64', 'Khoảng 2 tỉ']}
+  answer={0}
+>
+log₂(4·10⁹) ≈ 32. Mỗi lần gọi loại một nửa khoảng còn lại.
+</Quiz>

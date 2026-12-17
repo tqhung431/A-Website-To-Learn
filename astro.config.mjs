@@ -93,6 +93,7 @@ export default defineConfig({
             mod('Module 3 — Hash table', 'dsa/03-hash-tables'),
             mod('Module 4 — Cây & heap', 'dsa/04-trees-heaps'),
             mod('Module 5 — Đồ thị', 'dsa/05-graphs'),
+            mod('Module 6 — Sắp xếp & tìm kiếm', 'dsa/06-sorting-searching'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

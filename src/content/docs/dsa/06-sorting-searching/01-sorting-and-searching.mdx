@@ -1,0 +1,170 @@
+---
+title: Sắp xếp và tìm kiếm nhị phân
+description: Tính ổn định, tại chỗ, trường hợp xấu nhất; insertion sort, merge sort, heapsort và quicksort; vì sao sort() của kernel là heapsort còn list_sort() là merge sort; comparator đúng; tìm kiếm nhị phân không tràn số và cách kallsyms tra địa chỉ.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Bốn câu hỏi trước khi chọn thuật toán sắp xếp
+
+Mọi thuật toán sắp xếp dựa trên so sánh đều cần ít nhất khoảng n·log₂ n phép so sánh trong trường hợp xấu nhất. Vì vậy
+khác biệt thật nằm ở những câu hỏi khác:
+
+1. **Ổn định (stable)?** Hai phần tử có khoá bằng nhau có giữ thứ tự ban đầu không? Sắp xếp log theo mức độ nghiêm trọng
+   mà làm đảo thứ tự thời gian của các dòng cùng mức là một lỗi thật.
+2. **Tại chỗ (in place)?** Cần thêm bao nhiêu bộ nhớ? Trên MCU 64 KiB RAM, "thêm n phần tử" có thể là không thể.
+3. **Trường hợp xấu nhất?** Trung bình O(n log n) mà xấu nhất O(n²) có chấp nhận được không, khi dữ liệu do người khác
+   (hoặc kẻ tấn công) cung cấp?
+4. **Dữ liệu thật trông thế nào?** Gần như đã sắp xếp? Rất nhỏ? Nhiều khoá trùng?
+
+| Thuật toán | Ổn định | Bộ nhớ thêm | Trung bình | Xấu nhất | Ghi chú |
+| --- | --- | --- | --- | --- | --- |
+| Insertion sort | Có | O(1) | O(n²) | O(n²) | O(n) khi gần như đã sắp xếp; nhanh nhất với n nhỏ |
+| Merge sort | Có | O(n) | O(n log n) | O(n log n) | Bản bottom-up không đệ quy; trên danh sách liên kết thì không cần bộ nhớ thêm |
+| Heapsort | **Không** | O(1) | O(n log n) | O(n log n) | Không đệ quy, không cấp phát |
+| Quicksort | Không | O(log n) stack | O(n log n) | **O(n²)** | Nhanh nhất trung bình; cần chọn pivot cẩn thận |
+
+## Insertion sort
+
+Lấy từng phần tử, đẩy nó sang trái tới khi gặp phần tử không lớn hơn nó. Đơn giản, ổn định (vì dừng khi **bằng**), và
+số thao tác tỉ lệ với **số cặp ngược thứ tự**. Với dữ liệu gần như đã sắp xếp — một bảng chỉ thay đổi vài phần tử giữa
+hai lần sắp — nó chạy gần O(n) và thắng mọi thuật toán khác. Nhiều bản cài quicksort và merge sort chuyển sang insertion
+sort khi đoạn còn dưới khoảng 16 phần tử.
+
+## Merge sort
+
+Trộn hai đoạn đã sắp xếp thành một là O(n): so hai phần tử đầu, lấy cái nhỏ hơn. Khi bằng nhau, lấy từ đoạn **bên trái**
+— đó là toàn bộ bí mật của tính ổn định. Bản **bottom-up** trộn các đoạn dài 1, rồi 2, 4, 8... giữa hai mảng, không đệ
+quy, nên stack dùng cố định:
+
+```text
+ [5][2][4][7][1][3][2][6]        độ rộng 1
+ [2 5][4 7][1 3][2 6]            độ rộng 2
+ [2 4 5 7][1 2 3 6]              độ rộng 4
+ [1 2 2 3 4 5 6 7]               xong: log₂ 8 = 3 lượt
+```
+
+Cái giá: một bộ đệm n phần tử. `list_sort()` trong `lib/list_sort.c` của kernel là merge sort trên **danh sách liên kết**
+— trộn danh sách chỉ cần đổi con trỏ, nên không cần bộ đệm, và nó ổn định.
+
+## Heapsort
+
+Dựng một **max-heap** ngay trong mảng (Module 4) trong O(n), rồi lặp: đổi gốc (lớn nhất) với phần tử cuối của heap, thu
+heap lại một, sift down gốc. Không đệ quy, không cấp phát, O(n log n) **trong mọi trường hợp**. Nhưng không ổn định, và
+truy cập bộ nhớ nhảy xa nên thường chậm hơn quicksort một hằng số.
+
+Đó chính xác là `sort()` trong `lib/sort.c` của kernel. Trong kernel, stack nhỏ (16 KiB) và không được phép có trường
+hợp xấu nhất O(n²) mà ai đó có thể kích hoạt từ user space — nên heapsort được chọn dù chậm hơn.
+
+## Quicksort và introsort
+
+Chọn một **pivot**, chia mảng thành phần nhỏ hơn và lớn hơn, đệ quy hai phần. Trung bình nhanh nhất vì truy cập tuần tự.
+Nhưng chọn pivot tệ (luôn lấy phần tử đầu, với dữ liệu đã sắp xếp) cho O(n²) và độ sâu đệ quy n — tràn stack. Các thư
+viện hiện đại dùng **introsort**: quicksort, chuyển sang heapsort nếu độ sâu đệ quy vượt 2·log₂ n, và insertion sort cho
+đoạn nhỏ. `std::sort` của C++ là introsort.
+
+<Aside type="caution" title="qsort() không hứa gì">
+Chuẩn C chỉ nói `qsort()` sắp xếp. Nó không hứa ổn định, không hứa O(n log n), không hứa không cấp phát. Đừng dựa vào
+hành vi của một phiên bản libc cụ thể: cần ổn định thì tự thêm khoá phụ (như vị trí ban đầu) vào comparator, hoặc dùng
+merge sort.
+</Aside>
+
+## Comparator
+
+Hàm so sánh trả về số âm, 0 hoặc dương. Cách viết "thông minh" `return a - b;` là lỗi kinh điển:
+
+```c
+int bad(const void *pa, const void *pb)  { return *(int *)pa - *(int *)pb; }   /* INT_MIN - 1 tràn: UB */
+int bad64(const void *pa, const void *pb) /* địa chỉ 64 bit cắt xuống int: sai dấu */
+{
+	return (int)(((struct sym *)pa)->addr - ((struct sym *)pb)->addr);
+}
+int good(const void *pa, const void *pb)
+{
+	uint64_t a = *(const uint64_t *)pa, b = *(const uint64_t *)pb;
+	return (a > b) - (a < b);
+}
+```
+
+Comparator cũng phải **nhất quán**: nếu a &lt; b và b &lt; c thì a &lt; c. Comparator vi phạm điều này (ví dụ so float có NaN)
+có thể làm một số bản cài sort đọc ra ngoài mảng.
+
+## Tìm kiếm nhị phân
+
+Trên mảng đã sắp xếp, mỗi bước loại một nửa: 1 triệu phần tử cần tối đa 20 phép so sánh. Dạng tổng quát và khó sai nhất
+là **partition point**: cho một điều kiện đúng với một đoạn đầu rồi sai với phần còn lại, tìm vị trí chuyển.
+
+```c
+size_t lo = 0, hi = n;            /* đúng ở [0, lo), sai ở [hi, n) */
+while (lo < hi) {
+	size_t mid = lo + (hi - lo) / 2;
+	if (pred(mid))
+		lo = mid + 1;
+	else
+		hi = mid;
+}
+return lo;
+```
+
+- `lower_bound(x)` = partition point của "a[i] &lt; x": vị trí đầu tiên ≥ x.
+- `upper_bound(x)` = partition point của "a[i] ≤ x": vị trí đầu tiên > x.
+- Số phần tử bằng x = `upper_bound − lower_bound`.
+
+`mid = (lo + hi) / 2` **tràn** khi `lo + hi` vượt kiểu dữ liệu. Lỗi này nằm trong `Arrays.binarySearch` của Java gần mười
+năm, cho tới khi được công bố năm 2006. Lab 6.2 kiểm tra bằng một "mảng ảo" gần `SIZE_MAX` phần tử — chỉ có hàm điều kiện,
+không có bộ nhớ.
+
+### Tra địa chỉ: kallsyms
+
+Khi kernel in `mydrv_probe+0x54/0x200`, nó đã tìm trong bảng địa chỉ symbol (đã sắp xếp) symbol có **địa chỉ lớn nhất
+không vượt quá** địa chỉ cần tra — một `upper_bound` trừ 1 — rồi tính offset và kích thước (tới symbol kế tiếp). Đó là
+`kallsyms_lookup()`. Không có `CONFIG_KALLSYMS`, oops chỉ in địa chỉ thô, và bạn tự làm việc đó với `System.map`:
+chính là công cụ của Lab 6.2.
+
+## Khi không cần so sánh
+
+Nếu khoá là số nguyên nhỏ (mức log 0–7, số hiệu IRQ 0–1023), **counting sort** đếm số lần xuất hiện của mỗi khoá rồi đặt
+phần tử vào đúng vị trí: O(n + k), ổn định. **Radix sort** lặp counting sort trên từng byte của khoá. `graph_finish()` ở
+Lab 5.1 dùng counting sort để dựng CSR.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Log đã sắp xếp theo thời gian. Bạn sắp xếp lại theo mức độ (ERR, WARN, INFO) và muốn trong cùng mức vẫn giữ thứ tự thời gian. Cần gì?"
+  options={['Một thuật toán nhanh nhất', 'Một thuật toán ổn định, như merge sort hay insertion sort', 'Heapsort vì nó tại chỗ']}
+  answer={1}
+>
+Ổn định nghĩa là các phần tử bằng nhau theo khoá đang sắp giữ nguyên thứ tự cũ — ở đây là thứ tự thời gian.
+</Quiz>
+
+<Quiz
+  q="Vì sao sort() của kernel là heapsort chứ không phải quicksort?"
+  options={[
+    'Heapsort nhanh hơn quicksort',
+    'Heapsort không đệ quy, không cấp phát và luôn O(n log n): không có trường hợp xấu nhất O(n²) hay stack sâu mà dữ liệu từ user space có thể kích hoạt',
+    'Vì kernel cần sắp xếp ổn định',
+  ]}
+  answer={1}
+>
+Heapsort **không** ổn định. Nơi nào trong kernel cần ổn định thì dùng `list_sort()`.
+</Quiz>
+
+<Quiz
+  q="Mảng a = [10, 20, 20, 20, 30]. lower_bound(20) và upper_bound(20) là bao nhiêu?"
+  options={['1 và 4', '1 và 3', '0 và 4']}
+  answer={0}
+>
+Vị trí đầu tiên ≥ 20 là 1, vị trí đầu tiên > 20 là 4. Có 4 − 1 = 3 phần tử bằng 20.
+</Quiz>
+
+<Quiz
+  q="Comparator return (int)(a->addr - b->addr) với addr kiểu uint64_t. a->addr = 0x1000, b->addr = 0x100001000. Kết quả?"
+  options={['Số âm, đúng', 'Số dương hoặc 0 tuỳ bit thấp: phần chênh lệch 2³² bị cắt mất khi ép về int', 'Lỗi biên dịch']}
+  answer={1}
+>
+Hiệu là `0xFFFFFFFF00000000` (modulo 2⁶⁴); 32 bit thấp là 0, nên `(int)` cho 0 — hai địa chỉ khác nhau bị coi là bằng.
+Test `sym_cmp_orders_64bit_addresses` bắt đúng trường hợp này.
+</Quiz>

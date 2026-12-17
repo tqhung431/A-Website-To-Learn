@@ -41,8 +41,9 @@ Linux host.
 | 3 | `dsa/03-hash-tables` | 3.1 allocation-free open-addressing hash map · 3.2 Kconfig symbol table and config-fragment merge tool |
 | 4 | `dsa/04-trees-heaps` | 4.1 binary-heap timer queue · 4.2 BST memory map with overlap detection |
 | 5 | `dsa/05-graphs` | 5.1 BitBake-style task ordering (topological sort, cycle reporting) · 5.2 mesh routes with BFS and union-find |
+| 6 | `dsa/06-sorting-searching` | 6.1 insertion, merge and heap sort behind a qsort-style API · 6.2 decoding oops addresses with binary search |
 
-Modules 6–8 (sorting, dynamic programming, bit
+Modules 7–8 (dynamic programming and bit
 manipulation) are planned. See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
 are built and tested.
 

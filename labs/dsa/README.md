@@ -17,6 +17,8 @@ The lessons themselves are on the website (in Vietnamese):
 | `08-bst-memory-map/` | 4.2 | Intrusive BST with parent pointers (rbtree shape), address-range overlap checks |
 | `09-graph-task-order/` | 5.1 | CSR graph, Kahn's topological sort, three-colour DFS cycle finding |
 | `10-graph-mesh-routes/` | 5.2 | BFS hop routes with a fixed-size queue, union-find connectivity |
+| `11-sort-algorithms/` | 6.1 | Generic insertion, bottom-up merge and heap sort; stability and comparison counts |
+| `12-search-addr2sym/` | 6.2 | Overflow-safe binary search, kallsyms-style address to symbol lookup |
 
 ## Requirements
 
@@ -62,6 +64,8 @@ Extra targets:
 | 4.2 | `make run FILES="a.map b.map"` | Checks address ranges for overlaps and prints the sorted map |
 | 5.1 | `make run FILE=samples/loop.tasks` | Prints a task order, or the dependency loop that prevents one |
 | 5.2 | `make run FAIL=router-stairs` | Hop counts and routes from the coordinator, optionally after nodes fail |
+| 6.1 | `make bench` | The three sorts and `qsort()` on random and nearly sorted data |
+| 6.2 | `make run MAP=System.map LOG=oops.txt` | Rewrites raw addresses in a log as `function+offset/size` |
 
 Cross-build for arm64 and run under user-mode QEMU (no sanitizers, static link):
 

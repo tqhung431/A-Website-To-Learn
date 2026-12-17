@@ -1,0 +1,187 @@
+---
+title: "Lab 6.1: Ba thuật toán sắp xếp với giao diện qsort"
+description: Cài insertion sort, merge sort bottom-up và heapsort cho phần tử kích thước bất kỳ; kiểm tra tính ổn định, phần tử 3 byte, số phép so sánh; đo với qsort trên dữ liệu ngẫu nhiên và gần như đã sắp xếp.
+sidebar:
+  order: 2
+lab:
+  duration: 1,5–2 giờ
+  level: Trung bình
+  requires: [Lab 4.1, 'Bài "Sắp xếp và tìm kiếm nhị phân"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết code sắp xếp **generic** như `qsort`: con trỏ `void *`, kích thước phần tử, hàm so sánh.
+- Cài `isort` và `msort` **ổn định**, và `hsort` không đệ quy, không cấp phát.
+- Kiểm chứng bằng nhiều kiểu dữ liệu đầu vào và bằng số phép so sánh.
+- Đo để thấy mỗi thuật toán thắng ở đâu.
+
+## Lý thuyết cần biết
+
+Đọc bài "Sắp xếp và tìm kiếm nhị phân". Giao diện trong `sorts.h`:
+
+```c
+typedef int (*cmp_fn)(const void *a, const void *b);
+
+void isort(void *base, size_t n, size_t size, cmp_fn cmp);
+void msort(void *base, size_t n, size_t size, cmp_fn cmp, void *buf);  /* buf: n * size byte */
+void hsort(void *base, size_t n, size_t size, cmp_fn cmp);
+```
+
+Phần tử thứ `i` bắt đầu ở `(char *)base + i * size`. Dịch chuyển bằng `swap_bytes()` (cho sẵn) hoặc `memcpy`. Test
+dùng cả phần tử 4 byte, struct 8 byte, và phần tử **3 byte** — code lén giả định `int` sẽ hỏng ở đó.
+
+`msort` nhận bộ đệm từ người gọi thay vì tự `malloc`: hàm thư viện không nên quyết định bộ nhớ đến từ đâu. Trên firmware,
+bộ đệm có thể là một mảng tĩnh dùng chung.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/11-sort-algorithms
+   make
+   ```
+
+   ```text
+       FAIL tests/test_sorts.c:121: check_patterns(isort, 1000) == 0 (got 13, want 0)
+       FAIL tests/test_sorts.c:122: stable(isort)
+       ...
+   0/3 tests passed, 14/15 checks failed
+   ```
+
+   `check_patterns` thử 8 kích thước (0 tới 4097) × 5 kiểu dữ liệu: ngẫu nhiên, đã sắp xếp, ngược, toàn bằng nhau, hình
+   "ống đàn" (tăng rồi giảm). Mỗi kết quả được so với `qsort`.
+
+2. **`isort`.** Một macro nhỏ giúp đọc dễ hơn:
+
+   ```c
+   #define AT(base, i, size) ((char *)(base) + (i) * (size))
+
+   for (size_t i = 1; i < n; i++)
+   	for (size_t j = i; j > 0 && cmp(AT(base, j - 1, size), AT(base, j, size)) > 0; j--)
+   		swap_bytes(AT(base, j - 1, size), AT(base, j, size), size);
+   ```
+
+   `> 0`, không phải `>= 0`: dừng khi bằng nhau là thứ làm cho sort ổn định. Với mảng đã sắp xếp, mỗi phần tử chỉ so sánh
+   một lần — test kiểm tra đúng 999 phép so sánh cho 1000 phần tử.
+
+3. **`msort`.** Viết `merge(src, dst, lo, mid, hi, ...)` trộn `[lo, mid)` và `[mid, hi)` của `src` vào `dst`; khi bằng
+   nhau lấy từ bên trái (`<= 0`). Vòng ngoài: độ rộng `w = 1, 2, 4, …`; mỗi lượt trộn mọi cặp đoạn, kẹp `mid` và `hi` về
+   `n`, rồi đổi vai `src`/`dst`. Kết thúc, nếu kết quả đang nằm trong `buf` thì chép về `base`.
+
+4. **`hsort`.** `sift_down` cho **max-heap** (chọn con lớn hơn). Dựng heap:
+
+   ```c
+   for (size_t i = n / 2; i-- > 0;)    /* i = n/2 - 1, ..., 0 */
+   	sift_down(base, i, n, size, cmp);
+   ```
+
+   Cách viết `i-- > 0` tránh bẫy `size_t`: `for (i = n/2 - 1; i >= 0; i--)` không bao giờ dừng vì `i >= 0` luôn đúng với số
+   không dấu (GCC cảnh báo, và `-Werror` biến nó thành lỗi). Sau đó lặp `end = n - 1 … 1`: đổi `base[0]` với `base[end]`,
+   `sift_down(base, 0, end, …)`.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   insertion_sort
+     ok   merge_sort
+     ok   heap_sort
+   3/3 tests passed, 0/15 checks failed
+   ```
+
+   Ngoài đúng/sai, test còn giới hạn số phép so sánh: merge sort ≤ n·log₂ n, heapsort ≤ 2·n·log₂ n với 65 536 phần tử, cả
+   ngẫu nhiên lẫn đã sắp xếp. Bộ đệm của `msort` được cấp **đúng** n·size byte, nên ghi lố một byte là ASan báo.
+
+6. **Đo:**
+
+   ```bash
+   make bench
+   ```
+
+   ```text
+   data                   n     isort     msort     hsort     qsort
+   random              1000     1.6ms     0.1ms     0.1ms     0.1ms
+   random             10000   148.5ms     0.9ms     1.1ms     0.7ms
+   random            100000         -    11.5ms    14.1ms     7.9ms
+   random           1000000         -   139.8ms   186.1ms    95.4ms
+   nearly sorted       1000     0.0ms     0.0ms     0.1ms     0.0ms
+   nearly sorted      10000     0.0ms     0.3ms     0.9ms     0.1ms
+   nearly sorted     100000     0.2ms     3.1ms    10.9ms     1.5ms
+   nearly sorted    1000000     1.7ms    37.0ms   131.3ms    18.6ms
+   ```
+
+   (x86-64, glibc 2.39, `-O2`.) Insertion sort chậm hơn 150 lần với 10 000 phần tử ngẫu nhiên, nhưng **nhanh nhất** với
+   dữ liệu gần như đã sắp xếp (1% cặp kề bị đổi chỗ) — 1,7 ms cho một triệu phần tử. Heapsort chậm nhất trong nhóm
+   O(n log n): đó là giá của việc không đệ quy, không cấp phát và không có trường hợp xấu.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Test báo |
+   | --- | --- |
+   | `isort` đổi chỗ cả khi bằng (`>= 0`) | `stable(isort)` |
+   | `merge` lấy từ bên phải khi bằng (`< 0`) | `stable(msort_wrap)` |
+   | `msort` quên chép từ `buf` về `base` | `check_patterns`, `stable`, `odd_size` của merge sort |
+   | Dựng heap bỏ qua gốc (`i-- > 1`) | Mọi kiểm tra của `heap_sort` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `3/3 tests passed`, không có lỗi ASan hay UBSan.
+- `make bench` cho thấy `isort` thắng trên dữ liệu gần như đã sắp xếp và thua xa trên dữ liệu ngẫu nhiên.
+- Bạn giải thích được vì sao `hsort` không ổn định.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `odd_size` sai, các test khác đúng | Dùng `int *` hoặc `memcpy(..., 4)` ở đâu đó | Mọi phép dịch chuyển dùng `size` |
+| `make` báo `comparison of unsigned expression in '>= 0' is always true` | Vòng `for (size_t i = n/2 - 1; i >= 0; i--)` | `for (size_t i = n / 2; i-- > 0;)` |
+| ASan `heap-buffer-overflow` trong `merge` | Không kẹp `mid`/`hi` về `n` ở đoạn cuối | `mid = min(lo + w, n)`, `hi = min(lo + 2w, n)` |
+| Merge sort đúng với n là lũy thừa 2, sai với 4097 | Đoạn lẻ cuối cùng không được chép sang `dst` | Trộn cả khi `mid == hi` (đoạn phải rỗng), để phần còn lại được chép |
+| `hsort` với n = 0 ghi bộ nhớ lung tung | `end = n - 1` tràn về `SIZE_MAX` | Trả về ngay khi `n < 2` |
+
+## Bài tập mở rộng
+
+1. **Quicksort và trường hợp xấu.** Cài quicksort với pivot là phần tử đầu, đếm phép so sánh và độ sâu đệ quy với mảng
+   đã sắp xếp 10 000 phần tử. Rồi đổi sang median-of-three và so sánh.
+2. **Hybrid.** Cho `msort` dùng `isort` cho các đoạn ban đầu dài 16 thay vì 1. Đo lại.
+3. **Merge sort trên `list_head`.** Viết `list_sort(head, cmp)` cho danh sách của Lab 1.2, không cần bộ đệm. So với
+   `lib/list_sort.c` của kernel.
+4. **Counting sort.** Sắp xếp 1 triệu bản ghi log theo mức 0–7, ổn định, O(n). So với `msort`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn cần sắp xếp 200 phần tử trong một ISR, không được cấp phát, stack còn 512 byte. Chọn gì?"
+  options={['Merge sort đệ quy', 'Heapsort hoặc insertion sort: không đệ quy, không bộ nhớ thêm', 'qsort của libc']}
+  answer={1}
+>
+Merge sort cần bộ đệm; đệ quy tốn stack; `qsort` của libc có thể cấp phát hoặc đệ quy tuỳ bản cài. Với 200 phần tử,
+insertion sort (tối đa khoảng 20 000 phép so sánh) có thể vẫn chấp nhận được, và đơn giản hơn.
+</Quiz>
+
+<Quiz
+  q="Vì sao heapsort không ổn định?"
+  options={[
+    'Vì nó dùng heap',
+    'Vì bước đổi gốc với phần tử cuối đưa phần tử đi một quãng xa qua đầu các phần tử bằng nó, nên thứ tự tương đối của các khoá bằng nhau bị xáo trộn',
+    'Vì nó tại chỗ',
+  ]}
+  answer={1}
+>
+Insertion sort cũng tại chỗ nhưng vẫn ổn định, vì nó chỉ đổi chỗ hai phần tử **kề nhau** và dừng khi gặp phần tử bằng.
+</Quiz>

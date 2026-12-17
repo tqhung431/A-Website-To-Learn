@@ -1,0 +1,15 @@
+[    2.913318] Unable to handle kernel NULL pointer dereference at virtual address 0000000000000008
+[    2.913422] Internal error: Oops: 0000000096000005 [#1] PREEMPT SMP
+[    2.913701] pc : 0xffff80000800231c
+[    2.913745] lr : 0xffff800008002154
+[    2.913790] Call trace:
+[    2.913830]  0xffff80000800231c
+[    2.913830]  0xffff800008002154
+[    2.913830]  0xffff800008001598
+[    2.913830]  0xffff800008001768
+[    2.913830]  0xffff800008001834
+[    2.913830]  0xffff800008001960
+[    2.913830]  0xffff800008001a60
+[    2.913830]  0xffff800008000b08
+[    2.913830]  0xffff800008000a64
+[    2.913990]  0xffff800000001000
