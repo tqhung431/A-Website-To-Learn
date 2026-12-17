@@ -1,10 +1,13 @@
 /**
- * Old Vietnamese page paths, live until the repository switched to English paths
- * (commit 99f9ae9), mapped to their current pages so existing links and bookmarks keep
+ * Old page paths mapped to their current pages, so existing links and bookmarks keep
  * working. Astro writes a small HTML page at each old path that forwards to the new one.
- * Generated with `git diff -M --name-status f7065ed 99f9ae9 -- src/content/docs`.
+ * Most entries are the Vietnamese paths used until the switch to English paths (99f9ae9).
+ * Those were generated with `git diff -M --name-status f7065ed 99f9ae9 -- src/content/docs`.
  */
 export default {
+  // Renamed when the DSA track was opened up beyond firmware.
+  '/dsa/00-getting-started/01-why-dsa-for-firmware': '/dsa/00-getting-started/01-why-dsa',
+  // Renamed when the site switched to English paths (99f9ae9).
   '/bsp/00-chuan-bi/01-bsp-la-gi': '/bsp/00-getting-started/01-what-is-bsp',
   '/bsp/00-chuan-bi/02-lab-chuan-bi-may-host': '/bsp/00-getting-started/02-lab-host-setup',
   '/bsp/01-nen-tang/01-qua-trinh-boot': '/bsp/01-foundations/01-boot-process',

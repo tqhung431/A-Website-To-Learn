@@ -1,15 +1,16 @@
 # Embedded Lab
 
-A lab-first website for learning **BSP / embedded Linux with Yocto** and **data structures &
-algorithms for firmware engineers**. The lessons are written in **Vietnamese**; the repository
+A lab-first website for learning **BSP / embedded Linux with Yocto**, **data structures &
+algorithms** (for any software engineer, with many embedded examples) and **RTOS on
+microcontrollers** (FreeRTOS on Cortex-M). The lessons are written in **Vietnamese**; the repository
 (folder names, code, comments and docs) is in English.
 
 **Live site:** <https://tqhung431.github.io/A-Website-To-Learn/>
 
 Every lesson follows the same rhythm: just enough theory, numbered steps with real commands,
 a *checkpoint* with the expected output, a troubleshooting table, and self-check questions.
-No board is needed to start: the BSP labs run on QEMU (`qemuarm64`), and the DSA labs run on any
-Linux host.
+No board is needed to start: the BSP labs run on QEMU (`qemuarm64`), the DSA labs run on any
+Linux host, and the RTOS labs run on an emulated Cortex-M3 (QEMU `mps2-an385`).
 
 ## Tracks
 
@@ -31,7 +32,11 @@ Linux host.
 | 11 | `bsp/11-buildroot` | Buildroot vs Yocto, `BR2_EXTERNAL` |
 | 12 | `bsp/12-advanced` | A/B OTA with U-Boot and RAUC, signed FIT images, boot-time optimisation |
 
-### DSA for firmware engineers (C11)
+### DSA — data structures & algorithms (C11)
+
+For any software engineer, not only firmware: each module maps to everyday software (databases,
+build tools, `git diff`, event loops) as well as to the kernel and embedded code its labs use.
+
 
 | Module | Folder | Labs (code in `labs/dsa/`) |
 | --- | --- | --- |
@@ -48,6 +53,17 @@ Linux host.
 See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
 are built and tested.
 
+### RTOS — FreeRTOS on Cortex-M (new)
+
+| Module | Folder | Labs (code in `labs/rtos/`) |
+| --- | --- | --- |
+| 0 | `rtos/00-getting-started` | 0.1 bare-metal start-up code, UART and SysTick · 0.2 first FreeRTOS tasks: priorities and `xTaskDelayUntil` |
+
+Modules 1–9 (scheduling, queues, mutexes and priority inversion, interrupts, timers, memory,
+kernel internals, real-time analysis, Zephyr) are planned; the roadmap is on the
+[RTOS overview page](https://tqhung431.github.io/A-Website-To-Learn/rtos/). See
+[`labs/rtos/README.md`](labs/rtos/README.md) for how the RTOS labs are built and tested.
+
 ## Project layout
 
 ```
@@ -56,11 +72,14 @@ src/
 ├── content/docs/            # lessons (MDX); folder = sidebar group, file name = URL
 │   ├── introduction.mdx
 │   ├── bsp/NN-topic/NN-lesson.mdx
-│   └── dsa/NN-topic/NN-lesson.mdx
+│   ├── dsa/NN-topic/NN-lesson.mdx
+│   └── rtos/NN-topic/NN-lesson.mdx
 ├── components/              # Quiz, Checkpoint, LabPageTitle (lab info strip)
 ├── styles/                  # tokens.css (design tokens), docs.css (Starlight theme)
-└── langs/                   # syntax highlighting for BitBake and device tree
+├── langs/                   # syntax highlighting for BitBake and device tree
+└── redirects.mjs            # old page paths → current paths
 labs/dsa/                    # starter code, tests and solutions for the DSA labs
+labs/rtos/                   # Cortex-M firmware, expected output and solutions for the RTOS labs
 astro.config.mjs             # site config and sidebar
 ```
 

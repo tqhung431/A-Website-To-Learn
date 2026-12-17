@@ -1,0 +1,215 @@
+---
+title: "Lab 0.2: Hai task FreeRTOS đầu tiên — độ ưu tiên và chu kỳ chính xác"
+description: Tạo hai task FreeRTOS với độ ưu tiên và chu kỳ khác nhau trên Cortex-M3 giả lập; thấy scheduler chọn task nào khi cả hai cùng sẵn sàng; dùng xTaskDelayUntil để chu kỳ không trôi; đọc FreeRTOSConfig.h.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Cơ bản
+  requires: [Lab 0.1, 'Bài "RTOS là gì?"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Build FreeRTOS V11.1.0 (port `GCC/ARM_CM3`, `heap_4`) cùng code của bạn và chạy trên QEMU.
+- Tạo task bằng `xTaskCreate()`, hiểu tham số stack và độ ưu tiên.
+- Thấy **preemption** theo độ ưu tiên trong output: ai chạy trước khi hai task cùng thức dậy.
+- Phân biệt `vTaskDelay()` (chờ **tương đối**) và `xTaskDelayUntil()` (chờ tới thời điểm **tuyệt đối**).
+
+## Lý thuyết cần biết
+
+Một **task** FreeRTOS là một hàm C **không bao giờ trả về**, có stack riêng và một độ ưu tiên từ 0 (thấp nhất, task idle)
+tới `configMAX_PRIORITIES - 1`. Số **lớn hơn** là ưu tiên **cao hơn** — ngược với ưu tiên ngắt của Cortex-M.
+
+```c
+BaseType_t xTaskCreate(TaskFunction_t fn, const char *name,
+                       configSTACK_DEPTH_TYPE stack_words,  /* đơn vị: word, 4 byte trên Cortex-M */
+                       void *arg, UBaseType_t priority, TaskHandle_t *handle);
+```
+
+Sau `vTaskStartScheduler()`, kernel tạo thêm task **idle** (ưu tiên 0) và task **timer** (vì `configUSE_TIMERS = 1`),
+bật SysTick 1 kHz, rồi chạy task sẵn sàng có ưu tiên cao nhất. Tick là đơn vị thời gian: `pdMS_TO_TICKS(500)` = 500 tick.
+
+Hai cách chờ:
+
+```text
+vTaskDelay(500)             thức dậy 500 tick sau LÚC GỌI:     500, 1003, 1506 ...  (cộng dồn thời gian làm việc)
+xTaskDelayUntil(&wake, 500) thức dậy ở wake + 500, wake += 500: 500, 1000, 1500 ...
+```
+
+File của lab:
+
+| File | Ai viết | Nội dung |
+| --- | --- | --- |
+| `../common/freertos/FreeRTOSConfig.h` | Cho sẵn | Cấu hình kernel: clock 25 MHz, tick 1 kHz, heap 32 KiB, kiểm tra tràn stack |
+| `../common/freertos/hooks.c` | Cho sẵn | Khi `configASSERT` hỏng, hết heap hoặc tràn stack: in lý do, kết thúc QEMU |
+| `main.c` | Cho sẵn | Khởi tạo UART, gọi `app_start()`, khởi động scheduler; `log_event`, `busy_ms`, `finish` |
+| `app.c` | **Bạn** | Hai task và `app_start()` |
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Build lần đầu.** `make` tự clone FreeRTOS-Kernel V11.1.0 vào `labs/rtos/third_party/` (khoảng 20 MB, một lần):
+
+   ```bash
+   cd ~/elab/labs/rtos/01-first-tasks
+   make
+   ```
+
+   ```text
+   FAIL: no exit after 10s (stuck in a loop, or interrupts never fire?)
+   FAIL: output differs from tests/expected.txt (- expected, + got):
+   @@ -1,10 +1 @@
+    FreeRTOS V11.1.0 on Cortex-M3, tick 1000 Hz
+   -[   500 ms] blink 1
+   -[  1000 ms] report: blinks so far 1
+   ...
+   ```
+
+   Scheduler chạy, nhưng chỉ có task idle và task timer: không ai gọi `finish()`, nên QEMU chạy tới khi hết 10 giây.
+
+2. **Đọc cấu hình.** Mở `../common/freertos/FreeRTOSConfig.h`. Ba dòng cuối nối handler của port vào vector table của
+   Lab 0.1:
+
+   ```c
+   #define vPortSVCHandler     SVC_Handler
+   #define xPortPendSVHandler  PendSV_Handler
+   #define xPortSysTickHandler SysTick_Handler
+   ```
+
+   `boot.c` khai báo các tên này là `weak`; `port.c` định nghĩa chúng thật, nên linker lấy bản của FreeRTOS. Đây là ba
+   exception trong bảng của bài lý thuyết.
+
+3. **Task `blink`** (ưu tiên 1, mỗi 500 ms):
+
+   ```c
+   static volatile uint32_t blinks;
+
+   static void blink_task(void *arg)
+   {
+   	TickType_t wake = xTaskGetTickCount();
+
+   	(void)arg;
+   	for (;;) {
+   		xTaskDelayUntil(&wake, pdMS_TO_TICKS(500));
+   		log_event("blink", ++blinks);
+   		busy_ms(3); /* giả lập đọc cảm biến */
+   	}
+   }
+   ```
+
+4. **Task `report`** (ưu tiên 2, mỗi 1000 ms): in `log_event("report: blinks so far", blinks)`; ở lần thứ ba gọi
+   `finish()`.
+
+5. **Tạo task** trong `app_start()`:
+
+   ```c
+   xTaskCreate(blink_task, "blink", configMINIMAL_STACK_SIZE, NULL, 1, NULL);
+   xTaskCreate(report_task, "report", configMINIMAL_STACK_SIZE, NULL, 2, NULL);
+   ```
+
+6. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+      text	   data	    bss	    dec	    hex	filename
+     14972	      4	  33108	  48084	   bbd4	build/first-tasks.elf
+   PASS: output matches tests/expected.txt
+   ```
+
+   `bss` 33 KiB phần lớn là heap 32 KiB của FreeRTOS (`configTOTAL_HEAP_SIZE`); stack và TCB của mọi task được cấp từ
+   đó. `make run` in output:
+
+   ```text
+   FreeRTOS V11.1.0 on Cortex-M3, tick 1000 Hz
+   [   500 ms] blink 1
+   [  1000 ms] report: blinks so far 1
+   [  1000 ms] blink 2
+   [  1500 ms] blink 3
+   [  2000 ms] report: blinks so far 3
+   [  2000 ms] blink 4
+   [  2500 ms] blink 5
+   [  3000 ms] report: blinks so far 5
+   done
+   ```
+
+   Ở 1000 ms cả hai task cùng thức dậy. `report` có ưu tiên cao hơn nên chạy trước, và thấy `blinks` vẫn là 1. Ở
+   3000 ms `report` gọi `finish()` trước khi `blink` kịp in lần thứ sáu.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Output |
+   | --- | --- |
+   | `blink` dùng `vTaskDelay(pdMS_TO_TICKS(500))` | `1003 ms blink 2`, `1506 ms blink 3`, `2009`, `2512`: mỗi chu kỳ trôi thêm 3 ms làm việc |
+   | Đổi ưu tiên: `blink` 2, `report` 1 | `1000 ms blink 2` rồi `1003 ms report: blinks so far 2`: `report` phải đợi `blink` làm xong 3 ms |
+   | `report_task` có `return;` cuối vòng lặp | `configASSERT failed: .../ARM_CM3/port.c:212`, mã thoát 4 |
+   | `app_start()` để trống | `FAIL: no exit after 10s` |
+
+   Dòng thứ ba là `prvTaskExitError()` của port: khi một hàm task trả về, nó "trả về" vào hàm này, và FreeRTOS dừng hệ
+   thống thay vì chạy tiếp vào vùng nhớ bất kỳ. Muốn kết thúc một task, gọi `vTaskDelete(NULL)`.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được vì sao ở 1000 ms dòng `report` đứng trước dòng `blink`, và output thay đổi thế nào khi đổi ưu tiên.
+- Bạn giải thích được khi nào `vTaskDelay` và `xTaskDelayUntil` cho cùng kết quả (khi thời gian làm việc dưới 1 tick).
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `fatal: unable to access 'https://github.com/...'` khi build lần đầu | Máy không ra được GitHub | Clone FreeRTOS-Kernel ở chỗ khác rồi `make FREERTOS_DIR=/đường/dẫn` |
+| `out of FreeRTOS heap` | Stack quá lớn hoặc quá nhiều task cho heap 32 KiB | Giảm stack, hoặc tăng `configTOTAL_HEAP_SIZE` |
+| `stack overflow in task blink` | Stack quá nhỏ cho những gì task gọi | Tăng tham số stack của `xTaskCreate` (đơn vị word) |
+| Output đúng nhưng chậm 10 giây rồi `FAIL` | Không gọi `finish()` nên QEMU chạy tới khi bị dừng | Gọi `finish()` ở lần report thứ ba |
+
+## Bài tập mở rộng
+
+1. **Ba task.** Thêm task `sensor` ưu tiên 3, chu kỳ 200 ms, `busy_ms(150)`. Dự đoán output trước khi chạy: `blink` có
+   còn đúng 500 ms không? `report` thì sao?
+2. **Cùng ưu tiên.** Cho cả hai task ưu tiên 1 và thêm một task ưu tiên 1 chạy vòng `for (;;)` không bao giờ chờ.
+   `configUSE_TIME_SLICING = 1` chia CPU thế nào? Đổi thành 0 và so sánh.
+3. **Đo stack.** In `uxTaskGetStackHighWaterMark(NULL)` trong mỗi task ở lần report cuối. Giảm stack tới khi `stack
+   overflow` xuất hiện; giá trị nhỏ nhất an toàn là bao nhiêu word?
+4. **Đọc kernel.** Tìm `xTaskDelayUntil` trong `third_party/FreeRTOS-Kernel/tasks.c`. Nó xử lý thế nào khi tick tràn
+   số 32 bit?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Giả sử blink (ưu tiên 1) bắt đầu một busy_ms(5) ở tick 1998, và report (ưu tiên 2) hẹn thức dậy ở tick 2000. Chuyện gì xảy ra ở tick 2000?"
+  options={[
+    'report đợi blink làm xong rồi mới chạy',
+    'Ngắt SysTick thấy report đã sẵn sàng và có ưu tiên cao hơn, yêu cầu PendSV; report chạy ngay, blink tiếp tục sau khi report chờ',
+    'Hai task chạy song song',
+  ]}
+  answer={1}
+>
+Đó là **preemption**: task ưu tiên cao hơn sẵn sàng là chiếm CPU ngay ở tick đó, không đợi task đang chạy nhường. Một
+lõi Cortex-M3 chỉ chạy một task mỗi lúc.
+</Quiz>
+
+<Quiz
+  q="Vì sao main() phải tạo task trước khi gọi vTaskStartScheduler(), và vì sao dòng ngay sau lời gọi đó chỉ chạy khi có lỗi?"
+  options={[
+    'Vì vTaskStartScheduler() xoá mọi task được tạo sau nó',
+    'vTaskStartScheduler() chuyển CPU sang các task và không trả về; nó chỉ trả về nếu không cấp được bộ nhớ cho task idle hoặc task timer',
+    'Vì main() là một task có ưu tiên 0',
+  ]}
+  answer={1}
+>
+Sau khi scheduler chạy, `main()` không còn được chạy nữa (stack của nó được dùng lại cho ngắt). Có thể tạo thêm task
+**từ bên trong một task** bất kỳ lúc nào.
+</Quiz>

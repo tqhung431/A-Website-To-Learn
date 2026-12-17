@@ -1,0 +1,222 @@
+---
+title: "Lab 0.1: Bare metal trên Cortex-M3 — startup, UART và SysTick"
+description: Viết đoạn khởi động chép .data và xoá .bss, driver UART CMSDK và cấu hình SysTick 1 kHz cho QEMU mps2-an385; đọc vector table và linker script; thấy vì sao QEMU giấu lỗi .bss mà board thật thì không.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Cơ bản
+  requires: ['Bài "RTOS là gì?"', 'C cơ bản (con trỏ, volatile)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Đọc vector table và linker script của một firmware Cortex-M, biết từng section nằm ở đâu.
+- Viết `startup_init_memory()`: chép `.data` từ flash sang RAM và xoá `.bss`.
+- Viết driver UART tối thiểu (`uart_init`, `uart_putc`) cho UART CMSDK của board `mps2-an385`.
+- Cấu hình SysTick để ngắt 1000 lần mỗi giây, nền móng của tick trong mọi RTOS.
+
+## Lý thuyết cần biết
+
+Đọc bài "RTOS là gì?", phần "Cortex-M khởi động thế nào". Lab có những file sau:
+
+| File | Ai viết | Nội dung |
+| --- | --- | --- |
+| `../common/mps2/boot.c` | Cho sẵn | Vector table, `Reset_Handler`, trình xử lý fault |
+| `../common/mps2/mps2.ld` | Cho sẵn | Linker script: flash ở `0x0`, RAM ở `0x20000000` |
+| `../common/mps2/mps2.h` | Cho sẵn | Địa chỉ thanh ghi UART và SysTick |
+| `main.c` | Cho sẵn | Kiểm tra `.data`, `.bss` và SysTick, in kết quả |
+| `startup.c`, `uart.c`, `systick.c` | **Bạn** | Ba chỗ `TODO` |
+
+`Reset_Handler` trong `boot.c` làm bốn việc: điền `0xdeadbeef` vào toàn bộ `.data` và `.bss` (giả lập RAM thật lúc bật
+nguồn), gọi `startup_init_memory()` của bạn, gọi `main()`, rồi kết thúc QEMU bằng semihosting với mã thoát mà `main()`
+trả về.
+
+Thanh ghi UART CMSDK (tất cả 32 bit, base `0x40004000`):
+
+| Offset | Thanh ghi | Bit dùng trong lab |
+| --- | --- | --- |
+| `0x000` | `DATA` | Ghi một byte để gửi |
+| `0x004` | `STATE` | bit 0: bộ đệm gửi đầy |
+| `0x008` | `CTRL` | bit 0: bật bộ gửi (TX enable) |
+| `0x010` | `BAUDDIV` | Clock chia baud rate, phải ≥ 16 |
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Cài công cụ và chạy test với code khởi đầu:**
+
+   ```bash
+   sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm make
+   ```
+
+   ```bash
+   cd ~/elab/labs/rtos/00-bare-metal
+   make
+   ```
+
+   ```text
+   FAIL: firmware exited with code 1
+   FAIL: output differs from tests/expected.txt (- expected, + got):
+   @@ -1,5 +0,0 @@
+   -Embedded Lab: Cortex-M3 on QEMU mps2-an385
+   -.data  magic  = 0x12345678  ok
+   ...
+   ```
+
+   Không có output nào: UART chưa được bật nên mọi byte bị bỏ. Chương trình vẫn chạy và trả về 1.
+
+2. **Đọc vector table.** Build lời giải rồi xem hai word đầu tiên của image:
+
+   ```bash
+   make SOL=1
+   arm-none-eabi-objdump -s -j .text --start-address=0 --stop-address=8 build/bare-metal-sol.elf
+   ```
+
+   ```text
+    0000 00004020 7d020000                    ..@ }...
+   ```
+
+   Đọc theo little-endian: word 0 là `0x20400000` = `_estack`, cuối RAM 4 MiB — stack pointer ban đầu. Word 1 là
+   `0x0000027d`: `Reset_Handler` nằm ở `0x27c`, cộng **bit 0 = 1** báo đây là code Thumb (Cortex-M chỉ chạy Thumb; địa
+   chỉ có bit 0 bằng 0 trong vector table gây HardFault).
+
+3. **Đọc section.** `.data` có hai địa chỉ:
+
+   ```bash
+   arm-none-eabi-readelf -lW build/bare-metal-sol.elf | grep LOAD
+   ```
+
+   ```text
+     LOAD           0x001000 0x00000000 0x00000000 0x004a8 0x004a8 R E 0x1000
+     LOAD           0x002000 0x20000000 0x000004a8 0x00004 0x0000c RW  0x1000
+   ```
+
+   Dòng hai: `VirtAddr` `0x20000000` (nơi biến sống khi chạy) khác `PhysAddr` `0x4a8` (nơi giá trị khởi tạo được lưu,
+   ngay sau code). QEMU nạp file ELF theo `PhysAddr`, giống như nạp flash; không ai chép sang RAM cho bạn.
+
+4. **UART.** `uart_init` đặt `UART_BAUDDIV = 25000000 / 115200` rồi `UART_CTRL = UART_CTRL_TXEN`. `uart_putc` chờ khi
+   `UART_STATE & UART_STATE_TXFULL`, rồi ghi `UART_DATA`. Chạy `make` ngay sau bước này:
+
+   ```text
+   +.data  magic  = 0xdeadbeef  WRONG
+   +.bss   zeroed = 0xdeadbeef  WRONG
+   +SysTick: 100 ticks at 1000 Hz, reload 0
+   +some checks FAILED
+   ```
+
+   Đã có output, và nó cho thấy đúng thứ RAM chứa trước khi ai khởi tạo nó.
+
+5. **Chép `.data`, xoá `.bss`** trong `startup.c`:
+
+   ```c
+   const uint32_t *src = &_sidata;
+   uint32_t *dst = &_sdata;
+
+   while (dst < &_edata)
+   	*dst++ = *src++;
+   for (dst = &_sbss; dst < &_ebss; dst++)
+   	*dst = 0;
+   ```
+
+   `_sidata`, `_sdata`… không phải biến mà là **địa chỉ** linker tạo ra; chỉ lấy `&_sdata`, đừng đọc giá trị của nó.
+
+6. **SysTick.** `SYST_RVR = 25000000 / hz - 1`, `SYST_CVR = 0`, `SYST_CSR = 0x7` (ENABLE, TICKINT, CLKSOURCE).
+
+7. **Chạy lại tới khi qua:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+      text	   data	    bss	    dec	    hex	filename
+      1192	      4	      8	   1204	    4b4	build/bare-metal.elf
+   PASS: output matches tests/expected.txt
+   ```
+
+   `make run` chạy firmware và in thẳng output (QEMU tự thoát khi `main()` trả về):
+
+   ```text
+   Embedded Lab: Cortex-M3 on QEMU mps2-an385
+   .data  magic  = 0x12345678  ok
+   .bss   zeroed = 0x00000000  ok
+   SysTick: 100 ticks at 1000 Hz, reload 24999
+   all checks passed
+   ```
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Chỉ làm UART, `startup_init_memory()` để trống | `magic = 0xdeadbeef WRONG`, `zeroed = 0xdeadbeef WRONG` |
+   | Quên bật TX trong `UART_CTRL` | Không có output, `FAIL: no exit after 10s`: byte đầu tiên nằm lại trong bộ đệm gửi, `TXFULL` không bao giờ tắt và `uart_putc` chờ mãi |
+   | `SYST_RVR = 25000000 / hz` (thiếu `- 1`) | `reload 25000`, `some checks FAILED` — tick chậm 0,004% |
+   | `systick_start()` để trống | `FAIL: no exit after 10s`, QEMU báo `no active timers` |
+
+   Lỗi đầu tiên đáng chú ý: khi chỉ làm UART, dòng SysTick vẫn in ra `100 ticks` ngay lập tức. Biến `ticks` nằm trong
+   `.bss`, chưa được xoá, nên nó bắt đầu từ `0xdeadbeef` — đã lớn hơn 100. Một biến chưa khởi tạo làm sai cả logic không
+   liên quan.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được vì sao `.data` có hai địa chỉ còn `.bss` chỉ có một.
+- Bạn đọc được giá trị stack pointer ban đầu và địa chỉ `Reset_Handler` từ hai word đầu của image.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `magic = 0xdeadbeef` dù đã viết vòng chép | Dùng **giá trị** `_sdata` (`(uint32_t *)_sdata`, tức `0xdeadbeef`) thay vì địa chỉ, nên điều kiện vòng lặp sai ngay từ đầu | `&_sdata`, `&_sidata` |
+| Trên QEMU đúng, trên board thật mất ký tự | Không chờ `TXFULL` trước khi ghi; QEMU gửi mỗi byte ngay lập tức nên không lộ lỗi | Vòng chờ trong `uart_putc` |
+| `make` báo `arm-none-eabi-gcc: not found` | Chưa cài toolchain | `sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi` |
+| `unexpected exception 15` | Ngắt SysTick bật nhưng không có `SysTick_Handler` | Handler có sẵn trong `main.c`; kiểm tra không đổi tên nó |
+
+## Bài tập mở rộng
+
+1. **Đọc map file.** Mở `build/bare-metal-sol.map` và tìm `magic`, `zeroed`, `ticks`. Thêm một mảng `static uint8_t buf[100];`
+   và một `const` lớn; chúng vào section nào, `size` thay đổi thế nào?
+2. **Một vòng super loop.** Viết lại `main()` thành super loop với ba "việc" giả dùng `ticks` để chạy theo chu kỳ 10, 50 và
+   200 ms. Thêm một việc chậm 30 ms và đo độ trễ của việc 10 ms.
+3. **HardFault có ích.** Cố tình gọi một con trỏ hàm `NULL`. Sửa `HardFault_Handler` để in thanh ghi `PC` đã lưu trên
+   stack (đọc `MSP`, `PC` nằm ở offset 24).
+4. **Board thật.** Với một board Cortex-M3/M4 bạn có (ví dụ STM32), tìm địa chỉ flash, RAM, một UART và tần số clock trong
+   datasheet; sửa `mps2.ld` và `mps2.h`, bỏ `semihost_exit`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong vector table, Reset_Handler được ghi là 0x0000027d dù hàm nằm ở 0x27c. Vì sao?"
+  options={[
+    'Linker cộng thêm 1 do căn lề',
+    'Bit 0 bằng 1 đánh dấu địa chỉ là code Thumb; Cortex-M chỉ chạy Thumb nên bit này phải luôn bật',
+    'Đó là lỗi, nhưng CPU tự sửa',
+  ]}
+  answer={1}
+>
+Lệnh Thumb luôn ở địa chỉ chẵn, nên bit 0 được dùng làm cờ trạng thái. Nhảy tới địa chỉ có bit 0 bằng 0 trên Cortex-M là
+yêu cầu chuyển sang chế độ ARM — không tồn tại — và gây UsageFault/HardFault.
+</Quiz>
+
+<Quiz
+  q="Bạn dùng memcpy() từ thư viện C để chép .data trong startup_init_memory(). Có thể sai ở đâu?"
+  options={[
+    'memcpy chậm hơn vòng lặp',
+    'Lúc đó .data và .bss chưa được khởi tạo; nếu thư viện dựa vào một biến toàn cục (ví dụ trạng thái hay con trỏ hàm), nó đọc giá trị rác',
+    'memcpy không chép được tới RAM',
+  ]}
+  answer={1}
+>
+Code khởi động phải tự đủ: không dựa vào biến toàn cục nào. Với newlib-nano `memcpy` thường không cần biến toàn cục,
+nhưng đó là chi tiết cài đặt — vòng lặp tay thì chắc chắn.
+</Quiz>

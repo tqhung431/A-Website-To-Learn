@@ -1,0 +1,166 @@
+---
+title: RTOS là gì?
+description: Super loop, RTOS và Linux khác nhau ở đâu; "thời gian thực" nghĩa là tất định chứ không phải nhanh; Cortex-M khởi động thế nào; FreeRTOS dùng SysTick, PendSV và SVC ra sao; board QEMU mps2-an385 dùng trong track.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Ba cách viết firmware
+
+**Super loop (bare metal).** Một vòng `while (1)` gọi lần lượt từng việc, ngắt xử lý những gì gấp:
+
+```c
+int main(void)
+{
+	init();
+	for (;;) {
+		read_sensor();      /* 2 ms */
+		update_display();   /* 15 ms */
+		handle_buttons();   /* phải phản hồi trong 10 ms */
+	}
+}
+```
+
+Đơn giản, không tốn RAM cho kernel, dễ hiểu từng chu kỳ. Nhưng mọi việc **chờ nhau**: `handle_buttons()` có thể phải đợi
+17 ms, và chỉ cần một việc mới chậm hơn là mọi việc khác trễ theo. Để sửa, người ta cắt nhỏ từng việc thành máy trạng
+thái — tức là tự viết một scheduler, rất dễ sai.
+
+**RTOS.** Mỗi việc là một **task** với stack riêng và một **độ ưu tiên**. Scheduler luôn cho task sẵn sàng có ưu tiên cao
+nhất chạy; khi nút được bấm, task nút **chiếm quyền** (preempt) task màn hình ngay. Kernel nhỏ (chương trình hai task của Lab 0.2,
+gồm cả FreeRTOS, chiếm khoảng 15 KiB code), chạy trên vi điều khiển không có MMU và gần như không mất thời gian khởi động.
+
+**Linux.** Tiến trình, bộ nhớ ảo, hệ thống file, mạng, driver cho mọi thứ — nhưng thường cần MMU, hàng chục MiB RAM, khởi động
+tính bằng giây. Từ Linux 6.12, `PREEMPT_RT` nằm trong mainline và cho độ trễ rất tốt, nhưng một hệ thống lớn như vậy khó
+chứng minh **thời gian xấu nhất**.
+
+| | Super loop | RTOS | Linux |
+| --- | --- | --- | --- |
+| RAM tối thiểu | Vài trăm byte | Vài KiB | Hàng chục MiB |
+| Cần MMU | Không | Không | Thường có |
+| Đồng thời | Ngắt + vòng lặp | Task có ưu tiên | Tiến trình, thread |
+| Độ trễ xấu nhất | Bằng cả vòng lặp | Chặn trên, tính được | Thấp với `PREEMPT_RT`, khó chứng minh |
+| Ví dụ | Đồ chơi, remote | Cảm biến, motor, modem | Gateway, camera, HMI |
+
+## "Thời gian thực" không có nghĩa là nhanh
+
+Một hệ thống **thời gian thực** đúng khi kết quả **đúng và đúng hạn**. Một airbag phản ứng trong 10 ms thay vì 30 ms là
+khác biệt sống còn; một airbag *thường* phản ứng trong 1 ms nhưng *thỉnh thoảng* 50 ms là hỏng, dù trung bình nhanh hơn.
+
+- **Hard real-time**: lỡ hạn là lỗi hệ thống (phanh, airbag, điều khiển động cơ).
+- **Soft real-time**: lỡ hạn làm chất lượng giảm (một khung hình video bị giật, âm thanh lách cách).
+
+Điều RTOS cho bạn là **tính tất định**: với cùng đầu vào, thời gian phản ứng có chặn trên biết trước. Kernel đạt điều đó
+bằng các thao tác có thời gian cố định (chọn task ưu tiên cao nhất bằng một lệnh đếm bit, không duyệt danh sách dài) và
+bằng việc để **bạn** quyết định ưu tiên.
+
+## Cortex-M khởi động thế nào
+
+Không có bootloader, không có BIOS. Khi được cấp nguồn hay reset, lõi Cortex-M:
+
+1. Đọc **word 0** của vector table (địa chỉ 0) làm giá trị **stack pointer** ban đầu.
+2. Đọc **word 1** làm địa chỉ của **Reset_Handler** và nhảy tới đó.
+
+Phần còn lại là việc của bạn, trước khi `main()` chạy:
+
+- **Chép `.data`**: biến toàn cục có giá trị khởi tạo (`int x = 5;`) nằm ở RAM khi chạy, nhưng giá trị `5` được lưu trong
+  flash. Linker script ghi lại cả hai địa chỉ: **VMA** (nơi chạy) và **LMA** (nơi lưu).
+- **Xoá `.bss`**: biến toàn cục không khởi tạo phải bằng 0, vì chuẩn C nói vậy. RAM thật lúc bật nguồn chứa giá trị ngẫu
+  nhiên.
+
+Vector table còn chứa địa chỉ các trình xử lý **exception**. Ba exception mà mọi RTOS trên Cortex-M dùng:
+
+| Số | Exception | FreeRTOS dùng để |
+| --- | --- | --- |
+| 11 | **SVC** (supervisor call, lệnh `svc`) | Khởi động task đầu tiên |
+| 14 | **PendSV** (yêu cầu đổi ngữ cảnh, ưu tiên thấp nhất) | **Context switch**: lưu thanh ghi của task cũ, nạp của task mới |
+| 15 | **SysTick** (bộ đếm 24 bit trong lõi) | **Tick**: ngắt định kỳ, đánh thức task đang `delay`, quyết định có cần đổi task |
+
+PendSV có ưu tiên thấp nhất nên context switch chỉ xảy ra khi mọi ngắt khác đã xong — một ngắt không bao giờ bị "cắt
+ngang" để đổi task.
+
+## Board dùng trong track: QEMU `mps2-an385`
+
+Arm MPS2 là board FPGA để phát triển Cortex-M; image AN385 cấu hình nó thành một **Cortex-M3 chạy 25 MHz**. QEMU giả lập
+board này, kèm một UART kiểu CMSDK:
+
+| Vùng | Địa chỉ | Dùng làm |
+| --- | --- | --- |
+| SSRAM 4 MiB | `0x00000000` | "Flash": code, vector table, giá trị khởi tạo của `.data` |
+| SRAM 4 MiB | `0x20000000` | RAM: `.data`, `.bss`, heap của FreeRTOS, stack |
+| UART0 | `0x40004000` | Output của mọi lab, hiện trên terminal |
+| SysTick | `0xE000E010` | Có trên mọi Cortex-M |
+
+Lab dùng **semihosting** để firmware kết thúc QEMU với một mã thoát: `make` biết chương trình đã chạy xong và thành công
+hay chưa.
+
+<Aside type="note" title="Vì sao không dùng board thật ngay?">
+Board thật cần debugger (ST-LINK, J-Link) và mỗi người một loại. QEMU giống nhau với mọi người, chạy được trong CI, và với
+`-icount` cho thời gian tất định — output so được từng dòng. Code của Module 0 chạy được trên một board Cortex-M3/M4 thật
+sau khi đổi địa chỉ UART và tần số clock, và bỏ lời gọi semihosting (không có debugger nối vào, lệnh `bkpt` gây
+HardFault).
+</Aside>
+
+## Những RTOS bạn sẽ gặp
+
+- **FreeRTOS** — kernel nhỏ, giấy phép MIT, do AWS quản lý từ 2017. Có port cho gần như mọi vi điều khiển. Track này dùng
+  bản **V11.1.0**.
+- **Zephyr** — dự án của Linux Foundation, giấy phép Apache 2.0. Lớn hơn: có driver, network stack, và dùng **devicetree**
+  và **Kconfig** giống Linux (Module 9).
+- **Eclipse ThreadX** (trước là Azure RTOS) — giấy phép MIT, có chứng nhận an toàn chức năng (IEC 61508, ISO 26262).
+
+Khái niệm (task, queue, mutex, ưu tiên, ngắt) giống nhau ở cả ba; học kỹ một cái thì sang cái khác chủ yếu là học tên API.
+
+## Cách học trong track này
+
+```bash
+git clone https://github.com/tqhung431/A-Website-To-Learn.git ~/elab
+cd ~/elab/labs/rtos
+ls
+```
+
+Mỗi lab có code khởi đầu với các chỗ `TODO`, file `tests/expected.txt` chứa output đúng, và lời giải trong `solution/`.
+`make` build code của bạn, chạy trong QEMU và so output; `make SOL=1` làm điều đó với lời giải. Lab đầu tiên dùng FreeRTOS
+(Lab 0.2) tự tải kernel về `labs/rtos/third_party/` ở lần build đầu.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Hệ thống A trả lời trung bình trong 1 ms, xấu nhất 80 ms. Hệ thống B trung bình 5 ms, xấu nhất 6 ms. Deadline là 10 ms. Cái nào là hệ thống thời gian thực đúng nghĩa?"
+  options={[
+    'A, vì trung bình nhanh hơn',
+    'B, vì thời gian xấu nhất luôn trong deadline',
+    'Cả hai, vì đều thường xuyên dưới 10 ms',
+  ]}
+  answer={1}
+>
+Thời gian thực là về **chặn trên**, không phải trung bình. A đôi khi trễ 80 ms, tức là đôi khi lỡ hạn.
+</Quiz>
+
+<Quiz
+  q="Reset_Handler quên xoá .bss. Trên QEMU chương trình chạy đúng, trên board thật thì không. Vì sao?"
+  options={[
+    'QEMU tự chạy code khởi động của C',
+    'RAM của QEMU bắt đầu bằng 0, nên biến .bss tình cờ đúng; RAM thật lúc bật nguồn chứa giá trị bất kỳ',
+    'Board thật có MMU',
+  ]}
+  answer={1}
+>
+Lỗi bị giấu bởi môi trường. Lab 0.1 chủ động điền `0xdeadbeef` vào `.data` và `.bss` trước khi gọi code khởi động của
+bạn, để giả lập RAM thật và làm lỗi lộ ra.
+</Quiz>
+
+<Quiz
+  q="Vì sao FreeRTOS đổi task trong PendSV, một exception có ưu tiên thấp nhất, thay vì đổi ngay trong ngắt SysTick?"
+  options={[
+    'Vì SysTick không được phép đọc thanh ghi',
+    'Để context switch chỉ chạy khi không còn ngắt nào đang xử lý, nên không cắt ngang một ISR và chỉ đổi một lần dù nhiều ngắt cùng yêu cầu',
+    'Vì PendSV nhanh hơn',
+  ]}
+  answer={1}
+>
+SysTick hoặc một ISR bất kỳ chỉ **đặt cờ** PendSV. Khi mọi ngắt ưu tiên cao hơn đã xong, PendSV chạy một lần, lưu và nạp
+ngữ cảnh. Module 7 sẽ viết lại đúng đoạn code đó.
+</Quiz>

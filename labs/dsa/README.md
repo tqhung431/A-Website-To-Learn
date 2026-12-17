@@ -1,6 +1,7 @@
 # DSA labs (C11)
 
-Starter code, tests and reference solutions for the **DSA for firmware engineers** track.
+Starter code, tests and reference solutions for the **DSA** track: data structures and
+algorithms for any software engineer, with many examples from the Linux kernel and embedded code.
 The lessons themselves are on the website (in Vietnamese):
 <https://tqhung431.github.io/A-Website-To-Learn/dsa/>
 

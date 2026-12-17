@@ -1,0 +1,10 @@
+FreeRTOS V11.1.0 on Cortex-M3, tick 1000 Hz
+[   500 ms] blink 1
+[  1000 ms] report: blinks so far 1
+[  1000 ms] blink 2
+[  1500 ms] blink 3
+[  2000 ms] report: blinks so far 3
+[  2000 ms] blink 4
+[  2500 ms] blink 5
+[  3000 ms] report: blinks so far 5
+done

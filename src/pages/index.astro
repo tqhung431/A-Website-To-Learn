@@ -50,6 +50,9 @@ const dsa: Mod[] = [
   { n: '07', dir: 'dsa/07-dynamic-programming', title: 'Quy hoạch động', note: 'Ngân sách flash, diff & gợi ý lỗi gõ' },
   { n: '08', dir: 'dsa/08-bit-manipulation', title: 'Thao tác bit', note: 'GENMASK & GPIO, bitmap allocator' },
 ];
+const rtos: Mod[] = [
+  { n: '00', dir: 'rtos/00-getting-started', title: 'Chuẩn bị', note: 'Bare metal, task FreeRTOS đầu tiên' },
+];
 const withLinks = (mods: Mod[]) =>
   mods.map((m) => {
     const pages = pagesIn(m.dir);
@@ -57,9 +60,11 @@ const withLinks = (mods: Mod[]) =>
   });
 const bspMods = withLinks(bsp);
 const dsaMods = withLinks(dsa).filter((m) => m.count > 0);
+const rtosMods = withLinks(rtos).filter((m) => m.count > 0);
 
 const bspLabs = bspMods.reduce((s, m) => s + m.labs, 0);
 const dsaLabs = dsaMods.reduce((s, m) => s + m.labs, 0);
+const rtosLabs = rtosMods.reduce((s, m) => s + m.labs, 0);
 const totalPages = docs.length;
 
 const bootLog: { t: string; tag?: string; href?: string; cls?: string }[] = [
@@ -81,8 +86,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Embedded Lab — Học BSP, Yocto và DSA theo dạng lab</title>
-    <meta name="description" content="Lộ trình BSP với Yocto và DSA cho kỹ sư firmware, viết bằng tiếng Việt. Mỗi bài là một lab chạy được trên QEMU." />
+    <title>Embedded Lab — Học BSP, Yocto, DSA và RTOS theo dạng lab</title>
+    <meta name="description" content="Lộ trình BSP với Yocto, DSA cho mọi kỹ sư phần mềm và RTOS trên vi điều khiển, viết bằng tiếng Việt. Mỗi bài là một lab chạy được trên QEMU." />
     <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <script is:inline>
       (() => {
@@ -105,6 +110,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
           <a href={url('introduction')}>Giới thiệu</a>
           <a href="#lo-trinh">Lộ trình</a>
           <a href={url('dsa')}>DSA</a>
+          <a href={url('rtos')}>RTOS</a>
           <a href="https://github.com/tqhung431/A-Website-To-Learn" rel="noopener">GitHub</a>
           <button class="theme" type="button" aria-label="Đổi giao diện sáng/tối">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
@@ -118,7 +124,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
       <section class="hero">
         <div class="wrap hero__grid">
           <div class="hero__copy" data-reveal>
-            <p class="eyebrow">BSP · Yocto · Firmware · DSA — tiếng Việt</p>
+            <p class="eyebrow">BSP · Yocto · DSA · RTOS — tiếng Việt</p>
             <h1>Hiểu Embedded Linux qua từng dòng <em>log boot</em>.</h1>
             <p class="lead">
               Mỗi bài là một lab chạy được trên QEMU: lý thuyết vừa đủ, lệnh thật, output để đối chiếu.
@@ -130,7 +136,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
             </div>
             <dl class="stats">
               <div><dt>Module BSP</dt><dd>{bspMods.length}</dd></div>
-              <div><dt>Bài lab</dt><dd>{bspLabs + dsaLabs}</dd></div>
+              <div><dt>Bài lab</dt><dd>{bspLabs + dsaLabs + rtosLabs}</dd></div>
               <div><dt>Board cần mua</dt><dd>0</dd></div>
             </dl>
           </div>
@@ -150,12 +156,12 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
         </div>
       </section>
 
-      <!-- TRACKS: asymmetric bento, 2 cards -->
+      <!-- TRACKS: asymmetric bento: BSP wide + DSA on the first row, RTOS across the second -->
       <section class="tracks">
         <div class="wrap">
           <header class="sec-head" data-reveal>
-            <p class="eyebrow">Hai lộ trình</p>
-            <h2>Một cho nghề, một cho nền tảng.</h2>
+            <p class="eyebrow">Ba lộ trình</p>
+            <h2>Embedded Linux, nền tảng phần mềm, và vi điều khiển.</h2>
           </header>
           <div class="bento">
             <a class="card card--bsp" href={url('introduction')} data-reveal>
@@ -171,13 +177,25 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
               <span class="card__more">{bspLabs} lab · {bspMods.reduce((s, m) => s + m.count, 0)} bài <span aria-hidden="true">→</span></span>
             </a>
             <a class="card card--dsa" href={url('dsa')} data-reveal>
-              <span class="card__k">Track 02 <b class="new">Mới</b></span>
-              <h3>DSA cho kỹ sư firmware</h3>
+              <span class="card__k">Track 02</span>
+              <h3>DSA bằng C</h3>
               <p>
-                Cấu trúc dữ liệu viết bằng C, đo bằng test và sanitizer. Ví dụ lấy từ chính kernel:
-                <code>list_head</code>, ring buffer, <code>rbtree</code>.
+                Cho mọi kỹ sư phần mềm, không riêng firmware. Viết bằng C, đo bằng test và sanitizer; ví dụ lấy cả từ <code>git diff</code>,
+                package manager lẫn kernel: <code>list_head</code>, ring buffer, <code>rbtree</code>.
               </p>
-              <span class="card__more">{dsaLabs} lab đã mở <span aria-hidden="true">→</span></span>
+              <span class="card__more">{dsaLabs} lab · {dsaMods.length} module <span aria-hidden="true">→</span></span>
+            </a>
+            <a class="card card--rtos" href={url('rtos')} data-reveal>
+              <span class="card__k">Track 03 <b class="new">Mới</b></span>
+              <h3>RTOS trên Cortex-M</h3>
+              <p>
+                Từ code khởi động bare metal tới task, queue, mutex và scheduler, với FreeRTOS chạy trên Cortex-M3
+                giả lập. Output được kiểm tra tự động.
+              </p>
+              <ul class="chips" aria-label="Chủ đề chính">
+                <li>FreeRTOS</li><li>Cortex-M3</li><li>SysTick & PendSV</li><li>Queue</li><li>Mutex</li><li>QEMU</li>
+              </ul>
+              <span class="card__more">{rtosLabs} lab đã mở <span aria-hidden="true">→</span></span>
             </a>
           </div>
         </div>
@@ -231,19 +249,35 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
                 ))}
               </ol>
             </div>
-            <div>
-              <h3 class="list-title">DSA</h3>
-              <ol class="mods">
-                {dsaMods.map((m) => (
-                  <li>
-                    <a href={m.href}>
-                      <span class="mods__n">{m.n}</span>
-                      <span class="mods__t">{m.title}</span>
-                      <span class="mods__d">{m.note}</span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
+            <div class="curr__stack">
+              <div>
+                <h3 class="list-title">DSA</h3>
+                <ol class="mods">
+                  {dsaMods.map((m) => (
+                    <li>
+                      <a href={m.href}>
+                        <span class="mods__n">{m.n}</span>
+                        <span class="mods__t">{m.title}</span>
+                        <span class="mods__d">{m.note}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+              <div>
+                <h3 class="list-title">RTOS</h3>
+                <ol class="mods">
+                  {rtosMods.map((m) => (
+                    <li>
+                      <a href={m.href}>
+                        <span class="mods__n">{m.n}</span>
+                        <span class="mods__t">{m.title}</span>
+                        <span class="mods__d">{m.note}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
           </div>
         </div>
@@ -403,6 +437,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .card:hover { transform: translateY(-3px); border-color: var(--el-accent); }
   .card--bsp { min-height: 22rem; }
   .card--dsa { border-radius: var(--el-radius-0); border-top: 3px solid var(--el-accent); }
+  .card--rtos { grid-column: 1 / -1; border-radius: var(--el-radius-0); border-top: 3px solid var(--el-text-faint); }
   .card__k { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--el-text-faint); }
   .new { margin-left: 0.5rem; padding: 0.15rem 0.4rem; background: var(--el-accent); color: var(--el-accent-ink); font-weight: 700; }
   .card h3 { font-size: var(--el-text-2xl); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
@@ -437,6 +472,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .sec-head--side h2 { font-size: var(--el-text-2xl); }
   .curr__lists { display: grid; grid-template-columns: 1.3fr 1fr; gap: clamp(1.5rem, 3vw, 2.5rem); }
   @media (max-width: 700px) { .curr__lists { grid-template-columns: 1fr; } }
+  .curr__stack { display: grid; gap: clamp(1.5rem, 3vw, 2.5rem); align-content: start; }
   .list-title { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--el-text-faint); padding-bottom: 0.9rem; border-bottom: 1px solid var(--el-border-strong); }
   .mods { list-style: none; margin: 0; padding: 0; }
   .mods li { border-bottom: 1px solid var(--el-border); }

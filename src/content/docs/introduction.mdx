@@ -10,6 +10,8 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 - Bạn biết **C cơ bản** và dùng được **dòng lệnh Linux** (cd, ls, grep, sửa file bằng vim/nano).
 - Bạn muốn trở thành **BSP / firmware / embedded Linux developer**, hoặc đang làm mà muốn hiểu
   "phía dưới" Yocto thực sự xảy ra chuyện gì.
+- Bạn làm **phần mềm** nói chung và muốn nền DSA chắc tay (track DSA), hoặc muốn bước sang **vi điều khiển và RTOS**
+  (track RTOS).
 - Bạn **chưa cần có board**. Ta sẽ dùng QEMU (máy ảo giả lập ARM) cho đến khi bắt buộc phải có phần cứng.
 
 ## Triết lý: lab trước, thuộc lòng sau
@@ -39,11 +41,20 @@ Mỗi bài lab đều theo cùng một khuôn:
 - `~/yocto` là thư mục làm việc chung cho mọi lab Yocto.
 </Aside>
 
-## Track DSA cho kỹ sư firmware
+## Track DSA
 
-Track thứ hai dạy cấu trúc dữ liệu & giải thuật bằng C, theo kiểu lab có test tự động và sanitizer, với ví dụ lấy từ
-kernel và firmware: `list_head`, ring buffer của UART, kiểm tra ngoặc trong file device tree. Hai track độc lập — bạn có
-thể học song song. Xem [tổng quan & lộ trình DSA](../dsa/).
+Track thứ hai dạy cấu trúc dữ liệu & giải thuật bằng C, theo kiểu lab có test tự động và sanitizer. Nó dành cho **mọi kỹ
+sư phần mềm**, không riêng firmware: hash table, cây, đồ thị và quy hoạch động là nền của backend, công cụ và cơ sở dữ
+liệu cũng như của kernel. Nhiều ví dụ lấy từ kernel và embedded — `list_head`, ring buffer của UART, kiểm tra ngoặc trong
+file device tree — vì đó là trọng tâm của trang. Xem [tổng quan & lộ trình DSA](../dsa/).
+
+## Track RTOS
+
+Track thứ ba dạy hệ điều hành thời gian thực trên vi điều khiển: từ code khởi động bare metal tới task, queue, mutex,
+ngắt và bên trong scheduler, với **FreeRTOS** chạy trên một **Cortex-M3 giả lập** bằng QEMU. Mỗi lab là một firmware
+thật mà `make` build, chạy và so output tự động. Xem [tổng quan & lộ trình RTOS](../rtos/).
+
+Ba track độc lập — bạn có thể học song song.
 
 ## Lộ trình track BSP & Firmware
 

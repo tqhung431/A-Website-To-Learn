@@ -90,7 +90,7 @@ export default defineConfig({
           ],
         },
         {
-          label: 'DSA cho kỹ sư firmware (C)',
+          label: 'DSA — cấu trúc dữ liệu & giải thuật (C)',
           items: [
             { label: 'Tổng quan & lộ trình', slug: 'dsa' },
             mod('Module 0 — Nền tảng', 'dsa/00-getting-started'),
@@ -102,6 +102,13 @@ export default defineConfig({
             mod('Module 6 — Sắp xếp & tìm kiếm', 'dsa/06-sorting-searching'),
             mod('Module 7 — Quy hoạch động', 'dsa/07-dynamic-programming'),
             mod('Module 8 — Thao tác bit', 'dsa/08-bit-manipulation'),
+          ],
+        },
+        {
+          label: 'RTOS (FreeRTOS trên Cortex-M)',
+          items: [
+            { label: 'Tổng quan & lộ trình', slug: 'rtos' },
+            mod('Module 0 — Chuẩn bị: từ bare metal tới task', 'rtos/00-getting-started'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

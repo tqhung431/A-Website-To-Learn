@@ -1,6 +1,6 @@
 ---
-title: Vì sao kỹ sư firmware cần DSA?
-description: Cấu trúc dữ liệu xuất hiện ở đâu trong kernel, driver và bootloader; những ràng buộc riêng của môi trường nhúng khi chọn cấu trúc dữ liệu.
+title: Vì sao học DSA — cho phần mềm, embedded và firmware
+description: Cấu trúc dữ liệu và giải thuật là nền chung của mọi mảng phần mềm; mỗi module của track xuất hiện ở đâu trong backend, công cụ, cơ sở dữ liệu, kernel và firmware; những ràng buộc riêng khi code chạy trên thiết bị nhúng.
 sidebar:
   order: 1
 ---
@@ -8,10 +8,37 @@ sidebar:
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
 
-## "Làm firmware thì cần gì thuật toán?"
+## Không chỉ cho firmware
 
-Câu hỏi này hay gặp, và câu trả lời ngắn là: **bạn đã dùng cấu trúc dữ liệu mỗi ngày, chỉ là chúng
-có tên khác**. Mở mã nguồn Linux kernel ra và đếm:
+Cấu trúc dữ liệu và giải thuật (DSA) là **nền chung của mọi mảng phần mềm**: backend, công cụ dòng lệnh, cơ sở dữ liệu,
+mạng, game, mobile, embedded Linux và firmware. Ngôn ngữ, framework và phần cứng thay đổi; hash table, cây, đồ thị và
+quy hoạch động thì không. Phỏng vấn kỹ sư phần mềm ở hầu hết mọi vị trí cũng hỏi đúng những thứ này.
+
+Track này viết bằng **C** và nhiều ví dụ lấy từ Linux kernel và thiết bị nhúng, vì đó là trọng tâm của trang. Nhưng mỗi
+module dùng được ngay cả khi bạn không bao giờ chạm vào một thanh ghi:
+
+| Module | Trong phần mềm nói chung | Trong embedded, kernel và firmware |
+| --- | --- | --- |
+| 0 — Big-O, bộ nhớ, test | Chọn thuật toán khi dữ liệu lớn dần; ASan/UBSan cho mọi dự án C/C++ | RAM và flash có hạn, không được crash |
+| 1 — Mảng động, danh sách liên kết | `std::vector`, `ArrayList`, `list` của Python; LRU cache = hash table + danh sách đôi | `list_head` trong mọi driver |
+| 2 — Stack, queue, ring buffer | Call stack, undo, parser; hàng đợi message; buffer log và audio | Buffer RX của UART giữa ngắt và thread |
+| 3 — Hash table | `dict`/`map`, cache, index, loại trùng | Bảng symbol của Kconfig |
+| 4 — Cây, heap | Index cơ sở dữ liệu (B-tree); hàng đợi job theo độ ưu tiên; timer trong event loop (libuv dùng heap) | Hàng đợi timer, scheduler, bản đồ vùng nhớ |
+| 5 — Đồ thị | Package manager giải phụ thuộc; `make`, Bazel; garbage collector đánh dấu đối tượng còn sống; định tuyến | BitBake sắp thứ tự task; mạng mesh |
+| 6 — Sắp xếp, tìm kiếm | `ORDER BY`, sắp xếp file lớn hơn RAM bằng merge; `git bisect` là tìm kiếm nhị phân | Giải mã địa chỉ trong kernel oops |
+| 7 — Quy hoạch động | `diff` và `git diff`; gợi ý sửa lỗi chính tả; so khớp chuỗi DNA | Chọn tính năng cho ngân sách flash |
+| 8 — Thao tác bit | Bitset, Bloom filter, cờ quyền, nén, hàm băm | Thanh ghi phần cứng, bitmap allocator |
+
+<Aside type="tip" title="Bạn làm phần mềm, không làm nhúng?">
+Học đúng thứ tự như mọi người. Phần "thiết bị nhúng" ở mỗi bài là bối cảnh, không phải điều kiện: lab nào cũng chạy trên
+một máy Linux bình thường, và code là C11 chuẩn. Những câu hỏi về bộ nhớ, thời gian xấu nhất và đồng thời ở phần sau cũng
+là câu hỏi của backend chịu tải lớn.
+</Aside>
+
+## Trong Linux kernel và firmware
+
+Nếu bạn làm embedded hay firmware, bạn đã dùng cấu trúc dữ liệu mỗi ngày, chỉ là chúng có tên khác. Mở mã nguồn Linux
+kernel ra và đếm:
 
 | Bạn gặp trong code | Thực chất là |
 | --- | --- |
@@ -20,7 +47,7 @@ có tên khác**. Mở mã nguồn Linux kernel ra và đếm:
 | `struct rb_root` trong scheduler, `hrtimer`, ext4 | Cây đỏ-đen (Module 4) |
 | `hlist_head`, `DEFINE_HASHTABLE` | Hash table với danh sách liên kết đơn (Module 3) |
 | `idr`, `xarray` cấp số hiệu thiết bị | Cây radix |
-| `bitmap_find_next_zero_area()` cấp DMA, cấp IRQ | Bitmap + tìm kiếm (Module 8) |
+| `bitmap_find_next_zero_area()` trong CMA và `genalloc` | Bitmap + tìm kiếm (Module 8) |
 | BitBake quyết định build recipe nào trước | Sắp xếp topo trên đồ thị phụ thuộc (Module 5) |
 | `dtc` đọc file device tree | Bộ phân tích cú pháp — bản chất là một máy stack (Lab 2.1) |
 
@@ -30,7 +57,7 @@ Phỏng vấn vị trí BSP/firmware cũng hỏi đúng những thứ này — n
 ## Những ràng buộc riêng của môi trường nhúng
 
 Cùng một bài toán, lời giải "đúng" trên server có thể sai trên vi điều khiển. Khi chọn cấu trúc dữ liệu
-cho firmware, hãy hỏi thêm năm câu:
+cho firmware (và cho một service cần độ trễ ổn định), hãy hỏi thêm năm câu:
 
 1. **Có được cấp phát động không?** Code chạy trước khi có heap (bootloader, early init), hoặc chuẩn
    như MISRA cấm `malloc` sau khi khởi động. Khi đó mọi thứ phải có **kích thước cố định** biết trước.

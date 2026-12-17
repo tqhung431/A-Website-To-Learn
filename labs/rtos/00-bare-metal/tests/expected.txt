@@ -1,0 +1,5 @@
+Embedded Lab: Cortex-M3 on QEMU mps2-an385
+.data  magic  = 0x12345678  ok
+.bss   zeroed = 0x00000000  ok
+SysTick: 100 ticks at 1000 Hz, reload 24999
+all checks passed

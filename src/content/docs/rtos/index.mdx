@@ -1,0 +1,60 @@
+---
+title: RTOS — tổng quan & lộ trình
+description: Hệ điều hành thời gian thực trên vi điều khiển, học qua FreeRTOS chạy trên Cortex-M3 giả lập bằng QEMU; mỗi lab có output được kiểm tra tự động.
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Track này dạy **hệ điều hành thời gian thực (RTOS)** trên vi điều khiển: task, scheduler, queue, mutex, ngắt, timer, bộ
+nhớ, và cuối cùng là bên trong một kernel. Công cụ chính là **FreeRTOS** chạy trên một **Cortex-M3 giả lập** bằng QEMU
+(board `mps2-an385`), nên bạn không cần board nào để bắt đầu.
+
+Mỗi lab là một chương trình firmware thật: build bằng `arm-none-eabi-gcc`, chạy trong QEMU, và `make` so output của UART
+với output mong đợi. Thời gian trong QEMU được chạy **tất định** (`-icount`), nên "chờ 3 giây" trong firmware chỉ mất
+chưa tới một giây thật, và cùng một code luôn cho cùng một output.
+
+## Vì sao học RTOS?
+
+- **Vi điều khiển chạy phần lớn thiết bị**: cảm biến, thiết bị đeo, bộ điều khiển động cơ, modem, bộ sạc. Nhiều thứ trong
+  số đó chạy FreeRTOS, Zephyr hoặc ThreadX, không chạy Linux.
+- **Một SoC thường có cả hai**: Linux trên nhân Cortex-A, RTOS trên nhân Cortex-M bên cạnh (i.MX 8M có một Cortex-M4 cạnh các nhân Cortex-A53, dùng để điều khiển nguồn hoặc
+  xử lý tín hiệu). Hiểu cả hai là lợi thế của kỹ sư BSP.
+- **Tư duy thời gian thực** — thời gian xấu nhất, độ ưu tiên, đảo ưu tiên — áp dụng cả cho driver Linux và service cần
+  độ trễ ổn định.
+
+## Lộ trình
+
+| Module | Nội dung | Lab | Trạng thái |
+| --- | --- | --- | --- |
+| 0 | RTOS là gì; Cortex-M và board QEMU; từ bare metal tới task đầu tiên | Lab 0.1 bare metal: startup, UART, SysTick · Lab 0.2 hai task FreeRTOS | Có bài |
+| 1 | Task và scheduler: trạng thái task, độ ưu tiên, preemption, time slicing, tick, kích thước stack | — | Đang viết |
+| 2 | Giao tiếp giữa task: queue, stream buffer, message buffer | — | Đang viết |
+| 3 | Đồng bộ: semaphore, mutex, đảo ưu tiên và kế thừa ưu tiên, deadlock | — | Đang viết |
+| 4 | Ngắt và RTOS: NVIC, ưu tiên ngắt, API `FromISR`, xử lý trì hoãn | — | Đang viết |
+| 5 | Software timer, event group, task notification | — | Đang viết |
+| 6 | Bộ nhớ: `heap_1` … `heap_5`, cấp phát tĩnh, phát hiện tràn stack, MPU | — | Đang viết |
+| 7 | Bên trong kernel: context switch bằng PendSV, tự viết một scheduler nhỏ | — | Đang viết |
+| 8 | Thời gian thực đo được: thời gian xấu nhất, rate-monotonic, jitter, tickless idle | — | Đang viết |
+| 9 | Zephyr: devicetree và Kconfig (nối với track BSP), so sánh với FreeRTOS | — | Đang viết |
+
+## Bạn cần gì?
+
+- **C cơ bản**: con trỏ, `struct`, `volatile`. Track DSA (Module 0–2) và bài "Thao tác bit" (DSA Module 8) giúp ích
+  nhưng không bắt buộc.
+- Một máy **Linux** (hoặc WSL2). Trên Ubuntu/Debian:
+
+  ```bash
+  sudo apt install gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm make git
+  ```
+
+- Không cần board. Phần mở rộng của vài lab chỉ cách chạy cùng code trên board Cortex-M thật.
+
+<Aside type="tip" title="Học cùng các track khác">
+Lab 0.1 dùng lại những gì track BSP dạy về boot (vector table, linker script) nhưng ở mức vi điều khiển. Ring buffer ở
+DSA Lab 2.2 là cấu trúc mà Module 2 và 4 sẽ đặt giữa ngắt và task.
+</Aside>
+
+<CardGrid>
+  <LinkCard title="Bắt đầu: RTOS là gì?" href="00-getting-started/01-what-is-rtos/" />
+  <LinkCard title="Vào thẳng Lab 0.1" href="00-getting-started/02-lab-bare-metal/" />
+</CardGrid>
