@@ -1,0 +1,93 @@
+---
+title: Vì sao kỹ sư firmware cần DSA?
+description: Cấu trúc dữ liệu xuất hiện ở đâu trong kernel, driver và bootloader; những ràng buộc riêng của môi trường nhúng khi chọn cấu trúc dữ liệu.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## "Làm firmware thì cần gì thuật toán?"
+
+Câu hỏi này hay gặp, và câu trả lời ngắn là: **bạn đã dùng cấu trúc dữ liệu mỗi ngày, chỉ là chúng
+có tên khác**. Mở mã nguồn Linux kernel ra và đếm:
+
+| Bạn gặp trong code | Thực chất là |
+| --- | --- |
+| `struct list_head` ở gần như mọi driver | Danh sách liên kết đôi, vòng, "nhúng" vào struct (Lab 1.2) |
+| `kfifo`, `circ_buf`, buffer RX của UART | Ring buffer — queue có kích thước cố định (Lab 2.2) |
+| `struct rb_root` trong scheduler, `hrtimer`, ext4 | Cây đỏ-đen (Module 4) |
+| `hlist_head`, `DEFINE_HASHTABLE` | Hash table với danh sách liên kết đơn (Module 3) |
+| `idr`, `xarray` cấp số hiệu thiết bị | Cây radix |
+| `bitmap_find_next_zero_area()` cấp DMA, cấp IRQ | Bitmap + tìm kiếm (Module 8) |
+| BitBake quyết định build recipe nào trước | Sắp xếp topo trên đồ thị phụ thuộc (Module 5) |
+| `dtc` đọc file device tree | Bộ phân tích cú pháp — bản chất là một máy stack (Lab 2.1) |
+
+Phỏng vấn vị trí BSP/firmware cũng hỏi đúng những thứ này — nhưng thường kèm câu "**nếu không được dùng
+`malloc` thì sao?**" hoặc "**nếu hàm này chạy trong ngắt thì sao?**".
+
+## Những ràng buộc riêng của môi trường nhúng
+
+Cùng một bài toán, lời giải "đúng" trên server có thể sai trên vi điều khiển. Khi chọn cấu trúc dữ liệu
+cho firmware, hãy hỏi thêm năm câu:
+
+1. **Có được cấp phát động không?** Code chạy trước khi có heap (bootloader, early init), hoặc chuẩn
+   như MISRA cấm `malloc` sau khi khởi động. Khi đó mọi thứ phải có **kích thước cố định** biết trước.
+2. **Thời gian xấu nhất là bao nhiêu?** Trong ngắt hay hệ thời gian thực, "trung bình O(1)" chưa đủ;
+   cái cần là **chặn trên** (bounded). Một lần `realloc` hay một lần hash table phải rehash có thể làm
+   lỡ deadline.
+3. **Ai truy cập đồng thời?** Ngắt và thread, hai core, hay DMA và CPU. Cấu trúc nào an toàn khi một bên
+   ghi, một bên đọc mà không cần khoá? (Lab 2.2.)
+4. **Tốn bao nhiêu byte cho mỗi phần tử?** Trên MCU có 64 KB RAM, hai con trỏ 8 byte cho mỗi node của
+   danh sách liên kết là chi phí thật. Cấu trúc "nhúng" (intrusive) của kernel tồn tại chính vì lý do này.
+5. **Thân thiện với cache không?** Duyệt mảng liên tục nhanh hơn duyệt danh sách liên kết nhiều lần, dù
+   cả hai đều O(n). Bài sau có số đo cụ thể.
+
+<Aside type="note" title="Track này không dạy gì">
+Không luyện đề kiểu thi đấu, không dùng C++ STL. Khi bạn hiểu `vector`, `list` và `deque` được dựng từ
+đâu, chuyển sang thư viện của ngôn ngữ nào cũng dễ.
+</Aside>
+
+## Cách học trong track này
+
+Mỗi module có một bài lý thuyết ngắn và một hoặc hai lab. Mọi lab dùng chung một repo:
+
+```bash
+git clone https://github.com/tqhung431/A-Website-To-Learn.git ~/elab
+cd ~/elab/labs/dsa
+ls
+```
+
+Mỗi thư mục lab có starter code với các chỗ `TODO`, bộ test, và lời giải tham khảo trong `solution/`.
+Bạn sửa code tới khi `make` báo tất cả test qua. Lab 0.1 hướng dẫn cách làm việc này chi tiết.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn cần một hàng đợi nhận byte từ ngắt UART trên MCU không có heap. Yêu cầu nào là quan trọng nhất khi chọn cấu trúc dữ liệu?"
+  options={[
+    'Thời gian trung bình của thao tác thêm phải là O(1)',
+    'Kích thước cố định cấp phát lúc biên dịch, thời gian xấu nhất của thao tác thêm bị chặn, và an toàn khi ngắt ghi trong lúc thread đọc',
+    'Phải hỗ trợ tìm kiếm phần tử nhanh',
+  ]}
+  answer={1}
+>
+Trong ngắt, điều quan trọng là **không cấp phát**, **không có trường hợp xấu bất ngờ** (như resize) và
+**không cần khoá** giữa ngắt (producer) và thread (consumer). Ring buffer kích thước cố định ở Lab 2.2 đáp ứng
+cả ba. Trung bình O(1) thì nhiều cấu trúc có, nhưng mảng động chẳng hạn có lúc phải `realloc`.
+</Quiz>
+
+<Quiz
+  q="Vì sao Linux kernel dùng danh sách liên kết 'nhúng' (struct list_head nằm bên trong struct dữ liệu) thay vì node riêng trỏ tới dữ liệu?"
+  options={[
+    'Vì C không có template',
+    'Vì không phải cấp phát thêm một node cho mỗi phần tử, và một đối tượng có thể nằm trên nhiều danh sách cùng lúc',
+    'Vì danh sách nhúng duyệt nhanh hơn mảng',
+  ]}
+  answer={1}
+>
+Node nằm sẵn trong đối tượng nên thêm vào danh sách **không cần `kmalloc`** (không thể thất bại vì hết bộ nhớ,
+dùng được trong ngữ cảnh không được ngủ), và đối tượng có bao nhiêu `list_head` thì nằm được trên bấy nhiêu
+danh sách. Lý do "C không có template" là có thật nhưng phụ. Duyệt danh sách vẫn chậm hơn duyệt mảng.
+</Quiz>

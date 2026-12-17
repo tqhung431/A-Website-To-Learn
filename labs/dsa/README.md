@@ -1,0 +1,64 @@
+# DSA labs (C11)
+
+Starter code, tests and reference solutions for the **DSA for firmware engineers** track.
+The lessons themselves are on the website (in Vietnamese):
+<https://tqhung431.github.io/A-Website-To-Learn/dsa/>
+
+| Folder | Lab | Topic |
+| --- | --- | --- |
+| `00-search/` | 0.1 | Test harness, sanitizers, measuring O(n) vs O(log n) |
+| `01-dynamic-array/` | 1.1 | Growable array: amortised O(1) push, overflow-safe `realloc` |
+| `02-intrusive-list/` | 1.2 | Linux-style `list_head` and `container_of` |
+| `03-stack-dts-check/` | 2.1 | Fixed-size stack: bracket checker for device tree sources |
+| `04-ring-buffer/` | 2.2 | Lock-free single-producer/single-consumer ring buffer |
+
+## Requirements
+
+GCC (or Clang with its sanitizer runtime), GNU Make, a Linux host. On Ubuntu/Debian:
+
+```bash
+sudo apt install build-essential
+```
+
+## Workflow
+
+Each lab has the same layout:
+
+```
+NN-name/
+├── name.h / name.c     # starter code: fill in the TODOs
+├── tests/test_name.c   # the tests your code must pass
+├── solution/           # reference solution (try first, then compare)
+└── Makefile
+```
+
+```bash
+cd labs/dsa/01-dynamic-array
+make            # build with -Wall -Wextra -Werror + ASan/UBSan, run the tests on YOUR code
+make SOL=1      # the same tests against the reference solution
+make clean
+```
+
+From `labs/dsa/`, `make` (or `make SOL=1`) runs every lab.
+
+Extra targets:
+
+| Lab | Target | What it does |
+| --- | --- | --- |
+| 0.1 | `make bench` | Times linear vs binary search as n doubles (`-O2`, no sanitizers) |
+| 0.1 | `make demo-plain` / `make demo-asan` | The same off-by-one bug, silent vs caught by AddressSanitizer |
+| 2.1 | `make run FILES="a.dts b.dtsi"` | Runs the checker as a command-line tool |
+| 2.2 | `make tsan` | Runs the two-thread test under ThreadSanitizer |
+
+Cross-build for arm64 and run under user-mode QEMU (no sanitizers, static link):
+
+```bash
+make SOL=1 CC=aarch64-linux-gnu-gcc SAN= LDLIBS="-static -pthread" build/test_ring-sol
+qemu-aarch64 build/test_ring-sol
+```
+
+## Test harness
+
+`common/check.h` is a ~60-line header: `TEST(name)`, `CHECK(cond)`, `CHECK_EQ(a, b)`,
+`RUN(name)` and `check_summary()`. A failing check prints `file:line`, the expression and,
+for `CHECK_EQ`, both values; the run continues so every failure is visible at once.

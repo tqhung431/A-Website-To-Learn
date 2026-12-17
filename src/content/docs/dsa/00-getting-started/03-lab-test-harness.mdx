@@ -1,0 +1,259 @@
+---
+title: "Lab 0.1: Test harness, sanitizer và tìm kiếm nhị phân"
+description: Cách làm mọi lab DSA — đọc test, sửa TODO tới khi test qua, so với lời giải. Bắt lỗi tràn mảng bằng AddressSanitizer và tự đo O(n) so với O(log n).
+sidebar:
+  order: 3
+lab:
+  duration: 45–60 phút
+  level: Cơ bản
+  requires: ['Bài "Độ phức tạp và bộ nhớ"']
+---
+
+import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Nắm quy trình dùng cho **mọi** lab DSA: đọc test → sửa `TODO` → `make` → so với `solution/`.
+- Viết tìm kiếm nhị phân **không lỗi**: khoảng nửa mở, điều kiện dừng, tính `mid` không tràn số.
+- Thấy tận mắt một lỗi tràn mảng **chạy "bình thường"** khi build thường, và bị **AddressSanitizer** bắt ngay.
+- Tự đo bảng O(n) và O(log n) ở bài trước trên máy của bạn.
+
+## Lý thuyết cần biết
+
+### Bộ test nhỏ `check.h`
+
+Mọi lab dùng chung `labs/dsa/common/check.h`, khoảng 60 dòng:
+
+```c
+TEST(binary_edge_sizes)
+{
+	int32_t one = 9;
+
+	CHECK_EQ(binary_search(NULL, 0, 9), -1);
+	CHECK_EQ(binary_search(&one, 1, 9), 0);
+}
+
+int main(void)
+{
+	RUN(binary_edge_sizes);
+	return check_summary();
+}
+```
+
+`CHECK(cond)` báo lỗi nếu điều kiện sai. `CHECK_EQ(a, b)` in thêm cả hai giá trị. Một check sai **không dừng**
+chương trình, nên bạn thấy mọi lỗi trong một lần chạy. Mã thoát khác 0 nếu có test sai.
+
+### Sanitizer là gì?
+
+Sanitizer là chế độ biên dịch chèn thêm kiểm tra vào chương trình lúc chạy:
+
+| Cờ | Bắt được |
+| --- | --- |
+| `-fsanitize=address` (ASan) | Đọc/ghi ngoài vùng nhớ (heap, stack, global), dùng sau khi `free`, `free` hai lần, **rò rỉ bộ nhớ** |
+| `-fsanitize=undefined` (UBSan) | Hành vi không xác định: tràn số có dấu, dịch bit quá độ rộng, con trỏ `NULL` cộng offset, căn lề sai |
+| `-fsanitize=thread` (TSan) | Data race giữa các thread (dùng ở Lab 2.2) |
+
+Chương trình chậm đi 2–3 lần và tốn thêm RAM, nên chỉ dùng khi test, không dùng cho bản phát hành. Lỗi bộ nhớ trong
+C thường **không gây crash ngay**: chương trình đọc nhầm vài byte rác rồi chạy tiếp. Sanitizer biến lỗi âm thầm thành
+lỗi to, rõ, có số dòng.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Lấy mã nguồn lab** (nếu chưa làm ở bài đầu):
+
+   ```bash
+   sudo apt install build-essential git
+   git clone https://github.com/tqhung431/A-Website-To-Learn.git ~/elab
+   cd ~/elab/labs/dsa/00-search
+   ```
+
+   <FileTree>
+   - 00-search/
+     - search.h hợp đồng của hai hàm, đọc trước tiên
+     - search.c **file bạn sửa**
+     - tests/
+       - test_search.c bộ test
+     - solution/
+       - search.c lời giải tham khảo
+     - bench.c đo thời gian
+     - demo/ hai chương trình minh hoạ
+     - Makefile
+   </FileTree>
+
+2. **Chạy test với code chưa sửa.** `linear_search` đã có sẵn, `binary_search` mới là khung:
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   linear_finds_every_element
+       FAIL tests/test_search.c:20: r >= 0 && sorted[r] == sorted[i]
+       ...
+     FAIL binary_finds_every_element
+     ok   binary_missing_keys
+       FAIL tests/test_search.c:37: binary_search(&one, 1, 9) == 0 (got -1, want 0)
+     FAIL binary_edge_sizes
+       FAIL tests/test_search.c:56: b == l (got -1, want 0)
+     FAIL binary_matches_linear_on_random_data
+   2/5 tests passed, 10/25 checks failed
+   ```
+
+   Để ý `binary_missing_keys` **qua** dù hàm chưa làm gì: trả `-1` luôn đúng với khoá không tồn tại. Đây là lý do
+   một bộ test tốt phải kiểm tra cả trường hợp có và không có.
+
+3. **Đọc hợp đồng và test trước khi viết code.** Mở `search.h` và `tests/test_search.c`. Test yêu cầu:
+   - mảng rỗng (`n = 0`, con trỏ `NULL`) không được đọc phần tử nào;
+   - mảng 1 phần tử;
+   - khoá nhỏ hơn phần tử đầu, nằm giữa hai phần tử, lớn hơn phần tử cuối;
+   - so sánh với `linear_search` trên 1000 phần tử ngẫu nhiên.
+
+4. **Viết `binary_search`** trong `search.c`. Dùng **khoảng nửa mở** `[lo, hi)`: `lo` là chỉ số đầu còn khả năng,
+   `hi` là **một sau** chỉ số cuối còn khả năng. Bất biến: *nếu khoá có trong mảng thì nó nằm trong `[lo, hi)`*.
+
+   ```c
+   long binary_search(const int32_t *a, size_t n, int32_t key)
+   {
+   	size_t lo = 0, hi = n;
+
+   	while (lo < hi) {                       /* khoảng còn ít nhất 1 phần tử */
+   		size_t mid = lo + (hi - lo) / 2;
+   		/* TODO: ba trường hợp ==, <, > — cập nhật lo hoặc hi sao cho bất biến vẫn đúng */
+   	}
+   	return -1;                              /* khoảng rỗng: không có */
+   }
+   ```
+
+   Gợi ý: nếu `a[mid] < key` thì `mid` và mọi thứ bên trái bị loại, nên `lo = mid + 1`. Nếu `a[mid] > key` thì
+   `mid` và bên phải bị loại. Nhưng `hi` là cận **mở**, nên gán `hi = ...` bằng gì?
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   Khi đúng, bạn thấy `5/5 tests passed, 0/24 checks failed`. Tổng là 24 chứ không phải 25 như lúc đầu, vì test
+   ngẫu nhiên chỉ gọi `CHECK_EQ` khi phát hiện sai lệch. So với lời giải: `diff search.c solution/search.c`, hoặc chạy test với lời
+   giải bằng `make SOL=1`.
+
+6. **Thấy sanitizer làm việc.** `demo/off_by_one.c` có lỗi kinh điển: vòng lặp `i <= 8` đọc phần tử thứ 9 của mảng
+   8 phần tử. Build thường:
+
+   ```bash
+   make demo-plain
+   ```
+
+   ```text
+   sum = 28
+   ```
+
+   Không crash, không cảnh báo, chỉ là một con số **sai lặng lẽ** (đúng ra không có tổng nào hợp lệ cả: chương
+   trình đã đọc rác ngoài mảng, và lần này rác tình cờ bằng 0). Giờ build với ASan:
+
+   ```bash
+   make demo-asan
+   ```
+
+   ```text
+   ==2020==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x503000000060 ...
+   READ of size 4 at 0x503000000060 thread T0
+       #0 0x55cb2ac6a46f in main demo/off_by_one.c:15
+   0x503000000060 is located 0 bytes after 32-byte region [0x503000000040,0x503000000060)
+   allocated by thread T0 here:
+       #0 0x7f9b662fd9c7 in malloc ...
+       #1 0x55cb2ac6a2be in main demo/off_by_one.c:7
+   SUMMARY: AddressSanitizer: heap-buffer-overflow demo/off_by_one.c:15 in main
+   ```
+
+   Đọc từ trên xuống: **loại lỗi** (đọc tràn heap), **kích thước** (4 byte, một `int`), **dòng gây lỗi** (15),
+   **vị trí** (ngay sau vùng 32 byte, tức 8 `int`), và **nơi cấp phát** vùng đó (dòng 7). Mọi lab sau đều build
+   với ASan + UBSan, nên lỗi kiểu này hiện ra ngay trong `make`.
+
+7. **Tự đo Big-O:**
+
+   ```bash
+   make SOL=1 bench
+   ```
+
+   Lệnh này dùng lời giải, build `-O2` và **không** có sanitizer (sanitizer làm sai số đo). Khi `binary_search` của
+   bạn đã qua test, chạy `make bench` để đo code của chính bạn.
+
+8. **(Tuỳ chọn) Đo ảnh hưởng của cache:**
+
+   ```bash
+   make demo-cache
+   ```
+
+   So sánh ba dòng với bảng trong bài "Độ phức tạp và bộ nhớ".
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `5/5 tests passed` với `binary_search` của bạn.
+- `make demo-plain` in một tổng sai mà không báo lỗi; `make demo-asan` dừng với `heap-buffer-overflow` và chỉ đúng dòng 15.
+- Trong bảng của `make bench`, cột `linear` gần như gấp đôi mỗi dòng, cột `binary` gần như không đổi.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `make` treo, không in gì thêm | Vòng lặp vô hạn: `lo` hoặc `hi` không đổi khi `a[mid] != key` | Mỗi vòng phải thu hẹp khoảng: `lo = mid + 1` hoặc `hi = mid` |
+| ASan báo `heap-buffer-overflow` trong `binary_search` | Dùng khoảng đóng `[lo, hi]` với `hi = n` | Hoặc dùng `hi = n` với `lo < hi`, hoặc `hi = n - 1` với `lo <= hi` (cẩn thận `n = 0`) |
+| UBSan báo `runtime error: ... overflow` hoặc test với `n = 0` crash | `hi = n - 1` với `size_t n = 0` thành số rất lớn | Dùng khoảng nửa mở như trong bài |
+| `error: unused parameter` | `-Werror` biến cảnh báo thành lỗi | Xoá các dòng `(void)a;` chỉ khi đã dùng tham số đó |
+| `make bench` báo `CLOCK_MONOTONIC undeclared` | Bạn tự viết lại `bench.c` và mất dòng `_POSIX_C_SOURCE` | Giữ `#define _POSIX_C_SOURCE 199309L` trước mọi `#include` |
+
+## Bài tập mở rộng
+
+1. **Cận dưới.** Viết `lower_bound(a, n, key)` trả về chỉ số phần tử **đầu tiên ≥ key** (bằng `n` nếu không có).
+   Với mảng `{-7, -2, 0, 3, 3, 8}` và `key = 3` phải trả `3`, không phải `4`. Gợi ý: đừng `return` khi gặp bằng nhau.
+2. **`(lo + hi) / 2`.** Khi nào biểu thức này tràn số với `int`? Với `size_t` trên máy 64-bit thì sao? Vì sao
+   `lo + (hi - lo) / 2` không bao giờ tràn?
+3. **Không nhánh.** Trên CPU nhúng không có dự đoán nhánh tốt, có thể viết tìm kiếm nhị phân mà vòng lặp không có
+   `if`. Tìm hiểu "branchless binary search" và đo bằng `make bench`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Với khoảng nửa mở [lo, hi), khi a[mid] > key thì gán gì?"
+  options={['hi = mid - 1', 'hi = mid', 'lo = mid']}
+  answer={1}
+>
+`hi` là cận **mở**, đã nằm ngoài khoảng. `a[mid] > key` nên `mid` bị loại; gán `hi = mid` loại đúng `mid` và mọi thứ
+bên phải. `hi = mid - 1` bỏ sót phần tử `mid - 1`, và với `mid = 0` kiểu `size_t` sẽ quay vòng thành số rất lớn.
+</Quiz>
+
+<Quiz
+  q="Vì sao demo-plain không crash dù đọc ngoài mảng?"
+  options={[
+    'Vì đọc 1 phần tử ngoài mảng là hợp lệ trong C',
+    'Vì byte ngay sau vùng malloc vẫn thuộc vùng nhớ của tiến trình, nên phần cứng không chặn; chương trình chỉ đọc được giá trị rác',
+    'Vì trình biên dịch tự sửa lỗi ở -O0',
+  ]}
+  answer={1}
+>
+MMU chỉ bảo vệ ở mức **trang** (thường 4 KB). Byte ngay sau vùng 32 byte vẫn nằm trong heap của tiến trình, nên đọc
+được. C coi đó là hành vi không xác định, nhưng phần cứng không biết. ASan đặt "vùng đệm độc" quanh mỗi vùng `malloc`
+và kiểm tra mọi lần truy cập, nên bắt được ngay.
+</Quiz>
+
+<Quiz
+  q="Vì sao lệnh make bench build không có sanitizer?"
+  options={[
+    'Vì sanitizer không chạy được với -O2',
+    'Vì sanitizer thêm kiểm tra vào mọi lần truy cập bộ nhớ, làm số đo sai lệch, đặc biệt với vòng lặp đọc mảng',
+    'Vì bench.c có lỗi bộ nhớ',
+  ]}
+  answer={1}
+>
+ASan chèn kiểm tra trước mỗi lần đọc/ghi, có thể làm vòng lặp tuyến tính chậm đi vài lần, làm méo tỉ lệ giữa hai cột.
+Quy tắc chung: **test với sanitizer, đo hiệu năng không có sanitizer**.
+</Quiz>

@@ -1,0 +1,51 @@
+---
+title: DSA cho kỹ sư firmware — tổng quan & lộ trình
+description: Cấu trúc dữ liệu và giải thuật viết bằng C, kiểm chứng bằng test và sanitizer, lấy ví dụ từ Linux kernel và firmware thật.
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Track này dạy cấu trúc dữ liệu & giải thuật **theo góc nhìn của người viết firmware và driver**:
+viết bằng **C**, không có thư viện chuẩn "xịn" để dựa vào, bộ nhớ có hạn, và nhiều đoạn code chạy
+trong ngắt. Mỗi khái niệm đi kèm một **lab có test tự động** — bạn biết chắc code của mình đúng hay sai,
+không phải đoán.
+
+## Khác gì các trang DSA khác?
+
+| Thường thấy | Ở đây |
+| --- | --- |
+| Đề bài kiểu "cho mảng n phần tử..." tách rời thực tế | Ví dụ lấy từ chỗ bạn sẽ gặp: `list_head` của kernel, ring buffer của UART, kiểm tra file device tree |
+| Chỉ quan tâm Big-O thời gian | Big-O **và** bộ nhớ, cấp phát động hay tĩnh, tràn số, cache |
+| "Chạy ra đáp án là được" | Mọi lab build với `-Wall -Wextra -Werror` và **AddressSanitizer + UBSan**; lab đa luồng chạy thêm **ThreadSanitizer** |
+| Code minh hoạ không có test | Mỗi lab có starter code, bộ test và lời giải tham khảo trong repo |
+
+## Lộ trình
+
+| Module | Nội dung | Lab | Trạng thái |
+| --- | --- | --- | --- |
+| 0 | Vì sao DSA quan trọng với firmware; Big-O và bộ nhớ; test harness & sanitizer | Lab 0.1: tìm kiếm nhị phân + đo thời gian | Có bài |
+| 1 | Mảng, mảng động, danh sách liên kết; danh sách "nhúng" kiểu kernel | Lab 1.1 mảng động · Lab 1.2 `list_head` | Có bài |
+| 2 | Stack, queue, ring buffer; thứ tự bộ nhớ (memory order) | Lab 2.1 kiểm tra ngoặc DTS · Lab 2.2 ring buffer SPSC | Có bài |
+| 3 | Hash table: băm, xử lý va chạm, bảng địa chỉ mở cố định kích thước | — | Đang viết |
+| 4 | Cây, heap, hàng đợi ưu tiên; `rbtree` trong kernel | — | Đang viết |
+| 5 | Đồ thị: BFS, DFS, sắp xếp topo (BitBake sắp thứ tự task như thế nào) | — | Đang viết |
+| 6 | Sắp xếp & tìm kiếm trên dữ liệu thật; ổn định, tại chỗ, `qsort` | — | Đang viết |
+| 7 | Quy hoạch động | — | Đang viết |
+| 8 | Thao tác bit cho lập trình thanh ghi; bitmap allocator | — | Đang viết |
+
+## Bạn cần gì?
+
+- **C cơ bản**: con trỏ, `struct`, `malloc`/`free`. Không cần biết trước cấu trúc dữ liệu nào.
+- Một máy **Linux** (hoặc WSL2) có `gcc` và `make`. Đây cũng là máy host của track BSP.
+- Không cần board. Phần mở rộng của vài lab dùng `qemu-aarch64` để chạy code trên ARM64 giả lập.
+
+<Aside type="tip" title="Học song song với track BSP">
+Hai track độc lập, nhưng bổ trợ nhau: Lab 1.2 (`list_head`) giúp đọc code driver ở Module 9 của BSP,
+Lab 2.1 kiểm tra chính các file `.dts` bạn sửa ở Module 6, và Lab 2.2 là cấu trúc nằm giữa
+ngắt UART và tiến trình đọc dữ liệu.
+</Aside>
+
+<CardGrid>
+  <LinkCard title="Bắt đầu: Vì sao DSA quan trọng với firmware" href="00-getting-started/01-why-dsa-for-firmware/" />
+  <LinkCard title="Vào thẳng Lab 0.1" href="00-getting-started/03-lab-test-harness/" />
+</CardGrid>

@@ -1,0 +1,197 @@
+---
+title: "Lab 1.2: Danh sách kiểu kernel — list_head và container_of"
+description: Tự cài INIT_LIST_HEAD, list_empty, list_add, list_add_tail, list_del như include/linux/list.h; dùng một struct trên hai danh sách, chèn có thứ tự và xoá an toàn khi duyệt.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: [Lab 1.1, 'Bài "Mảng, mảng động và danh sách liên kết"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài năm hàm cốt lõi của `include/linux/list.h` bằng đúng phép sửa con trỏ của kernel.
+- Hiểu `container_of` và các macro `list_for_each_entry*` đã cho sẵn.
+- Đặt một `struct task` lên **hai danh sách cùng lúc**.
+- Thấy UBSan bắt lỗi "xoá trong lúc duyệt" khi dùng nhầm macro không `_safe`.
+
+## Lý thuyết cần biết
+
+Lab này chỉ có file header, giống `list.h` của kernel: mọi hàm là `static inline`.
+
+| File | Nội dung |
+| --- | --- |
+| `list_common.h` | **Cho sẵn**: `struct list_head`, `container_of`, `LIST_HEAD()`, `list_entry`, `list_for_each*` |
+| `list.h` | **Bạn viết**: `INIT_LIST_HEAD`, `list_empty`, `list_add`, `list_add_tail`, `list_del` |
+| `solution/list.h` | Lời giải |
+
+Mọi thao tác thêm đều là **chèn node mới vào giữa hai node đang kề nhau** `prev` và `next`. Bốn phép ghi:
+
+```text
+ trước:   prev ⇄ next
+
+          next->prev = n;     n->next = next;
+          n->prev   = prev;   prev->next = n;
+
+ sau:     prev ⇄ n ⇄ next
+```
+
+- `list_add(n, head)`: chèn giữa `head` và `head->next` — thêm vào **đầu** (dùng như stack).
+- `list_add_tail(n, head)`: chèn giữa `head->prev` và `head` — thêm vào **cuối** (dùng như queue), vì trong danh sách
+  vòng, phần tử cuối là `head->prev`.
+
+`list_del(e)` nối hai hàng xóm của `e` với nhau, rồi gán `e->next = e->prev = NULL`. Kernel gán hai giá trị đặc biệt
+`LIST_POISON1/2` thay vì `NULL`, cùng mục đích: dùng lại một node đã xoá sẽ crash ngay, thay vì âm thầm làm hỏng danh sách.
+
+<Aside type="note" title="__typeof__ thay cho typeof">
+Các macro `list_for_each_entry` cần biết kiểu của `pos`. Kernel viết `typeof(*pos)`. Lab build với `-std=c11` nghiêm ngặt,
+không có từ khoá `typeof` (chỉ có từ C23), nên dùng dạng mở rộng `__typeof__` mà GCC và Clang đều hỗ trợ.
+</Aside>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/02-intrusive-list
+   make
+   ```
+
+   ```text
+       FAIL tests/test_list.c:45: h2.next == &h2 && h2.prev == &h2
+       FAIL tests/test_list.c:47: consistent(&h2)
+     FAIL empty_list
+       FAIL tests/test_list.c:62: !list_empty(&q)
+       ...
+     ok   container_of_recovers_the_struct
+   ...
+   1/5 tests passed, 11/22 checks failed
+   ```
+
+   `container_of_recovers_the_struct` qua ngay vì `container_of` đã cho sẵn. Đọc test này để chắc bạn hiểu macro trước khi
+   viết tiếp.
+
+2. **`INIT_LIST_HEAD` và `list_empty`.** Danh sách rỗng là head trỏ vào chính nó. Sau khi viết, test `empty_list` qua.
+
+3. **`list_add` và `list_add_tail`.** Viết một hàm phụ `static inline void list_insert_between(n, prev, next)` với bốn
+   phép ghi ở trên, rồi gọi nó từ hai hàm. Kernel đặt tên hàm này là `__list_add`.
+
+   Test `add_tail_is_fifo_add_is_lifo` thêm ba task `a`, `b`, `c` theo thứ tự: bằng `list_add_tail` vào một danh sách và
+   bằng `list_add` vào danh sách kia, cùng lúc, qua hai trường `run` và `all`. Duyệt hai danh sách phải ra `abc` và `cba`.
+
+   Hàm `consistent()` trong test đi một vòng và kiểm tra `p->next->prev == p` ở mỗi bước. Nếu bạn sai một trong bốn phép ghi,
+   thường đây là check thất bại đầu tiên.
+
+4. **`list_del`.** Sau khi viết, test `del_unlinks_and_poisons` qua.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   empty_list
+     ok   add_tail_is_fifo_add_is_lifo
+     ok   container_of_recovers_the_struct
+     ok   del_unlinks_and_poisons
+     ok   sorted_insert_and_safe_removal
+   5/5 tests passed, 0/22 checks failed
+   ```
+
+6. **Đọc test cuối: chèn có thứ tự.** `enqueue_sorted` trong `tests/test_list.c` giữ run queue sắp theo `prio`, cùng
+   `prio` thì giữ thứ tự đến. Nó dùng một mẹo của kernel:
+
+   ```c
+   list_add_tail(&t->run, &pos->run);   /* thêm "trước pos" */
+   ```
+
+   `list_add_tail(n, x)` chèn `n` ngay trước `x`, với **bất kỳ node `x` nào**, không chỉ head. Sáu task có prio
+   `3 1 2 1 3 0` ra thứ tự `fbdcae`.
+
+7. **Xem điều gì xảy ra khi xoá mà không dùng `_safe`.** Trong `tests/test_list.c`, ở cuối `sorted_insert_and_safe_removal`,
+   tạm thay `list_for_each_entry_safe(pos, n, &q, run)` bằng `list_for_each_entry(pos, &q, run)` (thêm `(void)n;` để
+   tránh cảnh báo biến không dùng), rồi `make`:
+
+   ```text
+   tests/test_list.c:156:2: runtime error: applying non-zero offset 18446744073709551600 to null pointer
+   ```
+
+   Sau `list_del`, `pos->run.next` là `NULL`. Macro tính `container_of(NULL, struct task, run)` = `NULL − 16`, chính là
+   18446744073709551600 = 2⁶⁴ − 16. UBSan dừng ngay tại đây. Không có sanitizer, chương trình đọc địa chỉ gần 0 và crash —
+   hoặc tệ hơn, với `LIST_POISON` trong kernel, bạn sẽ thấy một oops có địa chỉ `dead000000000100`. Nhớ trả lại `_safe`.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `5/5 tests passed`.
+- Bạn giải thích được vì sao cùng một đoạn code chèn phục vụ cả `list_add`, `list_add_tail` và "chèn trước `pos`".
+- Bạn đã thấy UBSan báo `applying non-zero offset ... to null pointer` khi xoá trong `list_for_each_entry` không `_safe`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `consistent(&q)` sai ngay sau khi thêm | Thứ tự hoặc đích của bốn phép ghi bị nhầm | Vẽ ba hộp `prev`, `n`, `next`; mỗi mũi tên mới đúng một lần ghi |
+| Duyệt ra `cba` ở danh sách đáng lẽ `abc` | Đổi chỗ `list_add` và `list_add_tail` | `add_tail` chèn trước head, tức sau `head->prev` |
+| Test treo | Danh sách không còn vòng, vòng lặp không gặp lại head | Hàm `count()` trong test dừng ở 1000 bước; kiểm tra lại `list_del` |
+| `SEGV on unknown address 0x000000000000` | Dùng lại node sau khi `list_del` | Đúng như thiết kế: node đã xoá phải được thêm lại bằng `list_add*` |
+| `error: implicit declaration of function 'typeof'` | Viết `typeof` trong code của bạn | Dùng `__typeof__` |
+
+## Bài tập mở rộng
+
+1. **`list_move_tail(e, head)`**: chuyển `e` từ danh sách hiện tại sang cuối danh sách `head`, không qua trạng thái
+   `NULL`. Đây là thao tác scheduler dùng khi một task hết lượt và về cuối hàng.
+2. **`list_splice(list, head)`**: nối cả danh sách `list` vào đầu `head` trong O(1). Bao nhiêu phép ghi con trỏ?
+3. **Đọc code thật.** Mở `include/linux/list.h` (ví dụ trên elixir.bootlin.com) và so với lời giải: tìm `__list_add`,
+   `__list_del_entry`, `LIST_POISON1`. Phần `CONFIG_LIST_HARDENED` kiểm tra điều gì trước khi sửa con trỏ?
+4. **Đọc driver.** Trong platform driver của BSP Module 9, `devm_*` quản lý tài nguyên bằng một danh sách `list_head`
+   trên `struct device`. Tìm `devres_add` trong `drivers/base/devres.c`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="list_add_tail(n, head) chèn n vào đâu trong danh sách vòng có head giả?"
+  options={['Ngay sau head', 'Giữa head->prev và head, tức cuối danh sách', 'Giữa head và head->next->next']}
+  answer={1}
+>
+Trong danh sách vòng, phần tử cuối là `head->prev`. Chèn giữa nó và `head` làm `n` thành phần tử cuối mới. Vì vậy
+`list_add_tail` + duyệt từ đầu cho ra thứ tự FIFO.
+</Quiz>
+
+<Quiz
+  q="Vì sao list_for_each_entry_safe cần thêm biến n?"
+  options={[
+    'Để đếm số phần tử',
+    'Để lưu phần tử kế tiếp trước khi thân vòng lặp chạy, vì thân vòng lặp có thể list_del phần tử hiện tại và làm hỏng con trỏ next của nó',
+    'Để duyệt ngược',
+  ]}
+  answer={1}
+>
+Vòng lặp thường đọc `pos->member.next` **sau** khi thân chạy. Nếu thân vừa `list_del(pos)`, con trỏ đó đã bị gán
+`NULL` (hoặc `LIST_POISON`). Biến thể `_safe` đọc trước vào `n`. Nó an toàn với việc xoá **phần tử hiện tại**, nhưng
+không an toàn nếu thân vòng lặp xoá cả phần tử `n`.
+</Quiz>
+
+<Quiz
+  q="Một struct task có hai trường struct list_head run và all. Phát biểu nào đúng?"
+  options={[
+    'Task chỉ nằm được trên một danh sách tại một thời điểm',
+    'Task nằm được trên hai danh sách độc lập; xoá khỏi một danh sách không ảnh hưởng danh sách kia',
+    'Hai trường phải cùng trỏ tới một head',
+  ]}
+  answer={1}
+>
+Mỗi `list_head` là một "móc" riêng. Test `sorted_insert_and_safe_removal` xoá hai task prio 1 khỏi run queue (còn 4) và kiểm tra
+danh sách `all` vẫn đủ 6 phần tử.
+</Quiz>

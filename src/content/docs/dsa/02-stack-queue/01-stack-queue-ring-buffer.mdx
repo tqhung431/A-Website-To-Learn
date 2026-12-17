@@ -1,0 +1,170 @@
+---
+title: Stack, queue và ring buffer
+description: LIFO và FIFO, cài bằng mảng kích thước cố định; ring buffer với chỉ số chạy tự do và kích thước lũy thừa 2; vì sao một producer và một consumer không cần khoá, và memory order acquire/release.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Stack: vào sau, ra trước (LIFO)
+
+Stack chỉ có hai thao tác chính: `push` đặt lên đỉnh, `pop` lấy từ đỉnh. Cả hai O(1). Bạn dùng stack mỗi ngày mà
+không gọi tên: **call stack** của CPU, thao tác "undo", và mọi bài toán **lồng nhau** — ngoặc, thẻ HTML, node trong
+device tree.
+
+Cài bằng mảng cố định là đủ, và hợp với firmware vì không cấp phát:
+
+```c
+struct stack {
+	struct opener items[64];
+	unsigned top;            /* số phần tử; items[top - 1] là đỉnh */
+};
+
+bool push(struct stack *s, struct opener o)
+{
+	if (s->top == 64)
+		return false;        /* đầy: báo lỗi, đừng ghi tràn */
+	s->items[s->top++] = o;
+	return true;
+}
+```
+
+Với dữ liệu lồng nhau, **giới hạn độ sâu** cũng là một tính năng: file device tree lồng 65 cấp gần như chắc chắn là
+file hỏng, và một parser đệ quy không giới hạn là cách dễ nhất để làm tràn call stack. Lab 2.1 dùng giới hạn 64.
+
+## Queue: vào trước, ra trước (FIFO)
+
+Queue thêm ở cuối, lấy ở đầu: hàng đợi gói tin, hàng đợi lệnh gửi xuống thiết bị, dữ liệu nhận từ UART. Cài bằng
+`list_head` (Lab 1.2) thì kích thước không giới hạn nhưng phải cấp phát node. Cài bằng mảng thì gặp vấn đề: lấy ở
+đầu xong, các ô đầu mảng bỏ trống. Giải pháp là cho chỉ số **quay vòng** — đó là **ring buffer**.
+
+## Ring buffer
+
+Ring buffer là một mảng `size` ô cộng hai chỉ số: `head` (ô sẽ ghi tiếp) và `tail` (ô sẽ đọc tiếp). Khi chạm cuối
+mảng, chỉ số quay về 0.
+
+```text
+ size = 8, đã ghi 6 byte, đã đọc 2:
+
+  index    0   1   2   3   4   5   6   7
+         ┌───┬───┬───┬───┬───┬───┬───┬───┐
+  buf    │   │   │ C │ D │ E │ F │   │   │
+         └───┴───┴───┴───┴───┴───┴───┴───┘
+                   ▲               ▲
+                 tail = 2        head = 6        count = head - tail = 4
+```
+
+### Chỉ số chạy tự do và kích thước lũy thừa 2
+
+Có hai cách giữ `head`/`tail`:
+
+1. **Luôn trong `[0, size)`**: mỗi lần tăng thì `if (i == size) i = 0`. Nhưng `head == tail` vừa có nghĩa là rỗng, vừa
+   có nghĩa là đầy. Phải bỏ trống một ô để phân biệt, hoặc giữ thêm biến `count`.
+2. **Chạy tự do** (Lab 2.2 và `kfifo` của kernel dùng cách này): `head` và `tail` chỉ tăng, là số `uint32_t` và được
+   phép **tràn qua 2³²**. Ô thật sự là `buf[i & mask]` với `mask = size - 1`.
+
+Cách 2 cần `size` là **lũy thừa của 2**, vì khi đó:
+
+- `i & (size - 1)` bằng `i % size`, nhưng chỉ tốn một lệnh AND (phép chia rất đắt trên MCU không có bộ chia).
+- 2³² chia hết cho `size`, nên khi `head` tràn từ `0xFFFFFFFF` về `0`, ô `head & mask` vẫn đi tiếp đúng thứ tự.
+- `head - tail` (phép trừ không dấu, modulo 2³²) **luôn** là số byte đang chứa, kể cả khi `head` đã tràn còn `tail`
+  chưa: `0x00000002 - 0xFFFFFFFE = 4`.
+- Rỗng khi `head - tail == 0`, đầy khi `head - tail == size`. **Dùng được cả `size` ô**.
+
+### Một producer, một consumer, không cần khoá
+
+Trường hợp kinh điển trong firmware: **ngắt UART** nhận byte và ghi vào buffer (producer), **một thread** đọc ra xử
+lý (consumer). Khoá thông thường không dùng được trong ngắt, còn tắt ngắt mỗi lần đọc thì làm tăng độ trễ ngắt.
+
+Ring buffer chạy tự do giải quyết được vì **mỗi chỉ số chỉ có một bên ghi**:
+
+| | Producer (ngắt) | Consumer (thread) |
+| --- | --- | --- |
+| Ghi | `buf[head & mask]`, rồi `head` | `tail` |
+| Đọc | `tail` (để biết còn chỗ) | `head` (để biết có dữ liệu), rồi `buf[tail & mask]` |
+
+Không có biến nào bị cả hai bên ghi, nên không có tranh chấp kiểu "hai bên cùng tăng `count`". Nhưng vẫn còn một điều
+kiện: **thứ tự** các lần ghi phải được bên kia nhìn thấy đúng.
+
+### Memory order: acquire và release
+
+Producer làm hai việc: ghi byte vào `buf`, rồi tăng `head`. Nếu consumer thấy `head` mới **trước khi** thấy byte mới,
+nó đọc phải rác. Điều này xảy ra thật vì:
+
+- **Trình biên dịch** được phép đổi thứ tự hai lần ghi không liên quan.
+- **CPU** ARM (và hầu hết kiến trúc trừ x86) cho phép một core thấy các lần ghi của core khác theo thứ tự khác.
+
+C11 `<stdatomic.h>` cho cách nói thứ tự cần giữ:
+
+```c
+/* producer */
+r->buf[head & r->mask] = b;
+atomic_store_explicit(&r->head, head + 1, memory_order_release);
+/* release: mọi lần ghi PHÍA TRƯỚC được nhìn thấy trước khi head mới được nhìn thấy */
+
+/* consumer */
+uint32_t head = atomic_load_explicit(&r->head, memory_order_acquire);
+/* acquire: mọi lần đọc PHÍA SAU thấy được những gì producer đã ghi trước lần release đó */
+uint8_t b = r->buf[tail & r->mask];
+```
+
+Quy tắc dễ nhớ cho ring buffer SPSC:
+
+1. Đọc **chỉ số của mình**: `relaxed` (không ai khác ghi nó).
+2. Đọc **chỉ số của bên kia**: `acquire`.
+3. Ghi **chỉ số của mình** sau khi đụng vào `buf`: `release`.
+
+Lab 2.2 cho bạn đổi `release`/`acquire` thành `relaxed` và xem **ThreadSanitizer** báo data race trên `buf`.
+
+<Aside type="caution" title="Chỉ đúng với MỘT producer và MỘT consumer">
+Hai ngắt cùng ghi vào một ring buffer thì cả hai cùng đọc–sửa–ghi `head`: mất dữ liệu. Nhiều producer cần khoá,
+hoặc thao tác `compare_exchange`. Trên vi điều khiển một core với ngắt và vòng lặp chính, thay `stdatomic` bằng
+`volatile` kèm rào cản bộ nhớ của trình biên dịch là kiểu thường gặp, nhưng `stdatomic` diễn đạt ý đồ rõ hơn và đúng
+cả trên hệ nhiều core.
+</Aside>
+
+### Ở đâu trong kernel?
+
+- `include/linux/kfifo.h`: FIFO chạy tự do, kích thước lũy thừa 2, có biến thể an toàn không khoá cho một đọc một ghi.
+- `include/linux/circ_buf.h`: các macro `CIRC_CNT` và `CIRC_SPACE`, giữ chỉ số trong `[0, size)` và bỏ trống một ô.
+  Serial core dùng nó cho buffer gửi (`xmit`) suốt nhiều năm, trước khi chuyển sang `kfifo` ở các kernel gần đây.
+- Vòng mô tả DMA (descriptor ring) của card mạng: cùng ý tưởng, nhưng "bên kia" là phần cứng.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Ring buffer size = 16, chỉ số chạy tự do kiểu uint32_t. head = 0x00000003, tail = 0xFFFFFFF9. Buffer đang chứa bao nhiêu byte?"
+  options={['10', '16', 'Không xác định vì head < tail']}
+  answer={0}
+>
+Phép trừ không dấu modulo 2³²: `0x00000003 - 0xFFFFFFF9 = 0x0000000A = 10`. `head` đã tràn qua 2³² còn `tail` thì
+chưa, nhưng hiệu vẫn đúng. Đó là lý do không bao giờ cần so sánh `head < tail`.
+</Quiz>
+
+<Quiz
+  q="Vì sao ring buffer chạy tự do yêu cầu size là lũy thừa của 2?"
+  options={[
+    'Để tiết kiệm bộ nhớ',
+    'Để i & (size - 1) thay được i % size, và để 2³² chia hết cho size nên chỉ số vẫn đi đúng thứ tự khi tràn qua 2³²',
+    'Vì memcpy chỉ chép được khối có kích thước lũy thừa 2',
+  ]}
+  answer={1}
+>
+Với size = 12 chẳng hạn, 2³² không chia hết cho 12: khi `head` tràn về 0, `head % 12` nhảy từ `4294967295 % 12 = 3`
+về `0 % 12 = 0`, bỏ qua các ô 4…11. Dữ liệu sẽ bị ghi sai chỗ.
+</Quiz>
+
+<Quiz
+  q="Producer ghi buf[head & mask] = b rồi cập nhật head bằng memory_order_relaxed. Trên ARM nhiều core, điều gì có thể xảy ra?"
+  options={[
+    'Không có gì, vì phép ghi uint32_t là nguyên tử',
+    'Consumer có thể thấy head mới trước khi thấy byte mới trong buf, và đọc phải giá trị cũ',
+    'Producer bị treo',
+  ]}
+  answer={1}
+>
+"Nguyên tử" chỉ đảm bảo không đọc được nửa giá trị, **không** đảm bảo thứ tự với các lần ghi khác. `release` khi ghi
+`head` và `acquire` khi đọc `head` mới tạo ra quan hệ "xảy ra trước" giữa lần ghi `buf` và lần đọc `buf`.
+</Quiz>

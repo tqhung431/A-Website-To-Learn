@@ -1,0 +1,193 @@
+---
+title: "Lab 1.1: Mảng động an toàn — vec"
+description: Viết mảng động int32_t với push/pop/insert/remove, tăng dung lượng theo cấp số nhân, realloc không rò rỉ khi thất bại và chặn tràn số khi nhân kích thước.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Cơ bản
+  requires: [Lab 0.1, 'Bài "Mảng, mảng động và danh sách liên kết"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `struct vec` với `vec_reserve`, `vec_push`, `vec_pop`, `vec_insert`, `vec_remove`.
+- Tăng dung lượng **nhân đôi** và kiểm chứng bằng số lần cấp phát lại.
+- Dùng `realloc` đúng cách: **không mất dữ liệu khi thất bại**, **không tràn số khi nhân**.
+- Đọc báo cáo của **LeakSanitizer** khi quên `free`.
+
+## Lý thuyết cần biết
+
+Hợp đồng nằm trong `vec.h`. Mã lỗi theo kiểu kernel: trả `0` khi thành công, **số âm** của một mã `errno` khi thất bại.
+
+| Hàm | Thành công | Thất bại |
+| --- | --- | --- |
+| `vec_reserve(v, cap)` | `0`; nếu `cap <= v->cap` thì không làm gì | `-ENOMEM`, và `v` **không đổi** |
+| `vec_push(v, x)` | `0` | `-ENOMEM` |
+| `vec_pop(v, &out)` | `0` | `-ENOENT` nếu rỗng |
+| `vec_insert(v, i, x)` | `0`, với `0 <= i <= len` (`i == len` là thêm vào cuối) | `-EINVAL`, `-ENOMEM` |
+| `vec_remove(v, i, &out)` | `0`, `out` được phép là `NULL` | `-EINVAL` |
+
+Starter code trả `-ENOSYS` ("chưa cài đặt") ở mọi hàm cần viết. Trên Linux, `ENOSYS` = 38, nên lần chạy đầu bạn sẽ
+thấy `got -38` khắp nơi.
+
+`memmove` (không phải `memcpy`) dùng để dời phần đuôi, vì vùng nguồn và vùng đích **chồng lên nhau**. `memcpy` với hai
+vùng chồng nhau là hành vi không xác định.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/01-dynamic-array
+   make
+   ```
+
+   ```text
+       FAIL tests/test_vec.c:14: vec_push(&v, i * i) == 0 (got -38, want 0)
+       ...
+       FAIL tests/test_vec.c:15: v.len == 10 (got 0, want 10)
+       FAIL tests/test_vec.c:17: vec_pop(&v, &x) == 0 (got -38, want 0)
+   ...
+   0/6 tests passed, ...
+   ```
+
+2. **Viết `vec_reserve` trước** — các hàm khác dựa vào nó. Bốn bước, theo đúng `TODO`:
+
+   ```c
+   int vec_reserve(struct vec *v, size_t cap)
+   {
+   	int32_t *p;
+
+   	if (cap <= v->cap)
+   		return 0;
+   	if (cap > SIZE_MAX / sizeof(*v->data))   /* cap * 4 sẽ tràn */
+   		return -ENOMEM;
+   	p = realloc(v->data, cap * sizeof(*v->data));
+   	if (!p)
+   		return -ENOMEM;                      /* v->data vẫn hợp lệ, vẫn thuộc v */
+   	/* TODO: cập nhật data, cap và reallocs */
+   }
+   ```
+
+   `realloc(NULL, n)` tương đương `malloc(n)`, nên không cần trường hợp riêng cho lần cấp phát đầu tiên.
+
+3. **Viết `vec_push` và `vec_pop`.** `vec_push` tăng dung lượng lên `4` nếu đang là `0`, ngược lại nhân đôi, rồi mới
+   ghi phần tử. Chạy `make`: hai test `push_pop_lifo` và `growth_is_geometric` phải qua.
+
+   `growth_is_geometric` đẩy 100 001 phần tử và yêu cầu `reallocs <= 20`. Lời giải tham khảo cấp phát đúng **16 lần**
+   (4, 8, 16, …, 131 072). Thử đổi nhân đôi thành `cap + 1` để thấy test thất bại, rồi đổi lại.
+
+4. **Viết `vec_insert` và `vec_remove`.** Vẽ ra giấy trước khi viết. Chèn `x` vào vị trí `i` của mảng độ dài `len`:
+
+   ```text
+   trước:   [ a0 a1 a2 a3 ]            len = 4, chèn x tại i = 1
+   dời:     [ a0 a1 a1 a2 a3 ]         memmove(&data[2], &data[1], (len - 1) phần tử)
+   ghi:     [ a0 x  a1 a2 a3 ]         len = 5
+   ```
+
+   Số phần tử cần dời khi chèn là `len - i`; khi xoá là `len - i - 1`.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   push_pop_lifo
+     ok   growth_is_geometric
+     ok   at_bounds
+     ok   insert_and_remove_shift
+     ok   many_inserts_at_front
+     ok   reserve_rejects_overflow
+   6/6 tests passed, 0/62 checks failed
+   ```
+
+6. **Xem sanitizer bắt lỗi của chính bạn.** Thử từng thay đổi dưới đây (mỗi lần một thay đổi), chạy `make`, đọc
+   báo cáo, rồi sửa lại:
+
+   - **Quên `free`:** xoá dòng `free(v->data);` trong `vec_free`. LeakSanitizer báo khi chương trình kết thúc:
+
+     ```text
+     ==2129==ERROR: LeakSanitizer: detected memory leaks
+     Direct leak of 524288 byte(s) in 1 object(s) allocated from:
+     ```
+
+     524 288 byte = 131 072 × 4: đúng vùng nhớ cuối cùng của test `growth_is_geometric`.
+
+   - **Dời thừa một phần tử:** trong `vec_insert`, đổi `(v->len - i)` thành `(v->len - i + 1)`. ASan báo
+     `heap-buffer-overflow` bên trong `memmove`, kèm dòng gọi trong `vec.c`.
+
+   - **Bỏ kiểm tra tràn số:** xoá hai dòng `if (cap > SIZE_MAX / ...)`. Test `reserve_rejects_overflow` thất bại:
+
+     ```text
+         FAIL tests/test_vec.c:107: vec_reserve(&v, SIZE_MAX / sizeof(int32_t) + 2) == -ENOMEM (got 0, want -12)
+         FAIL tests/test_vec.c:110: v.cap == 4 (got 4611686018427387905, want 4)
+     ```
+
+     `(SIZE_MAX / 4 + 2) × 4` quay vòng thành **4 byte**. `realloc` cấp phát 4 byte "thành công", và `vec` tin rằng
+     nó có hơn 4·10¹⁸ phần tử. Lần `push` tiếp theo sẽ ghi đè heap.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `6/6 tests passed`.
+- Bạn đã thấy cả ba kiểu báo lỗi ở bước 6: `LeakSanitizer: detected memory leaks`, `heap-buffer-overflow`
+  trong `memmove`, và `got 0, want -12` ở test tràn số.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `growth_is_geometric` báo `v.reallocs <= 20` sai | Tăng dung lượng cộng thêm thay vì nhân | `want = cap ? 2 * cap : 4` |
+| ASan `heap-buffer-overflow` trong `vec_push` | Ghi `data[len]` trước khi tăng dung lượng, hoặc so sánh `len > cap` thay vì `len == cap` | Kiểm tra đầy **trước** khi ghi |
+| `insert_and_remove_shift` sai thứ tự | Dùng `memcpy` cho vùng chồng nhau, hoặc dời sai số phần tử | `memmove`, `len - i` khi chèn, `len - i - 1` khi xoá |
+| `reserve_rejects_overflow` báo `v.data != NULL` sai | Gán thẳng `v->data = realloc(...)` | Dùng biến tạm `p` |
+| `undefined reference to 'vec_...'` | Đổi tên hàm hoặc khai báo `static` | Giữ đúng chữ ký trong `vec.h` |
+
+## Bài tập mở rộng
+
+1. **Thu nhỏ.** Thêm `vec_shrink_to_fit`. Khi nào nên tự thu nhỏ sau `vec_pop`? Vì sao ngưỡng thu nhỏ nên là
+   `len < cap / 4` chứ không phải `len < cap / 2`? (Gợi ý: push/pop xen kẽ đúng ở ranh giới.)
+2. **Hệ số 1,5.** Một số thư viện nhân 1,5 thay vì 2. Đổi và đo số lần cấp phát với 100 001 phần tử. Đọc về lý do
+   hệ số < 2 giúp allocator tái sử dụng vùng nhớ cũ.
+3. **Mảng động không dùng heap.** Viết biến thể nhận một vùng nhớ tĩnh do người gọi cấp (`int32_t storage[256]`) và
+   trả `-ENOSPC` khi đầy. Đây là kiểu thường dùng trong firmware không có `malloc`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao viết v->data = realloc(v->data, n) là sai?"
+  options={[
+    'Vì realloc không được dùng với con trỏ NULL',
+    'Vì khi realloc thất bại nó trả NULL nhưng không giải phóng vùng cũ; gán đè làm mất con trỏ duy nhất tới vùng đó',
+    'Vì realloc luôn chép dữ liệu, nên chậm',
+  ]}
+  answer={1}
+>
+`realloc` thất bại để nguyên vùng cũ. Gán thẳng kết quả vào `v->data` biến nó thành `NULL`: dữ liệu mất, vùng cũ rò
+rỉ. Luôn nhận vào biến tạm, chỉ gán khi khác `NULL`. (`realloc(NULL, n)` thì hợp lệ, tương đương `malloc(n)`.)
+</Quiz>
+
+<Quiz
+  q="Vì sao vec_insert dùng memmove thay vì memcpy?"
+  options={[
+    'memmove nhanh hơn',
+    'Vùng nguồn data[i..len) và vùng đích data[i+1..len+1) chồng lên nhau; memcpy với vùng chồng nhau là hành vi không xác định',
+    'memcpy không chép được int32_t',
+  ]}
+  answer={1}
+>
+`memmove` được đảm bảo đúng khi hai vùng chồng nhau (nó chọn chép từ cuối về khi cần). `memcpy` có thể chép từ đầu
+và đè lên dữ liệu chưa kịp chép. Trên nhiều libc nó tình cờ chạy đúng — cho tới khi đổi trình biên dịch hay cờ tối ưu.
+</Quiz>

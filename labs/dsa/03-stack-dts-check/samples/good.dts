@@ -1,0 +1,16 @@
+/dts-v1/;
+
+/ {
+	model = "Embedded Lab QEMU virt board";
+	compatible = "linux,dummy-virt";
+	#address-cells = <2>;
+	#size-cells = <2>;
+
+	/* A comment with brackets that must be ignored: { [ < ( */
+	mylab@9030000 {
+		compatible = "elab,mylab-dev";
+		reg = <0x0 0x09030000 0x0 0x1000>;
+		label = "led {0}"; // a string containing a brace
+		elab,revision = <3>;
+	};
+};

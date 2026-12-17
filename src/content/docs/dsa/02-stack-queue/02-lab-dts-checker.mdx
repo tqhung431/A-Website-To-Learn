@@ -1,0 +1,198 @@
+---
+title: "Lab 2.1: Stack cố định — kiểm tra ngoặc trong file device tree"
+description: Dùng stack 64 phần tử (không malloc) để kiểm tra (), [], {} và <> trong file .dts/.dtsi, bỏ qua chuỗi và comment, báo đúng dòng:cột của lỗi; chạy thử trên file DTS thật của kernel.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Cơ bản
+  requires: [Lab 1.1, 'Bài "Stack, queue và ring buffer"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài stack kích thước cố định và dùng nó cho bài toán lồng nhau thật.
+- Phân biệt năm loại lỗi: đóng thừa, đóng sai loại, mở mà không đóng, lồng quá sâu, chuỗi/comment không kết thúc.
+- Báo lỗi **hữu ích**: đúng dòng:cột, và ký tự lẽ ra phải có.
+- Dùng công cụ `dtscheck` vừa viết trên file `.dts` của bạn và của kernel.
+
+## Lý thuyết cần biết
+
+File device tree (BSP Module 6) lồng nhau bằng bốn loại ngoặc:
+
+```dts
+/ {                                      /* node gốc:      { }           */
+	mylab@9030000 {                       /* node con                     */
+		reg = <0x0 0x09030000 0x0 0x1000>; /* danh sách cell:  < >        */
+		mac-address = [00 11 22 33 44 55]; /* chuỗi byte:      [ ]        */
+		interrupts = <(32 + 5) 4>;         /* biểu thức:       ( )        */
+	};
+};
+```
+
+Quên một `>` là lỗi rất hay gặp, và thông báo của `dtc` có khi chỉ vào chỗ xa nơi gây lỗi. Thuật toán bằng stack:
+
+1. Gặp ngoặc **mở**: `push` ký tự đó cùng dòng:cột của nó.
+2. Gặp ngoặc **đóng**: `pop`. Stack rỗng → **đóng thừa**. Ngoặc vừa lấy ra không khớp → **đóng sai loại**, và ta biết
+   ngoặc lẽ ra phải là gì.
+3. Hết file mà stack còn phần tử → **mở không đóng**. Báo ngoặc ở **đỉnh** stack (trong cùng), vì đó thường là chỗ
+   bạn quên.
+
+Ngoặc trong `"chuỗi"`, comment `// ...` và comment khối không tính. Phần đọc ký tự và bỏ qua chuỗi/comment (một
+**máy trạng thái** nhỏ với bốn trạng thái `CODE`, `STRING`, `LINE_COMMENT`, `BLOCK_COMMENT`) đã viết sẵn. Bạn viết
+stack và phần xử lý ngoặc.
+
+<Aside type="note" title="Giới hạn có chủ ý">
+Lab coi mọi `<` là mở và mọi `>` là đóng. Device tree cho phép biểu thức như `(1 << 3)` trong ngoặc tròn; checker này
+sẽ báo nhầm ở đó. Trên thực tế file DTS của kernel hiếm khi viết phép dịch trực tiếp — chúng nằm trong macro của
+`dt-bindings`. Bài tập mở rộng 2 xử lý trường hợp này.
+</Aside>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Đọc hợp đồng và chạy test:**
+
+   ```bash
+   cd ~/elab/labs/dsa/03-stack-dts-check
+   make
+   ```
+
+   ```text
+     ok   balanced_sources
+     ok   ignores_strings_and_comments
+       FAIL tests/test_dts_check.c:36: e.status == DTS_UNEXPECTED_CLOSE (got 0, want 1)
+       FAIL tests/test_dts_check.c:37: e.line == 2 (got 0, want 2)
+       ...
+   3/7 tests passed, 16/29 checks failed
+   ```
+
+   Hai test đầu qua vì starter coi mọi thứ là hợp lệ. `enum dts_status` và `struct dts_error` nằm trong `dts_check.h`.
+
+2. **Viết `stack_push` và `stack_pop`** trong `dts_check.c`. Đầy hoặc rỗng thì trả `false`, **không bao giờ** ghi
+   hay đọc ngoài `items[0..DTS_MAX_DEPTH)`.
+
+3. **Xử lý ngoặc mở và đóng.** Hai chỗ `TODO` trong `dts_check()`. Dùng hàm `fail(err, status, line, col, found,
+   expected)` đã có để điền lỗi và trả về:
+
+   ```c
+   } else if (c == '(' || c == '[' || c == '{' || c == '<') {
+   	if (!stack_push(&st, (struct opener){ c, line, col }))
+   		return fail(err, DTS_TOO_DEEP, line, col, c, '\0');
+   } else if (c == ')' || c == ']' || c == '}' || c == '>') {
+   	/* TODO: pop; rỗng -> DTS_UNEXPECTED_CLOSE; không khớp -> DTS_MISMATCH,
+   	 *       expected = closer_for(o.ch) */
+   }
+   ```
+
+4. **Xử lý cuối file.** Nếu `st.top > 0`, báo `DTS_UNCLOSED` tại `st.items[st.top - 1]`, với `expected` là ngoặc đóng
+   tương ứng.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   balanced_sources
+     ok   ignores_strings_and_comments
+     ok   unexpected_close
+     ok   mismatch_reports_expected_closer
+     ok   unclosed_points_at_innermost_opener
+     ok   depth_limit
+     ok   unterminated
+   7/7 tests passed, 0/29 checks failed
+   ```
+
+6. **Dùng như một công cụ.** `make run` build `tools/dtscheck.c` với code của bạn và chạy trên hai file mẫu:
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   samples/good.dts: ok
+   samples/bad.dts:8:2: mismatched bracket '}', expected '>'
+   ```
+
+   Mở `samples/bad.dts`: dòng 6 là `reg = <0x0 0x09030000 0x0 0x1000;` — thiếu `>`. Checker phát hiện ở dòng 8, nơi `}`
+   gặp một `<` còn mở. Muốn báo đúng dòng 6? Xem bài tập mở rộng 1.
+
+7. **Chạy trên file thật.** Nếu bạn đã làm BSP Module 6, kiểm tra DTS của chính bạn; hoặc lấy vài file từ kernel:
+
+   ```bash
+   mkdir -p /tmp/kdts
+   curl -sL -o /tmp/kdts/imx8mm.dtsi \
+     https://raw.githubusercontent.com/torvalds/linux/v6.6/arch/arm64/boot/dts/freescale/imx8mm.dtsi
+   curl -sL -o /tmp/kdts/k3-am62-main.dtsi \
+     https://raw.githubusercontent.com/torvalds/linux/v6.6/arch/arm64/boot/dts/ti/k3-am62-main.dtsi
+   ./build/dtscheck /tmp/kdts/*.dtsi
+   ```
+
+   ```text
+   /tmp/kdts/imx8mm.dtsi: ok
+   /tmp/kdts/k3-am62-main.dtsi: ok
+   ```
+
+   Hai file tổng cộng khoảng 2400 dòng, có `#include <dt-bindings/...>` (cặp `< >` cân bằng) và nhiều comment khối. Thử xoá một ký tự
+   `>` bất kỳ và chạy lại.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `7/7 tests passed`.
+- `make run` báo `samples/bad.dts:8:2: mismatched bracket '}', expected '>'`.
+- `dtscheck` báo `ok` với file DTS thật, và báo đúng chỗ khi bạn cố tình xoá một ngoặc.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `unclosed_points_at_innermost_opener` báo `e.line == 2 (got 1, ...)` | Báo ngoặc ở **đáy** stack (`items[0]`) | Dùng `items[top - 1]` |
+| `depth_limit` báo ASan `stack-buffer-overflow` | `stack_push` ghi trước rồi mới kiểm tra đầy | Kiểm tra `top == DTS_MAX_DEPTH` trước khi ghi |
+| `depth_limit` báo `DTS_OK` với 64 cặp nhưng lỗi ở đúng 64 mở | Điều kiện đầy là `top >= DTS_MAX_DEPTH - 1` | Đầy khi `top == DTS_MAX_DEPTH`: dùng hết 64 ô |
+| Cột lệch 1 | `col` tăng sau khi xử lý ký tự | Code có sẵn tăng `col` **trước**: cột là 1-based |
+| `mismatch...` báo `e.expected == '>' (got 0, ...)` | Truyền `'\0'` thay vì `closer_for(o.ch)` | Dùng ký tự đóng của ngoặc vừa `pop` |
+
+## Bài tập mở rộng
+
+1. **Báo gần nguồn lỗi hơn.** Trong DTS, một danh sách cell `< >` không bao giờ chứa `;` hay `{`. Khi gặp `;` mà đỉnh
+   stack là `<`, báo ngay `DTS_MISMATCH` với `expected = '>'`. Với `samples/bad.dts`, lỗi sẽ chỉ vào dòng 6 thay vì 8.
+   Thêm một test cho nó.
+2. **Phép dịch bit.** Trong ngoặc tròn, coi `<<` và `>>` là toán tử chứ không phải ngoặc. Gợi ý: kiểm tra đỉnh stack và
+   ký tự kế tiếp `p[1]`.
+3. **Dùng chung với `dtc`.** Viết một target `make check-dts` trong layer `meta-mylab` của BSP chạy `dtscheck` trên mọi
+   file `.dts` trước khi BitBake gọi `dtc`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Với input '/ {\n\tnode {\n\t\tx = <1>;\n' (thiếu hai dấu }), checker nên báo dòng nào?"
+  options={['Dòng 1, ngoặc { của node gốc', 'Dòng 2, ngoặc { của node con — đỉnh stack', 'Dòng 3, sau dấu ;']}
+  answer={1}
+>
+Cả hai `{` đều chưa đóng, nhưng ngoặc trong cùng (đỉnh stack) gần nơi người viết quên nhất. Test
+`unclosed_points_at_innermost_opener` yêu cầu đúng dòng 2, cột 7.
+</Quiz>
+
+<Quiz
+  q="Vì sao stack trong lab có kích thước cố định 64 thay vì tự tăng bằng realloc?"
+  options={[
+    'Vì realloc không dùng được với struct',
+    'Vì không cần heap, thời gian mỗi thao tác bị chặn, và độ sâu > 64 là dấu hiệu file hỏng nên báo lỗi là hành vi đúng',
+    'Vì device tree không cho phép lồng quá 64 cấp theo đặc tả',
+  ]}
+  answer={1}
+>
+Đây là thiết kế kiểu firmware: bộ nhớ biết trước, không thể thất bại vì hết heap, và giới hạn độ sâu chặn được input độc
+hại. 64 là lựa chọn của lab, không phải giới hạn trong đặc tả device tree.
+</Quiz>

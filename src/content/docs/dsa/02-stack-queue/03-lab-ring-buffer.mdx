@@ -1,0 +1,248 @@
+---
+title: "Lab 2.2: Ring buffer không khoá cho một producer, một consumer"
+description: Cài ring buffer byte với chỉ số chạy tự do, kích thước lũy thừa 2, thao tác đơn và hàng loạt; kiểm chứng bằng test hai thread, ThreadSanitizer, và chạy trên ARM64 qua qemu-aarch64.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5–2 giờ
+  level: Trung bình
+  requires: [Lab 2.1, 'Bài "Stack, queue và ring buffer"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài `ring_count`, `ring_space`, `ring_put`, `ring_get`, `ring_write`, `ring_read` theo `ring.h`.
+- Dùng đúng **memory order** của C11 cho ring buffer một producer, một consumer.
+- Xử lý hai kiểu "quay vòng": chỉ số tràn qua 2³², và dữ liệu vắt qua cuối mảng.
+- Chứng minh code không có data race bằng **ThreadSanitizer**, và chạy lại trên **ARM64**.
+
+## Lý thuyết cần biết
+
+Đọc lại bài "Stack, queue và ring buffer" nếu cần. Tóm tắt hợp đồng trong `ring.h`:
+
+```c
+struct ring {
+	uint8_t *buf;
+	uint32_t size;            /* lũy thừa của 2 */
+	uint32_t mask;            /* size - 1 */
+	_Atomic uint32_t head;    /* chỉ producer ghi */
+	_Atomic uint32_t tail;    /* chỉ consumer ghi */
+};
+```
+
+`ring_init` và `ring_reset_to` (hook cho test, đặt cả hai chỉ số ngay dưới 2³²) đã viết sẵn. Ghi chú trong `ring.c` nhắc
+quy tắc memory order:
+
+| Biến đọc | Ai đọc | Order |
+| --- | --- | --- |
+| Chỉ số của chính mình | Producer đọc `head`, consumer đọc `tail` | `memory_order_relaxed` |
+| Chỉ số của bên kia | Producer đọc `tail`, consumer đọc `head` | `memory_order_acquire` |
+| Ghi chỉ số của mình sau khi đụng `buf` | | `memory_order_release` |
+
+`ring_count` có thể được gọi từ cả hai bên, nên đọc cả hai chỉ số bằng `acquire` cho đơn giản.
+
+Thao tác hàng loạt `ring_write` chép tối đa `min(n, space)` byte. Nếu vùng ghi vắt qua cuối mảng, chép làm **hai lần
+`memcpy`**:
+
+```text
+ size = 8, head & mask = 6, ghi 5 byte "VWXYZ":
+
+  index    0   1   2   3   4   5   6   7
+         ┌───┬───┬───┬───┬───┬───┬───┬───┐
+         │ X │ Y │ Z │   │   │   │ V │ W │
+         └───┴───┴───┴───┴───┴───┴───┴───┘
+           └─ memcpy 2: 3 byte ─┘   └ memcpy 1: 2 byte = size - off
+```
+
+Rồi **cập nhật `head` một lần** với `release`, cho cả 5 byte. Consumer hoặc thấy cả 5 byte mới, hoặc chưa thấy byte nào.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy test với starter code:**
+
+   ```bash
+   cd ~/elab/labs/dsa/04-ring-buffer
+   make
+   ```
+
+   ```text
+     ok   init_rejects_bad_sizes
+       FAIL tests/test_ring.c:28: ring_space(&r) == 4 (got 0, want 4)
+       FAIL tests/test_ring.c:30: ring_put(&r, i)
+       ...
+       FAIL tests/test_ring.c:122: !"single-thread put/get/write/read must work first"
+     FAIL spsc_two_threads_lose_nothing
+   1/5 tests passed, 47/59 checks failed
+   ```
+
+   Test hai thread **không chạy** khi thao tác đơn luồng còn sai — chạy thread trên một ring hỏng chỉ cho ra treo hoặc
+   kết quả khó hiểu.
+
+2. **`ring_count` và `ring_space`.** Một dòng mỗi hàm. Đừng so sánh `head < tail`: phép trừ không dấu đã đúng.
+
+3. **`ring_put` và `ring_get`.** Theo ghi chú `TODO`:
+
+   ```c
+   bool ring_put(struct ring *r, uint8_t b)
+   {
+   	uint32_t head = atomic_load_explicit(&r->head, memory_order_relaxed); /* của mình */
+   	uint32_t tail = atomic_load_explicit(&r->tail, memory_order_acquire); /* của bên kia */
+
+   	if (head - tail == r->size)
+   		return false;                                                    /* đầy */
+   	r->buf[head & r->mask] = b;
+   	atomic_store_explicit(&r->head, head + 1, memory_order_release);
+   	return true;
+   }
+   ```
+
+   `ring_get` là ảnh gương: rỗng khi `head == tail`. Sau bước này, `fifo_full_and_empty` và
+   `counters_wrap_around_2_pow_32` qua. Test thứ hai bắt đầu từ `UINT32_MAX - 2` để `head` tràn qua 0 giữa chừng.
+
+4. **`ring_write` và `ring_read`.** Tính `off = head & mask`, `first = min(n, size - off)`, chép `first` byte vào
+   `buf + off` và `n - first` byte còn lại vào đầu `buf`. `memcpy` với độ dài 0 là hợp lệ, nên không cần `if`.
+
+5. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   init_rejects_bad_sizes
+     ok   fifo_full_and_empty
+     ok   counters_wrap_around_2_pow_32
+     ok   bulk_write_read_wraps_inside_buffer
+     ok   spsc_two_threads_lose_nothing
+   5/5 tests passed, 0/61 checks failed
+   ```
+
+   Test cuối chạy một thread producer ghi 1 048 576 byte (xen kẽ `ring_put` và `ring_write` từng khúc 37 byte) qua một
+   ring chỉ 256 byte; thread chính đọc và so từng byte với mẫu. Không mất, không lặp, không sai thứ tự.
+
+6. **Chạy với ThreadSanitizer.** TSan không dùng chung được với ASan, nên có target riêng:
+
+   ```bash
+   make tsan
+   ```
+
+   Kết quả đúng là `5/5 tests passed` và **không có** dòng `WARNING: ThreadSanitizer`.
+
+7. **Phá memory order và xem TSan bắt.** Trong `ring.c`, tạm đổi mọi `memory_order_release` và `memory_order_acquire`
+   thành `memory_order_relaxed`, rồi `make tsan`:
+
+   ```text
+   WARNING: ThreadSanitizer: data race (pid=2452)
+     Read of size 8 at 0x563935b74040 by main thread:
+       #0 memcpy ...
+     ...
+       #0 ring_put ring.c:44
+   SUMMARY: ThreadSanitizer: data race ... in memcpy
+   ```
+
+   TSan thấy producer ghi `buf` (trong `ring_put`) và consumer đọc cùng ô nhớ (trong `memcpy` của `ring_read`) mà **không có
+   quan hệ "xảy ra trước"** giữa hai việc. `head` vẫn là biến atomic, nhưng `relaxed` không mang theo thứ tự của các lần ghi
+   khác. Trên x86 test có thể vẫn ra đúng nhờ mô hình bộ nhớ chặt của x86 — chính vì thế mà cần TSan. Nhớ đổi lại.
+
+8. **(Tuỳ chọn) Chạy trên ARM64.** ARM có mô hình bộ nhớ **yếu**: thứ tự quan sát giữa các core không được đảm bảo nếu
+   thiếu rào cản. Cài cross compiler và QEMU user-mode, rồi build tĩnh không sanitizer:
+
+   ```bash
+   sudo apt install gcc-aarch64-linux-gnu qemu-user
+   make CC=aarch64-linux-gnu-gcc SAN= LDLIBS="-static -pthread" build/test_ring
+   file build/test_ring
+   qemu-aarch64 build/test_ring
+   ```
+
+   ```text
+   build/test_ring: ELF 64-bit LSB executable, ARM aarch64, ...
+   ...
+   5/5 tests passed, 0/61 checks failed
+   ```
+
+   Đây cũng là toolchain bạn đã dùng ở BSP Lab 1.1 (cross-compile). Nhìn mã máy để thấy `release`/`acquire` biến thành gì:
+
+   ```bash
+   aarch64-linux-gnu-gcc -std=c11 -O2 -S -o - ring.c | grep -E 'stlr|ldar'
+   ```
+
+   Trên ARMv8, store `release` thành lệnh `stlr` và load `acquire` thành `ldar`. Với `relaxed`, chúng chỉ là `str`/`ldr` thường.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` và `make tsan` đều in `5/5 tests passed`, `make tsan` không có cảnh báo.
+- Khi đổi sang `relaxed`, `make tsan` báo `data race` liên quan tới `buf`.
+- (Tuỳ chọn) `qemu-aarch64 build/test_ring` in `5/5 tests passed`, và mã máy ARM64 có `stlr`/`ldar`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `fifo_full_and_empty` báo `!ring_put(&r, 5)` sai | Kiểm tra đầy bằng `head - tail == size - 1` (kiểu bỏ trống một ô) | Với chỉ số chạy tự do, đầy là `head - tail == size` |
+| `counters_wrap_around_2_pow_32` sai sau vài byte | Dùng `head % size` với `head` kiểu `int`, hoặc so sánh `head < tail` | `uint32_t`, `& mask`, chỉ dùng phép trừ |
+| `bulk_write_read...` báo ASan `heap-buffer-overflow` hoặc `global-buffer-overflow` | Một `memcpy` duy nhất `n` byte từ `buf + off` | Tách hai lần, `first = min(n, size - off)` |
+| Test hai thread chạy rất lâu rồi báo `got == TOTAL` sai | Consumer bỏ cuộc sau 50 triệu vòng vì producer không ghi được gì | Kiểm tra `ring_write` trả về số byte thật sự đã ghi |
+| `make tsan` báo `unexpected memory mapping` | Kernel host dùng ASLR entropy cao, TSan không hỗ trợ | Chạy `setarch -R make tsan` |
+
+## Bài tập mở rộng
+
+1. **Peek không lấy ra.** Thêm `ring_peek(r, dst, n)` đọc mà không tăng `tail`, dùng để xem header của một gói tin
+   trước khi quyết định đọc.
+2. **Zero-copy.** Thêm `ring_write_prepare(r, &ptr, &len)` trả về vùng liền nhau còn trống để DMA hoặc `read()` ghi thẳng
+   vào, và `ring_write_commit(r, n)` để công bố. Đây là cách các driver mạng tránh chép dữ liệu hai lần.
+3. **Trên MCU một core.** Không có `stdatomic`: viết lại `ring_put`/`ring_get` với `volatile` cho `head`/`tail` và
+   `__asm__ volatile("" ::: "memory")` làm rào cản trình biên dịch. Vì sao trên MCU một core cách này đủ, còn trên hệ
+   nhiều core thì không?
+4. **So với kfifo.** Đọc `include/linux/kfifo.h` và `lib/kfifo.c`: tìm chỗ tương ứng với `mask`, phép trừ chỉ số, và
+   `smp_wmb()` — rào cản kernel dùng thay cho `release`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao ring_write chỉ cập nhật head một lần sau khi chép xong cả hai đoạn memcpy?"
+  options={[
+    'Để nhanh hơn',
+    'Để consumer không bao giờ thấy head đã tăng trong khi dữ liệu tương ứng chưa được chép xong',
+    'Vì head là atomic nên chỉ được ghi một lần',
+  ]}
+  answer={1}
+>
+Cập nhật `head` là hành động **công bố**. Công bố từng phần (sau `memcpy` đầu) vẫn đúng nếu mỗi lần đều `release`,
+nhưng một lần duy nhất sau cùng đơn giản hơn và ít lệnh rào cản hơn. Công bố **trước** khi chép thì sai.
+</Quiz>
+
+<Quiz
+  q="Code dùng relaxed ở mọi chỗ vẫn qua test trên máy x86 của bạn. Kết luận nào đúng?"
+  options={[
+    'Code đúng',
+    'Code có data race theo mô hình bộ nhớ C11; nó tình cờ chạy đúng nhờ x86 giữ thứ tự store khá chặt, nhưng có thể sai trên ARM hoặc khi trình biên dịch tối ưu khác đi',
+    'x86 không có data race',
+  ]}
+  answer={1}
+>
+Test chỉ chứng minh được sự có mặt của lỗi, không chứng minh được sự vắng mặt. TSan kiểm tra theo **mô hình bộ nhớ của
+ngôn ngữ**, nên bắt được lỗi mà phần cứng đang chạy che giấu.
+</Quiz>
+
+<Quiz
+  q="Hai ngắt khác nhau cùng gọi ring_put trên một ring buffer. Có an toàn không?"
+  options={[
+    'An toàn, vì head là atomic',
+    'Không: cả hai có thể đọc cùng giá trị head, ghi cùng một ô và cùng ghi head + 1, làm mất một byte',
+    'An toàn nếu size đủ lớn',
+  ]}
+  answer={1}
+>
+Thiết kế này dựa trên việc **chỉ một bên ghi `head`**. Nhiều producer cần khoá (hoặc tắt ngắt) quanh `ring_put`, hoặc
+dùng `atomic_compare_exchange` để giành ô trước khi ghi.
+</Quiz>

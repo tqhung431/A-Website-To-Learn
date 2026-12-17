@@ -1,0 +1,209 @@
+---
+title: Mảng, mảng động và danh sách liên kết
+description: Bố cục bộ nhớ của mảng, cách mảng động tăng dung lượng, danh sách liên kết đơn/đôi/vòng, và kiểu danh sách "nhúng" của Linux kernel với container_of.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mảng: liền nhau trong bộ nhớ
+
+Mảng `int32_t a[6]` là 24 byte liền nhau. Phần tử `i` nằm ở địa chỉ `a + 4·i`, nên truy cập theo chỉ số là
+**O(1)**: một phép nhân, một phép cộng, một lần đọc.
+
+```text
+địa chỉ   0x100 0x104 0x108 0x10c 0x110 0x114
+          ┌─────┬─────┬─────┬─────┬─────┬─────┐
+a[]       │  7  │  3  │  9  │  1  │  4  │  6  │
+          └─────┴─────┴─────┴─────┴─────┴─────┘
+```
+
+Cái giá của "liền nhau": **chèn hoặc xoá ở giữa** phải dời mọi phần tử phía sau, tức **O(n)**. Chèn vào đầu
+mảng `n` lần liên tiếp tốn O(n²).
+
+| Thao tác | Mảng | Ghi chú |
+| --- | --- | --- |
+| Đọc/ghi `a[i]` | O(1) | Thân thiện cache nhất có thể |
+| Thêm/xoá ở cuối | O(1) | Nếu còn chỗ |
+| Thêm/xoá ở giữa | O(n) | `memmove` phần đuôi |
+| Tìm theo giá trị | O(n), hoặc O(log n) nếu đã sắp xếp | Lab 0.1 |
+
+## Mảng động: khi không biết trước kích thước
+
+Mảng động (`std::vector` của C++, `ArrayList` của Java, `list` của Python) giữ ba thứ: con trỏ tới vùng nhớ,
+**độ dài** `len` (đang dùng) và **dung lượng** `cap` (đã cấp phát). Khi `len == cap`, nó xin vùng lớn hơn rồi
+chép dữ liệu sang.
+
+Câu hỏi quan trọng: **lớn hơn bao nhiêu?**
+
+- **Cộng thêm một hằng số** (`cap + 1`, `cap + 16`): `n` lần push tốn 1 + 2 + … + n ≈ n²/2 lần chép. **O(n²)**.
+- **Nhân với một hệ số** (`cap × 2`): tổng số lần chép là n/2 + n/4 + … < n. **O(n) cho cả `n` lần**, tức
+  O(1) khấu hao mỗi lần. Số lần cấp phát chỉ khoảng log₂ n.
+
+Lab 1.1 đếm số lần cấp phát lại: đẩy 100 001 phần tử, bắt đầu từ dung lượng 4 và nhân đôi, chỉ cấp phát
+**16 lần**. Cộng thêm 1 mỗi lần thì cần 100 001 lần.
+
+### Hai cái bẫy của `realloc`
+
+```c
+v->data = realloc(v->data, new_cap * sizeof(*v->data));   /* SAI hai chỗ */
+```
+
+1. **Mất dữ liệu khi thất bại.** `realloc` trả `NULL` nhưng vùng cũ **vẫn còn**. Gán thẳng vào `v->data` làm mất
+   con trỏ duy nhất tới vùng cũ: rò rỉ bộ nhớ, và mảng mất sạch dữ liệu. Luôn dùng biến tạm.
+2. **Tràn số khi nhân.** Nếu `new_cap * 4` vượt `SIZE_MAX`, phép nhân **quay vòng** thành một số nhỏ.
+   `realloc` cấp phát "thành công" một vùng tí hon, và lần ghi tiếp theo đè lên heap. Kiểm tra
+   `new_cap > SIZE_MAX / sizeof(*v->data)` trước khi nhân. Lỗi kiểu này từng là lỗ hổng bảo mật thật trong nhiều
+   thư viện, và test của Lab 1.1 cố tình kiểm tra nó.
+
+## Danh sách liên kết
+
+Mỗi phần tử (node) nằm ở một chỗ bất kỳ trong bộ nhớ và giữ con trỏ tới node kế tiếp.
+
+```text
+ head
+  │    ┌───┬───┐    ┌───┬───┐    ┌───┬───┐
+  └──► │ 7 │ ●─┼──► │ 3 │ ●─┼──► │ 9 │ ╳ │        danh sách đơn
+       └───┴───┘    └───┴───┘    └───┴───┘
+```
+
+| Thao tác | Danh sách liên kết đôi |
+| --- | --- |
+| Thêm/xoá **khi đã có con trỏ tới node** | O(1): chỉ sửa vài con trỏ, không dời dữ liệu |
+| Đọc phần tử thứ `i` | O(n): phải đi từ đầu |
+| Tìm theo giá trị | O(n), và chậm hơn mảng nhiều lần vì cache (bài trước) |
+
+Danh sách liên kết đáng dùng khi bạn **giữ sẵn con trỏ tới phần tử** và thêm/xoá rất thường xuyên: hàng đợi các
+tác vụ, danh sách thiết bị đang mở, các request đang chờ. Đó đúng là những chỗ kernel dùng.
+
+### Danh sách đôi, vòng, có node đầu giả
+
+Linux dùng biến thể gọn nhất: **đôi** (`next` và `prev`), **vòng** (node cuối trỏ về đầu) và có **head giả** — một
+node không chứa dữ liệu, chỉ làm mốc. Danh sách rỗng là head trỏ vào chính nó:
+
+```text
+ rỗng:      ┌────────┐            có 2 phần tử:
+            │  head  │◄──┐         ┌──────┐   ┌─────┐   ┌─────┐
+        ┌──►│ next ●─┼───┘    ┌──►│ head │──►│  A  │──►│  B  │──┐
+        └───┼─● prev │        │   └──────┘◄──└─────┘◄──└─────┘  │
+            └────────┘        └─────────────────────────────────┘
+```
+
+Nhờ vòng + head giả, **không có trường hợp đặc biệt** nào: thêm vào đầu, vào cuối, xoá phần tử đầu hay cuối đều là
+cùng một đoạn code sửa bốn con trỏ, không có `if (head == NULL)`.
+
+## Danh sách "nhúng" và `container_of`
+
+Sách giáo khoa cho node chứa dữ liệu (hoặc con trỏ tới dữ liệu). Kernel làm ngược lại: **đặt node vào trong
+dữ liệu**.
+
+```c
+struct list_head {
+	struct list_head *next, *prev;
+};
+
+struct task {
+	int prio;
+	char name[8];
+	struct list_head run;   /* nằm trên run queue */
+	struct list_head all;   /* nằm trên danh sách mọi task */
+};
+```
+
+Danh sách chỉ nối các `list_head` với nhau. Code danh sách không biết gì về `struct task`, nên **một bộ hàm dùng
+cho mọi kiểu dữ liệu** mà không cần `void *` hay template. Và vì `struct task` có hai `list_head`, một task nằm
+trên **hai danh sách cùng lúc**.
+
+Khi duyệt, ta có con trỏ tới `run` bên trong một `struct task`. Để lấy lại `struct task`, trừ đi offset của trường
+`run`:
+
+```c
+#define container_of(ptr, type, member) \
+	((type *)((char *)(ptr) - offsetof(type, member)))
+
+struct list_head *p = /* ... */;
+struct task *t = container_of(p, struct task, run);
+```
+
+```text
+ struct task t              địa chỉ
+ ┌──────────────┐ ◄──────── &t            = 0x1000
+ │ prio         │
+ │ name[8]      │
+ │ run.next     │ ◄──────── &t.run        = 0x1010   offsetof(struct task, run) = 0x10
+ │ run.prev     │
+ │ all.next     │ ◄──────── &t.all        = 0x1020
+ │ all.prev     │
+ └──────────────┘
+```
+
+`container_of(&t.run, struct task, run)` = 0x1010 − 0x10 = 0x1000 = `&t`. Đây chính là macro trong
+`include/linux/container_of.h`, chỉ thiếu phần kiểm tra kiểu lúc biên dịch.
+
+<Aside type="note" title="Vì sao kernel thích kiểu nhúng">
+- **Không cấp phát khi thêm vào danh sách.** Thêm một thiết bị vào danh sách không thể thất bại vì hết bộ nhớ,
+  và làm được cả ở chỗ không được phép ngủ (giữ spinlock, trong ngắt).
+- **Ít một lần nhảy con trỏ** khi truy cập dữ liệu, so với node trỏ tới dữ liệu ở nơi khác.
+- **Một đối tượng, nhiều danh sách**, như `struct task_struct` nằm trên danh sách con, danh sách anh em, run queue...
+</Aside>
+
+### Xoá trong lúc duyệt
+
+```c
+list_for_each_entry(pos, &q, run)
+	if (pos->prio == 1)
+		list_del(&pos->run);     /* SAI */
+```
+
+Sau `list_del`, `pos->run.next` đã bị xoá (Lab 1.2 gán `NULL`, kernel gán một địa chỉ "độc"). Vòng lặp lại đọc
+đúng con trỏ đó để đi tiếp. Phải dùng biến thể `_safe`, lưu sẵn phần tử kế tiếp **trước khi** thân vòng lặp chạy:
+
+```c
+list_for_each_entry_safe(pos, n, &q, run)
+	if (pos->prio == 1)
+		list_del(&pos->run);     /* đúng */
+```
+
+## Chọn gì?
+
+| Tình huống | Chọn |
+| --- | --- |
+| Số phần tử biết trước, truy cập theo chỉ số, duyệt nhiều | Mảng tĩnh |
+| Không biết trước, chủ yếu thêm ở cuối, duyệt nhiều | Mảng động (`reserve` trước nếu biết cận trên) |
+| Đã giữ con trỏ tới phần tử, thêm/xoá ở bất kỳ đâu, không được cấp phát khi thêm | Danh sách nhúng `list_head` |
+| Cần tìm theo khoá nhanh | Chưa phải hai thứ trên: xem hash table (Module 3) và cây (Module 4) |
+
+## Tự kiểm tra
+
+<Quiz
+  q="Mảng động tăng dung lượng thêm 16 phần tử mỗi lần đầy. Đẩy n phần tử tốn bao nhiêu lần chép?"
+  options={['O(n), vì 16 là hằng số', 'O(n²), vì tổng số lần chép xấp xỉ n²/32', 'O(n log n)']}
+  answer={1}
+>
+Lần đầy thứ k chép 16·k phần tử. Có n/16 lần đầy, tổng 16·(1 + 2 + … + n/16) ≈ n²/32. Hằng số 16 chỉ làm nhỏ hệ số,
+không đổi bậc. Muốn O(n) tổng thì phải **nhân** dung lượng.
+</Quiz>
+
+<Quiz
+  q={'Với struct task ở trên (offsetof(struct task, all) = 0x20), p trỏ tới trường all của một task ở địa chỉ 0x5020. container_of(p, struct task, all) bằng bao nhiêu?'}
+  options={['0x5040', '0x5000', '0x5020']}
+  answer={1}
+>
+0x5020 − 0x20 = 0x5000. Kết quả phụ thuộc **trường nào** bạn truyền vào: cùng con trỏ đó mà ghi nhầm `run` thì
+ra 0x5010, sai. Kernel kiểm tra kiểu của `ptr` và `member` lúc biên dịch để giảm lỗi này.
+</Quiz>
+
+<Quiz
+  q="Vì sao danh sách vòng có head giả không cần kiểm tra trường hợp danh sách rỗng khi thêm phần tử?"
+  options={[
+    'Vì head luôn có hàng xóm hợp lệ (chính nó khi rỗng), nên code chèn giữa hai node kề nhau luôn chạy đúng',
+    'Vì danh sách vòng không bao giờ rỗng',
+    'Vì head giả chứa sẵn một phần tử',
+  ]}
+  answer={0}
+>
+Khi rỗng, `head->next == head->prev == head`. Chèn `n` vào giữa `head` và `head->next` (chính là `head`) cho ra
+`head ⇄ n ⇄ head`: đúng một danh sách một phần tử, không cần nhánh riêng.
+</Quiz>

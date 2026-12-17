@@ -1,0 +1,9 @@
+/dts-v1/;
+
+/ {
+	mylab@9030000 {
+		compatible = "elab,mylab-dev";
+		reg = <0x0 0x09030000 0x0 0x1000;
+		elab,revision = <3>;
+	};
+};

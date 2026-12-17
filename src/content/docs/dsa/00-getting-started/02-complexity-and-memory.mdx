@@ -1,0 +1,143 @@
+---
+title: Độ phức tạp và bộ nhớ — đo, đừng đoán
+description: Big-O đọc thế nào, vì sao O(log n) gần như không đổi khi n tăng gấp đôi, khấu hao (amortized), và chi phí bộ nhớ thật — padding, stack/heap/static, cache.
+sidebar:
+  order: 2
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Big-O trả lời câu hỏi gì?
+
+Big-O mô tả **thời gian (hoặc bộ nhớ) tăng thế nào khi kích thước dữ liệu `n` tăng**, bỏ qua hằng số.
+Nó không nói code chạy mất bao nhiêu micro giây. Nó nói: **nếu `n` gấp đôi thì chuyện gì xảy ra?**
+
+| Ký hiệu | Tên | `n` gấp đôi thì thời gian | Ví dụ trong track |
+| --- | --- | --- | --- |
+| O(1) | Hằng số | Không đổi | `ring_put`, `list_add`, `vec_at` |
+| O(log n) | Logarit | Cộng thêm **một bước** | Tìm kiếm nhị phân (Lab 0.1), cây cân bằng |
+| O(n) | Tuyến tính | Gấp đôi | Tìm kiếm tuyến tính, duyệt danh sách |
+| O(n log n) | | Hơn gấp đôi một chút | Sắp xếp tốt (merge sort, heap sort) |
+| O(n²) | Bình phương | **Gấp bốn** | Hai vòng lặp lồng nhau, chèn đầu mảng `n` lần |
+
+## Số đo thật: tuyến tính và nhị phân
+
+Chương trình `bench` trong Lab 0.1 tìm một khoá **không có** trong mảng đã sắp xếp (trường hợp xấu nhất), mỗi
+kích thước 2000 lần. Đây là kết quả trên máy dựng bài (x86-64, `-O2`):
+
+```text
+         n    linear (us)    binary (us)
+     65536          18.83          0.022
+    131072          33.21          0.024
+    262144          74.04          0.025
+    524288         168.73          0.027
+   1048576         352.27          0.027
+   2097152         716.12          0.027
+```
+
+- Cột **linear** gần như **gấp đôi** mỗi dòng: đúng O(n).
+- Cột **binary** gần như **đứng yên**: từ 65 nghìn lên 2 triệu phần tử (gấp 32 lần) chỉ thêm 5 bước so sánh,
+  vì log₂(2 097 152) = 21 còn log₂(65 536) = 16.
+- Ở `n` = 2 triệu, nhị phân nhanh hơn khoảng **26 000 lần**. Đây là khác biệt mà không tối ưu hằng số nào bù được.
+
+Số của bạn sẽ khác, nhưng **tỉ lệ giữa các dòng** sẽ giống. Bạn sẽ tự chạy bảng này trong Lab 0.1.
+
+## Trường hợp xấu nhất và khấu hao
+
+Big-O hay được nói cho **trường hợp xấu nhất**. Với code thời gian thực, đó là con số cần quan tâm.
+
+Có một kiểu khác: **khấu hao** (amortized). Mảng động nhân đôi dung lượng khi đầy: hầu hết lần `push` là O(1),
+thỉnh thoảng một lần phải chép toàn bộ `n` phần tử sang vùng nhớ mới. Cộng tất cả lại thì tổng chi phí của `n` lần
+`push` vẫn là O(n), tức **trung bình O(1) mỗi lần**.
+
+<Aside type="caution" title="Khấu hao không phải là chặn trên">
+"Trung bình O(1)" vẫn có một lần O(n) nằm đâu đó. Lần đó có thể rơi vào đúng lúc ngắt cần xử lý nhanh. Trong
+ngữ cảnh thời gian thực, hãy `reserve` trước dung lượng tối đa, hoặc dùng cấu trúc kích thước cố định.
+Lab 1.1 cho bạn đếm số lần cấp phát lại để thấy điều này.
+</Aside>
+
+## Bộ nhớ: những byte không hiện trong Big-O
+
+### Padding
+
+Trình biên dịch căn lề (align) từng trường theo kích thước của nó. Thứ tự khai báo quyết định struct tốn bao nhiêu byte:
+
+```c
+struct bad  { uint8_t flag; uint32_t value; uint8_t id; };  /* sizeof = 12 */
+struct good { uint32_t value; uint8_t flag; uint8_t id; };  /* sizeof = 8  */
+```
+
+Trong `struct bad`, `value` phải nằm ở offset 4, nên có 3 byte trống sau `flag`. Sau `id` lại có 3 byte trống để
+mảng `struct bad[2]` vẫn căn lề đúng. Kết quả giống nhau trên x86-64 và ARM64 (đã kiểm tra bằng `qemu-aarch64`).
+Với hàng nghìn phần tử, sắp xếp lại các trường là cách tiết kiệm RAM rẻ nhất. Công cụ `pahole` in ra các lỗ này
+cho mọi struct trong một file ELF có thông tin debug.
+
+### Chi phí cho mỗi phần tử
+
+Một node danh sách liên kết đôi chứa 1 byte dữ liệu tốn `sizeof = 24` byte trên máy 64-bit: 16 byte cho hai con trỏ,
+1 byte dữ liệu, 7 byte padding. Nếu cấp phát mỗi node bằng `malloc`, cộng thêm phần quản lý của allocator
+(thường 8–16 byte). Mảng chứa cùng dữ liệu tốn đúng 1 byte mỗi phần tử.
+
+### Ba nơi chứa dữ liệu
+
+| Nơi | Cấp phát khi nào | Kích thước | Rủi ro điển hình |
+| --- | --- | --- | --- |
+| **Static** (`.data`, `.bss`) | Lúc link | Cố định, biết trước | Không có — ngoài việc tốn RAM vĩnh viễn |
+| **Stack** | Mỗi lần gọi hàm | Nhỏ (kernel: 8–16 KB mỗi thread; MCU: vài KB) | Tràn stack với mảng cục bộ lớn hoặc đệ quy sâu |
+| **Heap** (`malloc`, `kmalloc`) | Lúc chạy | Linh hoạt | Có thể thất bại, phân mảnh, rò rỉ, thời gian không đoán trước |
+
+Firmware an toàn thường đẩy càng nhiều càng tốt sang **static**, và chỉ dùng heap lúc khởi động.
+
+## Cache: cùng O(n), chênh nhau 400 lần
+
+Big-O coi mọi lần đọc bộ nhớ như nhau. CPU thì không: đọc từ cache L1 mất khoảng một nano giây, đọc từ RAM mất
+khoảng một trăm. Chương trình `demo-cache` trong Lab 0.1 cộng 4 triệu số theo ba cách:
+
+```text
+array                     0.42 ns/element
+list, nodes in order      6.83 ns/element
+list, nodes scattered   186.89 ns/element
+```
+
+Cả ba đều O(n). Mảng nhanh vì dữ liệu liền nhau: CPU nạp cả dòng cache 64 byte (16 số `int`) một lần và tự đoán
+trước dòng tiếp theo. Danh sách phải đọc xong `next` mới biết đi đâu tiếp. Khi các node nằm rải rác, gần như mỗi
+bước là một lần đọc RAM.
+
+<Aside type="tip" title="Hệ quả thực tế">
+Với `n` nhỏ (vài chục, vài trăm phần tử), **mảng + tìm tuyến tính** thường thắng cấu trúc "xịn" hơn về Big-O.
+Hãy đo trước khi tối ưu. Trên vi điều khiển không có cache dữ liệu, khoảng cách nhỏ hơn nhiều, nên đo trên đúng
+phần cứng đích.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Tìm kiếm nhị phân trên 1 000 000 phần tử cần tối đa khoảng 20 lần so sánh. Trên 1 000 000 000 phần tử thì khoảng bao nhiêu?"
+  options={['Khoảng 30', 'Khoảng 20 000', 'Khoảng 1 000 lần nhiều hơn, tức 20 000']}
+  answer={0}
+>
+log₂(10⁹) ≈ 30. Dữ liệu tăng 1000 lần (≈ 2¹⁰) chỉ thêm 10 bước. Đó là sức mạnh của O(log n).
+</Quiz>
+
+<Quiz
+  q="Mảng động nhân đôi dung lượng khi đầy. Phát biểu nào đúng?"
+  options={[
+    'Mọi lần push đều O(1) trong trường hợp xấu nhất',
+    'Tổng chi phí của n lần push là O(n), nhưng một lần push riêng lẻ có thể tốn O(n)',
+    'Mỗi lần push tốn O(log n) vì số lần cấp phát lại là log n',
+  ]}
+  answer={1}
+>
+Đó chính là khấu hao: trung bình O(1), xấu nhất O(n) ở lần phải chép sang vùng nhớ mới. Số lần cấp phát lại
+đúng là khoảng log₂ n, nhưng các lần đó không chia đều cho từng `push`.
+</Quiz>
+
+<Quiz
+  q="struct s { uint8_t a; uint64_t b; uint8_t c; } trên máy 64-bit có sizeof bằng bao nhiêu, và sắp xếp lại thì nhỏ nhất được bao nhiêu?"
+  options={['10 và 10', '24 và 16', '16 và 10']}
+  answer={1}
+>
+`b` phải căn lề 8: offset 0 là `a`, 7 byte trống, `b` ở 8–15, `c` ở 16, rồi đệm tới 24 để mảng vẫn căn lề.
+Đặt `b` lên đầu: `b` 0–7, `a` 8, `c` 9, đệm tới 16. Không thể xuống 10 vì kích thước struct phải là bội của 8.
+</Quiz>

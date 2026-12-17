@@ -1,38 +1,90 @@
-# Embedded Lab — học BSP & Yocto theo dạng lab (tiếng Việt)
+# Embedded Lab
 
-Website tĩnh xây bằng [Astro](https://astro.build) + [Starlight](https://starlight.astro.build).
+A lab-first website for learning **BSP / embedded Linux with Yocto** and **data structures &
+algorithms for firmware engineers**. The lessons are written in **Vietnamese**; the repository
+(folder names, code, comments and docs) is in English.
 
-## Chạy trên máy
+**Live site:** <https://tqhung431.github.io/A-Website-To-Learn/>
+
+Every lesson follows the same rhythm: just enough theory, numbered steps with real commands,
+a *checkpoint* with the expected output, a troubleshooting table, and self-check questions.
+No board is needed to start: the BSP labs run on QEMU (`qemuarm64`), and the DSA labs run on any
+Linux host.
+
+## Tracks
+
+### BSP & Firmware (Yocto Scarthgap 5.0 LTS)
+
+| Module | Folder | Topics |
+| --- | --- | --- |
+| 0 | `bsp/00-getting-started` | What a BSP is; host setup |
+| 1 | `bsp/01-foundations` | Boot flow, cross-compiling, device tree basics |
+| 2 | `bsp/02-yocto-basics` | Yocto architecture, first image on QEMU, anatomy of a build |
+| 3 | `bsp/03-layer-recipe` | Custom layer, first recipe, `.bbappend` |
+| 4 | `bsp/04-custom-image` | BitBake syntax, image & packagegroup, systemd service, production image |
+| 5 | `bsp/05-kernel` | Kernel in Yocto, config fragments, kernel patches |
+| 6 | `bsp/06-device-tree` | Reading a real DTS (Raspberry Pi 4), custom DTB for QEMU |
+| 7 | `bsp/07-u-boot` | Building, customising and booting Linux from U-Boot |
+| 8 | `bsp/08-bsp-layer` | BSP layer and a custom `MACHINE`; real Raspberry Pi 4 |
+| 9 | `bsp/09-driver` | Out-of-tree kernel module, platform driver bound through the device tree |
+| 10 | `bsp/10-sdk-devtool-debug` | SDK, `devtool`, gdb / strace / perf |
+| 11 | `bsp/11-buildroot` | Buildroot vs Yocto, `BR2_EXTERNAL` |
+| 12 | `bsp/12-advanced` | A/B OTA with U-Boot and RAUC, signed FIT images, boot-time optimisation |
+
+### DSA for firmware engineers (C11)
+
+| Module | Folder | Labs (code in `labs/dsa/`) |
+| --- | --- | --- |
+| 0 | `dsa/00-getting-started` | 0.1 test harness, sanitizers, binary search, measuring Big-O |
+| 1 | `dsa/01-arrays-lists` | 1.1 dynamic array · 1.2 Linux-style `list_head` |
+| 2 | `dsa/02-stack-queue` | 2.1 bracket checker for `.dts` files · 2.2 lock-free SPSC ring buffer |
+
+Modules 3–8 (hash tables, trees and heaps, graphs, sorting, dynamic programming, bit
+manipulation) are planned. See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
+are built and tested.
+
+## Project layout
+
+```
+src/
+├── pages/index.astro        # landing page (custom, outside the Starlight layout)
+├── content/docs/            # lessons (MDX); folder = sidebar group, file name = URL
+│   ├── introduction.mdx
+│   ├── bsp/NN-topic/NN-lesson.mdx
+│   └── dsa/NN-topic/NN-lesson.mdx
+├── components/              # Quiz, Checkpoint, LabPageTitle (lab info strip)
+├── styles/                  # tokens.css (design tokens), docs.css (Starlight theme)
+└── langs/                   # syntax highlighting for BitBake and device tree
+labs/dsa/                    # starter code, tests and solutions for the DSA labs
+astro.config.mjs             # site config and sidebar
+```
+
+## Development
+
+Requires Node.js 22+.
 
 ```bash
 npm install
-npm run dev       # http://localhost:4321
-npm run build     # xuất ra thư mục dist/ (host được trên GitHub Pages, Netlify, Cloudflare Pages...)
+npm run dev       # http://localhost:4321/A-Website-To-Learn/
+npm run build     # static site in dist/
+npm run preview
 ```
 
-## Nội dung hiện có
+Every push to `main` builds the site and deploys it to GitHub Pages
+(`.github/workflows/deploy.yml`).
 
-| Module | Bài |
-| --- | --- |
-| 0 — Chuẩn bị | BSP là gì; Lab 0: chuẩn bị máy host |
-| 1 — Nền tảng | Quá trình boot; Lab 1.1 cross-compile; Lab 1.2 device tree |
-| 2 — Yocto cơ bản | Kiến trúc Yocto; Lab 2.1 build image + QEMU; Lab 2.2 mổ xẻ recipe |
-| 3 — Layer & Recipe | Lab 3.1 tạo layer; Lab 3.2 recipe hello; Lab 3.3 bbappend |
-| 4 — Tuỳ biến image | Cú pháp BitBake; Lab 4.1 image & packagegroup; Lab 4.2 systemd service; Lab 4.3 image production |
-| 5 — Linux kernel | Kernel trong Yocto; Lab 5.1 config fragment; Lab 5.2 patch kernel |
-| 6 — Device tree | DT trong Yocto; Lab 6.1 đọc DTS Raspberry Pi 4; Lab 6.2 DTB riêng cho QEMU (LED trên PL061) |
-| 7 — U-Boot | U-Boot cơ bản; Lab 7.1 build & khám phá; Lab 7.2 tuỳ biến bằng bbappend; Lab 7.3 boot Linux qua U-Boot |
-| 8 — BSP layer | BSP layer & file máy; Lab 8.1 MACHINE riêng mylab-qemu; Lab 8.2 Raspberry Pi 4 thật + mylab-rpi4 |
-| 9 — Driver | Kernel module & driver; Lab 9.1 module đầu tiên (inherit module); Lab 9.2 platform driver + DT, /dev/mylab |
-| 10 — SDK, devtool, debug | SDK, devtool & debug; Lab 10.1 SDK + mylab-ctl; Lab 10.2 devtool modify U-Boot; Lab 10.3 gdb/strace/perf |
-| 11 — Buildroot | Buildroot vs Yocto; Lab 11.1 build cho QEMU; Lab 11.2 cây BR2_EXTERNAL |
-| 12 — Nâng cao | OTA & A/B; Lab 12.1 A/B bằng U-Boot; Lab 12.2 RAUC; Secure boot; Lab 12.3 FIT ký số; Lab 12.4 tối ưu thời gian boot |
-| DSA | Chừa chỗ sẵn (`src/content/docs/dsa/`) |
+## Writing content
 
-Các lab Yocto dùng bản **Scarthgap (5.0 LTS)** và máy ảo **qemuarm64** — không cần board thật.
+See the contributing page on the site (`src/content/docs/contributing.mdx`). In short:
 
-## Viết thêm nội dung
+- Add an `.mdx` file to a module folder; it appears in the sidebar automatically.
+- Lab pages add a `lab:` block to the frontmatter (`duration`, `level`, `requires`) and use the
+  `Checkpoint` and `Quiz` components.
+- Folder and file names are English, lowercase, hyphenated; page titles and text are Vietnamese.
 
-Xem trang `/dong-gop/` trên site (file `src/content/docs/dong-gop.mdx`).
-Component dùng trong bài: `Checkpoint`, `Quiz` (trong `src/components/`), và khung thông tin lab
-tự hiện khi frontmatter có khối `lab:`.
+## Design
+
+Typography: Be Vietnam Pro (UI and headings), Source Serif 4 (editorial accents), JetBrains Mono
+(code), all self-hosted with full Vietnamese glyph coverage. One accent colour (copper) on warm
+graphite neutrals, dark theme by default, light theme available. Tokens live in
+`src/styles/tokens.css`.
