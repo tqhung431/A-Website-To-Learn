@@ -1,0 +1,198 @@
+---
+title: Giao tiếp giữa task — queue, stream buffer, message buffer
+description: Vì sao task không nên dùng chung biến toàn cục; queue sao chép dữ liệu, chặn khi đầy hoặc rỗng, đánh thức task theo ưu tiên; độ dài queue, timeout và áp lực ngược; stream buffer cho dòng byte, message buffer cho bản tin độ dài thay đổi.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Vì sao không dùng chung một biến
+
+Module 1 có nhiều task, nhưng chúng chưa nói chuyện với nhau. Cách ngây thơ là một biến toàn cục:
+
+```c
+volatile int32_t latest;   /* task cảm biến ghi, task điều khiển đọc */
+```
+
+Cách này hỏng theo ba kiểu:
+
+- **Mất dữ liệu.** Cảm biến ghi hai lần trước khi bên đọc kịp đọc: giá trị đầu biến mất, không ai biết.
+- **Đọc dở.** Một `struct` nhiều word có thể bị chiếm quyền giữa chừng lúc ghi: bên đọc thấy nửa cũ nửa mới.
+- **Chờ bận.** Bên đọc không biết khi nào có dữ liệu mới, nên phải hỏi liên tục — đốt CPU mà task thấp hơn lẽ ra được dùng.
+
+Một kênh giao tiếp của RTOS giải quyết cả ba: nó **đệm** dữ liệu, **sao chép** nguyên khối trong vùng găng, và cho task
+**Blocked** tới khi có dữ liệu hoặc có chỗ trống — không tốn CPU lúc chờ.
+
+## Queue
+
+```c
+QueueHandle_t q = xQueueCreate(10, sizeof(struct sample)); /* 10 phần tử, mỗi phần tử 1 struct */
+
+xQueueSend(q, &s, timeout);      /* sao chép s VÀO queue */
+xQueueReceive(q, &s, timeout);   /* sao chép phần tử đầu RA s */
+```
+
+### Sao chép, không phải con trỏ
+
+`xQueueSend` sao chép `sizeof(struct sample)` byte vào bộ nhớ của queue. Sau khi hàm trả về, bên gửi được tự do dùng lại
+biến `s` — biến cục bộ, trên stack, sắp bị ghi đè cũng không sao.
+
+Queue của **con trỏ** (`xQueueCreate(10, sizeof(struct sample *))`) cũng hợp lệ và hay dùng cho bản tin lớn, nhưng khi đó
+bên gửi phải giữ vùng nhớ sống cho tới khi bên nhận xong. Gửi địa chỉ một biến cục bộ là lỗi kinh điển: bên nhận đọc
+một vùng stack đã bị dùng cho việc khác.
+
+<Aside type="tip">
+Quy tắc ngón tay cái: bản tin vài chục byte thì sao chép (đơn giản, không ai giữ quyền sở hữu). Bản tin lớn thì gửi con
+trỏ tới một bộ đệm lấy từ **pool** cố định, và trả bộ đệm về pool khi xong (Module 6 bàn về pool và cấp phát tĩnh).
+</Aside>
+
+### Chặn và timeout
+
+| Gọi | Queue | Kết quả |
+| --- | --- | --- |
+| `xQueueSend(q, &s, 0)` | đầy | Trả `errQUEUE_FULL` ngay — mất mẫu này |
+| `xQueueSend(q, &s, pdMS_TO_TICKS(5))` | đầy | Blocked tối đa 5 ms chờ chỗ trống |
+| `xQueueSend(q, &s, portMAX_DELAY)` | đầy | Blocked tới khi có chỗ (với `INCLUDE_vTaskSuspend 1`: không hết hạn) |
+| `xQueueReceive(q, &s, portMAX_DELAY)` | rỗng | Blocked tới khi có dữ liệu |
+
+Chọn timeout là chọn **chính sách khi quá tải**:
+
+- **Timeout 0 — bỏ mẫu.** Hợp với dữ liệu "mới nhất mới quan trọng": nhiệt độ, vị trí. Bên gửi không bao giờ bị chậm.
+- **portMAX_DELAY — áp lực ngược (backpressure).** Bên gửi chậm lại theo nhịp bên nhận. Hợp với dữ liệu không được mất:
+  lệnh, log quan trọng. Nhưng nếu bên gửi là task có hạn chót, giờ nó phụ thuộc vào tốc độ bên nhận.
+- **Timeout hữu hạn** — chờ một chút rồi bỏ, và đếm số lần bỏ.
+
+Linux có cùng lựa chọn: `write()` trên pipe đầy thì chặn, trừ khi mở với `O_NONBLOCK` (khi đó trả `EAGAIN`). Socket UDP
+chọn bỏ gói; TCP chọn áp lực ngược.
+
+### Ai được đánh thức
+
+Mỗi queue có hai danh sách chờ: task chờ **gửi** và task chờ **nhận**, sắp theo **ưu tiên** (cùng ưu tiên thì ai chờ
+trước được trước). Khi `xQueueSend` đưa dữ liệu vào và có task đang chờ nhận:
+
+1. Task chờ nhận có ưu tiên cao nhất chuyển sang Ready.
+2. Nếu nó cao hơn task đang gửi, **context switch xảy ra ngay trong `xQueueSend`** — bên gửi bị chiếm quyền trước khi
+   hàm trả về.
+
+Hệ quả, sẽ thấy trong Lab 2.1: nếu bên nhận ưu tiên cao hơn, queue gần như **không bao giờ chứa quá một phần tử** — mỗi
+phần tử bị lấy ngay khi vừa vào. Nếu bên nhận ưu tiên thấp hơn, cả đợt dữ liệu dồn vào queue rồi mới được xử lý.
+
+### Độ dài queue
+
+Queue là một **bộ đệm vòng** (DSA Lab 2.2) cấp một lần lúc tạo: `độ dài × kích thước phần tử` byte, cộng cấu trúc quản lý.
+Độ dài cần đủ cho **đợt dồn dập lớn nhất** mà bên nhận chưa kịp xử lý — không phải cho tốc độ trung bình. Nếu bên nhận
+chậm hơn bên gửi **về trung bình**, không độ dài nào đủ: queue sẽ đầy, chỉ là sớm hay muộn.
+
+### Vài biến thể
+
+- `xQueueSendToFront` — chen lên đầu (bản tin khẩn).
+- `xQueuePeek` — đọc phần tử đầu mà không lấy ra.
+- `xQueueOverwrite` trên queue dài 1 — **mailbox**: luôn giữ giá trị mới nhất, bên gửi không bao giờ chặn.
+- `uxQueueMessagesWaiting`, `uxQueueSpacesAvailable` — đo độ sâu, như Lab 2.1 làm.
+- Queue set (`xQueueCreateSet`) — chờ trên nhiều queue cùng lúc, tương tự `poll()`.
+
+## Stream buffer — một dòng byte
+
+Queue có phần tử kích thước cố định. Dữ liệu từ UART, USB CDC, socket là một **dòng byte** không có ranh giới: 3 byte lúc
+này, 13 byte lúc sau. Sao chép từng byte qua queue thì quá tốn (mỗi byte một lần vào/ra vùng găng).
+
+```c
+StreamBufferHandle_t sb = xStreamBufferCreate(128, 1);  /* 128 byte, trigger level 1 */
+
+xStreamBufferSend(sb, data, n, timeout);          /* có thể gửi ít hơn n nếu hết thời gian */
+size_t got = xStreamBufferReceive(sb, buf, sizeof(buf), timeout);
+```
+
+- **Trigger level** — bên nhận đang chờ chỉ được đánh thức khi có ít nhất chừng đó byte (hoặc khi hết timeout). Level 1:
+  độ trễ thấp nhất. Level lớn: ít lần đánh thức hơn, mỗi lần nhiều byte hơn.
+- `xStreamBufferReceive` trả về **bao nhiêu byte có sẵn**, tối đa `sizeof(buf)`. Trả 0 nghĩa là hết thời gian chờ.
+- Một dòng 13 byte có thể đến thành 1 + 5 + 3 + 4: **bên nhận phải tự tìm ranh giới** (dấu `\n`, header độ dài…). Lab 2.2
+  làm đúng việc này.
+
+<Aside type="caution">
+Stream buffer và message buffer được thiết kế cho **một bên ghi và một bên đọc**. Hai task cùng ghi thì phải tự bảo vệ
+(ví dụ bằng mutex, Module 3), nếu không byte của hai bản tin có thể đan xen.
+</Aside>
+
+Tương tự trên Linux: `pipe()`, socket `SOCK_STREAM`, `kfifo` trong kernel.
+
+## Message buffer — bản tin độ dài thay đổi
+
+Message buffer là stream buffer giữ **ranh giới bản tin**: mỗi lần gửi là một bản tin, mỗi lần nhận lấy đúng một bản tin
+nguyên vẹn.
+
+```c
+MessageBufferHandle_t mb = xMessageBufferCreate(64);
+
+xMessageBufferSend(mb, line, len, portMAX_DELAY);
+size_t n = xMessageBufferReceive(mb, buf, sizeof(buf), portMAX_DELAY);
+```
+
+Bên trong, mỗi bản tin được ghi kèm **độ dài** của nó: `configMESSAGE_BUFFER_LENGTH_TYPE`, mặc định `size_t` — 4 byte trên
+Cortex-M3. Một message buffer 64 byte chứa được bốn bản tin 12 byte (4 × 16), không phải năm.
+
+Ba quy tắc dễ vấp:
+
+- **Bộ đệm nhận phải đủ lớn** cho bản tin dài nhất. Nếu không, `xMessageBufferReceive` trả về 0 và **để nguyên** bản tin
+  trong buffer — gọi lại vẫn vậy.
+- **Bản tin độ dài 0 không được lưu.** `xMessageBufferSend(mb, p, 0, …)` trả về 0 và không ghi gì; bên nhận không bao giờ
+  thấy nó. Muốn báo "dòng trống" thì phải mã hoá khác.
+- Gửi là **tất cả hoặc không**: không đủ chỗ cho cả bản tin thì chờ (hoặc trả 0 khi hết timeout), không bao giờ ghi một
+  nửa.
+
+Tương tự trên Linux: POSIX message queue (`mq_send`), socket `SOCK_SEQPACKET` hoặc `SOCK_DGRAM`.
+
+## Chọn kênh nào
+
+| Cần gửi | Dùng | Ví dụ |
+| --- | --- | --- |
+| Bản ghi kích thước cố định, có thể nhiều bên gửi | Queue | Mẫu cảm biến, lệnh, sự kiện nút bấm |
+| Chỉ giá trị mới nhất | Queue dài 1 + `xQueueOverwrite` | Trạng thái, điểm đặt |
+| Dòng byte, một bên ghi một bên đọc | Stream buffer | UART RX, dữ liệu audio |
+| Bản tin độ dài thay đổi, một bên ghi một bên đọc | Message buffer | Dòng log, gói giao thức |
+| Chỉ một tín hiệu "có việc", không dữ liệu | Task notification (Module 5) | "Đã nhận xong một khung" |
+
+Mọi kênh ở đây đều có bản `FromISR` để gọi từ ngắt — đó là cách driver chuyển dữ liệu từ ngắt lên task. Module 4 bàn kỹ.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Task A (ưu tiên 2) gửi vào queue mà task B (ưu tiên 3) đang chờ nhận. Dòng code ngay sau xQueueSend của A chạy khi nào?"
+  options={[
+    'Ngay sau khi xQueueSend trả về, trước khi B chạy',
+    'Sau khi B nhận, xử lý và lại Blocked: xQueueSend đánh thức B, B cao hơn nên chiếm quyền ngay bên trong lời gọi',
+    'Ở tick tiếp theo',
+  ]}
+  answer={1}
+>
+Đánh thức một task ưu tiên cao hơn dẫn tới context switch ngay lập tức, không phải chờ tick. Đây là lý do trong Lab 2.1
+thiết lập A có độ sâu queue tối đa bằng 0.
+</Quiz>
+
+<Quiz
+  q="Bên gửi tạo 10 mẫu mỗi 10 ms. Bên nhận xử lý một mẫu mất 1,2 ms. Queue nên dài bao nhiêu?"
+  options={[
+    '10 là đủ',
+    '100 cho chắc',
+    'Không độ dài nào đủ: bên nhận cần 12 ms cho 10 ms dữ liệu, queue sẽ đầy dần. Phải làm bên nhận nhanh hơn, giảm tốc bên gửi, hoặc chấp nhận bỏ mẫu',
+  ]}
+  answer={2}
+>
+Queue chỉ hấp thụ **dao động** quanh tốc độ trung bình. Khi tốc độ trung bình của bên nhận thấp hơn bên gửi, queue chỉ
+trì hoãn thời điểm mất dữ liệu.
+</Quiz>
+
+<Quiz
+  q="Một message buffer 64 byte trên Cortex-M3. Bạn gửi bản tin 30 byte, rồi bản tin 30 byte thứ hai mà chưa ai nhận. Lần gửi thứ hai thế nào?"
+  options={[
+    'Thành công: 60 < 64',
+    'Phải chờ (hoặc thất bại nếu timeout 0): mỗi bản tin chiếm 30 + 4 byte độ dài, hai bản tin cần 68 byte',
+    'Ghi 26 byte đầu, phần còn lại bị cắt',
+  ]}
+  answer={1}
+>
+Tính dung lượng message buffer phải cộng `sizeof(configMESSAGE_BUFFER_LENGTH_TYPE)` cho mỗi bản tin, và bản tin không bao
+giờ bị ghi một nửa.
+</Quiz>

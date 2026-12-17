@@ -53,6 +53,7 @@ const dsa: Mod[] = [
 const rtos: Mod[] = [
   { n: '00', dir: 'rtos/00-getting-started', title: 'Chuẩn bị', note: 'Bare metal, task FreeRTOS đầu tiên' },
   { n: '01', dir: 'rtos/01-tasks-scheduler', title: 'Task & scheduler', note: 'Biểu đồ scheduler, bảng task kiểu top' },
+  { n: '02', dir: 'rtos/02-communication', title: 'Giao tiếp giữa task', note: 'Queue và áp lực ngược, tách dòng UART' },
 ];
 const withLinks = (mods: Mod[]) =>
   mods.map((m) => {

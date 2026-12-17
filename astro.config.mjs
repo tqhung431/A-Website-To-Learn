@@ -110,6 +110,7 @@ export default defineConfig({
             { label: 'Tổng quan & lộ trình', slug: 'rtos' },
             mod('Module 0 — Chuẩn bị: từ bare metal tới task', 'rtos/00-getting-started'),
             mod('Module 1 — Task & scheduler', 'rtos/01-tasks-scheduler'),
+            mod('Module 2 — Giao tiếp giữa task', 'rtos/02-communication'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

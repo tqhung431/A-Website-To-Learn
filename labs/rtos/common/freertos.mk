@@ -6,7 +6,7 @@ FREERTOS_TAG ?= V11.1.0
 FREERTOS_DIR ?= ../third_party/FreeRTOS-Kernel
 FR := $(FREERTOS_DIR)
 
-GIVEN += $(FR)/tasks.c $(FR)/queue.c $(FR)/list.c $(FR)/timers.c $(FR)/event_groups.c \
+GIVEN += $(FR)/tasks.c $(FR)/queue.c $(FR)/list.c $(FR)/timers.c $(FR)/event_groups.c $(FR)/stream_buffer.c \
          $(FR)/portable/GCC/ARM_CM3/port.c $(FR)/portable/MemMang/heap_4.c \
          ../common/freertos/hooks.c ../common/freertos/work.c ../common/mps2/startup.c ../common/mps2/uart.c
 CPPFLAGS += -I../common/freertos -I$(FR)/include -I$(FR)/portable/GCC/ARM_CM3

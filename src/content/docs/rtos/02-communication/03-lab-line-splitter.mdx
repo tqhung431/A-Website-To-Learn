@@ -1,0 +1,240 @@
+---
+title: "Lab 2.2: Từ dòng byte tới từng dòng — stream buffer và message buffer"
+description: Đọc dòng byte từ một UART giả qua stream buffer, ghép thành từng dòng (bỏ \r, cắt dòng quá dài, đẩy dòng dở khi đường truyền im lặng), rồi chuyển mỗi dòng thành một bản tin qua message buffer.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 2.1, 'Bài "Giao tiếp giữa task"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Nhận dữ liệu từ **stream buffer**: số byte mỗi lần nhận là tuỳ ý, ranh giới phải tự tìm.
+- Viết một bộ tách dòng chịu được `\r\n`, dòng rỗng, dòng quá dài và dòng không kết thúc.
+- Dùng **timeout làm tín hiệu**: không có byte nào trong 20 ms nghĩa là bên kia đang chờ.
+- Gửi bản tin độ dài thay đổi qua **message buffer**, và biết những gì nó không làm được.
+
+## Lý thuyết cần biết
+
+Đọc bài "Giao tiếp giữa task", phần stream buffer và message buffer. Bốn task, `main.c` cho sẵn ba:
+
+```text
+ uart_sim (3) ──byte──► rx_stream ──► line_task (2) ──dòng──► line_buf ──► printer (1)
+              stream buffer 16 byte     CỦA BẠN          message buffer 64 byte
+```
+
+- `uart_sim` giả làm driver UART: gửi một đoạn văn bản thành **từng mẩu** 1, 5, 3, 8, 2, 13 byte, mỗi mẩu cách nhau 1 ms,
+  và **dừng lâu** (50 ms) ở hai chỗ.
+- `printer` nhận từng bản tin và in `thời điểm  [độ dài] nội dung`.
+- `director` chờ `uart_sim` gửi xong, đợi thêm 100 ms rồi in thống kê.
+
+Văn bản được gửi (`\r` và `\n` viết rõ):
+
+```text
+boot ok\r\n  temp=21.5\n  \r\n  this line is far too long for the buffer\n  cmd: led on\n  prompt>␣
+                                                                  (dừng 50 ms)
+led off\r\n  x\n  \n  bye
+                     (dừng 50 ms)
+```
+
+`lines.h`:
+
+```c
+#define LINE_MAX     24 /* dòng dài nhất được giữ; phần dư bị bỏ */
+#define LINE_IDLE_MS 20 /* im lặng chừng này: đẩy phần đã có đi */
+#define RX_CHUNK     8  /* đọc tối đa chừng này byte mỗi lần */
+
+struct line_stats { uint32_t lines, empty, truncated, idle_flushes; };
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/05-line-splitter
+   make run
+   ```
+
+   ```text
+   Lab 2.2: bytes -> stream buffer -> lines -> message buffer
+   uart_sim is stuck: rx_stream is full, nobody reads it
+   lines 0, empty 0, truncated 0, idle flushes 0
+   ```
+
+   `line_task` khởi đầu chỉ ngủ. 16 byte đầu lấp đầy `rx_stream`, rồi `uart_sim` bị Blocked mãi trong
+   `xStreamBufferSend` — áp lực ngược, giống thiết lập D của Lab 2.1.
+
+2. **Trạng thái của dòng đang ghép.** Trong `lines.c`:
+
+   ```c
+   static char line[LINE_MAX];
+   static size_t len;
+   static bool cut;   /* dòng này đã bị cắt bớt */
+
+   static void pass_on(void)
+   {
+   	if (len == 0) {
+   		line_stats.empty++;
+   	} else {
+   		xMessageBufferSend(line_buf, line, len, portMAX_DELAY);
+   		line_stats.lines++;
+   	}
+   	if (cut)
+   		line_stats.truncated++;
+   	len = 0;
+   	cut = false;
+   }
+   ```
+
+   Dòng rỗng không được gửi: message buffer **không lưu bản tin độ dài 0** (`xMessageBufferSend` trả về 0 và không ghi gì).
+   `line` không cần `'\0'` — message buffer mang độ dài.
+
+3. **Vòng lặp nhận:**
+
+   ```c
+   void line_task(void *arg)
+   {
+   	uint8_t buf[RX_CHUNK];
+
+   	(void)arg;
+   	for (;;) {
+   		size_t n = xStreamBufferReceive(rx_stream, buf, sizeof(buf), pdMS_TO_TICKS(LINE_IDLE_MS));
+
+   		if (n == 0) {                       /* 20 ms không có byte nào */
+   			if (len > 0) {
+   				line_stats.idle_flushes++;
+   				pass_on();
+   			}
+   			continue;
+   		}
+   		for (size_t i = 0; i < n; i++) {
+   			char c = (char)buf[i];
+
+   			if (c == '\r')
+   				continue;
+   			if (c == '\n')
+   				pass_on();
+   			else if (len < LINE_MAX)
+   				line[len++] = c;
+   			else
+   				cut = true;
+   		}
+   	}
+   }
+   ```
+
+   Không giả định gì về `n`: một lần nhận có thể chứa nửa dòng, hoặc cuối dòng này và đầu dòng sau. Trạng thái (`line`,
+   `len`, `cut`) sống **giữa** các lần nhận — đây là một máy trạng thái nhỏ.
+
+4. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 2.2: bytes -> stream buffer -> lines -> message buffer
+   2 ms  [7] boot ok
+   4 ms  [9] temp=21.5
+   18 ms  [24] this line is far too lon
+   23 ms  [11] cmd: led on
+   43 ms  [8] prompt> 
+   76 ms  [7] led off
+   79 ms  [1] x
+   99 ms  [3] bye
+   lines 8, empty 2, truncated 1, idle flushes 2
+   ```
+
+5. **Đọc kết quả.**
+
+   - `boot ok` dài **7**, không phải 8: `\r` đã bị bỏ.
+   - **Hai dòng rỗng** (`\r\n` một mình, và `\n` thứ hai sau `x`) được đếm nhưng không in.
+   - Dòng dài 40 ký tự bị cắt còn 24 và đếm `truncated` **một lần**.
+   - `prompt> ` không có `\n`: bên gửi đang chờ trả lời. Nó tới khoảng tick 23, và được đẩy đi ở **43 ms** — đúng 20 ms
+     im lặng sau đó. Không có luật này, người dùng không bao giờ thấy dấu nhắc.
+   - `bye` ở cuối cũng không có `\n` và cũng ra nhờ hết thời gian chờ.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ dòng `if (c == '\r') continue;` | `boot ok` và `led off` dài 8; dòng `\r\n` thành bản tin 1 byte; `lines 9, empty 1` |
+   | Gửi cả dòng rỗng (bỏ nhánh `len == 0`) | Vẫn in 8 dòng, nhưng thống kê báo `lines 10`: hai bản tin độ dài 0 không bao giờ tới `printer` |
+   | Bỏ nhánh `n == 0` (không đẩy khi im lặng) | `76 ms  [15] prompt> led off` dính liền; `bye` không bao giờ được in; `lines 6, idle flushes 0` |
+   | `line_stats.truncated++` thay cho `cut = true` | `truncated 16`: đếm theo **byte** bị bỏ, không theo dòng |
+   | Trong `main.c`: `printer` nhận với bộ đệm 8 byte | `[7] boot ok`, rồi `[0]` lặp vô tận: bản tin 9 byte không vừa, nằm lại, lần nhận sau lại trả 0 |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được vì sao `prompt> ` được in ở 43 ms, và chuyện gì xảy ra nếu `LINE_IDLE_MS` là 60.
+- Bạn nói được hai điều message buffer làm được mà stream buffer không, và một điều nó **không** làm được (bản tin độ dài 0).
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `uart_sim is stuck: rx_stream is full` | `line_task` không đọc, hoặc đọc với `portMAX_DELAY` rồi bị kẹt ở chỗ khác (ví dụ chờ `line_buf`) | Kiểm tra mọi lời gọi có thể chặn trong `line_task` |
+| Dòng bị tách đôi giữa chừng | Coi mỗi lần nhận là một dòng | Ghép byte vào `line` cho tới khi gặp `\n` |
+| `empty` hoặc `idle flushes` lớn bất thường | Gọi `pass_on()` mỗi lần hết thời gian chờ, kể cả khi chưa có byte nào | Chỉ đẩy khi `len > 0` |
+| `[0]` lặp vô tận | Bộ đệm nhận nhỏ hơn bản tin | Bộ đệm nhận ≥ bản tin dài nhất (`LINE_MAX`) |
+| Thống kê `lines` lớn hơn số dòng in ra | Gửi bản tin độ dài 0, hoặc bỏ qua giá trị trả về của `xMessageBufferSend` | Không gửi dòng rỗng; kiểm tra giá trị trả về |
+
+## Bài tập mở rộng
+
+1. **Đổi trigger level.** Tạo `rx_stream` với trigger level 4. Thời điểm in của các dòng thay đổi thế nào?
+   Một mẩu ngắn hơn 4 byte có bị kẹt mãi không, và vì sao timeout cứu được nó?
+2. **Dòng rỗng có nghĩa.** Một giao thức dùng dòng rỗng để kết thúc một khối (như header HTTP). Mã hoá thế nào để gửi được
+   nó qua message buffer?
+3. **Đo độ sâu.** In `xMessageBufferSpacesAvailable(line_buf)` nhỏ nhất. Đổi ưu tiên `printer` lên 3: con số thay đổi ra
+   sao? So với Lab 2.1, thiết lập A và B.
+4. **Bỏ message buffer.** Viết lại bằng queue của `struct { uint8_t len; char text[LINE_MAX]; }`. Queue 4 phần tử tốn bao
+   nhiêu RAM so với message buffer 64 byte? Bên nào lãng phí hơn khi dòng ngắn?
+
+## Tự kiểm tra
+
+<Quiz
+  q="xStreamBufferReceive(rx_stream, buf, 8, timeout) trả về 3. Điều đó nghĩa là gì?"
+  options={[
+    'Có lỗi: lẽ ra phải là 8',
+    'Lúc đó chỉ có 3 byte trong buffer (đủ trigger level 1), nên hàm trả về ngay với 3 byte; phần còn lại của dòng sẽ tới sau',
+    'Đã hết một dòng',
+  ]}
+  answer={1}
+>
+Stream buffer không biết "dòng" là gì. `n` chỉ là số byte có sẵn, và bộ tách dòng phải hoạt động đúng với mọi cách chia.
+</Quiz>
+
+<Quiz
+  q="Vì sao Lab dùng stream buffer ở đầu vào nhưng message buffer ở đầu ra, chứ không dùng một loại cho cả hai?"
+  options={[
+    'Chỉ để thử cả hai API',
+    'Đầu vào là dòng byte không có ranh giới (như UART thật); đầu ra đã có ranh giới (mỗi dòng), và message buffer giữ ranh giới đó để printer không phải tách lại',
+    'Message buffer nhanh hơn',
+  ]}
+  answer={1}
+>
+Tầng dưới (driver) chuyển byte; tầng trên (giao thức) chuyển bản tin. `line_task` là ranh giới giữa hai tầng — cùng vai
+trò với line discipline `N_TTY` trong Linux.
+</Quiz>

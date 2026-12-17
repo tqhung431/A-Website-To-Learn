@@ -1,0 +1,239 @@
+---
+title: "Lab 2.1: Một queue, bốn cách cấu hình — độ sâu, mất mẫu, áp lực ngược"
+description: Viết bên gửi và bên nhận của một queue FreeRTOS, đánh số thứ tự từng mẫu để bên nhận tự phát hiện mất mát, rồi đo độ sâu queue và độ trễ khi đổi ưu tiên, độ dài queue và timeout.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 1.1, 'Bài "Giao tiếp giữa task"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Gửi và nhận `struct` qua queue; hiểu queue **sao chép** dữ liệu.
+- Đánh **số thứ tự** cho mỗi mẫu để bên nhận tự đếm được mẫu bị mất — kỹ thuật của mọi giao thức truyền tin.
+- Đo độ sâu queue và độ trễ, và giải thích chúng thay đổi thế nào theo ưu tiên, độ dài queue và timeout.
+- Chọn giữa **bỏ mẫu** và **áp lực ngược** khi bên nhận không theo kịp.
+
+## Lý thuyết cần biết
+
+Đọc bài "Giao tiếp giữa task". `pipeline.h` cho sẵn:
+
+```c
+struct sample {
+	uint32_t seq;      /* 0, 1, 2, ... mỗi mẫu được tạo một số, dù gửi được hay không */
+	TickType_t made;   /* tick lúc tạo */
+	uint32_t end;      /* 1: hết mẫu; khi đó seq = tổng số mẫu đã tạo */
+};
+
+struct stats {
+	uint32_t sent, dropped, max_depth;       /* bên gửi ghi */
+	uint32_t received, lost, max_latency;    /* bên nhận ghi */
+};
+
+void producer_run(QueueHandle_t q, TickType_t send_timeout, struct stats *st);
+void consumer_run(QueueHandle_t q, struct stats *st);
+```
+
+Bên gửi tạo **3 đợt**, mỗi đợt **8 mẫu** liền một lúc, mỗi 20 ms một đợt. Bên nhận tốn **1 ms CPU** cho mỗi mẫu
+(`work_ms(1)`). `main.c` (cho sẵn) chạy cùng hai hàm của bạn trong bốn thiết lập:
+
+| Thiết lập | Ưu tiên gửi/nhận | Độ dài queue | Timeout khi gửi |
+| --- | --- | --- | --- |
+| A | 2 / 3 | 10 | 0 |
+| B | 3 / 2 | 10 | 0 |
+| C | 3 / 2 | 4 | 0 |
+| D | 3 / 2 | 4 | `portMAX_DELAY` |
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/rtos/04-queue-pipeline
+   make
+   ```
+
+   ```text
+   FAIL: output differs from tests/expected.txt (- expected, + got):
+   ...
+   -A consumer above       2/3   10     0    24        0     0      0     0 ms
+   +A consumer above       2/3   10     0     0        0     0      0     0 ms
+   ```
+
+   Hai hàm rỗng trả về ngay: mọi cột bằng 0.
+
+2. **Bên gửi.** Trong `pipeline.c`:
+
+   ```c
+   void producer_run(QueueHandle_t q, TickType_t send_timeout, struct stats *st)
+   {
+   	TickType_t wake = xTaskGetTickCount();
+   	uint32_t seq = 0;
+
+   	for (int b = 0; b < BURSTS; b++) {
+   		for (int i = 0; i < BURST_LEN; i++) {
+   			struct sample s = { .seq = seq++, .made = xTaskGetTickCount(), .end = 0 };
+
+   			if (xQueueSend(q, &s, send_timeout) == pdPASS) {
+   				UBaseType_t depth = uxQueueMessagesWaiting(q);
+
+   				st->sent++;
+   				if (depth > st->max_depth)
+   					st->max_depth = depth;
+   			} else {
+   				st->dropped++;
+   			}
+   		}
+   		xTaskDelayUntil(&wake, pdMS_TO_TICKS(BURST_PERIOD_MS));
+   	}
+
+   	struct sample end = { .seq = seq, .made = xTaskGetTickCount(), .end = 1 };
+
+   	xQueueSend(q, &end, portMAX_DELAY);
+   }
+   ```
+
+   Ba điểm:
+
+   - `s` là biến cục bộ, tạo lại mỗi vòng. Không sao: `xQueueSend` đã **sao chép** nó.
+   - `seq++` cả khi gửi thất bại. Số thứ tự đánh cho mẫu **được tạo**, không phải mẫu **được gửi** — nhờ vậy bên nhận
+     thấy lỗ hổng.
+   - Dấu kết thúc gửi với `portMAX_DELAY`: mẫu thường có thể bỏ, dấu kết thúc thì không.
+
+3. **Bên nhận:**
+
+   ```c
+   void consumer_run(QueueHandle_t q, struct stats *st)
+   {
+   	uint32_t expect = 0;
+   	struct sample s;
+
+   	for (;;) {
+   		xQueueReceive(q, &s, portMAX_DELAY);
+   		if (s.seq != expect)
+   			st->lost += s.seq - expect;
+   		expect = s.seq + 1;
+   		if (s.end)
+   			return;
+
+   		TickType_t latency = xTaskGetTickCount() - s.made;
+
+   		if (latency > st->max_latency)
+   			st->max_latency = latency;
+   		st->received++;
+   		work_ms(WORK_MS);
+   	}
+   }
+   ```
+
+   Kiểm tra lỗ hổng **trước** khi xét dấu kết thúc: dấu kết thúc mang `seq` = tổng số mẫu, nên mẫu bị mất ở cuối đợt
+   cuối cũng được đếm.
+
+4. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   PASS: output matches tests/expected.txt
+   ```
+
+   ```bash
+   make run
+   ```
+
+   ```text
+   Lab 2.1: one queue, four setups (3 bursts of 8 samples, 1 ms of work each)
+   setup                  p/c  len  wait  sent  dropped  lost  depth  latency
+   A consumer above       2/3   10     0    24        0     0      0     0 ms
+   B consumer below       3/2   10     0    24        0     0      8     7 ms
+   C short queue          3/2    4     0    12       12    12      4     3 ms
+   D short + wait         3/2    4   max    24        0     0      4     5 ms
+   ```
+
+5. **Đọc kết quả.**
+
+   - **A — bên nhận cao hơn:** mỗi `xQueueSend` đánh thức bên nhận, và bên nhận chiếm quyền **ngay trong lời gọi**. Khi
+     bên gửi đo độ sâu, mẫu đã bị lấy đi: độ sâu 0, độ trễ 0. Cái giá: đợt 8 mẫu mất khoảng 8 ms để gửi xong, vì bên gửi bị
+     ngắt quãng sau mỗi mẫu.
+   - **B — bên nhận thấp hơn:** cả đợt vào queue trong cùng một tick (độ sâu 8), rồi bên nhận xử lý dần. Mẫu cuối chờ
+     7 ms. Queue dài 10 hấp thụ đợt 8: không mất gì.
+   - **C — queue ngắn, timeout 0:** 4 mẫu đầu vào, 4 mẫu sau bị bỏ — mỗi đợt. Bên nhận **tự** đếm được 12 mẫu mất từ lỗ
+     hổng trong `seq`, khớp với 12 lần gửi thất bại mà nó không hề được báo.
+   - **D — queue ngắn, chờ:** không mất gì. Mẫu thứ 5 làm bên gửi Blocked; mỗi khi bên nhận lấy một mẫu ra, bên gửi
+     (ưu tiên cao hơn) chiếm quyền ngay và đẩy mẫu kế vào. Queue luôn đầy (độ sâu 4), bên gửi chạy theo nhịp bên nhận.
+     Độ trễ tính từ lúc **tạo** mẫu, nên gồm cả thời gian mẫu chờ trong `xQueueSend`: mẫu thứ 6 tạo ở tick 0, chờ chỗ
+     tới tick 1, được nhận ở tick 5.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Xét `if (s.end) return;` **trước** khi kiểm tra lỗ hổng | C: `lost` 8 thay vì 12 — 4 mẫu mất ở đợt cuối không ai thấy |
+   | Bỏ `st->dropped++` ở bên gửi | C: `dropped` 0 nhưng `lost` vẫn 12 — số thứ tự bắt được điều bên gửi quên đếm |
+   | `vTaskDelay(1)` thay cho `work_ms(1)` ở bên nhận | A: độ sâu 7, độ trễ 7 ms — bên nhận ngủ thì ưu tiên cao cũng vô ích, mẫu dồn lại như B |
+   | `xQueueSendToFront` thay cho `xQueueSend` | Chỉ D đổi: độ trễ 7 ms. `lost` vẫn 0 dù thứ tự bị đảo — xem bài tập 1 |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `PASS: output matches tests/expected.txt`.
+- Bạn giải thích được vì sao A có độ sâu 0 còn B có độ sâu 8, dù cùng một code.
+- Bạn nói được khi nào chọn C (bỏ mẫu) và khi nào chọn D (áp lực ngược), và D bắt bên gửi trả giá gì.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `FAIL: no exit after 10s` | Bên nhận không bao giờ thấy dấu kết thúc: gửi nó với timeout 0 khi queue đầy, hoặc quên gửi | Gửi dấu kết thúc với `portMAX_DELAY` |
+| C: `dropped` 12 nhưng `lost` 0 | Chỉ tăng `seq` khi gửi thành công: các mẫu còn lại vẫn liền số, bên nhận không thấy lỗ hổng | Tăng `seq` cho **mọi** mẫu được tạo |
+| `(received != sent)` cuối dòng | Đếm `received` cả dấu kết thúc, hoặc đếm `sent` cả khi gửi thất bại | Chỉ đếm khi `pdPASS`; `return` trước khi đếm dấu kết thúc |
+| Mọi giá trị nhận được giống nhau | Gửi **địa chỉ** của `s` qua queue con trỏ, và `s` bị ghi đè trước khi bên nhận đọc | Queue phần tử là `struct sample`, gửi `&s` để nó **sao chép** |
+
+## Bài tập mở rộng
+
+1. **Phát hiện đảo thứ tự.** Phép `lost += seq - expect` bị "triệt tiêu" khi thứ tự bị đảo (các số âm và dương cộng lại về
+   0). Thêm bộ đếm `reordered` cho trường hợp `seq < expect`, rồi thử lại `xQueueSendToFront`.
+2. **Timeout hữu hạn.** Thêm thiết lập E: queue dài 4, timeout 2 ms. Dự đoán `dropped` và độ trễ trước khi chạy.
+3. **Mailbox.** Đổi thiết lập C thành queue dài 1 với `xQueueOverwrite`. Bên nhận thấy những `seq` nào?
+4. **Hai bên gửi.** Thêm bên gửi thứ hai với dãy `seq` riêng (thêm trường `source`). Bên nhận phải giữ `expect` cho từng
+   nguồn.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Ở thiết lập A, vì sao bên gửi đo được độ sâu 0 ngay sau khi xQueueSend thành công?"
+  options={[
+    'Vì uxQueueMessagesWaiting sai',
+    'Vì bên nhận ưu tiên cao hơn đã chiếm quyền bên trong xQueueSend, lấy mẫu ra và quay lại chờ trước khi bên gửi đo',
+    'Vì queue dài 10 nên chưa đếm',
+  ]}
+  answer={1}
+>
+Đo độ sâu queue chỉ có ý nghĩa khi biết **ai** chạy giữa hai lệnh. Cùng một code, đổi ưu tiên là đổi kết quả đo.
+</Quiz>
+
+<Quiz
+  q="Vì sao bên nhận cần số thứ tự để biết mất mẫu, thay vì đọc stats.dropped của bên gửi?"
+  options={[
+    'Không cần, đọc dropped là đủ',
+    'Trong hệ thật, bên gửi và bên nhận thường ở hai chỗ khác nhau (task khác, chip khác, qua dây UART): bên nhận chỉ có dữ liệu nó nhận được để suy luận',
+    'Vì dropped không chính xác',
+  ]}
+  answer={1}
+>
+TCP, RTP và hầu hết giao thức khung trên UART đều mang số thứ tự vì cùng lý do. Mutation "bỏ `dropped++`" cho thấy bên nhận vẫn thấy đúng
+12 mẫu mất.
+</Quiz>

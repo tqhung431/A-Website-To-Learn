@@ -15,6 +15,8 @@ The firmware ends the run through Arm semihosting with an exit code.
 | `01-first-tasks/` | 0.2 | First FreeRTOS tasks: priorities, preemption, `xTaskDelayUntil` vs `vTaskDelay` |
 | `02-scheduler-trace/` | 1.1 | `traceTASK_SWITCHED_IN` hook, fixed event buffer, binary search: a who-runs-when chart |
 | `03-task-states/` | 1.2 | `uxTaskGetSystemState`: a `top`-like task table with states, priorities and stack high-water marks |
+| `04-queue-pipeline/` | 2.1 | Producer and consumer over a queue in four setups: priorities, queue length, drop vs. backpressure |
+| `05-line-splitter/` | 2.2 | Bytes from a fake UART through a stream buffer, split into lines, passed on through a message buffer |
 
 ## Requirements
 

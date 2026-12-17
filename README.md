@@ -59,8 +59,9 @@ are built and tested.
 | --- | --- | --- |
 | 0 | `rtos/00-getting-started` | 0.1 bare-metal start-up code, UART and SysTick · 0.2 first FreeRTOS tasks: priorities and `xTaskDelayUntil` |
 | 1 | `rtos/01-tasks-scheduler` | 1.1 scheduler trace: a who-runs-when chart from `traceTASK_SWITCHED_IN` · 1.2 a `top`-like task table: states, priorities, stack high-water marks |
+| 2 | `rtos/02-communication` | 2.1 one queue, four setups: depth, drops found by sequence numbers, backpressure · 2.2 a line splitter: stream buffer in, message buffer out |
 
-Modules 2–9 (queues, mutexes and priority inversion, interrupts, timers, memory,
+Modules 3–9 (mutexes and priority inversion, interrupts, timers, memory,
 kernel internals, real-time analysis, Zephyr) are planned; the roadmap is on the
 [RTOS overview page](https://tqhung431.github.io/A-Website-To-Learn/rtos/). See
 [`labs/rtos/README.md`](labs/rtos/README.md) for how the RTOS labs are built and tested.

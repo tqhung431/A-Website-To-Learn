@@ -1,0 +1,6 @@
+Lab 2.1: one queue, four setups (3 bursts of 8 samples, 1 ms of work each)
+setup                  p/c  len  wait  sent  dropped  lost  depth  latency
+A consumer above       2/3   10     0    24        0     0      0     0 ms
+B consumer below       3/2   10     0    24        0     0      8     7 ms
+C short queue          3/2    4     0    12       12    12      4     3 ms
+D short + wait         3/2    4   max    24        0     0      4     5 ms

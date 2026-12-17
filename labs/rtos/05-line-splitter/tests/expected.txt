@@ -1,0 +1,10 @@
+Lab 2.2: bytes -> stream buffer -> lines -> message buffer
+2 ms  [7] boot ok
+4 ms  [9] temp=21.5
+18 ms  [24] this line is far too lon
+23 ms  [11] cmd: led on
+43 ms  [8] prompt> 
+76 ms  [7] led off
+79 ms  [1] x
+99 ms  [3] bye
+lines 8, empty 2, truncated 1, idle flushes 2
