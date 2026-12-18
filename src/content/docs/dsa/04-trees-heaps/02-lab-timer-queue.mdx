@@ -72,6 +72,32 @@ private:
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+pub struct TimerId(pub usize);
+
+pub struct Timer {
+    pub expires: u32,
+    pub seq: u32,
+    pub idx: Option<usize>,   // vị trí trong heap, None khi không nằm trong hàng đợi
+}
+
+pub enum AddError { AlreadyQueued, Full }
+
+pub struct TimerQueue {
+    timers: Vec<Timer>,       // hàng đợi sở hữu mọi timer
+    heap: Vec<TimerId>,       // tối đa cap phần tử
+}
+
+impl TimerQueue {             // timer_queue.rs: bạn viết
+    pub fn add(&mut self, id: TimerId, expires: u32) -> Result<(), AddError>;
+    pub fn cancel(&mut self, id: TimerId) -> bool;
+    pub fn pop_expired(&mut self, now: u32) -> Option<TimerId>;
+}
+```
+
+</TabItem>
 </Tabs>
 
 Heap chứa **con trỏ** tới timer, không chứa bản sao: timer là của người dùng (thường nằm trong struct driver), hàng đợi
@@ -101,6 +127,26 @@ Khác với bản C:
 - Timer truyền bằng **tham chiếu** (`Timer &`): hàng đợi không sở hữu timer, giống bản C.
 - Mọi lần dời phần tử đi qua `place()`, nên `idx` không bao giờ lệch với vị trí thật.
 - Công cụ `make run` chỉ có bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `timerq.c` | `rust/src/timer_queue.rs` (`place`, `sift_up`, `sift_down`, `add`, `cancel`, `pop_expired`) |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Hàng đợi **sở hữu** các timer, và người dùng giữ `TimerId` (một chỉ số) thay cho `struct timer *`. Heap là `Vec<TimerId>`; mỗi lần dời một phần tử trong heap phải cập nhật `idx` của timer đó, đúng như bản C.
+- So sánh thời điểm theo kiểu quay vòng 2^32 bằng `tick_before` (cho sẵn, dùng `wrapping_sub`): phép trừ thường sẽ panic vì tràn số.
+- Công cụ `make run` chỉ có bản C, không có ở bản Rust.
 
 ## Các bước thực hành
 

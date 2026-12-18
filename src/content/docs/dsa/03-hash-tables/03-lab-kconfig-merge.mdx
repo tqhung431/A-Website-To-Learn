@@ -103,6 +103,47 @@ Khác với bản C:
 - Đọc file bằng `std::ifstream`, tên và giá trị là `std::string`: không còn `strdup`/`free`.
 - Công cụ `make run` (`kcfgmerge`) chỉ có bản C.
 
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+```rust
+pub struct HNode<T> { pub item: T, pub next: Option<Box<HNode<T>>> }
+pub type HList<T> = Option<Box<HNode<T>>>;          // một bucket
+
+pub fn hlist_add_head<T>(head: &mut HList<T>, item: T);              // hlist.rs: bạn viết
+pub fn hlist_remove<T>(head: &mut HList<T>, matches: impl FnMut(&T) -> bool) -> Option<T>;
+
+pub struct SymTab {
+    syms: Vec<Sym>,            // thứ tự gặp đầu tiên; sở hữu mọi Sym
+    buckets: Vec<HList<u32>>,  // bucket chứa chỉ số vào syms
+}
+
+impl SymTab {                  // symtab.rs: bạn viết
+    pub fn find(&self, name: &str) -> Option<&Sym>;
+    pub fn set(&mut self, name: &str, value: &str) -> SetResult; // Added / Replaced / Unchanged
+}
+pub fn fnv1a(s: &str) -> u32;
+```
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `hlist.c` | `rust/src/hlist.rs` (`hlist_add_head`, `hlist_remove`) |
+| Bạn sửa | `symtab.c` | `rust/src/symtab.rs` (`fnv1a`, `find`, `set`) |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Bucket là danh sách một chiều `Option<Box<HNode<T>>>`. Vai trò của `pprev` (con trỏ đang trỏ vào node) do một **con trỏ `&mut HList<T>`** đảm nhận: đi dọc danh sách bằng `link = &mut node.next`, và xoá là gán `*link = node.next.take()`.
+- `Vec<Sym>` giữ thứ tự gặp đầu tiên và sở hữu các `Sym`; bucket chỉ chứa chỉ số `u32` vào đó, nên không có hai chủ sở hữu.
+- `fnv1a` băm các **byte UTF-8** của chuỗi, giống bản C băm `char`.
+- Công cụ `make run` (`kcfgmerge`) chỉ có bản C, không có ở bản Rust.
+
 ## Các bước thực hành
 
 <Steps>

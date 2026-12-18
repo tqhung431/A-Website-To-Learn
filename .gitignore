@@ -3,3 +3,4 @@ dist/
 .astro/
 labs/**/build/
 labs/rtos/third_party/
+labs/dsa/target/

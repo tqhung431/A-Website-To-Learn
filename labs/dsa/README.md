@@ -1,9 +1,10 @@
-# DSA labs (C11 and C++20)
+# DSA labs (C11, C++20 and Rust)
 
 Starter code, tests and reference solutions for the **DSA** track: data structures and
 algorithms for any software engineer, with many examples from the Linux kernel and embedded code.
-Every lab comes in two languages: **C** (C11) in the lab folder and **C++** (C++20) in its `cpp/`
-subfolder, with the same algorithm, the same tests and the same sanitizers.
+Every lab comes in three languages: **C** (C11) in the lab folder, **C++** (C++20) in its `cpp/`
+subfolder and **Rust** (edition 2021, standard library only) in its `rust/` subfolder, with the
+same algorithm and the same tests.
 The lessons themselves are on the website (in Vietnamese):
 <https://tqhung431.github.io/A-Website-To-Learn/dsa/>
 
@@ -51,6 +52,12 @@ NN-name/
     ├── tests/test_name.cpp
     ├── solution/
     └── Makefile
+└── rust/               # the same lab in Rust (a crate in the labs/dsa Cargo workspace)
+    ├── Cargo.toml
+    ├── src/lib.rs      # given code; picks src/x.rs or solution/x.rs (feature "sol")
+    ├── src/*.rs        # starter code: the functions with todo!()
+    ├── tests/test_name.rs
+    └── solution/
 ```
 
 ```bash
@@ -59,16 +66,25 @@ make            # build with -Wall -Wextra -Werror + ASan/UBSan, run the tests o
 make SOL=1      # the same tests against the reference solution
 make cpp        # the C++ version: build cpp/ with -std=c++20 and the same flags, run its tests
 make cpp SOL=1  # the C++ tests against cpp/solution/
-make clean      # cleans both
+make rust       # the Rust version: cargo test in rust/ (debug build, overflow checks on)
+make rust SOL=1 # the Rust tests against rust/solution/ (cargo test --features sol)
+make clean      # cleans all three
 ```
 
 From `labs/dsa/`, `make` (or `make SOL=1`) runs every C lab and `make cpp` (or `make cpp SOL=1`)
-every C++ lab.
+every C++ lab, and `make rust` (or `make rust SOL=1`) every Rust lab in one `cargo test --workspace`.
+All Rust labs share one Cargo workspace (`labs/dsa/Cargo.toml`) and one `target/` folder.
 
 The C++ labs use the standard library where a C++ programmer would (`std::span`, `std::optional`,
 `std::vector`, `std::atomic`, exceptions, templates) but still implement the data structure
 itself: `Vec<T>` is written by hand, not a wrapper around `std::vector`. The extra targets below
 (benchmarks and command-line tools) exist for the C version only, except `make -C cpp tsan` in 2.2.
+
+The Rust labs stay in safe Rust except two small given `unsafe` helpers in the ring buffer (2.2).
+Where the C lab is built on pointers into the same objects (the `list_head` in 1.2, the timers in
+4.1, the parent-linked tree in 4.2), the Rust version keeps the nodes in an arena (`Vec`) and links
+them by index: the same algorithm without fighting the borrow checker. Debug builds keep integer
+overflow checks and slice bounds checks, which play the part of UBSan and ASan.
 
 Extra targets:
 

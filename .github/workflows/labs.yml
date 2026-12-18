@@ -24,12 +24,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lang: [c, cpp]
+        lang: [c, cpp, rust]
     steps:
       - uses: actions/checkout@v4
       # ASan and TSan cannot map their shadow memory with the runner's 32-bit mmap ASLR.
       - run: sudo sysctl -w vm.mmap_rnd_bits=28
       - run: gcc --version | head -1 && g++ --version | head -1
+      - if: matrix.lang == 'rust'
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --no-self-update
+          rustup default stable
+          cargo --version && cargo clippy --version
       - run: labs/ci.sh dsa-${{ matrix.lang }}
 
   rtos:

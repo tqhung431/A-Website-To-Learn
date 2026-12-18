@@ -72,6 +72,30 @@ private:
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+#[derive(Clone, Copy, Default, PartialEq)]
+pub enum SlotState { #[default] Empty, Used, Deleted }
+
+#[derive(Clone, Copy, Default)]
+pub struct Slot { pub key: u32, pub value: u32, pub state: SlotState }
+
+pub struct OpenMap<'a> {      // mượn mảng slot do người gọi cấp
+    slots: &'a mut [Slot],
+    used: u32, deleted: u32, max_used: u32, bits: u32,
+    hash: HashFn,
+}
+
+impl<'a> OpenMap<'a> {        // open_map.rs: bạn viết
+    fn find(&self, key: u32) -> Found;   // gợi ý: một vòng probe dùng chung
+    pub fn put(&mut self, key: u32, value: u32) -> bool; // false nếu đã tới giới hạn 3/4
+    pub fn get(&self, key: u32) -> Option<u32>;
+    pub fn erase(&mut self, key: u32) -> bool;
+}
+```
+
+</TabItem>
 </Tabs>
 
 Trạng thái nằm trong trường `state` riêng, nên **mọi** giá trị khoá đều hợp lệ, kể cả `0` — slot trống cũng có `key == 0`
@@ -106,6 +130,26 @@ Khác với bản C:
 - Bảng không sở hữu bộ nhớ: nhận `std::span<Slot>` (ví dụ một `std::array` tĩnh), giống bản C.
 - `get` trả `std::optional`, nên không cần tham số ra `uint32_t *out`.
 - Công cụ `make bench` chỉ có bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `hmap.c` | `rust/src/open_map.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Bảng không sở hữu bộ nhớ: nó **mượn** `&mut [Slot]` (ví dụ một mảng `[Slot; 64]` trên stack), giống bản C nhận con trỏ. Lifetime `'a` bảo đảm mảng sống lâu hơn bảng.
+- `get` trả `Option<u32>`, không cần tham số ra.
+- Công cụ `make bench` chỉ có bản C, không có ở bản Rust.
 
 ## Các bước thực hành
 

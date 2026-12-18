@@ -85,6 +85,46 @@ Khác với bản C:
 - Cùng ý tưởng intrusive: node `ListHead` nhúng trong struct, `container_of` dùng `offsetof`. Struct phải là *standard-layout* (có `static_assert` kiểm tra).
 - `List<T, Offset>` cho sẵn bọc một đầu danh sách thành dải duyệt được bằng range-for; `for_each_safe` cho phép xoá phần tử đang duyệt.
 
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+```rust
+pub const NIL: usize = usize::MAX;   // "không có liên kết", như LIST_POISON
+
+pub struct Link { pub next: usize, pub prev: usize }
+pub struct ListArena { links: Vec<Link> }   // node i = phần tử i trong Vec của bạn
+
+impl ListArena {                     // list.rs: bạn viết
+    pub fn init(&mut self, h: usize);
+    pub fn is_empty(&self, h: usize) -> bool;
+    pub fn add(&mut self, n: usize, h: usize);      // chèn n ngay sau h
+    pub fn add_tail(&mut self, n: usize, h: usize); // chèn n ngay trước h (cuối danh sách)
+    pub fn del(&mut self, n: usize);
+}
+
+// Cho sẵn: duyệt một danh sách
+for i in runqueue.iter(head) {
+    println!("{}", tasks[i].name);
+}
+```
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `list.h` | `rust/src/list.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Đây là chỗ Rust khác nhiều nhất: Rust an toàn không cho giữ nhiều con trỏ `&mut` vào cùng các object, nên `list_head` nhúng trong struct không viết thẳng được. Bản này để các liên kết trong một **arena**: `ListArena` là một `Vec` các cặp `{next, prev}`, và node là **chỉ số** vào đó. Node `i` ứng với phần tử `i` trong `Vec` của bạn, đúng vai trò của `container_of`.
+- Thuật toán giữ nguyên: danh sách vòng có node đầu, đầu trỏ về chính nó khi rỗng, chèn và xoá đều là bốn phép gán. Một phần tử nằm trên hai danh sách thì dùng hai arena, như struct có hai trường `list_head`.
+- `del` để lại `NIL` giống `LIST_POISON`: đi theo nó sẽ panic vì chỉ số ngoài `Vec`.
+
 ## Các bước thực hành
 
 <Steps>

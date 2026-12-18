@@ -54,6 +54,21 @@ std::optional<std::size_t> suggest(std::string_view word, std::span<const std::s
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+pub enum Op { Same, Delete, Insert }
+pub struct Edit { pub op: Op, pub ai: usize, pub bi: usize }
+
+// ediff.rs: bạn viết
+pub fn edit_distance(a: &str, b: &str) -> usize;       // hai hàng, std::mem::swap
+pub fn line_diff<S: AsRef<str>>(a: &[S], b: &[S]) -> Vec<Edit>;
+
+// cho sẵn: chỉ số của từ gần nhất, nếu khoảng cách <= maxdist
+pub fn suggest<S: AsRef<str>>(word: &str, dict: &[S], maxdist: usize) -> Option<usize>;
+```
+
+</TabItem>
 </Tabs>
 
 `suggest()` (cho sẵn) gọi `edit_distance` với mọi tên trong từ điển và trả về tên gần nhất có khoảng cách ≤ `maxdist`.
@@ -76,6 +91,26 @@ Khác với bản C:
 - Hai hàng của bảng là hai `std::vector`; đổi vai bằng `std::swap(prev, cur)` (đổi con trỏ bên trong, không copy).
 - `suggest` trả `std::optional<std::size_t>` thay cho `-1`.
 - Công cụ `make run` (`cfgcheck`, `minidiff`) chỉ có bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `ediff.c` | `rust/src/ediff.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- `edit_distance` làm việc trên byte (`a.as_bytes()`), giống bản C; hai hàng là hai `Vec<usize>`, đổi vai bằng `std::mem::swap` (đổi con trỏ, không chép).
+- `line_diff` nhận `&[String]` hay `&[&str]` (nhờ `AsRef<str>`) và trả `Vec<Edit>`.
+- Công cụ `make run` (`cfgcheck`, `minidiff`) chỉ có bản C, không có ở bản Rust.
 
 ## Các bước thực hành
 

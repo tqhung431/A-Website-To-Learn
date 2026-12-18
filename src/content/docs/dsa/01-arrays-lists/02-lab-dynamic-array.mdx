@@ -72,6 +72,44 @@ Khác với bản C:
 - Lỗi báo bằng **exception** (`std::length_error`, `std::out_of_range`) và `std::optional` thay cho mã `-errno`. `reserve` vẫn phải giữ nguyên `Vec` nếu cấp phát thất bại.
 - Bộ đệm là `std::unique_ptr<T[]>`: không cần `free`, và dời phần tử bằng `std::move` thay cho `memmove`, nên `Vec<std::string>` cũng đúng.
 
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+```rust
+pub enum VecError { CapacityOverflow, OutOfRange }
+
+pub struct DynArray<T> {
+    slots: Box<[Option<T>]>, // capacity() ô; len ô đầu là Some
+    len: usize,
+    reallocs: usize,
+}
+
+impl<T> DynArray<T> {            // dyn_array.rs: bạn viết các hàm này
+    pub fn reserve(&mut self, cap: usize) -> Result<(), VecError>;
+    pub fn push(&mut self, x: T) -> Result<(), VecError>;
+    pub fn pop(&mut self) -> Option<T>;
+    pub fn insert(&mut self, i: usize, x: T) -> Result<(), VecError>;
+    pub fn remove(&mut self, i: usize) -> Result<T, VecError>;
+}
+```
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `vec.c` | `rust/src/dyn_array.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Rust an toàn không có `realloc` trên bộ nhớ thô: bộ đệm là `Box<[Option<T>]>`, mỗi ô `None` hoặc `Some(x)`. Hàm `grow` cho sẵn cấp bộ đệm mới gấp đôi và chuyển phần tử sang; bạn quyết định khi nào gọi nó, và `reserve` phải giữ nguyên mảng nếu dung lượng xin quá `max_capacity()`.
+- Dời phần tử bằng `slots[i..=len].rotate_right(1)` / `rotate_left(1)` thay cho `memmove`, lấy giá trị ra bằng `Option::take()`. Lỗi trả bằng `Result<_, VecError>`.
+- Một test dùng `Rc` để đếm: phần tử bị nhân đôi hay bị rơi mất đều làm số tham chiếu sai.
+
 ## Các bước thực hành
 
 <Steps>

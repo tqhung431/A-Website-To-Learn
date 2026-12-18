@@ -50,6 +50,18 @@ void hsort(std::span<T> a, Less less = {});
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+// sorts.rs: bạn viết. less(a, b) == true nghĩa là a đứng trước b.
+pub fn isort<T, F: FnMut(&T, &T) -> bool>(a: &mut [T], less: F);
+pub fn msort<T: Default, F: FnMut(&T, &T) -> bool>(a: &mut [T], buf: &mut [T], less: F);
+pub fn hsort<T, F: FnMut(&T, &T) -> bool>(a: &mut [T], less: F);
+
+isort(&mut names, |a: &String, b: &String| a < b);
+```
+
+</TabItem>
 </Tabs>
 
 Phần tử thứ `i` bắt đầu ở `(char *)base + i * size`. Dịch chuyển bằng `swap_bytes()` (cho sẵn) hoặc `memcpy`. Test
@@ -75,6 +87,26 @@ Khác với bản C:
 - Template thay cho `void *` + `size`: trình biên dịch biết kiểu phần tử, nên so sánh được inline. Dịch chuyển bằng `std::move`/`std::swap`, không dùng `memcpy`.
 - Test sắp cả `std::string` và `std::unique_ptr` (chỉ move được): code lén copy phần tử sẽ không biên dịch.
 - Công cụ `make bench` chỉ có bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `sorts.c` | `rust/src/sorts.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Generic thay cho `void *` + `size`: hàm so sánh là closure `less`, kiểu phần tử do trình biên dịch kiểm tra.
+- Không có `memcpy` trên phần tử: `isort` và `hsort` dùng `swap`; `msort` chuyển phần tử sang `buf` bằng `std::mem::take`, nên cần `T: Default` (với `String` hay `Box`, `take` để lại một giá trị rỗng, không có gì bị nhân đôi).
+- Công cụ `make bench` chỉ có bản C, không có ở bản Rust.
 
 ## Các bước thực hành
 

@@ -65,6 +65,20 @@ int main()
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+pub fn linear_search(a: &[i32], key: i32) -> Option<usize> // cho sẵn
+pub fn binary_search(a: &[i32], key: i32) -> Option<usize> // bạn viết: None nếu không thấy
+
+#[test]
+fn binary_edge_sizes() {
+    assert_eq!(binary_search(&[], 9), None);
+    assert_eq!(binary_search(&[9], 9), Some(0));
+}
+```
+
+</TabItem>
 </Tabs>
 
 `CHECK(cond)` báo lỗi nếu điều kiện sai. `CHECK_EQ(a, b)` in thêm cả hai giá trị. Một check sai **không dừng**
@@ -101,6 +115,27 @@ Khác với bản C:
 - Hàm nhận `std::span<const std::int32_t>` thay cho cặp con trỏ + độ dài, và trả `std::optional<std::size_t>` thay cho `-1`.
 - Bản C++ dùng chung `check.h`: thêm `CHECK_THROWS(expr, type)`, và một exception thoát khỏi test được tính là một check sai thay vì làm dừng chương trình.
 - Các demo (`demo-plain`, `demo-asan`, `demo-cache`) và `make bench` chỉ có bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `search.c` | `rust/src/search.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Slice `&[i32]` mang sẵn độ dài, nên không có cặp con trỏ + `n`; không thấy thì trả `None` thay cho `-1`.
+- Test harness là cái có sẵn của `cargo test`: mỗi hàm `#[test]` là một test, `assert_eq!` sai thì in cả hai giá trị. `cargo test binary` chỉ chạy các test có tên chứa `binary`.
+- Đọc ngoài slice hay tính `lo + hi` bị tràn số làm test **panic** ngay trong build debug: đó là vai trò của ASan + UBSan ở bản C.
+- Các demo (`demo-plain`, `demo-asan`, `demo-cache`) và `make bench` chỉ có bản C, không có ở bản Rust.
 
 ## Các bước thực hành
 

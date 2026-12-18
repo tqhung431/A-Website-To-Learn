@@ -66,6 +66,27 @@ unsigned mesh_components(const Mesh &m, Dsu &d);
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+pub struct BfsResult {
+    pub dist: Vec<Option<u32>>,    // số bước từ src; None nếu không tới được
+    pub parent: Vec<Option<u32>>,  // node trước trên một đường ngắn nhất
+    pub reached: u32,
+}
+
+// routes.rs: bạn viết
+pub fn mesh_bfs(m: &Mesh, src: u32) -> BfsResult;
+pub fn mesh_path(parent: &[Option<u32>], src: u32, dst: u32) -> Option<Vec<u32>>;
+
+impl Dsu {
+    pub fn find(&mut self, x: u32) -> u32;          // có nén đường đi
+    pub fn unite(&mut self, a: u32, b: u32) -> bool; // false nếu đã cùng nhóm
+}
+pub fn mesh_components(m: &Mesh) -> (u32, Dsu);
+```
+
+</TabItem>
 </Tabs>
 
 `mesh_common.c` cho sẵn `mesh_link` (thêm hai chiều), `mesh_isolate` (gỡ mọi link của một node — node chết), `mesh_load`
@@ -89,6 +110,26 @@ Khác với bản C:
 
 - Union-find là lớp `Dsu` với hai `std::vector`; `mesh_bfs` trả cả `dist` lẫn `parent` trong một struct.
 - Công cụ `make run` chỉ có bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `routes.c` | `rust/src/routes.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- "Không tới được" là `None` trong `Vec<Option<u32>>` thay cho giá trị đặc biệt `-1`; hàng đợi BFS là một `Vec` với chỉ số `head` (mỗi node vào đúng một lần), hoặc `VecDeque` nếu bạn thích.
+- `mesh_path` trả `Option<Vec<u32>>`, từ `src` tới `dst`.
+- Công cụ `make run` chỉ có bản C, không có ở bản Rust.
 
 ## Các bước thực hành
 

@@ -1,0 +1,18 @@
+# Cargo workspace for the Rust version of the DSA labs: one package per lab in NN-name/rust/,
+# plus common/labtest (a small random-number generator for the tests). One shared target/.
+#
+#   cd NN-name && make rust          your code       (= cd rust && cargo test)
+#   cd NN-name && make rust SOL=1    the solution    (= cd rust && cargo test --features sol)
+#   make rust                        every lab, from labs/dsa
+[workspace]
+resolver = "2"
+members = ["common/labtest", "*/rust"]
+
+[workspace.package]
+edition = "2021"
+publish = false
+
+# Tests run with debug assertions and overflow checks (Rust's own "sanitizer" for integer
+# overflow, like UBSan in the C labs), but optimised enough for the brute-force tests.
+[profile.dev]
+opt-level = 1

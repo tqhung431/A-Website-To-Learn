@@ -19,7 +19,7 @@ module dùng được ngay cả khi bạn không bao giờ chạm vào một tha
 
 | Module | Trong phần mềm nói chung | Trong embedded, kernel và firmware |
 | --- | --- | --- |
-| 0 — Big-O, bộ nhớ, test | Chọn thuật toán khi dữ liệu lớn dần; ASan/UBSan cho mọi dự án C/C++ | RAM và flash có hạn, không được crash |
+| 0 — Big-O, bộ nhớ, test | Chọn thuật toán khi dữ liệu lớn dần; ASan/UBSan cho mọi dự án C/C++, kiểm tra tràn số trong Rust | RAM và flash có hạn, không được crash |
 | 1 — Mảng động, danh sách liên kết | `std::vector`, `ArrayList`, `list` của Python; LRU cache = hash table + danh sách đôi | `list_head` trong mọi driver |
 | 2 — Stack, queue, ring buffer | Call stack, undo, parser; hàng đợi message; buffer log và audio | Buffer RX của UART giữa ngắt và thread |
 | 3 — Hash table | `dict`/`map`, cache, index, loại trùng | Bảng symbol của Kconfig |
@@ -31,7 +31,7 @@ module dùng được ngay cả khi bạn không bao giờ chạm vào một tha
 
 <Aside type="tip" title="Bạn làm phần mềm, không làm nhúng?">
 Học đúng thứ tự như mọi người. Phần "thiết bị nhúng" ở mỗi bài là bối cảnh, không phải điều kiện: lab nào cũng chạy trên
-một máy Linux bình thường, và code là C11 chuẩn (hoặc C++20, nếu bạn chọn bản C++). Những câu hỏi về bộ nhớ, thời gian xấu nhất và đồng thời ở phần sau cũng
+một máy Linux bình thường, và code là C11 chuẩn (hoặc C++20, hoặc Rust, nếu bạn chọn bản đó). Những câu hỏi về bộ nhớ, thời gian xấu nhất và đồng thời ở phần sau cũng
 là câu hỏi của backend chịu tải lớn.
 </Aside>
 

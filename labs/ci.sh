@@ -5,6 +5,7 @@
 #
 #   labs/ci.sh dsa-c      DSA labs, C version
 #   labs/ci.sh dsa-cpp    DSA labs, C++ version (plus ThreadSanitizer for the ring buffer)
+#   labs/ci.sh dsa-rust   DSA labs, Rust version (plus clippy on the solutions)
 #   labs/ci.sh rtos       RTOS labs on FreeRTOS / bare metal (QEMU mps2-an385)
 #   labs/ci.sh zephyr     RTOS labs on Zephyr (needs PYTHON with Zephyr's packages)
 #
@@ -58,6 +59,17 @@ dsa-cpp)
 	for d in dsa/[0-9][0-9]-*/cpp/; do check "${d%/}"; done
 	tsan dsa/04-ring-buffer/cpp
 	;;
+dsa-rust)
+	# One Cargo workspace: lint every solution and test first, then check each lab.
+	if (cd dsa && cargo clippy --quiet --workspace --all-targets --features sol -- -D warnings) >"$LOG" 2>&1; then
+		printf '%-36s ok\n' "dsa (cargo clippy -D warnings)"
+	else
+		fails=$((fails + 1))
+		cat "$LOG"
+		printf '%-36s FAIL\n' "dsa (cargo clippy -D warnings)"
+	fi
+	for d in dsa/[0-9][0-9]-*/rust/; do check "${d%/rust/}" rust; done
+	;;
 rtos)
 	for d in rtos/[0-9][0-9]-*/; do
 		case $d in *zephyr*) continue ;; esac
@@ -68,7 +80,7 @@ zephyr)
 	for d in rtos/[0-9][0-9]-zephyr-*/; do check "${d%/}"; done
 	;;
 *)
-	echo "usage: $0 dsa-c | dsa-cpp | rtos | zephyr" >&2
+	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | rtos | zephyr" >&2
 	exit 2
 	;;
 esac

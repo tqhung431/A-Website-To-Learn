@@ -70,6 +70,26 @@ public:
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+pub type Word = u64;
+
+// bitmap.rs: bạn viết
+pub fn bitmap_set(map: &mut [Word], start: usize, len: usize);
+pub fn bitmap_clear(map: &mut [Word], start: usize, len: usize);
+pub fn find_next_bit(map: &[Word], size: usize, start: usize) -> usize;
+pub fn find_next_zero_bit(map: &[Word], size: usize, start: usize) -> usize;
+pub fn find_next_zero_area(map: &[Word], size: usize, start: usize,
+                           nr: usize, align_mask: usize) -> usize;
+
+impl BitmapPool {
+    pub fn alloc(&mut self, nr: usize, align_order: u32) -> Option<usize>; // None: hết chỗ
+    pub fn free(&mut self, start: usize, nr: usize) -> bool;
+}
+```
+
+</TabItem>
 </Tabs>
 
 Hai quy ước quan trọng:
@@ -98,6 +118,26 @@ Khác với bản C:
 - Từ luôn là `std::uint64_t` thay cho `unsigned long` (32 hay 64 bit tuỳ nền tảng). Dùng `std::countr_zero` thay cho `__builtin_ctzl`.
 - `alloc` ném `std::invalid_argument` khi `nr == 0` hoặc căn lề quá lớn (lỗi của người gọi), trả `std::nullopt` khi hết chỗ (tình huống bình thường).
 - Công cụ `make stats` (`cmasim`) chỉ có bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `bitmap.c` | `rust/src/bitmap.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Bitmap là slice `&[u64]` dài đúng `words_for(size)`: đọc quá một word là panic vì chỉ số ngoài slice, vai trò của ASan ở bản C. `w.trailing_zeros()` thay cho `__builtin_ctzll`.
+- Lỗi của người gọi (`nr == 0`, căn lề quá 63 bit) làm `alloc` **panic** bằng `assert!`, giống truy cập ngoài mảng; còn hết chỗ là trường hợp bình thường nên trả `None`.
+- Công cụ `make stats` (`cmasim`) chỉ có bản C, không có ở bản Rust.
 
 ## Các bước thực hành
 

@@ -72,6 +72,41 @@ Khác với bản C:
 - Kết quả là `std::vector<unsigned>` thay cho mảng ra + số phần tử.
 - Công cụ `make run` chỉ có bản C.
 
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+```rust
+pub struct Graph { /* tên node, cạnh, danh sách kề dạng CSR */ }
+
+impl Graph {                  // cho sẵn
+    pub fn load(&mut self, text: &str);       // "a -> b": a chạy trước b
+    pub fn size(&self) -> usize;
+    pub fn name(&self, v: u32) -> &str;
+    pub fn out(&self, v: u32) -> &[u32];      // các node phải chạy sau v
+}
+
+// toposort.rs: bạn viết
+pub fn toposort(g: &Graph) -> Vec<u32>;       // đủ g.size() node nếu không có chu trình
+pub fn find_cycle(g: &Graph) -> Vec<u32>;     // các node trên một chu trình, rỗng nếu không có
+```
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `toposort.c` | `rust/src/toposort.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Kết quả là `Vec<u32>` thay cho mảng do người gọi cấp cộng số đếm: thứ tự thiếu node nghĩa là đồ thị có chu trình.
+- `find_cycle` vẫn là DFS ba màu (một `enum` White/Gray/Black thay cho các hằng số); viết đệ quy hay với một stack tường minh đều được.
+- Công cụ `make run` chỉ có bản C, không có ở bản Rust.
+
 ## Các bước thực hành
 
 <Steps>

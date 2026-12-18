@@ -56,6 +56,24 @@ constexpr void gpio_set_function(std::span<std::uint32_t, 6> gpfsel, unsigned pi
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+// bits.rs: bạn viết, chỉ bằng phép dịch và mặt nạ. Mọi hàm là const fn.
+pub const fn genmask32(h: u32, l: u32) -> u32;
+pub const fn field_get(mask: u32, reg: u32) -> u32;
+pub const fn field_prep(mask: u32, val: u32) -> u32;
+pub const fn reg_update(reg: u32, mask: u32, val: u32) -> u32;
+pub const fn popcount32(x: u32) -> u32;   // ffs32, fls32, is_pow2, roundup_pow2, bswap32 ...
+
+#[repr(u32)]
+pub enum GpioFunc { In = 0, Out = 1, Alt0 = 4, Alt1 = 5, Alt2 = 6, Alt3 = 7, Alt4 = 3, Alt5 = 2 }
+pub const fn gpio_set_function(gpfsel: &mut [u32; 6], pin: u32, func: GpioFunc);
+
+const LCR_H: u32 = reg_update(0x10, genmask32(6, 5), 3);  // tính lúc biên dịch: 0x70
+```
+
+</TabItem>
 </Tabs>
 
 Trên BCM2711, `GPFSEL0`..`GPFSEL5` chọn chức năng cho 58 GPIO: mỗi thanh ghi 10 chân, mỗi chân 3 bit. Chân `p` nằm ở
@@ -83,6 +101,27 @@ Khác với bản C:
 - Đáp án trong test là `<bit>` của C++20: `std::popcount`, `std::countr_zero`, `std::bit_width`, `std::bit_ceil`, `std::has_single_bit`. Code của bạn **không** dùng chúng.
 - `std::span<std::uint32_t, 6>` mang luôn kích thước 6 thanh ghi trong kiểu.
 - Công cụ `make run` (`regdump`) chỉ có bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `bits.c` | `rust/src/bits.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Mọi hàm là `const fn`: cùng một code chạy được lúc biên dịch (trong một `const`) và lúc chạy. `tests/test_const.rs` kiểm tra điều đó; nó chỉ biên dịch được khi các hàm nó dùng đã đúng, nên lúc đang làm hãy chạy `cargo test --test test_bits`.
+- Dịch `u32` đi 32 bit làm build debug **panic** (C gọi là undefined behavior). `field_prep` với giá trị quá rộng cần `wrapping_shl` hoặc mặt nạ trước khi dịch.
+- Test so với các hàm có sẵn của `u32` (`count_ones`, `trailing_zeros`, `leading_zeros`, `next_power_of_two`, `swap_bytes`); code của bạn không được gọi chúng.
+- Công cụ `make run` (`regdump`) chỉ có bản C, không có ở bản Rust.
 
 ## Các bước thực hành
 

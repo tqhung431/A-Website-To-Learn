@@ -87,6 +87,42 @@ Khác với bản C:
 - Đầu vào là `std::string_view`, kết quả là struct `DtsError` với `enum class DtsStatus`.
 - Công cụ `make run` (kiểm tra file `.dts` mẫu) chỉ có bản C.
 
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+```rust
+pub struct FixedStack<T, const N: usize> { /* [Option<T>; N], len */ }
+
+impl<T, const N: usize> FixedStack<T, N> {  // fixed_stack.rs: bạn viết
+    pub fn push(&mut self, x: T) -> Result<(), T>; // Err(x) trả lại x nếu đầy
+    pub fn pop(&mut self) -> Option<T>;
+    pub fn peek(&self) -> Option<&T>;
+}
+
+pub enum DtsErrorKind { UnexpectedClose, Mismatch, Unclosed, TooDeep, Unterminated }
+pub struct DtsError { pub kind: DtsErrorKind, pub line: u32, pub col: u32,
+                      pub found: char, pub expected: Option<char> }
+
+pub fn dts_check(src: &str) -> Result<(), DtsError>; // dts_check.rs: bạn viết phần ngoặc
+```
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `dts_check.c` | `rust/src/fixed_stack.rs`, `rust/src/dts_check.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Stack là `FixedStack<T, const N: usize>`: kích thước là tham số lúc biên dịch, không cấp phát động, giống bản C. `push` khi đầy trả `Err(x)` để người gọi lấy lại phần tử.
+- Đầu vào là `&str`, kết quả là `Result<(), DtsError>`; máy trạng thái bỏ qua chuỗi và chú thích đã cho sẵn, bạn viết phần ngoặc và kiểm tra cuối file.
+- Công cụ `make run` (kiểm tra file `.dts` mẫu) chỉ có bản C, không có ở bản Rust.
+
 ## Các bước thực hành
 
 <Steps>

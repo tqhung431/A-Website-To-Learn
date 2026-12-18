@@ -51,6 +51,18 @@ KnapsackResult knapsack(std::span<const Feature> f, std::uint32_t budget);
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+pub struct Feature { pub name: String, pub kib: u32, pub value: u32 }
+pub struct KnapsackResult { pub value: u32, pub chosen: Vec<bool> }
+
+// knapsack.rs: bạn viết. Bảng một chiều best[0..=budget], đi c từ budget xuống
+// (for c in (x.kib..=budget).rev()); BitTable (cho sẵn) ghi lại lựa chọn để truy vết.
+pub fn knapsack(f: &[Feature], budget: u32) -> KnapsackResult;
+```
+
+</TabItem>
 </Tabs>
 
 Mọi bộ nhớ do người gọi đưa vào — test cấp phát **đúng** kích thước để ASan bắt mọi lần ghi lố. Bảng `keep` có n hàng,
@@ -73,6 +85,26 @@ Khác với bản C:
 - Hàm tự cấp `dp` bằng `std::vector<std::uint32_t>` và bảng `keep` bằng `std::vector<bool>` (mỗi phần tử một **bit**), nên không phải tính số byte bằng tay.
 - Vẫn phải duyệt `c` giảm dần và vẫn cần `if (c == 0) break;`.
 - Công cụ `make run` (`flashfit`) chỉ có bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `knapsack.c` | `rust/src/knapsack.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Trả `KnapsackResult` với `chosen: Vec<bool>` thay cho mảng ra do người gọi cấp.
+- Vòng lặp ngược viết bằng `(x.kib..=budget).rev()`: dải rỗng khi `kib > budget`, không lo tràn số như `c >= kib` với số không dấu trong C.
+- Công cụ `make run` (`flashfit`) chỉ có bản C, không có ở bản Rust.
 
 ## Các bước thực hành
 

@@ -58,6 +58,32 @@ private:
 ```
 
 </TabItem>
+<TabItem label="Rust">
+
+```rust
+pub struct Ring {
+    buf: Box<[UnsafeCell<u8>]>,
+    head: AtomicU32,   // chỉ Producer ghi
+    tail: AtomicU32,   // chỉ Consumer ghi
+    mask: u32,
+}
+
+impl Ring {
+    pub fn new(size: usize) -> Result<Ring, BadSize>;   // size phải là 2^k
+    pub fn split(&mut self) -> (Producer<'_>, Consumer<'_>);
+}
+
+impl Producer<'_> {                 // ring.rs: bạn viết
+    pub fn put(&mut self, b: u8) -> bool;          // false nếu đầy
+    pub fn write(&mut self, src: &[u8]) -> usize;
+}
+impl Consumer<'_> {
+    pub fn get(&mut self) -> Option<u8>;           // None nếu rỗng
+    pub fn read(&mut self, dst: &mut [u8]) -> usize;
+}
+```
+
+</TabItem>
 </Tabs>
 
 `ring_init` và `ring_reset_to` (hook cho test, đặt cả hai chỉ số ngay dưới 2³²) đã viết sẵn. Ghi chú trong `ring.c` nhắc
@@ -102,6 +128,26 @@ Khác với bản C:
 
 - `std::atomic<std::uint32_t>` với `load(std::memory_order_acquire)`, `store(..., std::memory_order_release)`: cùng quy tắc memory order như bảng trên.
 - Test đa luồng dùng `std::thread`. Bắt data race bằng `make -C cpp tsan` (ThreadSanitizer), tương đương `make tsan` của bản C.
+
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `ring.c` | `rust/src/ring.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- Quy tắc "một producer, một consumer" thành **kiểu**: `split()` trả đúng một `Producer` và một `Consumer`, mượn `&mut Ring` nên không thể tạo cặp thứ hai. Mỗi nửa gửi được sang một luồng khác.
+- `AtomicU32` với `load(Ordering::Acquire)`, `store(..., Ordering::Release)`: cùng quy tắc memory order như bảng trên. Chép byte vào/ra bộ đệm dùng hai hàm `unsafe` cho sẵn (`copy_in`, `copy_out`); bạn gọi chúng trong khối `unsafe` và ghi chú `// SAFETY:` vì sao vùng đó không bị phía kia đụng tới.
+- Test đa luồng dùng `std::thread::scope`. Rust không có TSan trên bản stable; một memory order sai thường không làm test fail trên x86, nên hãy đọc lại lập luận ở bảng trên.
 
 ## Các bước thực hành
 

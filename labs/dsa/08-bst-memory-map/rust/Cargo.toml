@@ -1,0 +1,15 @@
+[package]
+name = "dsa-bst-memory-map"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+test = false    # the tests live in tests/
+doctest = false
+
+[features]
+sol = [] # make rust SOL=1: build solution/ instead of src/
+
+[dev-dependencies]
+labtest = { path = "../../common/labtest" }

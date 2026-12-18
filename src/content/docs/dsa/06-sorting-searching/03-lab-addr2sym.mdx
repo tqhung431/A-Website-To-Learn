@@ -77,6 +77,41 @@ Khác với bản C:
 - Sắp xếp bằng `std::sort(t.begin(), t.end(), sym_less)` thay cho `qsort`.
 - Công cụ `make run` (`addr2sym`) chỉ có bản C.
 
+### Làm lab bằng Rust
+
+Lab có bản **Rust** (edition 2021, chỉ thư viện chuẩn) trong thư mục `rust/`: cùng thuật toán, cùng các test, viết lại
+bằng `#[test]`. Build debug giữ kiểm tra tràn số: cộng tràn, chỉ số ngoài slice hay dịch bit quá độ rộng đều làm test
+**panic** ngay, đúng vai trò của ASan + UBSan. Các hàm bạn viết bắt đầu bằng `todo!()`. Các bước bên dưới viết cho C;
+với Rust bạn làm y hệt, chỉ khác file và lệnh:
+
+```rust
+pub struct Sym { pub addr: u64, pub kind: char, pub name: String }
+pub struct Lookup<'a> { pub sym: &'a Sym, pub offset: u64, pub size: u64 }
+
+// bạn viết
+pub fn partition_point(n: usize, pred: impl FnMut(usize) -> bool) -> usize;
+pub fn sym_cmp(a: &Sym, b: &Sym) -> Ordering;                // addr, rồi name
+pub fn sym_lookup(t: &[Sym], addr: u64) -> Option<Lookup<'_>>;
+
+t.sort_by(sym_cmp);
+if let Some(l) = sym_lookup(&t, 0xffff_8000_1234_5678) {
+    println!("{}+{:#x}/{:#x}", l.sym.name, l.offset, l.size);
+}
+```
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `search.c` | `rust/src/partition_point.rs`, `rust/src/search.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_*.c` | `rust/tests/test_*.rs` |
+
+Khác với bản C:
+
+- `partition_point` nhận closure `pred(i)` thay cho con trỏ hàm + `void *ctx`; thư viện chuẩn có `slice::partition_point` cùng ý tưởng, nhưng lab bắt bạn tự viết.
+- `Lookup` **mượn** `Sym` trong bảng (lifetime `'a`), nên bảng không thể bị sửa khi kết quả còn được dùng.
+- Công cụ `make run` (`addr2sym`) chỉ có bản C, không có ở bản Rust.
+
 ## Các bước thực hành
 
 <Steps>
