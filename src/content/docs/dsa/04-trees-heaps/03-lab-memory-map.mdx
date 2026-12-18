@@ -9,7 +9,7 @@ lab:
   requires: [Lab 1.2, Lab 4.1, 'BSP Module 6 (device tree)']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -30,6 +30,9 @@ rbtree. Lab này xây phiên bản nhỏ của ý đó.
 
 Hợp đồng trong `bst.h` và `region.h`:
 
+<Tabs syncKey="lang">
+<TabItem label="C">
+
 ```c
 struct bst_node { struct bst_node *left, *right, *parent; };
 struct bst_root { struct bst_node *node; };
@@ -45,6 +48,28 @@ static inline uint64_t region_last(const struct region *r)
 	return r->base + r->size - 1;   /* byte cuối, tính bao gồm */
 }
 ```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+struct BstNode { BstNode *left = nullptr, *right = nullptr, *parent = nullptr; };
+struct BstRoot { BstNode *node = nullptr; };
+
+struct Region {
+	std::uint64_t base = 0, size = 0;
+	const char *name = "";
+	BstNode node;                                   // nhúng trong struct, như rb_node
+	std::uint64_t last() const { return base + size - 1; }
+};
+
+enum class InsertStatus { ok, invalid, overlap };
+InsertStatus region_insert(BstRoot &root, Region &r, Region **clash = nullptr);
+Region *region_find(const BstRoot &root, std::uint64_t addr);
+```
+
+</TabItem>
+</Tabs>
 
 Vì sao dùng **byte cuối** thay vì `base + size`? Một vùng `[0xFFFFFFFFFFFFF000, 2⁶⁴)` có `base + size` tràn về `0`, và mọi
 phép so sánh dựa trên nó đều sai. Byte cuối `0xFFFFFFFFFFFFFFFF` thì biểu diễn được.
@@ -64,6 +89,25 @@ Không cần kiểm tra các node khác: nếu `r` chồng lấn một node ở 
 
 Cho sẵn: `bst_link_node` (giống `rb_link_node`), `bst_height`, `bst_check_links` (kiểm tra mọi con trỏ `parent`, trả số
 node) và `region_erase`. Bạn sửa `bst.c` và `region.c`.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `bst.c` | `cpp/bst.cpp` |
+| Bạn sửa | `region.c` | `cpp/region.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Cây vẫn intrusive: `region_of()` dùng `container_of` để lấy `Region` từ `BstNode`.
+- Kết quả chèn là `enum class InsertStatus` thay cho `-EINVAL`/`-EEXIST`.
+- Công cụ `make run` chỉ có bản C.
 
 ## Các bước thực hành
 

@@ -9,7 +9,7 @@ lab:
   requires: [Lab 1.1, 'Bài "Stack, queue và ring buffer"']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -51,6 +51,41 @@ Lab coi mọi `<` là mở và mọi `>` là đóng. Device tree cho phép biể
 sẽ báo nhầm ở đó. Trên thực tế file DTS của kernel hiếm khi viết phép dịch trực tiếp — chúng nằm trong macro của
 `dt-bindings`. Bài tập mở rộng 2 xử lý trường hợp này.
 </Aside>
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+```cpp
+template <typename T, std::size_t N>
+class FixedStack {                    // fixed_stack.hpp: bạn viết
+public:
+	bool push(const T &x);            // false nếu đầy
+	std::optional<T> pop();           // std::nullopt nếu rỗng
+	std::optional<T> peek() const;
+	std::size_t size() const;
+private:
+	std::array<T, N> items_{};
+	std::size_t top_ = 0;
+};
+
+enum class DtsStatus { ok, unexpected_close, mismatch, unclosed, too_deep, unterminated };
+DtsError dts_check(std::string_view src);   // dts_check.cpp: bạn viết phần ngoặc
+```
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `dts_check.c` | `cpp/fixed_stack.hpp`, `cpp/dts_check.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Stack là template `FixedStack<T, N>` trên `std::array`: không cấp phát động, giống bản C, nhưng dùng được với mọi kiểu phần tử.
+- Đầu vào là `std::string_view`, kết quả là struct `DtsError` với `enum class DtsStatus`.
+- Công cụ `make run` (kiểm tra file `.dts` mẫu) chỉ có bản C.
 
 ## Các bước thực hành
 

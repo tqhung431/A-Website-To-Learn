@@ -1,0 +1,68 @@
+name: Labs
+
+# For every lab: the reference solution must pass its tests, and the starter code must
+# fail them. labs/ci.sh does the work; run it locally the same way.
+on:
+  push:
+    branches: [main]
+    paths: ['labs/**', '.github/workflows/labs.yml']
+  pull_request:
+    paths: ['labs/**', '.github/workflows/labs.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: labs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dsa:
+    name: DSA (${{ matrix.lang }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [c, cpp]
+    steps:
+      - uses: actions/checkout@v4
+      # ASan and TSan cannot map their shadow memory with the runner's 32-bit mmap ASLR.
+      - run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - run: gcc --version | head -1 && g++ --version | head -1
+      - run: labs/ci.sh dsa-${{ matrix.lang }}
+
+  rtos:
+    name: RTOS (FreeRTOS on QEMU)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi qemu-system-arm
+      - uses: actions/cache@v4
+        with:
+          path: labs/rtos/third_party/FreeRTOS-Kernel
+          key: freertos-${{ hashFiles('labs/rtos/common/freertos.mk') }}
+      - run: labs/ci.sh rtos
+
+  zephyr:
+    name: RTOS (Zephyr on QEMU)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi \
+            qemu-system-arm cmake ninja-build device-tree-compiler python3-venv
+          python3 -m venv "$RUNNER_TEMP/zephyr-venv"
+          "$RUNNER_TEMP/zephyr-venv/bin/pip" install -q pyelftools PyYAML pykwalify jsonschema packaging anytree tabulate
+      - uses: actions/cache@v4
+        with:
+          path: |
+            labs/rtos/third_party/zephyr
+            labs/rtos/third_party/zephyr-modules
+          key: zephyr-${{ hashFiles('labs/rtos/common/zephyr.mk') }}
+      - run: labs/ci.sh zephyr
+        env:
+          PYTHON: ${{ runner.temp }}/zephyr-venv/bin/python3

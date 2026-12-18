@@ -9,7 +9,7 @@ lab:
   requires: [Lab 1.2, Lab 3.1, 'BSP Lab 5.1']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -65,6 +65,43 @@ Những gì đã viết sẵn, bạn **không** sửa:
 | `tools/kcfgmerge.c` | Chương trình dòng lệnh |
 
 Bạn sửa `hlist.c` (hai hàm) và ba hàm trong `symtab.c`: `fnv1a`, `symtab_find`, `symtab_set`.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+```cpp
+struct Sym {
+	std::string name, value;
+	Sym *next = nullptr;      // trong bucket: hlist một chiều
+	Sym **pprev = nullptr;    // con trỏ đang trỏ vào Sym này
+};
+
+class SymTab {
+public:
+	const Sym *find(std::string_view name) const;                    // bạn viết
+	SetResult set(std::string_view name, std::string_view value);    // added / replaced / unchanged
+	const std::vector<std::unique_ptr<Sym>> &all() const;            // thứ tự gặp đầu tiên
+private:
+	std::array<Sym *, symtab_size> buckets_{};
+	std::vector<std::unique_ptr<Sym>> all_;   // sở hữu mọi Sym
+};
+```
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `hlist.c` | `cpp/hlist.hpp` (template `hlist_add_head`, `hlist_del`) |
+| Bạn sửa | `symtab.c` | `cpp/symtab.cpp` (`fnv1a`, `find`, `set`) |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Thứ tự gặp đầu tiên giữ bằng `std::vector<std::unique_ptr<Sym>>` thay cho `list_head`: vector sở hữu các `Sym`, nên địa chỉ của chúng không đổi khi vector lớn lên.
+- Đọc file bằng `std::ifstream`, tên và giá trị là `std::string`: không còn `strdup`/`free`.
+- Công cụ `make run` (`kcfgmerge`) chỉ có bản C.
 
 ## Các bước thực hành
 

@@ -9,7 +9,7 @@ lab:
   requires: ['Bài "Độ phức tạp và bộ nhớ"']
 ---
 
-import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
+import { Aside, Steps, FileTree, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -25,6 +25,9 @@ import Quiz from '../../../../components/Quiz.astro';
 ### Bộ test nhỏ `check.h`
 
 Mọi lab dùng chung `labs/dsa/common/check.h`, khoảng 60 dòng:
+
+<Tabs syncKey="lang">
+<TabItem label="C">
 
 ```c
 TEST(binary_edge_sizes)
@@ -42,6 +45,28 @@ int main(void)
 }
 ```
 
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+TEST(binary_edge_sizes)
+{
+	std::vector<std::int32_t> one = { 9 };
+
+	CHECK(!binary_search({}, 9));          // std::nullopt: không thấy
+	CHECK(binary_search(one, 9) == 0u);    // std::optional<std::size_t>
+}
+
+int main()
+{
+	RUN(binary_edge_sizes);
+	return check_summary();
+}
+```
+
+</TabItem>
+</Tabs>
+
 `CHECK(cond)` báo lỗi nếu điều kiện sai. `CHECK_EQ(a, b)` in thêm cả hai giá trị. Một check sai **không dừng**
 chương trình, nên bạn thấy mọi lỗi trong một lần chạy. Mã thoát khác 0 nếu có test sai.
 
@@ -58,6 +83,24 @@ Sanitizer là chế độ biên dịch chèn thêm kiểm tra vào chương trì
 Chương trình chậm đi 2–3 lần và tốn thêm RAM, nên chỉ dùng khi test, không dùng cho bản phát hành. Lỗi bộ nhớ trong
 C thường **không gây crash ngay**: chương trình đọc nhầm vài byte rác rồi chạy tiếp. Sanitizer biến lỗi âm thầm thành
 lỗi to, rõ, có số dòng.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `search.c` | `cpp/search.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Hàm nhận `std::span<const std::int32_t>` thay cho cặp con trỏ + độ dài, và trả `std::optional<std::size_t>` thay cho `-1`.
+- Bản C++ dùng chung `check.h`: thêm `CHECK_THROWS(expr, type)`, và một exception thoát khỏi test được tính là một check sai thay vì làm dừng chương trình.
+- Các demo (`demo-plain`, `demo-asan`, `demo-cache`) và `make bench` chỉ có bản C.
 
 ## Các bước thực hành
 

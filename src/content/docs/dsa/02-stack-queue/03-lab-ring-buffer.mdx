@@ -9,7 +9,7 @@ lab:
   requires: [Lab 2.1, 'Bài "Stack, queue và ring buffer"']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -24,6 +24,9 @@ import Quiz from '../../../../components/Quiz.astro';
 
 Đọc lại bài "Stack, queue và ring buffer" nếu cần. Tóm tắt hợp đồng trong `ring.h`:
 
+<Tabs syncKey="lang">
+<TabItem label="C">
+
 ```c
 struct ring {
 	uint8_t *buf;
@@ -33,6 +36,29 @@ struct ring {
 	_Atomic uint32_t tail;    /* chỉ consumer ghi */
 };
 ```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+class Ring {
+public:
+	explicit Ring(std::span<std::uint8_t> storage);   // ném std::invalid_argument nếu size không phải 2^k
+	std::uint32_t count() const, space() const;
+	bool put(std::uint8_t b);                          // producer: false nếu đầy
+	std::optional<std::uint8_t> get();                 // consumer: std::nullopt nếu rỗng
+	std::size_t write(std::span<const std::uint8_t> src);
+	std::size_t read(std::span<std::uint8_t> dst);
+private:
+	std::uint8_t *buf_;
+	std::uint32_t size_, mask_;
+	std::atomic<std::uint32_t> head_{ 0 };   // chỉ producer ghi
+	std::atomic<std::uint32_t> tail_{ 0 };   // chỉ consumer ghi
+};
+```
+
+</TabItem>
+</Tabs>
 
 `ring_init` và `ring_reset_to` (hook cho test, đặt cả hai chỉ số ngay dưới 2³²) đã viết sẵn. Ghi chú trong `ring.c` nhắc
 quy tắc memory order:
@@ -59,6 +85,23 @@ Thao tác hàng loạt `ring_write` chép tối đa `min(n, space)` byte. Nếu 
 ```
 
 Rồi **cập nhật `head` một lần** với `release`, cho cả 5 byte. Consumer hoặc thấy cả 5 byte mới, hoặc chưa thấy byte nào.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `ring.c` | `cpp/ring.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- `std::atomic<std::uint32_t>` với `load(std::memory_order_acquire)`, `store(..., std::memory_order_release)`: cùng quy tắc memory order như bảng trên.
+- Test đa luồng dùng `std::thread`. Bắt data race bằng `make -C cpp tsan` (ThreadSanitizer), tương đương `make tsan` của bản C.
 
 ## Các bước thực hành
 

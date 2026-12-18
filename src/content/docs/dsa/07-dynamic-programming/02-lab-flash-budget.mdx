@@ -9,7 +9,7 @@ lab:
   requires: [Lab 6.1, 'Bài "Quy hoạch động"']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -24,6 +24,9 @@ import Quiz from '../../../../components/Quiz.astro';
 
 Đọc bài "Quy hoạch động". Giao diện trong `knapsack.h`:
 
+<Tabs syncKey="lang">
+<TabItem label="C">
+
 ```c
 struct feature { char name[32]; uint32_t kib; uint32_t value; };
 
@@ -33,8 +36,43 @@ uint32_t knapsack(const struct feature *f, size_t n, uint32_t budget,
                   bool *chosen);     /* n cờ: kết quả */
 ```
 
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+struct Feature { std::string name; std::uint32_t kib = 0, value = 0; };
+
+struct KnapsackResult {
+	std::uint32_t value = 0;
+	std::vector<bool> chosen;   // một cờ cho mỗi tính năng
+};
+
+KnapsackResult knapsack(std::span<const Feature> f, std::uint32_t budget);
+```
+
+</TabItem>
+</Tabs>
+
 Mọi bộ nhớ do người gọi đưa vào — test cấp phát **đúng** kích thước để ASan bắt mọi lần ghi lố. Bảng `keep` có n hàng,
 mỗi hàng `(budget + 1 + 7) / 8` byte; bit `c` của hàng `i` nghĩa là "tính năng `i` làm tăng `dp[c]`".
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `knapsack.c` | `cpp/knapsack.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Hàm tự cấp `dp` bằng `std::vector<std::uint32_t>` và bảng `keep` bằng `std::vector<bool>` (mỗi phần tử một **bit**), nên không phải tính số byte bằng tay.
+- Vẫn phải duyệt `c` giảm dần và vẫn cần `if (c == 0) break;`.
+- Công cụ `make run` (`flashfit`) chỉ có bản C.
 
 ## Các bước thực hành
 

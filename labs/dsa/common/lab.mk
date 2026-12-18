@@ -5,6 +5,7 @@
 #   make            build and run the tests against YOUR code
 #   make SOL=1      build and run the tests against the reference solution
 #   make clean
+#   make cpp        the C++ version of the lab (cpp/), also with SOL=1
 #
 # Sources and headers are looked up in solution/ first when SOL=1, then in the
 # lab folder, so a lab can ship a starter file and a solution with the same name.
@@ -22,7 +23,7 @@ COMMON  := ../common
 DEPS    := $(wildcard *.h solution/*.h $(COMMON)/*.h)
 CPPFLAGS += $(if $(SOL),-Isolution,) -I. -I$(COMMON)
 
-.PHONY: test clean
+.PHONY: test clean cpp
 test: $(BIN)
 	./$(BIN)
 
@@ -30,5 +31,10 @@ $(BIN): tests/test_$(NAME).c $(addprefix $(SRC_DIR)/,$(SRCS)) $(GIVEN) $(DEPS)
 	@mkdir -p build
 	$(CC) $(CSTD) $(CFLAGS) $(SAN) $(CPPFLAGS) -o $@ tests/test_$(NAME).c $(addprefix $(SRC_DIR)/,$(SRCS)) $(GIVEN) $(LDLIBS)
 
+# The C++ version of the lab lives in cpp/ (make cpp, make cpp SOL=1).
+cpp:
+	@$(MAKE) --no-print-directory -C cpp test
+
 clean:
 	rm -rf build
+	@if [ -d cpp ]; then $(MAKE) --no-print-directory -C cpp clean; fi

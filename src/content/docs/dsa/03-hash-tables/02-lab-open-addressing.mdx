@@ -9,7 +9,7 @@ lab:
   requires: [Lab 1.1, 'Bài "Hash table"']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -23,6 +23,9 @@ import Quiz from '../../../../components/Quiz.astro';
 ## Lý thuyết cần biết
 
 Đọc bài "Hash table" trước. Hợp đồng trong `hmap.h`:
+
+<Tabs syncKey="lang">
+<TabItem label="C">
 
 ```c
 enum slot_state { SLOT_EMPTY = 0, SLOT_USED, SLOT_DELETED };
@@ -42,6 +45,35 @@ struct hmap {
 };
 ```
 
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+enum class SlotState : std::uint8_t { empty = 0, used, deleted };
+
+struct Slot {
+	std::uint32_t key = 0, value = 0;
+	SlotState state = SlotState::empty;
+};
+
+class HashMap {
+public:
+	HashMap(std::span<Slot> storage, HashFn hash);    // mảng slot do người gọi cấp
+	bool put(std::uint32_t key, std::uint32_t value); // false nếu đã tới giới hạn 3/4
+	std::optional<std::uint32_t> get(std::uint32_t key) const;
+	bool erase(std::uint32_t key);
+private:
+	Found find(std::uint32_t key) const;  // gợi ý: một vòng probe dùng chung cho cả ba hàm
+	std::span<Slot> slots_;
+	std::uint32_t cap_, used_ = 0, deleted_ = 0, max_used_;
+	unsigned bits_;
+	HashFn hash_;
+};
+```
+
+</TabItem>
+</Tabs>
+
 Trạng thái nằm trong trường `state` riêng, nên **mọi** giá trị khoá đều hợp lệ, kể cả `0` — slot trống cũng có `key == 0`
 sau `memset`, và test kiểm tra rằng bạn không nhầm hai trường hợp đó.
 
@@ -56,6 +88,24 @@ for (uint32_t n = 0; n < m->cap; n++, i = (i + 1) & (m->cap - 1)) {
 ```
 
 `n < m->cap` là **cận trên** của vòng lặp. Không có nó, một bảng chỉ còn slot USED và DELETED sẽ làm `get` lặp mãi.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `hmap.c` | `cpp/hmap.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Bảng không sở hữu bộ nhớ: nhận `std::span<Slot>` (ví dụ một `std::array` tĩnh), giống bản C.
+- `get` trả `std::optional`, nên không cần tham số ra `uint32_t *out`.
+- Công cụ `make bench` chỉ có bản C.
 
 ## Các bước thực hành
 

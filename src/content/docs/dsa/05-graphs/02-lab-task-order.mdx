@@ -9,7 +9,7 @@ lab:
   requires: [Lab 2.2, 'Bài "Đồ thị"', 'BSP Module 4 (BitBake)']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -41,6 +41,36 @@ sàng. Hai bản cài đúng sẽ cho cùng một kết quả, và test `ties_co
 
 Struct `graph` khoảng 330 KiB, nên test và công cụ khai báo nó `static`. Trong hàm của bạn, mảng `indeg[G_MAX_NODES]`
 (8 KiB) trên stack là chấp nhận được ở user space — nhưng hãy để ý con số đó nếu đem code lên MCU.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+```cpp
+class Graph {                                   // cho sẵn, đã dựng CSR
+public:
+	unsigned size() const;                      // số đỉnh
+	const std::string &name(unsigned v) const;
+	std::span<const unsigned> out(unsigned v) const;   // các đỉnh w có cạnh v -> w
+};
+
+std::vector<unsigned> toposort(const Graph &g);   // ngắn hơn g.size() nghĩa là có chu trình
+std::vector<unsigned> find_cycle(const Graph &g); // rỗng nếu không có
+```
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `toposort.c` | `cpp/toposort.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Đồ thị dùng `std::vector` và `std::unordered_map` nên không có giới hạn `G_MAX_NODES`, và không cần khai báo `static`.
+- Kết quả là `std::vector<unsigned>` thay cho mảng ra + số phần tử.
+- Công cụ `make run` chỉ có bản C.
 
 ## Các bước thực hành
 

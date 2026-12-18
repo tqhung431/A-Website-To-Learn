@@ -9,7 +9,7 @@ lab:
   requires: [Lab 7.1, Lab 3.2, 'BSP Lab 5.1']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -28,6 +28,9 @@ sau khi thiết bị không đọc được thẻ nhớ.
 
 Giao diện trong `ediff.h`:
 
+<Tabs syncKey="lang">
+<TabItem label="C">
+
 ```c
 size_t edit_distance(const char *a, const char *b, size_t *row);  /* row: 2 * (strlen(b) + 1) */
 
@@ -37,8 +40,42 @@ size_t line_diff(const char *const *a, size_t na, const char *const *b, size_t n
                  struct edit *out);         /* tối đa na + nb */
 ```
 
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+std::size_t edit_distance(std::string_view a, std::string_view b);   // hai hàng std::vector
+
+struct Edit { char op; std::size_t ai, bi; };                        // ' ', '-', '+'
+std::vector<Edit> line_diff(std::span<const std::string> a, std::span<const std::string> b);
+
+std::optional<std::size_t> suggest(std::string_view word, std::span<const std::string> dict,
+                                   std::size_t maxdist);              // cho sẵn
+```
+
+</TabItem>
+</Tabs>
+
 `suggest()` (cho sẵn) gọi `edit_distance` với mọi tên trong từ điển và trả về tên gần nhất có khoảng cách ≤ `maxdist`.
 `samples/known.txt` có 1586 tên symbol lấy từ `arch/arm64/configs/defconfig` của Linux v6.6.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `ediff.c` | `cpp/ediff.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Hai hàng của bảng là hai `std::vector`; đổi vai bằng `std::swap(prev, cur)` (đổi con trỏ bên trong, không copy).
+- `suggest` trả `std::optional<std::size_t>` thay cho `-1`.
+- Công cụ `make run` (`cfgcheck`, `minidiff`) chỉ có bản C.
 
 ## Các bước thực hành
 

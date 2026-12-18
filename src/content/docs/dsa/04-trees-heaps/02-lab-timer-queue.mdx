@@ -9,7 +9,7 @@ lab:
   requires: [Lab 3.1, 'Bài "Cây nhị phân, heap và rbtree"']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -23,6 +23,9 @@ import Quiz from '../../../../components/Quiz.astro';
 ## Lý thuyết cần biết
 
 Đọc bài "Cây nhị phân, heap và rbtree". Hợp đồng trong `timerq.h`:
+
+<Tabs syncKey="lang">
+<TabItem label="C">
 
 ```c
 struct timer {
@@ -39,6 +42,38 @@ struct timerq {
 };
 ```
 
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+struct Timer {
+	static constexpr std::size_t not_queued = SIZE_MAX;
+	std::uint32_t expires = 0;
+	std::uint32_t seq = 0;
+	std::size_t idx = not_queued;   // vị trí trong heap
+	void *data = nullptr;
+};
+
+enum class AddResult { ok, already_queued, full };
+
+class TimerQueue {
+public:
+	explicit TimerQueue(std::span<Timer *> storage);   // heap con trỏ, do người gọi cấp
+	AddResult add(Timer &t, std::uint32_t expires);
+	bool cancel(Timer &t);
+	Timer *pop_expired(std::uint32_t now);             // nullptr nếu chưa có timer nào tới hạn
+private:
+	void place(std::size_t i, Timer &t);   // heap_[i] = &t; t.idx = i
+	void sift_up(std::size_t i), sift_down(std::size_t i);
+	std::span<Timer *> heap_;
+	std::size_t n_ = 0;
+	std::uint32_t next_seq_ = 0;
+};
+```
+
+</TabItem>
+</Tabs>
+
 Heap chứa **con trỏ** tới timer, không chứa bản sao: timer là của người dùng (thường nằm trong struct driver), hàng đợi
 chỉ sắp xếp chúng. Đây cũng là kiểu "không sở hữu" của các cấu trúc intrusive ở Module 1.
 
@@ -48,6 +83,24 @@ chân GPIO phải bật theo thứ tự.
 
 `timerq_common.c` cho sẵn `tq_init`, `timer_init`, `tq_peek` và `tq_check` — hàm kiểm tra quy tắc heap và mọi `idx`, mà
 test gọi sau gần như mỗi thao tác.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `timerq.c` | `cpp/timerq.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Timer truyền bằng **tham chiếu** (`Timer &`): hàng đợi không sở hữu timer, giống bản C.
+- Mọi lần dời phần tử đi qua `place()`, nên `idx` không bao giờ lệch với vị trí thật.
+- Công cụ `make run` chỉ có bản C.
 
 ## Các bước thực hành
 

@@ -9,7 +9,7 @@ lab:
   requires: [Lab 0.1, 'Bài "Thao tác bit"', 'BSP Module 9 (driver)']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -24,6 +24,9 @@ import Quiz from '../../../../components/Quiz.astro';
 
 Đọc bài "Thao tác bit". Giao diện trong `bits.h` (rút gọn):
 
+<Tabs syncKey="lang">
+<TabItem label="C">
+
 ```c
 uint32_t genmask32(unsigned h, unsigned l);              /* 0 <= l <= h <= 31 */
 uint32_t field_get(uint32_t mask, uint32_t reg);
@@ -36,12 +39,50 @@ uint32_t bswap32(uint32_t x);
 void     gpio_set_function(uint32_t *gpfsel, unsigned pin, enum gpio_func func);
 ```
 
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+constexpr std::uint32_t genmask32(unsigned h, unsigned l);
+constexpr std::uint32_t field_get(std::uint32_t mask, std::uint32_t reg);
+constexpr std::uint32_t field_prep(std::uint32_t mask, std::uint32_t val);
+constexpr std::uint32_t reg_update(std::uint32_t reg, std::uint32_t mask, std::uint32_t val);
+constexpr unsigned popcount32(std::uint32_t x), ffs32(std::uint32_t x), fls32(std::uint32_t x);
+constexpr bool is_pow2(std::uint32_t x);
+constexpr std::uint32_t roundup_pow2(std::uint32_t x), bswap32(std::uint32_t x);
+
+enum class GpioFunc : std::uint32_t { in = 0, out = 1, alt0 = 4, /* ... */ alt5 = 2 };
+constexpr void gpio_set_function(std::span<std::uint32_t, 6> gpfsel, unsigned pin, GpioFunc func);
+```
+
+</TabItem>
+</Tabs>
+
 Trên BCM2711, `GPFSEL0`..`GPFSEL5` chọn chức năng cho 58 GPIO: mỗi thanh ghi 10 chân, mỗi chân 3 bit. Chân `p` nằm ở
 `GPFSEL[p / 10]`, bit `3*(p%10)+2` đến `3*(p%10)`. `000` là input, `001` output, `100` ALT0, `101` ALT1, `110` ALT2,
 `111` ALT3, `011` ALT4, `010` ALT5 — thứ tự ALT không theo số, nên `enum gpio_func` ghi rõ giá trị.
 
 Test dùng `__builtin_popcount`, `__builtin_ffs`, `__builtin_clz` và `__builtin_bswap32` làm đáp án; code của bạn **không**
 dùng chúng.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `bits.c` | `cpp/bits.hpp` (mọi hàm `constexpr` trong header) |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Mọi hàm là `constexpr`: cùng một code chạy được lúc biên dịch (`static_assert(genmask32(6, 5) == 0x60);`) và lúc chạy.
+- Đáp án trong test là `<bit>` của C++20: `std::popcount`, `std::countr_zero`, `std::bit_width`, `std::bit_ceil`, `std::has_single_bit`. Code của bạn **không** dùng chúng.
+- `std::span<std::uint32_t, 6>` mang luôn kích thước 6 thanh ghi trong kiểu.
+- Công cụ `make run` (`regdump`) chỉ có bản C.
 
 ## Các bước thực hành
 

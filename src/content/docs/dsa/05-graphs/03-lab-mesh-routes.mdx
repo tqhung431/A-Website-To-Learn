@@ -9,7 +9,7 @@ lab:
   requires: [Lab 5.1, 'Bài "Đồ thị"']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -25,6 +25,9 @@ import Quiz from '../../../../components/Quiz.astro';
 Mạng là đồ thị **vô hướng** với danh sách kề cố định: mỗi node tối đa `MESH_DEG` = 16 hàng xóm, giống bảng neighbor có
 kích thước cố định trong stack Zigbee hay Thread.
 
+<Tabs syncKey="lang">
+<TabItem label="C">
+
 ```c
 struct mesh {
 	unsigned n;
@@ -34,10 +37,58 @@ struct mesh {
 };
 ```
 
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+class Mesh {                                    // cho sẵn
+public:
+	unsigned size() const;
+	std::span<const unsigned> neighbours(unsigned v) const;   // tối đa mesh_deg = 16
+};
+
+struct BfsResult {
+	std::vector<int> dist, parent;   // -1: không tới được
+	unsigned reached = 0;
+};
+BfsResult mesh_bfs(const Mesh &m, unsigned src);
+std::vector<unsigned> mesh_path(std::span<const int> parent, unsigned src, unsigned dst);
+
+class Dsu {
+public:
+	explicit Dsu(unsigned n);               // đã viết sẵn trong starter
+	unsigned find(unsigned x);              // path halving
+	bool unite(unsigned a, unsigned b);     // union by size
+private:
+	std::vector<unsigned> parent_, size_;
+};
+unsigned mesh_components(const Mesh &m, Dsu &d);
+```
+
+</TabItem>
+</Tabs>
+
 `mesh_common.c` cho sẵn `mesh_link` (thêm hai chiều), `mesh_isolate` (gỡ mọi link của một node — node chết), `mesh_load`
 và `mesh_find`. Bạn sửa `routes.c`.
 
 Union-find dùng hai mảng: `parent[x]` (gốc thì trỏ chính nó) và `size[root]`. `dsu_init` đã viết sẵn trong starter.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `routes.c` | `cpp/routes.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Union-find là lớp `Dsu` với hai `std::vector`; `mesh_bfs` trả cả `dist` lẫn `parent` trong một struct.
+- Công cụ `make run` chỉ có bản C.
 
 ## Các bước thực hành
 

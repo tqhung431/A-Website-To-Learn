@@ -1,7 +1,9 @@
-# DSA labs (C11)
+# DSA labs (C11 and C++20)
 
 Starter code, tests and reference solutions for the **DSA** track: data structures and
 algorithms for any software engineer, with many examples from the Linux kernel and embedded code.
+Every lab comes in two languages: **C** (C11) in the lab folder and **C++** (C++20) in its `cpp/`
+subfolder, with the same algorithm, the same tests and the same sanitizers.
 The lessons themselves are on the website (in Vietnamese):
 <https://tqhung431.github.io/A-Website-To-Learn/dsa/>
 
@@ -27,7 +29,7 @@ The lessons themselves are on the website (in Vietnamese):
 
 ## Requirements
 
-GCC (or Clang with its sanitizer runtime), GNU Make, a Linux host. On Ubuntu/Debian:
+GCC and G++ 11 or newer (or Clang with its sanitizer runtime), GNU Make, a Linux host. On Ubuntu/Debian:
 
 ```bash
 sudo apt install build-essential
@@ -43,17 +45,30 @@ NN-name/
 ├── tests/test_name.c   # the tests your code must pass
 ├── solution/           # reference solution (try first, then compare)
 ├── *_common.c, ...     # given code shared by starter and solution (some labs; do not edit)
-└── Makefile
+├── Makefile
+└── cpp/                # the same lab in C++20
+    ├── *.hpp / *.cpp   # starter code (the files with TODOs) and given code
+    ├── tests/test_name.cpp
+    ├── solution/
+    └── Makefile
 ```
 
 ```bash
 cd labs/dsa/01-dynamic-array
 make            # build with -Wall -Wextra -Werror + ASan/UBSan, run the tests on YOUR code
 make SOL=1      # the same tests against the reference solution
-make clean
+make cpp        # the C++ version: build cpp/ with -std=c++20 and the same flags, run its tests
+make cpp SOL=1  # the C++ tests against cpp/solution/
+make clean      # cleans both
 ```
 
-From `labs/dsa/`, `make` (or `make SOL=1`) runs every lab.
+From `labs/dsa/`, `make` (or `make SOL=1`) runs every C lab and `make cpp` (or `make cpp SOL=1`)
+every C++ lab.
+
+The C++ labs use the standard library where a C++ programmer would (`std::span`, `std::optional`,
+`std::vector`, `std::atomic`, exceptions, templates) but still implement the data structure
+itself: `Vec<T>` is written by hand, not a wrapper around `std::vector`. The extra targets below
+(benchmarks and command-line tools) exist for the C version only, except `make -C cpp tsan` in 2.2.
 
 Extra targets:
 
@@ -87,4 +102,6 @@ qemu-aarch64 build/test_ring-sol
 
 `common/check.h` is a ~60-line header: `TEST(name)`, `CHECK(cond)`, `CHECK_EQ(a, b)`,
 `RUN(name)` and `check_summary()`. A failing check prints `file:line`, the expression and,
-for `CHECK_EQ`, both values; the run continues so every failure is visible at once.
+for `CHECK_EQ`, both values; the run continues so every failure is visible at once. In C++ it
+adds `CHECK_THROWS(expr, type)`, and an exception that escapes a test counts as a failed check
+instead of ending the run.

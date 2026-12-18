@@ -9,7 +9,7 @@ lab:
   requires: [Lab 0.1, 'Bài "Mảng, mảng động và danh sách liên kết"']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -37,6 +37,40 @@ thấy `got -38` khắp nơi.
 
 `memmove` (không phải `memcpy`) dùng để dời phần đuôi, vì vùng nguồn và vùng đích **chồng lên nhau**. `memcpy` với hai
 vùng chồng nhau là hành vi không xác định.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+```cpp
+template <typename T>
+class Vec {                                    // chỉ move, không copy
+public:
+	std::size_t size() const, capacity() const, reallocs() const;
+	void reserve(std::size_t cap);             // ném std::length_error nếu quá max_size()
+	void push_back(T x);
+	std::optional<T> pop_back();               // std::nullopt nếu rỗng
+	T *at(std::size_t i);                      // nullptr nếu i >= size()
+	void insert(std::size_t i, T x);           // ném std::out_of_range nếu i > size()
+	T remove(std::size_t i);                   // ném std::out_of_range nếu i >= size()
+private:
+	std::unique_ptr<T[]> data_;
+	std::size_t len_ = 0, cap_ = 0, reallocs_ = 0;
+};
+```
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `vec.c` | `cpp/vec.hpp` (template: cả lớp nằm trong header) |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Lỗi báo bằng **exception** (`std::length_error`, `std::out_of_range`) và `std::optional` thay cho mã `-errno`. `reserve` vẫn phải giữ nguyên `Vec` nếu cấp phát thất bại.
+- Bộ đệm là `std::unique_ptr<T[]>`: không cần `free`, và dời phần tử bằng `std::move` thay cho `memmove`, nên `Vec<std::string>` cũng đúng.
 
 ## Các bước thực hành
 

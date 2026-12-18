@@ -9,7 +9,7 @@ lab:
   requires: [Lab 4.1, 'Bài "Sắp xếp và tìm kiếm nhị phân"']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -24,6 +24,9 @@ import Quiz from '../../../../components/Quiz.astro';
 
 Đọc bài "Sắp xếp và tìm kiếm nhị phân". Giao diện trong `sorts.h`:
 
+<Tabs syncKey="lang">
+<TabItem label="C">
+
 ```c
 typedef int (*cmp_fn)(const void *a, const void *b);
 
@@ -32,11 +35,46 @@ void msort(void *base, size_t n, size_t size, cmp_fn cmp, void *buf);  /* buf: n
 void hsort(void *base, size_t n, size_t size, cmp_fn cmp);
 ```
 
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+template <typename T, typename Less = std::less<>>
+void isort(std::span<T> a, Less less = {});
+
+template <typename T, typename Less = std::less<>>
+void msort(std::span<T> a, std::span<T> buf, Less less = {});   // buf.size() >= a.size()
+
+template <typename T, typename Less = std::less<>>
+void hsort(std::span<T> a, Less less = {});
+```
+
+</TabItem>
+</Tabs>
+
 Phần tử thứ `i` bắt đầu ở `(char *)base + i * size`. Dịch chuyển bằng `swap_bytes()` (cho sẵn) hoặc `memcpy`. Test
 dùng cả phần tử 4 byte, struct 8 byte, và phần tử **3 byte** — code lén giả định `int` sẽ hỏng ở đó.
 
 `msort` nhận bộ đệm từ người gọi thay vì tự `malloc`: hàm thư viện không nên quyết định bộ nhớ đến từ đâu. Trên firmware,
 bộ đệm có thể là một mảng tĩnh dùng chung.
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `sorts.c` | `cpp/sorts.hpp` (template: cả ba hàm nằm trong header) |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Template thay cho `void *` + `size`: trình biên dịch biết kiểu phần tử, nên so sánh được inline. Dịch chuyển bằng `std::move`/`std::swap`, không dùng `memcpy`.
+- Test sắp cả `std::string` và `std::unique_ptr` (chỉ move được): code lén copy phần tử sẽ không biên dịch.
+- Công cụ `make bench` chỉ có bản C.
 
 ## Các bước thực hành
 

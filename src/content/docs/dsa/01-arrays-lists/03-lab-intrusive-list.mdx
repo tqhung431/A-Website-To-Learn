@@ -9,7 +9,7 @@ lab:
   requires: [Lab 1.1, 'Bài "Mảng, mảng động và danh sách liên kết"']
 ---
 
-import { Aside, Steps } from '@astrojs/starlight/components';
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
 
@@ -52,6 +52,38 @@ Mọi thao tác thêm đều là **chèn node mới vào giữa hai node đang k
 Các macro `list_for_each_entry` cần biết kiểu của `pos`. Kernel viết `typeof(*pos)`. Lab build với `-std=c11` nghiêm ngặt,
 không có từ khoá `typeof` (chỉ có từ C23), nên dùng dạng mở rộng `__typeof__` mà GCC và Clang đều hỗ trợ.
 </Aside>
+
+### Làm lab bằng C++
+
+Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+`-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+```cpp
+struct ListHead {
+	ListHead *next = nullptr, *prev = nullptr;
+	void init();                 // bạn viết các hàm thành viên này trong list.hpp
+	bool empty() const;
+	void add(ListHead &n);       // chèn n ngay sau *this
+	void add_tail(ListHead &n);  // chèn n ngay trước *this (cuối danh sách)
+	void del();
+};
+
+// Cho sẵn trong list_common.hpp: duyệt bằng range-for
+for (Task &t : List<Task, offsetof(Task, run)>(runqueue))
+	printf("%s\n", t.name);
+```
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `list.h` | `cpp/list.hpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_*.c` | `cpp/tests/test_*.cpp` |
+
+Khác với bản C:
+
+- Cùng ý tưởng intrusive: node `ListHead` nhúng trong struct, `container_of` dùng `offsetof`. Struct phải là *standard-layout* (có `static_assert` kiểm tra).
+- `List<T, Offset>` cho sẵn bọc một đầu danh sách thành dải duyệt được bằng range-for; `for_each_safe` cho phép xoá phần tử đang duyệt.
 
 ## Các bước thực hành
 
