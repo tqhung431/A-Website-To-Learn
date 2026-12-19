@@ -63,6 +63,21 @@ pub fn knapsack(f: &[Feature], budget: u32) -> KnapsackResult;
 ```
 
 </TabItem>
+<TabItem label="Python">
+
+```python
+@dataclass
+class Feature:        name: str; kib: int; value: int
+@dataclass
+class KnapsackResult: value: int; chosen: list[bool]
+
+# knapsack.py: bạn viết. Một hàng dp[0..budget], c đi từ budget xuống:
+#   for c in range(budget, x.kib - 1, -1)
+# BitTable (cho sẵn, 8 bit một byte) ghi lại lựa chọn để truy vết.
+def knapsack(f, budget):
+```
+
+</TabItem>
 </Tabs>
 
 Mọi bộ nhớ do người gọi đưa vào — test cấp phát **đúng** kích thước để ASan bắt mọi lần ghi lố. Bảng `keep` có n hàng,
@@ -105,6 +120,27 @@ Khác với bản C:
 - Trả `KnapsackResult` với `chosen: Vec<bool>` thay cho mảng ra do người gọi cấp.
 - Vòng lặp ngược viết bằng `(x.kib..=budget).rev()`: dải rỗng khi `kib > budget`, không lo tràn số như `c >= kib` với số không dấu trong C.
 - Công cụ `make run` (`flashfit`) chỉ có bản C, không có ở bản Rust.
+
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `knapsack.c` | `python/knapsack.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- Bảng lựa chọn là `BitTable` trên `bytearray`, 1 bit một ô: một `list` các `bool` tốn 8 byte mỗi ô, gấp 64 lần.
+- Test so với vét cạn (`itertools.combinations`) trên các tập nhỏ ngẫu nhiên.
+- Công cụ `make run` (`flashfit`) chỉ có bản C, không có ở bản Python.
 
 ## Các bước thực hành
 

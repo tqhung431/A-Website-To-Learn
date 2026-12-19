@@ -125,6 +125,46 @@ Khác với bản C:
 - Thuật toán giữ nguyên: danh sách vòng có node đầu, đầu trỏ về chính nó khi rỗng, chèn và xoá đều là bốn phép gán. Một phần tử nằm trên hai danh sách thì dùng hai arena, như struct có hai trường `list_head`.
 - `del` để lại `NIL` giống `LIST_POISON`: đi theo nó sẽ panic vì chỉ số ngoài `Vec`.
 
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+```python
+class ListHead:                  # list_head.py: bạn viết các phương thức
+    next: "ListHead"; prev: "ListHead"
+    owner: object                # vai trò của container_of: object chứa node này
+    def init(self):
+    def empty(self):
+    def add(self, n):            # chèn n ngay sau self
+    def add_tail(self, n):       # chèn n ngay trước self (cuối danh sách)
+    def delete(self):            # gỡ self ra, rồi next = prev = None (poison)
+
+class Task:
+    def __init__(self, name):
+        self.name = name
+        self.run = ListHead(self)   # nhúng trong object, như list_head trong struct
+
+for t in runqueue:               # cho sẵn: duyệt, xoá được phần tử đang duyệt
+    print(t.name)
+```
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `list.h` | `python/list_head.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- Python có tham chiếu như con trỏ, nên lab giữ đúng thiết kế intrusive: `ListHead` nhúng trong object, một object nằm được trên nhiều danh sách, chuyển danh sách không cấp phát gì.
+- Python không có `offsetof`, nên mỗi node nhớ `owner` (object chứa nó) thay cho `container_of`.
+- `delete` là `list_del` (`del` là từ khoá của Python). Poison bằng `None`: dùng node sau khi xoá sẽ báo `AttributeError` thay vì phá danh sách.
+
 ## Các bước thực hành
 
 <Steps>

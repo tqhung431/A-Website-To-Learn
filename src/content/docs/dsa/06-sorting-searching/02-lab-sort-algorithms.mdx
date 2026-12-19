@@ -62,6 +62,18 @@ isort(&mut names, |a: &String, b: &String| a < b);
 ```
 
 </TabItem>
+<TabItem label="Python">
+
+```python
+# sorts.py: bạn viết. Sắp xếp list a tại chỗ; less(x, y) == True nghĩa là x đứng trước y.
+def isort(a, less):
+def msort(a, buf, less):     # buf: list nháp ít nhất len(a) ô
+def hsort(a, less):
+
+isort(names, lambda x, y: x < y)
+```
+
+</TabItem>
 </Tabs>
 
 Phần tử thứ `i` bắt đầu ở `(char *)base + i * size`. Dịch chuyển bằng `swap_bytes()` (cho sẵn) hoặc `memcpy`. Test
@@ -107,6 +119,27 @@ Khác với bản C:
 - Generic thay cho `void *` + `size`: hàm so sánh là closure `less`, kiểu phần tử do trình biên dịch kiểm tra.
 - Không có `memcpy` trên phần tử: `isort` và `hsort` dùng `swap`; `msort` chuyển phần tử sang `buf` bằng `std::mem::take`, nên cần `T: Default` (với `String` hay `Box`, `take` để lại một giá trị rỗng, không có gì bị nhân đôi).
 - Công cụ `make bench` chỉ có bản C, không có ở bản Rust.
+
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `sorts.c` | `python/sorts.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- Không dùng `sorted()`, `list.sort()` hay `heapq`. Hàm so sánh là một callable `less`, nên cùng code sắp được số, chuỗi hay bản ghi theo khoá bất kỳ.
+- Phần tử là tham chiếu: chuyển nó đi không chép object, và test kiểm tra danh sách sau khi sắp vẫn là đúng các object cũ.
+- Công cụ `make bench` chỉ có bản C, không có ở bản Python.
 
 ## Các bước thực hành
 

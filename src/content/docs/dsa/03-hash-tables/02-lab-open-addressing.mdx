@@ -96,6 +96,23 @@ impl<'a> OpenMap<'a> {        // open_map.rs: bạn viết
 ```
 
 </TabItem>
+<TabItem label="Python">
+
+```python
+class State(Enum): EMPTY, USED, DELETED
+
+@dataclass
+class Slot: key: int = 0; value: int = 0; state: State = State.EMPTY
+
+class OpenMap:
+    def __init__(self, slots, hash_fn):   # slots: list Slot do người gọi tạo, 2^k phần tử
+    def _find(self, key):                 # bạn viết: một vòng probe dùng chung -> Found
+    def put(self, key, value):            # False nếu đã tới giới hạn 3/4
+    def get(self, key):                   # None nếu không có
+    def erase(self, key):
+```
+
+</TabItem>
 </Tabs>
 
 Trạng thái nằm trong trường `state` riêng, nên **mọi** giá trị khoá đều hợp lệ, kể cả `0` — slot trống cũng có `key == 0`
@@ -150,6 +167,27 @@ Khác với bản C:
 - Bảng không sở hữu bộ nhớ: nó **mượn** `&mut [Slot]` (ví dụ một mảng `[Slot; 64]` trên stack), giống bản C nhận con trỏ. Lifetime `'a` bảo đảm mảng sống lâu hơn bảng.
 - `get` trả `Option<u32>`, không cần tham số ra.
 - Công cụ `make bench` chỉ có bản C, không có ở bản Rust.
+
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `hmap.c` | `python/open_map.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- Bảng làm việc trên một list `Slot` do người gọi tạo sẵn, không tạo thêm gì khi `put`, giống mảng tĩnh của bản C. Đây là bài tập, không phải cách viết Python thường ngày: `dict` của CPython cũng là open addressing, viết bằng C.
+- `hash_golden` cho sẵn nhân rồi cắt `& 0xFFFFFFFF`, đúng như phép nhân `uint32_t`, trước khi lấy các bit cao.
+- Công cụ `make bench` chỉ có bản C, không có ở bản Python.
 
 ## Các bước thực hành
 

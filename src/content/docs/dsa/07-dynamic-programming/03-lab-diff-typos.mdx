@@ -69,6 +69,22 @@ pub fn suggest<S: AsRef<str>>(word: &str, dict: &[S], maxdist: usize) -> Option<
 ```
 
 </TabItem>
+<TabItem label="Python">
+
+```python
+class Op(Enum): SAME, DELETE, INSERT
+@dataclass(frozen=True)
+class Edit: op: Op; ai: int; bi: int
+
+# ediff.py: bạn viết
+def edit_distance(a, b):          # hai hàng; prev, cur = cur, prev
+def line_diff(a, b):              # list Edit
+
+# edits.py, cho sẵn: chỉ số của từ gần nhất nếu khoảng cách <= maxdist
+def suggest(word, dict_words, maxdist, edit_distance):
+```
+
+</TabItem>
 </Tabs>
 
 `suggest()` (cho sẵn) gọi `edit_distance` với mọi tên trong từ điển và trả về tên gần nhất có khoảng cách ≤ `maxdist`.
@@ -111,6 +127,27 @@ Khác với bản C:
 - `edit_distance` làm việc trên byte (`a.as_bytes()`), giống bản C; hai hàng là hai `Vec<usize>`, đổi vai bằng `std::mem::swap` (đổi con trỏ, không chép).
 - `line_diff` nhận `&[String]` hay `&[&str]` (nhờ `AsRef<str>`) và trả `Vec<Edit>`.
 - Công cụ `make run` (`cfgcheck`, `minidiff`) chỉ có bản C, không có ở bản Rust.
+
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `ediff.c` | `python/ediff.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- `edit_distance` làm việc trên ký tự của chuỗi (bản C làm trên byte); với tên Kconfig, vốn là ASCII, hai cách cho cùng kết quả.
+- Đổi vai hai hàng bằng `prev, cur = cur, prev`: đổi hai tham chiếu, không chép list nào.
+- Công cụ `make run` (`cfgcheck`, `minidiff`) chỉ có bản C, không có ở bản Python.
 
 ## Các bước thực hành
 

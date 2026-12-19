@@ -74,6 +74,23 @@ const LCR_H: u32 = reg_update(0x10, genmask32(6, 5), 3);  // tính lúc biên d�
 ```
 
 </TabItem>
+<TabItem label="Python">
+
+```python
+U32 = 0xFFFF_FFFF
+
+# bits.py: bạn viết, chỉ bằng phép dịch, mặt nạ và vòng lặp.
+def genmask32(h, l):
+def field_get(mask, reg):
+def field_prep(mask, val):
+def reg_update(reg, mask, val):
+def popcount32(x):            # ffs32, fls32, is_pow2, roundup_pow2, bswap32 ...
+
+class GpioFunc(IntEnum): IN = 0, OUT = 1, ALT0 = 4, ... ALT5 = 2
+def gpio_set_function(gpfsel, pin, func):   # gpfsel: list 6 số 32 bit
+```
+
+</TabItem>
 </Tabs>
 
 Trên BCM2711, `GPFSEL0`..`GPFSEL5` chọn chức năng cho 58 GPIO: mỗi thanh ghi 10 chân, mỗi chân 3 bit. Chân `p` nằm ở
@@ -122,6 +139,27 @@ Khác với bản C:
 - Dịch `u32` đi 32 bit làm build debug **panic** (C gọi là undefined behavior). `field_prep` với giá trị quá rộng cần `wrapping_shl` hoặc mặt nạ trước khi dịch.
 - Test so với các hàm có sẵn của `u32` (`count_ones`, `trailing_zeros`, `leading_zeros`, `next_power_of_two`, `swap_bytes`); code của bạn không được gọi chúng.
 - Công cụ `make run` (`regdump`) chỉ có bản C, không có ở bản Rust.
+
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `bits.c` | `python/bits.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- Số nguyên Python **không có độ rộng**: `~0` là `-1`, `1 << 40` chỉ là một số lớn hơn. Thanh ghi là 32 bit, nên mọi kết quả có thể lớn ra hay thành số âm phải cắt bằng `& U32`. Đây là việc `uint32_t` làm hộ trong C, và là lỗi đầu tiên cần tìm khi code Python nói chuyện với phần cứng.
+- Test so với `int.bit_count()`, `int.bit_length()` và `int.to_bytes()`; code của bạn không được dùng chúng.
+- Công cụ `make run` (`regdump`) chỉ có bản C, không có ở bản Python.
 
 ## Các bước thực hành
 

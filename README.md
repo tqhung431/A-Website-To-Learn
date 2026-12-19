@@ -35,7 +35,7 @@ Linux host, and the RTOS labs run on an emulated Cortex-M3 (QEMU `mps2-an385`).
 | 11 | `bsp/11-buildroot` | Buildroot vs Yocto, `BR2_EXTERNAL` |
 | 12 | `bsp/12-advanced` | A/B OTA with U-Boot and RAUC, signed FIT images, boot-time optimisation |
 
-### DSA — data structures & algorithms (C11, C++20 and Rust)
+### DSA — data structures & algorithms (C11, C++20, Rust and Python)
 
 For any software engineer, not only firmware: each module maps to everyday software (databases,
 build tools, `git diff`, event loops) as well as to the kernel and embedded code its labs use.
@@ -53,7 +53,7 @@ build tools, `git diff`, event loops) as well as to the kernel and embedded code
 | 7 | `dsa/07-dynamic-programming` | 7.1 0/1 knapsack for a flash budget · 7.2 edit distance for Kconfig typos and an LCS line diff |
 | 8 | `dsa/08-bit-manipulation` | 8.1 register fields, GENMASK and GPIO function select · 8.2 a CMA-style bitmap allocator |
 
-Every lab comes in C (`make`), C++ (`make cpp`) and Rust (`make rust`), with the same tests.
+Every lab comes in C (`make`), C++ (`make cpp`), Rust (`make rust`) and Python (`make python`), with the same tests.
 See [`labs/dsa/README.md`](labs/dsa/README.md) for how the DSA labs
 are built and tested.
 
@@ -100,12 +100,12 @@ astro.config.mjs             # site config and sidebar
 
 `.github/workflows/labs.yml` runs on every change under `labs/`. For each lab it checks that the
 reference solution passes its tests **and** that the untouched starter code fails them (a starter
-that passes would mean the tests check nothing). Five jobs: DSA in C, DSA in C++ (both with
-ASan/UBSan, plus ThreadSanitizer for the ring buffer), DSA in Rust (plus clippy), the FreeRTOS labs and the Zephyr labs under
+that passes would mean the tests check nothing). Six jobs: DSA in C, DSA in C++ (both with
+ASan/UBSan, plus ThreadSanitizer for the ring buffer), DSA in Rust (plus clippy), DSA in Python, the FreeRTOS labs and the Zephyr labs under
 QEMU. The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
 
 ```bash
-labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, rtos, zephyr
+labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr
 ```
 
 ## Development

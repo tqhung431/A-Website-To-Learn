@@ -1,10 +1,11 @@
-# DSA labs (C11, C++20 and Rust)
+# DSA labs (C11, C++20, Rust and Python)
 
 Starter code, tests and reference solutions for the **DSA** track: data structures and
 algorithms for any software engineer, with many examples from the Linux kernel and embedded code.
-Every lab comes in three languages: **C** (C11) in the lab folder, **C++** (C++20) in its `cpp/`
-subfolder and **Rust** (edition 2021, standard library only) in its `rust/` subfolder, with the
-same algorithm and the same tests.
+Every lab comes in four languages: **C** (C11) in the lab folder, **C++** (C++20) in its `cpp/`
+subfolder, **Rust** (edition 2021, standard library only) in its `rust/` subfolder and **Python**
+(3.11 or later, standard library only) in its `python/` subfolder, with the same algorithm and the
+same tests.
 The lessons themselves are on the website (in Vietnamese):
 <https://tqhung431.github.io/A-Website-To-Learn/dsa/>
 
@@ -47,17 +48,21 @@ NN-name/
 ├── solution/           # reference solution (try first, then compare)
 ├── *_common.c, ...     # given code shared by starter and solution (some labs; do not edit)
 ├── Makefile
-└── cpp/                # the same lab in C++20
+├── cpp/                # the same lab in C++20
     ├── *.hpp / *.cpp   # starter code (the files with TODOs) and given code
     ├── tests/test_name.cpp
     ├── solution/
     └── Makefile
-└── rust/               # the same lab in Rust (a crate in the labs/dsa Cargo workspace)
+├── rust/               # the same lab in Rust (a crate in the labs/dsa Cargo workspace)
     ├── Cargo.toml
     ├── src/lib.rs      # given code; picks src/x.rs or solution/x.rs (feature "sol")
     ├── src/*.rs        # starter code: the functions with todo!()
     ├── tests/test_name.rs
     └── solution/
+└── python/             # the same lab in Python (unittest, nothing to install)
+    ├── *.py            # starter code (raise NotImplementedError) and given modules
+    ├── tests/test_name.py
+    └── solution/       # only the files you edit; given modules are shared
 ```
 
 ```bash
@@ -68,12 +73,15 @@ make cpp        # the C++ version: build cpp/ with -std=c++20 and the same flags
 make cpp SOL=1  # the C++ tests against cpp/solution/
 make rust       # the Rust version: cargo test in rust/ (debug build, overflow checks on)
 make rust SOL=1 # the Rust tests against rust/solution/ (cargo test --features sol)
-make clean      # cleans all three
+make python     # the Python version: python3 -m unittest in python/
+make python SOL=1 # the Python tests against python/solution/
+make clean      # cleans the C, C++ and Rust builds
 ```
 
 From `labs/dsa/`, `make` (or `make SOL=1`) runs every C lab and `make cpp` (or `make cpp SOL=1`)
 every C++ lab, and `make rust` (or `make rust SOL=1`) every Rust lab in one `cargo test --workspace`.
 All Rust labs share one Cargo workspace (`labs/dsa/Cargo.toml`) and one `target/` folder.
+`make python` (or `make python SOL=1`) runs every Python lab.
 
 The C++ labs use the standard library where a C++ programmer would (`std::span`, `std::optional`,
 `std::vector`, `std::atomic`, exceptions, templates) but still implement the data structure
@@ -85,6 +93,15 @@ Where the C lab is built on pointers into the same objects (the `list_head` in 1
 4.1, the parent-linked tree in 4.2), the Rust version keeps the nodes in an arena (`Vec`) and links
 them by index: the same algorithm without fighting the borrow checker. Debug builds keep integer
 overflow checks and slice bounds checks, which play the part of UBSan and ASan.
+
+The Python labs keep the data structure hand-written: fixed-size lists stand in for C arrays
+(the dynamic array, the stack, the heap, the hash table never call `append` on their storage),
+and `sorted()`, `heapq`, `bisect` and `int.bit_count()` are off limits in the code you write.
+Python ints have no width, so the labs with 32-bit counters and registers (2.2, 3.1, 3.2, 4.1,
+8.1, 8.2) mask with `& 0xffffffff` or `& (2**64 - 1)` by hand, and the tests check for it.
+Recursion is avoided where a chain can be deeper than Python's limit of about 1000 (5.1, 5.2).
+`make python SOL=1` puts `python/solution/` ahead of `python/` on the import path; this needs
+Python 3.11 for `python3 -P`.
 
 Extra targets:
 

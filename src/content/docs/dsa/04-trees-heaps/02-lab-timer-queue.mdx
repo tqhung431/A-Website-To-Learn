@@ -98,6 +98,24 @@ impl TimerQueue {             // timer_queue.rs: bạn viết
 ```
 
 </TabItem>
+<TabItem label="Python">
+
+```python
+class Timer:
+    expires: int; seq: int
+    idx: int | None      # vị trí trong heap, None khi không nằm trong hàng đợi
+    data: object         # của bạn
+
+class AddResult(Enum): OK, ALREADY_QUEUED, FULL
+
+class TimerQueue:
+    def __init__(self, cap):          # heap = [None] * cap: không lớn thêm
+    def add(self, t, expires):        # timer_queue.py: bạn viết
+    def cancel(self, t):              # True/False
+    def pop_expired(self, now):       # Timer hoặc None
+```
+
+</TabItem>
 </Tabs>
 
 Heap chứa **con trỏ** tới timer, không chứa bản sao: timer là của người dùng (thường nằm trong struct driver), hàng đợi
@@ -147,6 +165,27 @@ Khác với bản C:
 - Hàng đợi **sở hữu** các timer, và người dùng giữ `TimerId` (một chỉ số) thay cho `struct timer *`. Heap là `Vec<TimerId>`; mỗi lần dời một phần tử trong heap phải cập nhật `idx` của timer đó, đúng như bản C.
 - So sánh thời điểm theo kiểu quay vòng 2^32 bằng `tick_before` (cho sẵn, dùng `wrapping_sub`): phép trừ thường sẽ panic vì tràn số.
 - Công cụ `make run` chỉ có bản C, không có ở bản Rust.
+
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `timerq.c` | `python/timer_queue.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- Timer là object của người gọi, như struct timer trong driver; heap chỉ giữ tham chiếu trong một list cố định `cap` ô.
+- Tick là số 32 bit quay vòng: `tick_before` cho sẵn tính `(a - b) & 0xFFFFFFFF` rồi xem bit dấu, vì phép trừ Python không tự quay vòng.
+- Công cụ `make run` chỉ có bản C, không có ở bản Python.
 
 ## Các bước thực hành
 

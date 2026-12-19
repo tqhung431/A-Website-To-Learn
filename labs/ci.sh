@@ -6,6 +6,7 @@
 #   labs/ci.sh dsa-c      DSA labs, C version
 #   labs/ci.sh dsa-cpp    DSA labs, C++ version (plus ThreadSanitizer for the ring buffer)
 #   labs/ci.sh dsa-rust   DSA labs, Rust version (plus clippy on the solutions)
+#   labs/ci.sh dsa-python DSA labs, Python version (3.11 or later)
 #   labs/ci.sh rtos       RTOS labs on FreeRTOS / bare metal (QEMU mps2-an385)
 #   labs/ci.sh zephyr     RTOS labs on Zephyr (needs PYTHON with Zephyr's packages)
 #
@@ -70,6 +71,9 @@ dsa-rust)
 	fi
 	for d in dsa/[0-9][0-9]-*/rust/; do check "${d%/rust/}" rust; done
 	;;
+dsa-python)
+	for d in dsa/[0-9][0-9]-*/python/; do check "${d%/python/}" python; done
+	;;
 rtos)
 	for d in rtos/[0-9][0-9]-*/; do
 		case $d in *zephyr*) continue ;; esac
@@ -80,7 +84,7 @@ zephyr)
 	for d in rtos/[0-9][0-9]-zephyr-*/; do check "${d%/}"; done
 	;;
 *)
-	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | rtos | zephyr" >&2
+	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | dsa-python | rtos | zephyr" >&2
 	exit 2
 	;;
 esac

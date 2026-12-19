@@ -88,6 +88,25 @@ impl MemoryMap {              // bst.rs và region.rs: bạn viết
 ```
 
 </TabItem>
+<TabItem label="Python">
+
+```python
+class Region:
+    base: int; size: int; name: str
+    parent; left; right             # liên kết cây nằm ngay trong Region
+    last = base + size - 1          # property, cho sẵn
+
+class OverlapError(ValueError): other   # vùng đã có trong map
+
+class MemoryMap:                    # memmap.py: bạn viết 5 phương thức
+    def first(self):
+    def next(self, n):              # theo con trỏ parent
+    def erase(self, z):             # transplant như CLRS
+    def insert(self, r):            # ValueError nếu size 0 hoặc vượt 2**64
+    def find(self, addr):
+```
+
+</TabItem>
 </Tabs>
 
 Vì sao dùng **byte cuối** thay vì `base + size`? Một vùng `[0xFFFFFFFFFFFFF000, 2⁶⁴)` có `base + size` tràn về `0`, và mọi
@@ -148,6 +167,27 @@ Khác với bản C:
 - Cây có con trỏ cha nghĩa là mỗi node có ba "chủ": điều Rust an toàn không cho bằng tham chiếu. Bản này để vùng nhớ trong một arena (`Vec`) của `MemoryMap`, và liên kết là `Option<RegionId>`: cùng thuật toán, không có `unsafe`.
 - `last()` (byte cuối, tính cả nó) có sẵn: vùng kết thúc ở 2^64 làm `base + size` tràn số, và trong Rust phép tràn đó panic.
 - Công cụ `make run` chỉ có bản C, không có ở bản Rust.
+
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `bst.c`, `region.c` | `python/memmap.py` (`first`, `next`, `erase`, `insert`, `find`) |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- Như bản C, liên kết `parent`/`left`/`right` nằm trong chính `Region` và cây trỏ thẳng vào các vùng. `erase` phải dời **node**, không chép `base`/`size`: test kiểm tra người gọi vẫn giữ đúng object.
+- Lỗi báo bằng exception: `ValueError` cho vùng rỗng hay vượt quá 2^64, `OverlapError` (mang theo vùng bị chồng) khi chồng lấn. Số nguyên không tràn, nên phải tự kiểm tra `last > 2**64 - 1`.
+- Công cụ `make run` chỉ có bản C, không có ở bản Python.
 
 ## Các bước thực hành
 

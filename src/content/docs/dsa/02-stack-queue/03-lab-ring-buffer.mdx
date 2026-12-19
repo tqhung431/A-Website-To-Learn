@@ -84,6 +84,25 @@ impl Consumer<'_> {
 ```
 
 </TabItem>
+<TabItem label="Python">
+
+```python
+U32 = 0xFFFF_FFFF
+
+class Ring:
+    def __init__(self, size):     # ValueError nếu size không phải 2^k
+    buf: bytearray
+    head: int    # chỉ producer ghi; đếm tự do, quay vòng ở 2**32
+    tail: int    # chỉ consumer ghi
+    def count(self):  return (self.head - self.tail) & U32   # cho sẵn
+
+    def put(self, b):        # ring.py: bạn viết. False nếu đầy
+    def get(self):           # None nếu rỗng
+    def write(self, data):   # tối đa hai lần gán slice, trả số byte đã ghi
+    def read(self, n):       # bytes
+```
+
+</TabItem>
 </Tabs>
 
 `ring_init` và `ring_reset_to` (hook cho test, đặt cả hai chỉ số ngay dưới 2³²) đã viết sẵn. Ghi chú trong `ring.c` nhắc
@@ -148,6 +167,26 @@ Khác với bản C:
 - Quy tắc "một producer, một consumer" thành **kiểu**: `split()` trả đúng một `Producer` và một `Consumer`, mượn `&mut Ring` nên không thể tạo cặp thứ hai. Mỗi nửa gửi được sang một luồng khác.
 - `AtomicU32` với `load(Ordering::Acquire)`, `store(..., Ordering::Release)`: cùng quy tắc memory order như bảng trên. Chép byte vào/ra bộ đệm dùng hai hàm `unsafe` cho sẵn (`copy_in`, `copy_out`); bạn gọi chúng trong khối `unsafe` và ghi chú `// SAFETY:` vì sao vùng đó không bị phía kia đụng tới.
 - Test đa luồng dùng `std::thread::scope`. Rust không có TSan trên bản stable; một memory order sai thường không làm test fail trên x86, nên hãy đọc lại lập luận ở bảng trên.
+
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `ring.c` | `python/ring.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- Bộ đếm `head`/`tail` vẫn là số 32 bit quay vòng như `uint32_t`: Python không tự tràn, nên bạn cắt bằng `& U32` sau mỗi lần tăng. Một test đặt bộ đếm ngay dưới 2^32 để kiểm tra.
+- Thứ tự "ghi byte trước, rồi mới tăng `head`" vẫn giữ nguyên. Trên CPython có GIL, mỗi phép gán số nguyên là nguyên tử và không có memory order để chọn; test hai luồng (`threading`) kiểm tra rằng không mất byte nào, còn bài học về acquire/release nằm ở bản C, C++ và Rust.
 
 ## Các bước thực hành
 

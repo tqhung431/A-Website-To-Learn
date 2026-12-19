@@ -4,3 +4,4 @@ dist/
 labs/**/build/
 labs/rtos/third_party/
 labs/dsa/target/
+__pycache__/

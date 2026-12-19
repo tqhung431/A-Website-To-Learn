@@ -90,6 +90,26 @@ impl BitmapPool {
 ```
 
 </TabItem>
+<TabItem label="Python">
+
+```python
+# words.py, cho sẵn: bitmap là list các word 64 bit, đúng words_for(size) phần tử
+BITS_PER_WORD = 64; WORD_MASK = (1 << 64) - 1
+def ctz64(w):                       # chỉ số bit 1 thấp nhất (__ffs)
+
+# bitmap.py: bạn viết
+def bitmap_set(bmap, start, length):
+def bitmap_clear(bmap, start, length):
+def find_next_bit(bmap, size, start):
+def find_next_zero_bit(bmap, size, start):
+def find_next_zero_area(bmap, size, start, nr, align_mask):
+
+class BitmapPool:
+    def alloc(self, nr, align_order):   # None: hết chỗ; ValueError: lỗi của người gọi
+    def free(self, start, nr):
+```
+
+</TabItem>
 </Tabs>
 
 Hai quy ước quan trọng:
@@ -138,6 +158,27 @@ Khác với bản C:
 - Bitmap là slice `&[u64]` dài đúng `words_for(size)`: đọc quá một word là panic vì chỉ số ngoài slice, vai trò của ASan ở bản C. `w.trailing_zeros()` thay cho `__builtin_ctzll`.
 - Lỗi của người gọi (`nr == 0`, căn lề quá 63 bit) làm `alloc` **panic** bằng `assert!`, giống truy cập ngoài mảng; còn hết chỗ là trường hợp bình thường nên trả `None`.
 - Công cụ `make stats` (`cmasim`) chỉ có bản C, không có ở bản Rust.
+
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `bitmap.c` | `python/bitmap.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- Vẫn làm việc từng word 64 bit, không từng bit. `WORD_MASK << k` lớn quá 64 bit trong Python, nên phải `& WORD_MASK` lại; một test kiểm tra mọi word luôn nằm trong 0 .. 2^64 - 1.
+- List dài đúng `words_for(size)`: đọc quá một word là `IndexError`. Test so toàn bộ bitmap với một mô hình là một số nguyên Python lớn.
+- Công cụ `make stats` (`cmasim`) chỉ có bản C, không có ở bản Python.
 
 ## Các bước thực hành
 

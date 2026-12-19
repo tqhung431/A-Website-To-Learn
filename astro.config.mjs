@@ -90,7 +90,7 @@ export default defineConfig({
           ],
         },
         {
-          label: 'DSA — cấu trúc dữ liệu & giải thuật (C/C++/Rust)',
+          label: 'DSA — cấu trúc dữ liệu & giải thuật (C/C++/Rust/Python)',
           items: [
             { label: 'Tổng quan & lộ trình', slug: 'dsa' },
             mod('Module 0 — Nền tảng', 'dsa/00-getting-started'),

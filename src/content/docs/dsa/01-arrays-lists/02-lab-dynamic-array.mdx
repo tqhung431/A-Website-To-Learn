@@ -110,6 +110,40 @@ Khác với bản C:
 - Dời phần tử bằng `slots[i..=len].rotate_right(1)` / `rotate_left(1)` thay cho `memmove`, lấy giá trị ra bằng `Option::take()`. Lỗi trả bằng `Result<_, VecError>`.
 - Một test dùng `Rc` để đếm: phần tử bị nhân đôi hay bị rơi mất đều làm số tham chiếu sai.
 
+### Làm lab bằng Python
+
+Lab có bản **Python** (3.11 trở lên, chỉ thư viện chuẩn, không cần cài gì) trong thư mục `python/`: cùng thuật toán, cùng
+các test, viết lại bằng `unittest`. Python không có con trỏ treo hay tràn số, nên không cần sanitizer; đổi lại, số nguyên
+không có độ rộng cố định, nên ở các lab có bộ đếm hay thanh ghi 32/64 bit bạn phải tự cắt bằng mặt nạ. Các hàm bạn viết
+bắt đầu bằng `raise NotImplementedError`, và bạn không dùng sẵn cấu trúc của thư viện chuẩn làm hộ phần chính của lab.
+Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ khác file và lệnh:
+
+```python
+MAX_CAPACITY = 1 << 32
+
+class DynArray:                # dyn_array.py
+    _slots: list               # ĐÚNG capacity ô, tạo bằng [None] * cap; ô sau len là None
+    def _grow_to(self, cap):   # cho sẵn: cấp bộ đệm mới, chép từng phần tử
+    def reserve(self, cap):    # bạn viết: OverflowError nếu cap > MAX_CAPACITY
+    def append(self, x):
+    def pop(self):             # IndexError nếu rỗng
+    def insert(self, i, x):    # IndexError nếu i > len
+    def remove(self, i):       # IndexError nếu i >= len
+```
+
+| | C | Python |
+| --- | --- | --- |
+| Bạn sửa | `vec.c` | `python/dyn_array.py` |
+| Chạy test | `make` | `make python` (hoặc `python3 -m unittest discover -s tests` trong `python/`) |
+| Chạy lời giải | `make SOL=1` | `make python SOL=1` |
+| Test | `tests/test_*.c` | `python/tests/test_*.py` |
+
+Khác với bản C:
+
+- `list` của Python đã tự lớn lên, nên lab không dùng nó làm mảng: bộ đệm là một list **cố định** `[None] * capacity`, và bạn chỉ được đọc/ghi ô theo chỉ số. Không `append`, `insert`, `pop`, `del` hay slicing trên `_slots`; một test kiểm tra kích thước bộ đệm chỉ đổi trong `_grow_to`.
+- Lỗi báo bằng exception chuẩn (`IndexError`, `OverflowError`).
+- Python không có `free`, nhưng vẫn có rò rỉ: một ô sau `len` còn trỏ tới phần tử cũ giữ nó sống mãi. Test dùng `weakref` để bắt lỗi đó, nên `pop` và `remove` phải gán lại `None`.
+
 ## Các bước thực hành
 
 <Steps>
