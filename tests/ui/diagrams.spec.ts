@@ -33,7 +33,7 @@ test('diagrams: named, described, unique ids, markers resolve, drawn inside the 
         const vb = svg.viewBox.baseVal;
         const spill = [...svg.querySelectorAll('text')]
           .map((t) => ({ t: t.textContent!.trim(), b: t.getBBox() }))
-          .filter(({ b }) => b.width > 0 && (b.x < -1 || b.y < -1 || b.x + b.width > vb.width + 1 || b.y + b.height > vb.height + 1))
+          .filter(({ b }) => b.width > 0 && (b.x < vb.x || b.y < vb.y || b.x + b.width > vb.x + vb.width || b.y + b.height > vb.y + vb.height))
           .map(({ t }) => t);
         return { title, desc, broken, spill };
       }),

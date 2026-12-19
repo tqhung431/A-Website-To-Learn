@@ -14,11 +14,13 @@
  */
 interface Props { id: string; w: number; h: number; title: string; desc: string; caption?: string; minWidth?: number }
 const { id, w, h, title, desc, caption, minWidth = 560 } = Astro.props;
+// Draw in 0..w × 0..h; the viewBox adds a margin so text at the edges keeps clear of the frame.
+const M = 8;
 const markers = [['arr', 'dg-mk'], ['arr-acc', 'dg-mk-acc'], ['arr-ok', 'dg-mk-ok'], ['arr-bad', 'dg-mk-bad']];
 ---
 <figure class="dg not-content">
   <div class="dg-frame" data-label={title}>
-    <svg viewBox={`0 0 ${w} ${h}`} style={`min-width:${Math.min(minWidth, w)}px`} role="img"
+    <svg viewBox={`${-M} ${-M} ${w + 2 * M} ${h + 2 * M}`} style={`min-width:${Math.min(minWidth, w)}px`} role="img"
       aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`}>
       <title id={`${id}-t`}>{title}</title>
       <desc id={`${id}-d`}>{desc}</desc>
