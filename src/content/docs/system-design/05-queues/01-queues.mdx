@@ -1,0 +1,169 @@
+---
+title: Hàng đợi và xử lý bất đồng bộ
+description: Khi nào đưa việc ra khỏi request; hàng đợi, broker và log; at-most-once, at-least-once và "exactly-once"; visibility timeout, ack và dead-letter queue; idempotency key; vì sao ghi database rồi publish là sai, và transactional outbox; thứ tự, backpressure và hàng đợi dài.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Khi nào đưa việc ra khỏi request
+
+Người dùng đặt hàng. Server phải: ghi đơn, trừ kho, trừ tiền, gửi email, tạo hoá đơn PDF, báo cho kho hàng, cập nhật gợi ý
+sản phẩm. Làm hết trong request: chậm (cộng mọi độ trễ), mong manh (một dịch vụ email chậm làm chậm việc đặt hàng), và
+tốn worker (Lab 3.2: bulkhead).
+
+Chia làm hai:
+
+- **Đồng bộ:** những gì người dùng cần biết **ngay** để thấy "đặt hàng thành công" — ghi đơn, giữ tiền.
+- **Bất đồng bộ:** mọi thứ còn lại, đưa vào hàng đợi, làm sau bởi các worker.
+
+Hàng đợi còn **hấp thụ đỉnh tải**: 10 000 đơn trong 1 phút khuyến mãi được ghi nhận ngay, rồi worker xử lý dần với tốc độ
+của chúng. Định luật Little nhắc rằng nó chỉ hoãn được, không xoá được: nếu tốc độ vào trung bình lớn hơn tốc độ ra, hàng
+đợi dài ra mãi.
+
+## Ba kiểu hệ thống
+
+| | Hàng đợi công việc | Pub/sub broker | Log |
+| --- | --- | --- | --- |
+| Ví dụ | SQS, Celery + Redis, Sidekiq | RabbitMQ, Google Pub/Sub, NATS | Kafka, Kinesis, Redpanda |
+| Một message đến | **Một** worker | Mỗi subscription một bản | Mọi consumer group đọc cùng log |
+| Sau khi xử lý | Bị xoá | Bị xoá khỏi subscription đó | **Ở lại** (theo thời gian lưu); consumer giữ offset |
+| Thứ tự | Gần đúng | Theo hàng đợi | Đúng **trong một partition** |
+| Đọc lại | Không | Không | Có: quay offset về |
+
+Lab 5.1 dựng loại thứ nhất. Log là chủ đề của Module 6 (replication cũng là một log).
+
+## Ba mức đảm bảo giao hàng
+
+- **At most once:** gửi một lần, không xác nhận. Mất message khi có lỗi. Chấp nhận được cho metric, log debug.
+- **At least once:** giữ message cho tới khi consumer **xác nhận** đã xử lý xong; không xác nhận thì giao lại. Không mất,
+  nhưng có thể **trùng**: consumer xử lý xong rồi chết trước khi xác nhận.
+- **Exactly once:** không tồn tại ở tầng mạng (bài toán hai vị tướng). Cái hệ thống gọi là "exactly once" thực ra là
+  **at least once + xử lý idempotent**: giao có thể trùng, **hiệu ứng** thì chỉ xảy ra một lần.
+
+Gần như mọi hệ thống thật chọn at least once. Phần còn lại của module là cách làm cho trùng lặp vô hại.
+
+## Visibility timeout, ack, dead-letter queue
+
+Cách SQS làm at least once mà không cần kết nối lâu dài:
+
+1. `receive()` trả message và **giấu** nó trong `visibility_timeout` giây. Kèm theo là một **receipt** (biên nhận).
+2. Worker làm xong thì `delete(receipt)`.
+3. Worker chết hoặc quá chậm: hết thời gian, message hiện lại, worker khác nhận được, với receipt mới. Receipt cũ không
+   còn xoá được nữa.
+4. Việc dài thì worker gửi **heartbeat**: `change_visibility(receipt, 30)` mỗi 10 giây, "tôi vẫn đang làm".
+5. Một message bị nhận quá `max_receives` lần mà không ai xoá là **poison message** (dữ liệu hỏng, bug làm worker sập).
+   Nó được chuyển vào **dead-letter queue** để người xem xét, thay vì làm sập worker mãi.
+
+Chọn `visibility_timeout` là một đánh đổi: ngắn thì việc chậm bị làm hai lần; dài thì việc của một worker đã chết phải chờ
+lâu mới được làm lại. Heartbeat cho phép timeout ngắn mà không bị trùng.
+
+## Idempotency key
+
+Client gửi "trừ 500 000 đồng", mạng mất câu trả lời. Client không biết tiền đã bị trừ hay chưa. Retry thì có thể trừ hai
+lần; không retry thì có thể không trừ.
+
+Lời giải của Stripe (và nhiều API thanh toán): client tạo một **khoá duy nhất** cho mỗi thao tác và gửi kèm mọi lần thử:
+
+```text
+POST /v1/charges
+Idempotency-Key: 6f1c2a9e-4b7d-4e0a-9a51-3c8f0d2b7e44
+```
+
+Server:
+
+- Khoá mới: ghi "đang xử lý", làm việc, lưu **câu trả lời** dưới khoá đó.
+- Khoá đã xong: trả lại câu trả lời đã lưu, **không làm lại**.
+- Khoá đang xử lý (hai lần thử chồng nhau): `409 Conflict`.
+- Khoá cũ nhưng **nội dung request khác**: `422`. Đó là bug ở client, không được trả câu trả lời của request khác.
+- Khoá được nhớ có thời hạn (Stripe: 24 giờ); lâu hơn thì client phải dùng khoá mới.
+
+Lab 5.2 viết đúng cơ chế này trên sqlite3.
+
+## Ghi database rồi publish: lỗi "dual write"
+
+```python
+db.commit(order)          # 1
+broker.publish(event)     # 2
+```
+
+Process chết giữa 1 và 2: đơn hàng có, sự kiện không bao giờ được gửi, kho không bao giờ được trừ. Đổi thứ tự cũng không
+được: publish rồi chết trước commit thì có sự kiện về một đơn hàng không tồn tại. Không có giao dịch nào bao được cả
+database lẫn broker.
+
+**Transactional outbox:** ghi sự kiện vào một **bảng** `outbox` trong **cùng giao dịch** với đơn hàng. Hoặc cả hai được ghi,
+hoặc không cái nào. Một tiến trình **relay** đọc các dòng chưa gửi, publish, đánh dấu đã gửi. Relay chết giữa publish và
+đánh dấu: lần sau gửi lại, at least once. Consumer **ghi nhớ message id đã xử lý** (bảng "inbox"), trong cùng giao dịch với
+hiệu ứng của nó, và bỏ qua bản trùng.
+
+```text
+1000 orders, the process crashes 10 % of the time at the worst moment:
+                                 lost  delivered  reserved
+  commit, then publish             104        896       896
+  outbox, consumer without dedup     0       1111      1111
+  outbox + dedup by message id       0       1098      1000
+```
+
+Biến thể của outbox: **change data capture** (Debezium đọc WAL của Postgres hoặc binlog của MySQL) thay cho relay đọc bảng.
+
+## Thứ tự và backpressure
+
+- **Thứ tự** chỉ có được trong một phạm vi hẹp: một partition Kafka, một "message group" của SQS FIFO. Chọn key partition
+  là id của thực thể (`order_id`) để các sự kiện của **cùng một đơn** theo thứ tự; giữa các đơn thì không cần.
+- Consumer nhận sự kiện cũ sau sự kiện mới (sau một lần giao lại) phải nhận ra được: mang **số phiên bản** trong sự kiện,
+  bỏ qua phiên bản cũ hơn cái đã có.
+- **Backpressure:** hàng đợi dài lên là một tín hiệu. Đo **tuổi của message cũ nhất** (không chỉ độ dài), cảnh báo trên nó,
+  và tự động thêm worker theo nó. Một hàng đợi không giới hạn với producer nhanh hơn consumer chỉ là một sự cố chưa tới.
+
+<Aside type="tip" title="Hàng đợi không thay cho sức chứa">
+Hàng đợi là nơi cất tạm. Nếu việc phải xong trong 5 phút (email xác nhận), hàng đợi dài 10 phút là một sự cố, dù chưa có
+gì "lỗi". SLO cho xử lý bất đồng bộ là về **độ trễ từ lúc vào hàng tới lúc xong** (Module 8).
+</Aside>
+
+## Tiếp theo
+
+- [Lab 5.1](../02-lab-job-queue/): hàng đợi công việc kiểu SQS bằng heap: visibility timeout, receipt, heartbeat,
+  dead-letter queue, với 10 worker mô phỏng.
+- [Lab 5.2](../03-lab-idempotency/): idempotency key trên sqlite3, transactional outbox, relay và consumer chống trùng.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Worker xử lý message (gửi email), rồi chết trước khi gọi delete(). Điều gì xảy ra?"
+  options={[
+    'Message mất',
+    'Sau visibility timeout, message hiện lại và một worker khác gửi email lần nữa: at least once',
+    'Broker biết email đã gửi',
+  ]}
+  answer={1}
+>
+Không có cách nào để broker biết việc đã xong mà không có xác nhận. Vì vậy hiệu ứng phải idempotent, hoặc phải được ghi
+nhận cùng lúc với việc đánh dấu đã xử lý (inbox, idempotency key).
+</Quiz>
+
+<Quiz
+  q="Một client dùng cùng một idempotency key cho hai lần thanh toán khác số tiền. Server nên làm gì với lần thứ hai?"
+  options={[
+    'Trả lại câu trả lời của lần đầu',
+    'Thực hiện lần thứ hai',
+    'Từ chối (422): khoá đã gắn với một request khác',
+  ]}
+  answer={2}
+>
+Trả câu trả lời cũ sẽ báo "thành công" cho một thanh toán chưa từng được thực hiện. So **dấu vân tay** (hash) của nội dung
+request là cách phát hiện.
+</Quiz>
+
+<Quiz
+  q="Vì sao bảng 'processed' của consumer phải được ghi trong cùng giao dịch với hiệu ứng (trừ kho)?"
+  options={[
+    'Để nhanh hơn',
+    'Nếu ghi riêng, consumer có thể chết giữa hai lần ghi: trừ kho mà chưa đánh dấu (trừ lại lần sau), hoặc đánh dấu mà chưa trừ (mất)',
+    'Vì sqlite yêu cầu',
+  ]}
+  answer={1}
+>
+Đó là lại một lần dual write, chỉ nhỏ hơn. Trong một database, giao dịch giải quyết được nó.
+</Quiz>

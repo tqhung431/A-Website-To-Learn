@@ -1,0 +1,185 @@
+---
+title: "Lab 4.2: Load shedding — bỏ bớt trước khi sập"
+description: Viết một hàng đợi kiểu CoDel giới hạn thời gian chờ theo việc hàng đợi có đang đứng hay không, và một giới hạn đồng thời thích nghi AIMD; rồi mô phỏng một server 100 request/giây ở 80 %, 120 % và 200 % tải, nơi hàng đợi không giới hạn làm goodput rơi về gần 0 còn hai cách kia giữ gần 100.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: [Lab 4.1, 'Lab 0.2 (mô phỏng hàng đợi)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Thấy **goodput sụp đổ**: một server bận 100 % thời gian mà gần như không phục vụ được ai.
+- Viết `CoDelQueue`: hạn chờ của mỗi request phụ thuộc vào việc hàng đợi có đang **đứng** hay không.
+- Viết `AIMDLimit`: giới hạn số request đang xử lý, tự điều chỉnh theo độ trễ.
+- So ba cách ở 80 %, 120 % và 200 % tải.
+
+## Lý thuyết cần biết
+
+Đọc bài "Giới hạn tải", từ phần "Goodput sụp đổ". `sim.py` (cho sẵn) mô phỏng một server có 4 worker, mỗi request tốn
+trung bình 40 ms (sức chứa 100 request/giây), request tới theo phân phối Poisson, client chờ tối đa 1 giây:
+
+```python
+simulate(load=1.2, make_queue=FifoQueue, limit=None, seconds=60) -> dict
+# good: trả lời kịp; wasted: trả lời sau khi client đã bỏ đi
+# dropped: bị hàng đợi bỏ; refused: bị limit từ chối ngay; goodput = good / seconds
+```
+
+Hai cơ chế, cùng một kết quả mong muốn (từ chối nhanh phần vượt sức chứa), khác chỗ đặt:
+
+| | `CoDelQueue` | `AIMDLimit` |
+| --- | --- | --- |
+| Đặt ở | Hàng đợi, trước worker | Cửa vào, trước hàng đợi |
+| Tín hiệu | Hàng đợi không rỗng suốt `interval` | Độ trễ của các request đã xong |
+| Từ chối | Request đã chờ quá hạn (đã tốn một chỗ trong hàng) | Request vượt `limit` ngay khi tới (rẻ nhất) |
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/09-load-shedding
+   make
+   ```
+
+   ```text
+   NotImplementedError: try_start
+   ...
+   FAILED (errors=13)
+   ```
+
+2. **`CoDelQueue.put(item)`.** Hạn chờ được chọn lúc vào hàng:
+
+   ```python
+   now = self.clock()
+   if not self.items:
+       self.last_empty = now                  # rỗng ngay lúc này
+   standing = now - self.last_empty > self.interval
+   self.items.append((item, now + (self.target if standing else self.interval)))
+   ```
+
+   Dòng `if not self.items` quan trọng: hàng đợi có thể rỗng từ lâu mà không ai gọi `get()` để ghi lại. Không có nó, request
+   đầu tiên sau một lúc yên lặng bị coi là ở trong hàng đợi đứng.
+
+3. **`CoDelQueue.get()`.** Lấy từ đầu hàng; request đã quá hạn thì bỏ (`dropped += 1`) và lấy tiếp; trả request đầu tiên
+   còn hạn, hoặc `None`. Mỗi khi hàng đợi **trở nên** rỗng (hoặc đã rỗng), ghi `last_empty = now`.
+
+4. **`AIMDLimit`.** `try_start()`: `inflight >= int(limit)` thì từ chối (`rejected += 1`), không thì `inflight += 1`.
+   `finish(latency, ok)`:
+
+   ```python
+   self.inflight -= 1
+   if not ok or latency > self.latency_target:
+       self.limit *= self.backoff             # giảm theo cấp số nhân
+   else:
+       self.limit += 1 / self.limit           # khoảng +1 sau mỗi `limit` request tốt
+   self.limit = min(self.max_limit, max(self.min_limit, self.limit))
+   ```
+
+5. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   load  policy           good/s  wasted  shed   p50     p99
+    80%  unbounded FIFO     80.9       0      0    55 ms  151 ms
+    80%  CoDel queue        80.0       0     35    54 ms  166 ms
+    80%  AIMD limit         81.0       0      2    55 ms  155 ms
+
+   120%  unbounded FIFO      7.7    5461      0   548 ms  995 ms
+   120%  CoDel queue        97.5       0   1273    94 ms  304 ms
+   120%  AIMD limit         97.4       0   1340   129 ms  219 ms
+
+   200%  unbounded FIFO      3.0    5753      0   519 ms  986 ms
+   200%  CoDel queue        98.8       0   6091    86 ms  509 ms
+   200%  AIMD limit         98.9       0   6073   150 ms  214 ms
+   ```
+
+   - **Dưới sức chứa**, ba cách gần như như nhau: shedding gần như không bao giờ kích hoạt (35 và 2 request trong một
+     phút, trong những đợt burst ngẫu nhiên của Poisson).
+   - **120 %**: FIFO làm việc liên tục, nhưng 5461 câu trả lời tới sau khi client đã bỏ đi; goodput chỉ còn 7,7. Hai cách
+     còn lại bỏ khoảng 1/6 request và phục vụ trọn vẹn phần còn lại: goodput gần bằng sức chứa.
+   - **200 %**: tải gấp đôi không làm CoDel hay AIMD tệ đi; chúng chỉ bỏ nhiều hơn. Đó là tính chất cần có: **hiệu năng
+     không giảm khi quá tải**.
+   - p99 của CoDel ở 200 % là 509 ms: request vào lúc hàng đợi vừa rỗng được hạn `interval = 0,5 s`. AIMD giữ p99 thấp hơn
+     vì nó điều khiển trực tiếp theo độ trễ.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ `if not self.items: self.last_empty = now` trong `put` | `test_putting_into_an_empty_queue_is_not_standing` hỏng |
+   | Luôn dùng hạn `interval` (bỏ `target`) | `test_a_standing_queue_gets_the_short_timeout` hỏng |
+   | Khi chậm, `limit -= 1` thay vì `limit *= backoff` | `test_slow_or_failed_cuts_by_backoff` hỏng |
+   | Quên `inflight -= 1` trong `finish` | 3 test hỏng, kể cả mô phỏng: giới hạn "rò rỉ" cho tới khi mọi request bị từ chối |
+
+</Steps>
+
+<Aside type="note" title="Vì sao AIMD đi với FifoQueue trong mô phỏng">
+Một request bị `CoDelQueue` bỏ sẽ không bao giờ gọi `limit.finish()`, và `inflight` bị rò rỉ. Một server thật ghép hai cơ
+chế phải gọi `finish(ok=False)` cho cả request bị bỏ khỏi hàng đợi. `sim.py` kiểm tra điều này bằng một `assert`.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 14 test.
+- Bạn giải thích được cột `wasted` của FIFO ở 120 %: vì sao server bận mà không ai được phục vụ.
+- Bạn nói được một khác biệt khi dùng CoDel và khi dùng AIMD trong một server thật (đặt ở đâu, request bị từ chối đã tốn gì).
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `test_last_empty_follows_the_queue` hỏng | Chỉ ghi `last_empty` khi `get()` gặp hàng rỗng, không khi nó **làm** hàng rỗng | Ghi lại cả khi vừa lấy phần tử cuối |
+| CoDel bỏ 155 request ở 80 % tải thay vì 35 | `last_empty` không bao giờ được cập nhật: sau `interval` đầu tiên, hàng đợi bị coi là đứng mãi | Xem bước 2 và 3 |
+| AIMD ở 120 % có p99 gần 1 s | `latency_target` gần hoặc lớn hơn timeout của client (0,9 s: p99 877 ms; 2 s: 960 ms) | Mục tiêu phải nhỏ hơn hạn chờ của client nhiều (ở đây 0,2 s so với 1 s: p99 219 ms) |
+| `AssertionError: AIMDLimit goes with FifoQueue` | Truyền cả `limit` và `make_queue=CoDelQueue` | Xem khung ghi chú ở trên |
+
+## Bài tập mở rộng
+
+1. **LIFO thích nghi.** Khi hàng đợi đang đứng, `get()` lấy phần tử **mới nhất** thay vì cũ nhất. So p50 và goodput ở 120 %.
+   Vì sao điều này công bằng kém hơn, và vì sao Facebook vẫn dùng nó?
+2. **Ưu tiên.** Thêm `priority` vào request (`critical`, `sheddable`). Ở 200 % tải, làm sao để mọi request `critical`
+   (20 % lưu lượng) được phục vụ?
+3. **Bistable.** Cho tải 80 % trong 20 giây, 150 % trong 10 giây, rồi 80 % trở lại. FIFO có tự hồi phục khi tải giảm
+   không, và sau bao lâu? Liên hệ với lỗi siêu ổn định ở Module 3.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Ở 120 % tải với AIMD, khoảng bao nhiêu phần trăm request bị từ chối, và vì sao con số đó gần đúng?"
+  options={[
+    'Khoảng 1/6 (17 %): phần vượt sức chứa là 20/120',
+    '20 %',
+    '50 %',
+  ]}
+  answer={0}
+>
+1340 / 7197 ≈ 18,6 %, gần 1/6 ≈ 16,7 %. Phần dư nhỏ là do Poisson tạo các đợt burst, và giới hạn dao động quanh điểm cân bằng.
+</Quiz>
+
+<Quiz
+  q="Một server dùng giới hạn hàng đợi cố định 10 000 request. Worker xử lý 100 request/giây. Client chờ 2 giây. Giới hạn này có bảo vệ được server không?"
+  options={[
+    'Có, hàng đợi không thể tràn',
+    'Không: 10 000 request là 100 giây chờ; hàng đợi đầy toàn request mà client đã bỏ đi từ lâu',
+    'Có, vì 10 000 là số lớn',
+  ]}
+  answer={1}
+>
+Theo định luật Little, độ dài hàng đợi hữu ích là `sức_chứa × thời_gian_chờ_chấp_nhận_được` = 200. Giới hạn thời gian chờ
+(CoDel) tránh phải tính con số này.
+</Quiz>

@@ -1,0 +1,172 @@
+---
+title: "Lab 4.1: Rate limiter — sliding window, token bucket, giới hạn theo client"
+description: Viết sliding window counter bằng hai bộ đếm, token bucket có Retry-After, và một bộ giới hạn theo key giữ tối đa N client trong bộ nhớ theo LRU; rồi so ba thuật toán ở ranh giới cửa sổ, và giới hạn chung với giới hạn theo client khi một client gửi gấp 25 lần những client khác.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Cơ bản
+  requires: ['Bài "Giới hạn tải"', 'Lab 2.1 (OrderedDict hoặc LRU)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết **sliding window counter**: hai số nguyên, trộn theo phần cửa sổ còn chồng lên.
+- Viết **token bucket**: nạp lại theo thời gian đã trôi, không timer; tính `Retry-After` cho câu trả lời `429`.
+- Viết **KeyedLimiter**: một limiter cho mỗi client, tối đa `max_keys` client trong bộ nhớ.
+- Đo: ba thuật toán ở ranh giới cửa sổ, và vì sao giới hạn **theo client** bảo vệ được client lịch sự.
+
+## Lý thuyết cần biết
+
+Đọc bài "Giới hạn tải", phần các thuật toán đếm. File `limiter.py`:
+
+| Lớp | Bạn viết | Cho sẵn |
+| --- | --- | --- |
+| `FixedWindow` | — | Toàn bộ: để so sánh |
+| `SlidingWindowCounter` | `_roll`, `estimate`, `allow` | `__init__` |
+| `TokenBucket` | `_refill`, `try_acquire`, `retry_after` | `__init__` (xô bắt đầu đầy) |
+| `KeyedLimiter` | `allow(key)` | `__init__` |
+
+Mọi lớp nhận một `clock` (mặc định `time.monotonic`). Test và demo truyền vào một đồng hồ giả để thời gian chỉ trôi khi
+chúng muốn: không có `sleep` nào trong lab này.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/08-rate-limiter
+   make
+   ```
+
+   ```text
+   NotImplementedError: allow
+   ...
+   FAILED (errors=14)
+   ```
+
+   Một test đã qua: `test_lets_twice_the_limit_through_around_a_boundary` ghi lại điểm yếu của `FixedWindow` (cho sẵn).
+
+2. **Sliding window: `_roll(k)`.** Cửa sổ thứ `k` là `[k·window, (k+1)·window)`. Sang cửa sổ **kế tiếp**
+   (`k == current + 1`), số đếm hiện tại thành số đếm trước. Nhảy **xa hơn** (một cửa sổ trở lên không có request nào),
+   số đếm trước là 0. `k == current`: không làm gì.
+
+3. **`estimate()` và `allow()`.**
+
+   ```python
+   now = self.clock()
+   k = math.floor(now / self.window)
+   self._roll(k)
+   elapsed = now - k * self.window
+   return self.previous_count * (1 - elapsed / self.window) + self.current_count
+   ```
+
+   `allow()` cho qua khi `estimate() + 1 <= limit` và **chỉ đếm request được cho qua**. Đếm cả request bị từ chối nghĩa là
+   một client vượt giới hạn sẽ bị chặn mãi, kể cả khi đã gửi chậm lại.
+
+4. **Token bucket.** `_refill` cộng `(now − last) · rate`, chặn trên ở `burst`, rồi `last = now`. `try_acquire(cost)`:
+   `_refill()`, đủ token thì trừ và trả `True`; không đủ thì **không lấy gì** và trả `False`. `retry_after(cost)` là
+   `max(0, (cost − tokens) / rate)`.
+
+   <Aside type="caution" title="0,1 × 10 < 1">
+   Mười lần nạp 0,1 token cộng lại được `0.9999999999999999`, và `tokens >= 1` sai. So sánh với `cost - EPS`
+   (`EPS = 1e-9`), như retry budget ở Lab 3.1. `test_small_steps_add_up` kiểm tra đúng điều này.
+   </Aside>
+
+   Request có `cost > burst` không bao giờ qua được: trả `False`, và `retry_after` trả `math.inf` thay vì một con số làm
+   client chờ vô ích.
+
+5. **`KeyedLimiter.allow(key)`.** Như LRU ở Lab 2.1, với `OrderedDict`: key đã có thì `move_to_end`; key mới thì tạo bằng
+   `factory()`, và nếu vượt `max_keys` thì `popitem(last=False)` (bỏ key lâu không dùng nhất), tăng `dropped`. Rồi gọi
+   `allow()` hoặc `try_acquire()` tuỳ loại limiter.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   100 requests at t=0.99 s, then 100 at t=1.00 s, limit 100/s:
+     fixed window              100 +  100 =  200 in 10 ms
+     sliding window counter    100 +    0 =  100 in 10 ms
+     token bucket, burst 100   100 +    1 =  101 in 10 ms
+
+   one client at 5000 req/s, twenty at 10 req/s, server capacity 1000 req/s:
+     one shared limit        heavy client  19.6% served, light clients  15.9% served
+     100 req/s per client    heavy client   2.0% served, light clients 100.0% served
+   ```
+
+   - Ở ranh giới cửa sổ, fixed window cho qua gấp đôi giới hạn. Token bucket cho thêm đúng 1 request: 10 ms × 100/s.
+   - Với **một giới hạn chung** 1000/s, client ồn ào gửi 96 % lưu lượng và lấy 96 % sức chứa; hai mươi client lịch sự
+     (10 request/giây, hoàn toàn hợp lệ) chỉ được phục vụ 16 %.
+   - Với giới hạn **theo client**, mỗi client lịch sự được 100 %. Client ồn ào được đúng 100 request/giây của nó.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `self.tokens >= cost` (bỏ `EPS`) | `test_small_steps_add_up` hỏng |
+   | `_roll` luôn lấy `current_count` làm `previous_count`, kể cả khi nhảy qua nhiều cửa sổ | `test_skipped_windows_forget_everything` hỏng: một client nghỉ 2 giây vẫn bị tính số request cũ |
+   | Bỏ `move_to_end(key)` trong `KeyedLimiter` | `test_memory_is_bounded_and_lru` hỏng: client đang hoạt động bị bỏ trước client đã đi |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 15 test.
+- Bạn tính được bằng tay ước lượng của sliding window counter lúc `t = 1,75 s` khi cửa sổ trước có 10 request và cửa sổ
+  này có 5 (đáp số: 7,5).
+- Bạn giải thích được vì sao token bucket không cần một timer nạp token.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `test_refused_requests_are_not_counted` hỏng | Tăng `current_count` trước khi kiểm tra | Chỉ tăng khi cho qua |
+| `test_capped_at_burst` hỏng | Không chặn trên ở `burst` khi nạp | `min(self.burst, ...)` |
+| `test_refusal_takes_nothing` hỏng | Trừ token trước khi biết đủ hay không | Kiểm tra rồi mới trừ |
+| `retry_after` âm | Quên `max(0, ...)` khi xô đã đủ token | Đủ token nghĩa là thử lại ngay: 0 |
+
+## Bài tập mở rộng
+
+1. **Sliding log.** Viết `SlidingLog(limit, window)` bằng một `deque` timestamp. So kết quả với `SlidingWindowCounter`
+   trên một chuỗi request ngẫu nhiên: sai số lớn nhất là bao nhiêu? Bộ nhớ khác nhau thế nào khi `limit = 10 000`?
+2. **GCRA.** Viết lại token bucket chỉ với một số: `tat` (theoretical arrival time). Request lúc `now` được qua nếu
+   `tat − now <= burst / rate − 1 / rate`; khi qua, `tat = max(tat, now) + 1 / rate`. Chứng minh nó cho cùng kết quả với
+   `TokenBucket`.
+3. **Header.** Viết hàm trả về các header `RateLimit` và `Retry-After` từ một `TokenBucket`, và gắn nó vào reverse proxy
+   của Lab 1.2 (giới hạn theo IP của client).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Token bucket rate = 10/s, burst = 50. Client im lặng 1 phút rồi gửi 100 request cùng lúc. Bao nhiêu request qua ngay?"
+  options={['10', '50', '100', '600']}
+  answer={1}
+>
+Xô đầy ở 50 token, không hơn: im lặng lâu không tích luỹ được quá `burst`. 50 request còn lại phải chờ, mỗi 0,1 giây một
+token.
+</Quiz>
+
+<Quiz
+  q="KeyedLimiter với max_keys = 10 000 bị tấn công từ 1 triệu IP khác nhau, mỗi IP 1 request. Điều gì xảy ra?"
+  options={[
+    'Hết bộ nhớ',
+    'Bộ nhớ vẫn có hạn, nhưng mỗi IP mới làm rơi một key cũ, và mỗi IP đều được một xô đầy: giới hạn theo IP vô dụng với kiểu tấn công này',
+    'Mọi request bị chặn',
+  ]}
+  answer={1}
+>
+Giới hạn theo IP chống được một client ồn ào, không chống được một cuộc tấn công phân tán. Thứ đó cần giới hạn theo
+tầng khác (theo subnet, theo tổng tải) và load shedding (Lab 4.2).
+</Quiz>

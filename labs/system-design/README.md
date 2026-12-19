@@ -18,6 +18,10 @@ The lessons themselves are on the website (in Vietnamese):
 | `05-cache-stampede/` | 2.2 | Single flight, probabilistic early refresh (XFetch), stale-while-revalidate |
 | `06-retry-budget/` | 3.1 | Backoff with jitter, retry budget, retry-storm simulation |
 | `07-circuit-breaker/` | 3.2 | Sliding-window circuit breaker with half-open trials, asyncio bulkhead |
+| `08-rate-limiter/` | 4.1 | Sliding window counter, token bucket with Retry-After, per-key limits with LRU |
+| `09-load-shedding/` | 4.2 | CoDel queue, AIMD concurrency limit, goodput collapse under overload |
+| `10-job-queue/` | 5.1 | SQS-style queue: visibility timeout, receipts, heartbeats, dead-letter queue |
+| `11-idempotency/` | 5.2 | Idempotency keys on sqlite3, transactional outbox, deduplicating consumer |
 
 ## Workflow
 

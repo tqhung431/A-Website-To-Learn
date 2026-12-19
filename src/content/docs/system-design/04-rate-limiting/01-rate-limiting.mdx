@@ -1,0 +1,182 @@
+---
+title: Giới hạn tải
+description: Rate limiting để công bằng giữa các client và load shedding để server không sập khi quá tải; fixed window, sliding window, token bucket; 429 và Retry-After; giới hạn trên nhiều server; goodput sụp đổ, CoDel, giới hạn đồng thời thích nghi (AIMD) và ưu tiên request.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Hai câu hỏi khác nhau
+
+| | Rate limiting | Load shedding |
+| --- | --- | --- |
+| Hỏi | Client **này** có được gửi thêm không? | Server **còn sức** nhận thêm không? |
+| Mục đích | Công bằng, chống lạm dụng, theo hợp đồng ("1000 request/phút cho gói free") | Server không sập khi tổng tải vượt sức chứa |
+| Dựa trên | Đếm request theo key (API key, user, IP) | Tình trạng của chính server: hàng đợi, độ trễ, số request đang chạy |
+| Từ chối bằng | `429 Too Many Requests` + `Retry-After` | `503 Service Unavailable` (hoặc đóng kết nối sớm) |
+
+Cần **cả hai**. Rate limit theo client không cứu được server khi một triệu client hợp lệ cùng tới (một bài báo lên trang
+nhất); load shedding không công bằng: client gửi nhiều nhất chiếm phần lớn những gì còn lại.
+
+## Các thuật toán đếm
+
+Giới hạn: 100 request/giây.
+
+**Fixed window.** Một bộ đếm cho mỗi giây lịch (`floor(t)`), đặt lại khi sang giây mới. Đơn giản, một số nguyên. Nhược
+điểm: 100 request lúc `0,99 s` và 100 lúc `1,00 s` đều qua, **200 request trong 10 ms**.
+
+**Sliding log.** Lưu thời điểm của từng request trong cửa sổ, đếm chúng. Chính xác, nhưng tốn bộ nhớ theo giới hạn (giới hạn
+10 000/giờ = 10 000 timestamp cho mỗi client).
+
+**Sliding window counter.** Hai bộ đếm: cửa sổ hiện tại và cửa sổ trước, trộn theo phần còn chồng lên:
+
+```text
+ước lượng = trước × (1 − đã_trôi / cửa_sổ) + hiện_tại
+
+lúc 1,25 s: cửa sổ [0,1) có 80, [1,2) có 30  →  80 × 0,75 + 30 = 90
+```
+
+Giả định request của cửa sổ trước rải đều. Cloudflare đo sai số của cách này trên lưu lượng thật: rất nhỏ, với hai số
+nguyên mỗi client.
+
+**Token bucket.** Một cái xô chứa tối đa `burst` token, được thêm `rate` token mỗi giây; mỗi request lấy một token, hết
+token thì bị từ chối. Trung bình dài hạn là `rate`, nhưng sau một lúc yên lặng client được gửi dồn tới `burst` request:
+đúng với cách người dùng thật dùng (mở một trang = 30 request cùng lúc, rồi đọc một phút). Không cần timer: lượng token
+được tính lại từ thời gian đã trôi mỗi lần xô được dùng. Đây là thuật toán của hầu hết API gateway (AWS, Stripe, Envoy).
+
+**Leaky bucket** là cùng ý tưởng nhìn từ phía ra: request vào một hàng đợi, được lấy ra với tốc độ đều. Nó **làm mượt**
+thay vì cho phép burst. **GCRA** (dùng trong ATM, và trong `redis-cell`) là token bucket viết bằng **một** timestamp thay
+cho cặp (token, thời điểm).
+
+## Trả lời client thế nào
+
+```text
+HTTP/1.1 429 Too Many Requests
+Retry-After: 2
+RateLimit-Policy: 100;w=1
+RateLimit: limit=100, remaining=0, reset=2
+```
+
+- `Retry-After` (giây) cho client biết **khi nào** thử lại. Với token bucket, đó là `(1 − token_hiện_có) / rate`: Lab 4.1
+  tính nó.
+- Header `RateLimit` (bản nháp IETF) cho client tự điều tốc **trước khi** bị từ chối.
+- Client tử tế tôn trọng `Retry-After` (và retry budget, Module 3). Client không tử tế thì bị chặn sớm hơn, ở tầng rẻ hơn:
+  load balancer, CDN.
+
+## Giới hạn trên nhiều server
+
+Có 10 server sau load balancer, giới hạn 100 request/giây mỗi client. Ba cách:
+
+1. **Kho dùng chung** (Redis): mỗi request chạy một script Lua `INCR` + `EXPIRE` hoặc cập nhật token bucket, nguyên tử.
+   Chính xác; thêm một lượt mạng cho mỗi request; Redis thành điểm phụ thuộc. Khi Redis lỗi: **cho qua** (fail open) là lựa
+   chọn thường gặp — rate limit không được làm sập dịch vụ.
+2. **Chia giới hạn:** mỗi server giới hạn `100 / 10 = 10`. Không cần phối hợp. Sai khi load balancer phân phối không đều,
+   hoặc khi số server thay đổi (autoscaling).
+3. **Kết hợp:** giới hạn cục bộ, định kỳ đồng bộ bộ đếm với kho chung (mỗi giây). Sai số nhỏ, không tốn một lượt mạng mỗi
+   request.
+
+Bộ nhớ là một mối lo thật: một API công khai có hàng triệu IP. Lab 4.1 giữ tối đa N key theo LRU; key bị bỏ đi bắt đầu lại
+với xô đầy, và đó là đánh đổi chấp nhận được.
+
+## Goodput sụp đổ khi quá tải
+
+Server có sức chứa 100 request/giây, hàng đợi không giới hạn, client chờ tối đa 1 giây. Tải 120 %:
+
+- Hàng đợi tăng 20 request mỗi giây, không bao giờ giảm.
+- Sau khoảng 10 giây, một request chờ hơn 1 giây mới tới lượt. Client đã bỏ đi.
+- Server **vẫn làm** request đó (nó không biết), trả lời cho không ai cả, rồi lấy request kế tiếp, cũng đã quá hạn.
+
+Demo của Lab 4.2:
+
+```text
+load  policy           good/s  wasted  shed   p50     p99
+120%  unbounded FIFO      7.7    5461      0   548 ms  995 ms
+120%  CoDel queue        97.5       0   1273    94 ms  304 ms
+120%  AIMD limit         97.4       0   1340   129 ms  219 ms
+```
+
+Server bận 100 % thời gian, nhưng **goodput** (câu trả lời tới kịp client) gần bằng 0. Đây là lý do một hệ thống quá tải
+20 % có thể "chết" hẳn, và là lý do **phải từ chối sớm** một phần request: từ chối 20 % để phục vụ trọn vẹn 80 %.
+
+## Load shedding: giới hạn thời gian chờ, không phải độ dài hàng đợi
+
+Giới hạn độ dài hàng đợi (ví dụ 1000) nghe hợp lý nhưng khó chọn: 1000 request × 40 ms / 4 worker = 10 giây chờ, quá dài;
+một con số nhỏ thì lại từ chối cả những đợt burst ngắn vô hại. Cái cần giới hạn là **thời gian một request nằm trong hàng
+đợi**.
+
+**CoDel** (Controlled Delay, Nichols và Jacobson, 2012, cho router) phân biệt hai loại hàng đợi:
+
+- **Hàng đợi tốt:** hấp thụ một đợt burst rồi rỗng lại. Không có gì phải làm.
+- **Hàng đợi đứng (standing queue):** không rỗng suốt một khoảng `interval`. Nó chỉ thêm độ trễ, không thêm throughput.
+
+Biến thể Facebook dùng cho server (bài "Fail at scale", 2015): nếu hàng đợi đã không rỗng suốt `interval`, request mới chỉ
+được chờ `target` (ví dụ 5 ms); nếu không, được chờ `interval` (ví dụ 100 ms). Họ kết hợp với **LIFO thích nghi**: khi
+hàng đợi đứng, phục vụ request **mới nhất** trước, vì client của nó còn đang chờ, client của request cũ nhất thì có lẽ đã
+bỏ đi.
+
+## Giới hạn đồng thời thích nghi
+
+Thay vì đặt tay "tối đa 200 request đồng thời", để server **tự tìm** con số đó từ độ trễ, như TCP tìm băng thông:
+
+- Request xong nhanh: tăng giới hạn từ từ (cộng thêm khoảng 1 mỗi "vòng").
+- Request chậm hơn ngưỡng hoặc lỗi: giảm mạnh (nhân với 0,9). Đó là **AIMD**: additive increase, multiplicative decrease.
+
+Thư viện `concurrency-limits` của Netflix dùng biến thể "gradient" (so độ trễ hiện tại với độ trễ tốt nhất đã thấy) thay
+vì ngưỡng cố định. Định luật Little nói tại sao điều này hoạt động: với độ trễ mục tiêu `W` và sức chứa `λ`, số request
+đáng có trong hệ thống là `L = λ·W`; nhiều hơn chỉ thêm thời gian chờ.
+
+## Không phải request nào cũng như nhau
+
+Khi phải bỏ, bỏ cái ít quan trọng trước:
+
+- **Mức độ quan trọng** đi theo request: `critical` (thanh toán, đăng nhập), `default`, `sheddable` (prefetch, analytics,
+  batch). Google gắn "criticality" vào mỗi RPC; server quá tải từ chối `sheddable` trước.
+- **Từ chối càng sớm càng rẻ:** ở load balancer rẻ hơn ở server; ở server, trước khi parse body rẻ hơn sau khi đã đọc
+  database.
+- **Không để retry phá công sức shedding:** lỗi `503` do quá tải nên đi kèm tín hiệu "đừng retry" (gRPC có
+  `pushback`), và retry budget ở client (Module 3).
+
+<Aside type="caution" title="Shedding cũng tốn tiền">
+Mỗi request bị từ chối vẫn tốn một ít công: nhận kết nối, TLS, đọc header. Ở tải 10× sức chứa, riêng việc từ chối cũng có
+thể làm server bão hoà (Lab 3.1 mô phỏng đúng hiệu ứng này với `WASTE`). Vì thế cần nhiều tầng: rate limit ở edge, shedding
+ở server, và autoscaling để tăng sức chứa thật.
+</Aside>
+
+## Tiếp theo
+
+- [Lab 4.1](../02-lab-rate-limiter/): sliding window counter, token bucket với `Retry-After`, giới hạn theo key trong bộ
+  nhớ có hạn, và một client ồn ào giữa hai mươi client lịch sự.
+- [Lab 4.2](../03-lab-load-shedding/): hàng đợi CoDel và giới hạn AIMD, đo goodput ở 80 %, 120 % và 200 % tải.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Giới hạn 100 request/giây bằng fixed window. Trường hợp xấu nhất, bao nhiêu request có thể qua trong một khoảng 1 giây bất kỳ?"
+  options={['100', '200: 100 ở cuối một cửa sổ và 100 ở đầu cửa sổ kế tiếp', 'Không giới hạn']}
+  answer={1}
+>
+Sliding window counter và token bucket không có lỗ hổng này. Token bucket vẫn cho phép `burst + rate × t` trong `t` giây,
+nhưng đó là con số bạn chọn, không phải tai nạn của ranh giới cửa sổ.
+</Quiz>
+
+<Quiz
+  q="Server sức chứa 100 request/giây nhận 120 request/giây vào một hàng đợi không giới hạn. Client chờ tối đa 1 giây. Sau vài chục giây, goodput gần bằng bao nhiêu?"
+  options={['100 request/giây', '83 % của 120', 'Gần 0: request nào cũng chờ quá 1 giây, server bận làm việc cho client đã bỏ đi']}
+  answer={2}
+>
+Đó là lý do load shedding là một tính năng **bắt buộc** của server chịu tải, không phải tối ưu hoá.
+</Quiz>
+
+<Quiz
+  q="Vì sao CoDel giới hạn thời gian chờ thay vì độ dài hàng đợi?"
+  options={[
+    'Vì đếm độ dài hàng đợi tốn kém',
+    'Vì cùng một độ dài có thể là vài ms hoặc vài giây chờ tuỳ thời gian xử lý; và một đợt burst ngắn (hàng đợi dài rồi rỗng) là vô hại, chỉ hàng đợi đứng mới có hại',
+    'Vì hàng đợi không thể có giới hạn độ dài',
+  ]}
+  answer={1}
+>
+Thời gian chờ là thứ client cảm nhận được và là thứ quyết định request còn có ích hay không.
+</Quiz>

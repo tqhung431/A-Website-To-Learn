@@ -1,0 +1,186 @@
+---
+title: "Lab 5.2: Idempotency key và transactional outbox"
+description: Viết một kho idempotency key trên sqlite3 (409 khi đang xử lý, 422 khi nội dung khác, khoá hết hạn, khoá của tiến trình đã chết), một handler HTTP dùng nó, rồi transactional outbox, relay và consumer chống trùng; đo số lần trừ tiền khi client retry và số sự kiện mất khi tiến trình sập.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5 giờ
+  level: Trung bình
+  requires: [Lab 5.1, 'SQL cơ bản (INSERT, UPDATE, giao dịch)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `IdempotencyStore.begin`: một giao dịch quyết định request là mới, đang chạy, hay đã xong.
+- Viết `handle`: trả `422`, `409`, câu trả lời đã lưu, hoặc làm việc và lưu kết quả.
+- Viết `place_order` (đơn hàng + outbox trong một giao dịch), `relay` và `consume` (chống trùng theo message id).
+- Đo: 1000 thanh toán với 30 % câu trả lời bị mất; 1000 đơn hàng với tiến trình sập 10 % thời gian.
+
+## Lý thuyết cần biết
+
+Đọc bài "Hàng đợi và xử lý bất đồng bộ", phần idempotency key và dual write. Cho sẵn trong `idempotency.py`:
+
+- `connect()`: kết nối sqlite3 ở chế độ autocommit, tạo các bảng `idempotency`, `orders`, `outbox`, `processed`,
+  `reserved`.
+- `tx(conn)`: `BEGIN IMMEDIATE ... COMMIT`, hoặc `ROLLBACK` khi có exception. `IMMEDIATE` giữ khoá ghi ngay từ đầu, nên hai
+  tiến trình gọi `begin` cùng một khoá không thể cùng thấy "chưa có".
+- `fingerprint(body)`: SHA-256 của JSON đã sắp khoá: `{"a": 1, "b": 2}` và `{"b": 2, "a": 1}` cho cùng một dấu vân tay.
+
+Bảng `idempotency`:
+
+```text
+key | fingerprint | state ('in_progress' | 'done') | response (JSON) | created | locked_until
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/11-idempotency
+   make
+   ```
+
+   ```text
+   NotImplementedError: handle
+   ...
+   FAILED (errors=14)
+   ```
+
+2. **`begin(key, fp)`.** Một giao dịch, ba trường hợp được coi là **mới**: chưa có dòng nào; dòng đã quá `ttl`; dòng đang
+   `in_progress` nhưng đã quá `locked_until` (tiến trình giữ nó đã chết).
+
+   ```python
+   with tx(self.conn):
+       row = self.conn.execute("SELECT fingerprint, state, response, created, locked_until"
+                               " FROM idempotency WHERE key = ?", (key,)).fetchone()
+       if (row is None or row[3] + self.ttl <= now
+               or (row[1] == "in_progress" and row[4] <= now)):
+           self.conn.execute("INSERT OR REPLACE INTO idempotency"
+                             " VALUES (?, ?, 'in_progress', NULL, ?, ?)",
+                             (key, fp, now, now + self.lock_timeout))
+           return "new", None
+       if row[0] != fp:
+           raise Mismatch(key)
+       ...
+   ```
+
+   Thứ tự kiểm tra có ý nghĩa: hết hạn được xét **trước** dấu vân tay, vì một khoá đã hết hạn được dùng lại với nội dung
+   bất kỳ.
+
+3. **`complete` và `abandon`.** Một câu lệnh mỗi hàm: `UPDATE ... SET state = 'done', response = ?` và `DELETE`.
+   `abandon` dùng khi việc **thất bại trước khi làm gì**: client được retry với cùng khoá.
+
+4. **`handle(store, key, body, work)`.** `Mismatch` → `(422, ...)`; `in_progress` → `(409, ...)`; `done` → câu trả lời
+   đã lưu (lưu dạng `[status, response]`); mới → `work(body)`, lưu `[200, result]`. Nếu `work` ném exception: `abandon`
+   rồi ném tiếp.
+
+   <Aside type="caution" title="Thất bại giữa chừng">
+   `abandon` chỉ đúng khi `work` thất bại **mà chưa có hiệu ứng nào**. Nếu `work` đã trừ tiền rồi mới lỗi, quên khoá đi nghĩa
+   là lần retry trừ thêm lần nữa. Stripe chia việc thành các bước có **điểm khôi phục** lưu trong database để biết làm tiếp
+   từ đâu. Lab này giữ trường hợp đơn giản.
+   </Aside>
+
+5. **`place_order`, `relay`, `consume`.**
+   - `place_order`: trong **một** `tx`, `INSERT INTO orders` và `INSERT INTO outbox` với payload
+     `{"order", "item", "qty"}`.
+   - `relay`: lấy các dòng `sent_at IS NULL` theo thứ tự id; với mỗi dòng, `publish(...)` **rồi** `UPDATE sent_at`. Nếu
+     `publish` ném exception, hàm dừng và dòng đó vẫn chưa gửi.
+   - `consume`: trong một `tx`, `INSERT INTO processed (message_id)` rồi cộng `qty` vào `reserved`. Message id đã có thì
+     `sqlite3.IntegrityError`, giao dịch rollback, trả `False`.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   1000 payments, 30 % of responses lost, client retries:
+     no idempotency key    1384 charges
+     idempotency key       1000 charges
+
+   1000 orders, the process crashes 10 % of the time at the worst moment:
+                                    lost  delivered  reserved
+     commit, then publish             104        896       896
+     outbox, consumer without dedup     0       1111      1111
+     outbox + dedup by message id       0       1098      1000
+   ```
+
+   - Không có idempotency key, 384 khách bị trừ tiền nhiều lần. Có khoá, mỗi retry nhận lại câu trả lời đầu tiên.
+   - "Commit rồi publish": 104 đơn hàng không bao giờ có sự kiện; kho thiếu 104.
+   - Outbox: không mất sự kiện nào, nhưng relay gửi lại 98–111 sự kiện. Consumer không chống trùng giữ kho **thừa**
+     111; consumer có bảng `processed` giữ đúng 1000.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ điều kiện khoá hết hạn (`in_progress` và `locked_until <= now`) | `test_a_dead_owner_loses_the_lock` hỏng: khoá của một tiến trình đã chết chặn mọi retry mãi mãi (409) |
+   | Không `abandon` khi `work` lỗi | `test_failure_is_not_remembered` hỏng: lỗi tạm thời thành vĩnh viễn |
+   | `relay` đánh dấu đã gửi **trước** khi publish | `test_a_failed_publish_stays_unsent` hỏng: at most once, sự kiện mất khi broker lỗi |
+   | Bỏ kiểm tra `ttl` | `test_keys_expire_after_ttl` lỗi `Mismatch`: khoá cũ bị nhớ mãi |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 14 test.
+- Bạn giải thích được vì sao `begin` phải là **một** giao dịch `IMMEDIATE`, không phải một `SELECT` rồi một `INSERT` riêng.
+- Bạn giải thích được ba dòng của bảng đơn hàng trong demo.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `sqlite3.OperationalError: cannot start a transaction within a transaction` | Gọi `tx()` lồng nhau, hoặc `return` trong `tx` mà kết nối không ở autocommit | Dùng `connect()` cho sẵn (`isolation_level=None`); không lồng `tx` |
+| `test_retry_gets_the_same_answer...` hỏng với `(200, [...])` | Trả `stored` thay vì `tuple(stored)` | JSON không có tuple: lưu list, đổi lại khi trả |
+| `consume` trả `False` mà kho vẫn bị cộng | Cộng kho trước khi ghi `processed`, ngoài giao dịch | Cả hai câu lệnh trong cùng một `tx` |
+| Mọi request sau lần đầu trả 409 | Quên `complete` sau `work` | Lưu kết quả trước khi trả |
+
+## Bài tập mở rộng
+
+1. **Hai tiến trình.** Mở cùng một file database (`connect("/tmp/idem.db")`) từ hai tiến trình `multiprocessing`, gửi
+   cùng một khoá 100 lần từ mỗi bên. Kiểm tra `work` chỉ chạy một lần. Thay `BEGIN IMMEDIATE` bằng `BEGIN` (deferred): có
+   chạy hai lần không, hay lỗi `database is locked`?
+2. **Dọn dẹp.** Viết `purge()`: xoá khoá quá `ttl` và dòng outbox đã gửi quá 7 ngày. Vì sao bảng `processed` của consumer
+   cũng cần dọn, và dọn tới đâu thì an toàn (gợi ý: thời gian lưu của broker)?
+3. **Thứ tự.** Relay đọc theo `id`. Hai giao dịch commit theo thứ tự ngược với thứ tự cấp `AUTOINCREMENT` thì sao? (Có xảy
+   ra với sqlite không? Với Postgres và `SERIAL`?)
+
+## Tự kiểm tra
+
+<Quiz
+  q="Relay publish sự kiện 42 thành công, rồi sập trước khi UPDATE sent_at. Khi chạy lại, chuyện gì xảy ra?"
+  options={[
+    'Sự kiện 42 mất',
+    'Sự kiện 42 được publish lần nữa; consumer thấy message id 42 đã có trong processed và bỏ qua',
+    'Relay biết đã gửi',
+  ]}
+  answer={1}
+>
+Outbox biến "có thể mất" thành "có thể trùng". Message id (id của dòng outbox) là thứ cho phép consumer biến "có thể trùng"
+thành "hiệu ứng một lần".
+</Quiz>
+
+<Quiz
+  q="Một request với idempotency key đang chạy thì process của nó bị kill -9. Client retry sau 10 giây với lock_timeout = 60. Kết quả?"
+  options={[
+    'Được xử lý ngay',
+    '409 cho tới khi khoá hết hạn sau 60 giây; sau đó retry được nhận như request mới',
+    '422',
+  ]}
+  answer={1}
+>
+`lock_timeout` là đánh đổi: ngắn thì một request chậm (chưa chết) có thể bị người khác chiếm khoá và chạy song song; dài thì
+client chờ lâu sau một sự cố. Nó nên lớn hơn timeout của chính request.
+</Quiz>

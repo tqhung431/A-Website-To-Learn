@@ -128,6 +128,8 @@ export default defineConfig({
             mod('Module 1 — Cân bằng tải', 'system-design/01-load-balancing'),
             mod('Module 2 — Cache', 'system-design/02-caching'),
             mod('Module 3 — Chịu lỗi', 'system-design/03-resilience'),
+            mod('Module 4 — Giới hạn tải', 'system-design/04-rate-limiting'),
+            mod('Module 5 — Hàng đợi', 'system-design/05-queues'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

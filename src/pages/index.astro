@@ -68,6 +68,11 @@ const sysd: Mod[] = [
   { n: '02', dir: 'system-design/02-caching', title: 'Cache', note: 'LRU + TTL, chống stampede' },
   { n: '03', dir: 'system-design/03-resilience', title: 'Chịu lỗi', note: 'Retry budget, circuit breaker' },
   { n: '04', dir: 'system-design/04-rate-limiting', title: 'Giới hạn tải', note: 'Token bucket, load shedding' },
+  { n: '05', dir: 'system-design/05-queues', title: 'Hàng đợi', note: 'Visibility timeout, outbox' },
+  { n: '06', dir: 'system-design/06-data', title: 'Dữ liệu', note: 'Replica lag, sharding' },
+  { n: '07', dir: 'system-design/07-consensus', title: 'Nhất quán', note: 'Quorum, lease, fencing' },
+  { n: '08', dir: 'system-design/08-operations', title: 'Vận hành', note: 'SLO, burn-rate alert' },
+  { n: '09', dir: 'system-design/09-case-study', title: 'Ghép lại', note: 'Dịch vụ rút gọn link' },
 ];
 const withLinks = (mods: Mod[]) =>
   mods

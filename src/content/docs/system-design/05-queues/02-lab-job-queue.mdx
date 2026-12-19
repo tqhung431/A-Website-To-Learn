@@ -1,0 +1,169 @@
+---
+title: "Lab 5.1: Job queue với visibility timeout"
+description: Viết một hàng đợi công việc kiểu SQS bằng heap với xoá lười — visibility timeout, receipt, heartbeat, dead-letter queue — rồi cho 10 worker mô phỏng chạy 200 việc dài 5–45 giây, với timeout quá ngắn, với heartbeat, với worker bị sập và với poison message.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: ['Bài "Hàng đợi và xử lý bất đồng bộ"', 'DSA Lab 4.1 (heap)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `JobQueue` với các thao tác của SQS: `send`, `receive`, `delete`, `change_visibility`.
+- Dùng **heap với xoá lười**: đổi thời điểm của một message bằng cách đẩy một mục mới, bỏ qua mục cũ khi lấy ra.
+- Hiểu vì sao receipt cũ phải **không còn hiệu lực** khi message đã được giao cho người khác.
+- Đo số lần chạy trùng với timeout quá ngắn, và cách heartbeat xoá chúng.
+
+## Lý thuyết cần biết
+
+Đọc bài "Hàng đợi và xử lý bất đồng bộ", phần visibility timeout. Trạng thái trong `JobQueue`:
+
+```text
+entries: id -> _Entry(body, visible_at, receive_count, receipt)   mọi message chưa xoá, chưa chết
+heap:    (visible_at, id)                                          có thể có mục cũ
+dead:    id -> body                                                dead-letter queue
+```
+
+Một mục `(t, id)` trong heap là **còn hiệu lực** khi `entries[id]` còn tồn tại **và** `entries[id].visible_at == t`. Mỗi lần
+`receive` hoặc `change_visibility` đổi `visible_at`, `_schedule` (cho sẵn) đẩy một mục mới; mục cũ vẫn nằm trong heap và
+bị bỏ qua khi tới lượt. Đây là cách Dijkstra thường được viết bằng `heapq` (bài "Đồ thị", DSA Module 5): `heapq` không có thao tác "giảm khoá", và xoá lười
+rẻ hơn tự viết heap có chỉ mục.
+
+Receipt có dạng `"id-lần_nhận"`: mỗi lần giao là một receipt mới, và chỉ **receipt mới nhất** xoá được message.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/10-job-queue
+   make
+   ```
+
+   ```text
+   NotImplementedError: send
+   ...
+   FAILED (errors=14)
+   ```
+
+2. **`send(body, delay)`**: lấy id mới từ `self.ids`, tạo `_Entry(body, 0.0)`, rồi `_schedule(mid, now + delay)`.
+
+3. **`receive(max_messages, visibility_timeout)`.**
+
+   ```python
+   while len(out) < max_messages and self.heap and self.heap[0][0] <= now:
+       visible_at, mid = heapq.heappop(self.heap)
+       e = self.entries.get(mid)
+       if e is None or e.visible_at != visible_at:
+           continue                               # mục cũ: đã xoá, hoặc đã được dời
+       if e.receive_count >= self.max_receives:
+           self.dead[mid] = e.body                # poison: không giao nữa
+           del self.entries[mid]
+           continue
+       e.receive_count += 1
+       e.receipt = f"{mid}-{e.receive_count}"
+       self._schedule(mid, now + vt)              # giấu nó
+       out.append(Message(mid, e.body, e.receipt, e.receive_count))
+   ```
+
+   Không có thao tác "đưa message trở lại hàng đợi khi hết hạn": message chỉ đơn giản có `visible_at` trong quá khứ, và
+   lần `receive` kế tiếp thấy nó ở đầu heap.
+
+4. **`_current(receipt)`, `delete`, `change_visibility`.** `_current` tách id khỏi receipt và trả id nếu `entries[id]` còn
+   và có đúng receipt đó. `delete` xoá entry (mục trong heap thành mục cũ). `change_visibility` gọi
+   `_schedule(mid, now + timeout)`. Cả hai trả `False` với receipt cũ.
+
+5. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+                                              done  runs  dup  stale  crash  dead  time
+   visibility 60 s                             200   200    0      0      0     0   622 s
+   visibility 30 s (shorter than some jobs)    200   243   43     44      0     1   705 s
+   visibility 30 s + heartbeat                 200   200    0      0      0     0   622 s
+   + 20 % of runs crash                        200   245    0      0     45     0   662 s
+   + 3 poison jobs                             197   212    0      0     15     3   638 s
+   ```
+
+   - **Timeout 30 s**, việc dài tới 45 s: 43 việc chạy **hai lần**. Worker đầu làm xong, gọi `delete` với receipt cũ và bị
+     từ chối (`stale`). Một việc bị nhận lại đủ 5 lần, không lần nào xoá được, và **vào dead-letter queue dù đã làm xong**:
+     đó là cái giá của timeout ngắn hơn việc.
+   - **Heartbeat** mỗi 10 s: không trùng lặp nào, với cùng timeout 30 s.
+   - **20 % lần chạy bị sập** giữa chừng: 45 lần sập, không mất việc nào; chỉ chậm hơn.
+   - **3 poison job** (luôn làm worker sập): mỗi cái bị thử 5 lần (15 lần sập), rồi nằm ở dead-letter queue; 197 việc còn
+     lại không bị ảnh hưởng.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Không kiểm tra `e.visible_at != visible_at` (chỉ kiểm tra `e is None`) | 3 test hỏng: mục cũ của heartbeat làm message hiện ra sớm, và lại có trùng lặp |
+   | `_current` không so receipt | `test_stale_receipt_cannot_delete` hỏng: worker chậm xoá message mà worker khác đang làm |
+   | Bỏ kiểm tra `max_receives` | 2 test hỏng: poison message được giao mãi |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 14 test.
+- Bạn giải thích được dòng `visibility 30 s` của demo: vì sao có `stale`, và vì sao một việc đã xong lại vào dead-letter queue.
+- Bạn nói được khi nào một mục trong heap là mục cũ.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Hầu hết test lỗi ngay trong `receive` | Heap chứa `(id, visible_at)` thay vì `(visible_at, id)`: `heap[0][0]` là id | Phần tử đầu của tuple là khoá sắp xếp |
+| `receive` lặp mãi | `continue` khi gặp mục cũ nhưng không `heappop` trước | Lấy ra rồi mới kiểm tra |
+| `test_change_visibility_can_release_at_once` hỏng | `change_visibility` cộng thêm vào `visible_at` cũ | Hạn mới tính từ **bây giờ**: `now + timeout` |
+| `ValueError` khi parse receipt | Receipt không theo dạng `"id-count"` | Dùng đúng `f"{mid}-{e.receive_count}"` |
+
+## Bài tập mở rộng
+
+1. **Long polling.** Viết `async def receive_wait(max_messages, wait)`: chờ tối đa `wait` giây khi hàng đợi rỗng thay vì trả
+   `[]` ngay. Vì sao SQS khuyên dùng long polling (chi phí, độ trễ)?
+2. **Thứ tự theo nhóm.** Thêm `group` cho message (như SQS FIFO): không giao message thứ hai của một nhóm khi message trước
+   của nhóm đó còn đang được xử lý.
+3. **Tuổi của message cũ nhất.** Thêm `oldest_age()` (thời gian chờ của message hiển thị lâu nhất), metric quan trọng nhất
+   để cảnh báo và autoscale worker. Làm sao tính nó nhanh khi heap có mục cũ?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Heap có 1 triệu mục nhưng chỉ 1000 message thật. Vì sao, và có sao không?"
+  options={[
+    'Lỗi: phải xoá mục cũ ngay',
+    'Mỗi heartbeat đẩy một mục mới; mục cũ chỉ bị bỏ khi tới đầu heap. Tốn bộ nhớ; thực tế cần dọn (dựng lại heap) khi số mục vượt vài lần số message',
+    'Không thể xảy ra',
+  ]}
+  answer={1}
+>
+Xoá lười đánh đổi bộ nhớ lấy sự đơn giản. Dựng lại heap từ `entries` là `O(n)`, làm khi `len(heap) > 4 · len(entries)` là đủ.
+</Quiz>
+
+<Quiz
+  q="Việc thường mất 2 phút, đôi khi 20 phút. Chọn visibility timeout thế nào?"
+  options={[
+    '25 phút',
+    'Ngắn (ví dụ 1 phút) cộng heartbeat mỗi 20 giây: worker chết thì việc được làm lại sau 1 phút, việc dài thì vẫn không bị trùng',
+    '2 phút',
+  ]}
+  answer={1}
+>
+Timeout 25 phút nghĩa là một worker chết làm việc đó chậm 25 phút. 2 phút không heartbeat nghĩa là mọi việc dài bị chạy
+nhiều lần.
+</Quiz>
