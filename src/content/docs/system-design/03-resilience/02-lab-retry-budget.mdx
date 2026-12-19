@@ -1,0 +1,183 @@
+---
+title: "Lab 3.1: Retry không gây bão — backoff, jitter và retry budget"
+description: Viết backoff mũ với ba kiểu jitter, một retry budget dạng token bucket gắn với lưu lượng, chính sách retry và hàm retry bằng asyncio; rồi chạy một mô phỏng nơi một sự cố 5 giây biến thành sự cố vĩnh viễn với retry thường, và hồi phục ngay với retry budget.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: ['Bài "Chịu lỗi"', Lab 0.2]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết **backoff mũ** với jitter `none`, `full` và `equal`.
+- Viết **retry budget**: retry chỉ được thêm tối đa `ratio` lưu lượng, cộng một lượng nhỏ mỗi giây.
+- Ghép thành **chính sách retry** và hàm `retry_call` chỉ retry lỗi đáng retry.
+- Thấy **lỗi siêu ổn định** trong mô phỏng, và thấy retry budget sửa được nó còn backoff thì không.
+
+## Lý thuyết cần biết
+
+Đọc bài "Chịu lỗi". Retry budget là một **token bucket** (Module 4 sẽ gặp lại):
+
+```text
+mỗi request gốc:   tokens += ratio            (0,1: mười request "kiếm" được một lần retry)
+mỗi giây trôi qua: tokens += per_second       (client ít lưu lượng vẫn retry được)
+mỗi lần retry:     cần tokens ≥ 1, rồi tokens −= 1
+luôn luôn:         tokens ≤ max_tokens
+```
+
+`storm.py` (cho sẵn) mô phỏng theo bước 10 ms: 1000 request mới/giây, server chịu 1200/giây nhưng **sập từ giây 10 tới
+giây 15**. Khi quá tải, mỗi request vượt sức chứa vẫn tốn một nửa công của request thật, nên server chỉ hoàn thành
+`capacity − 0,5 · (offered − capacity)` mỗi giây. Mỗi lần thử thất bại hỏi `policy.next_delay(attempts)`; `None` là bỏ
+cuộc.
+
+Giao diện (`retry.py`):
+
+```python
+backoff_delay(attempt, base, cap, rng, jitter="full") -> float     # attempt bắt đầu từ 1
+b = RetryBudget(ratio, per_second, max_tokens, clock);  b.deposit();  b.try_withdraw() -> bool
+p = RetryPolicy(max_attempts, base, cap, rng, jitter, budget);  p.next_delay(attempts_made)
+await retry_call(fn, policy, sleep=asyncio.sleep, retryable=(ConnectionError, TimeoutError))
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/06-retry-budget
+   make
+   ```
+
+   ```text
+   NotImplementedError: backoff_delay
+   ...
+   FAILED (errors=15)
+   ```
+
+2. **Backoff.** Trần mũ là `min(cap, base * 2 ** (attempt - 1))`. `"none"` trả trần; `"full"` trả
+   `rng.uniform(0, trần)`; `"equal"` trả `trần/2 + rng.uniform(0, trần/2)`. `ValueError` cho `attempt < 1` hay kiểu lạ.
+
+3. **Retry budget.** `_refill()` cộng `(now − last) · per_second` (có trần) và dời `last`. `deposit()` gọi `_refill()`
+   rồi cộng `ratio`. `try_withdraw()` gọi `_refill()`, rồi nếu đủ một token thì trừ và trả `True`.
+
+   <Aside type="caution" title="Số thực">
+   `0.1` cộng mười lần bằng `0.9999999999999999`, nhỏ hơn 1. So sánh `tokens >= 1 - EPS` (`EPS = 1e-9` có sẵn), nếu
+   không `test_requests_earn_retries` hỏng: mười request không kiếm được lần retry nào.
+   </Aside>
+
+4. **Chính sách.** `next_delay(attempts_made)`: hết lượt (`attempts_made >= max_attempts`) → `None`; có budget mà
+   `try_withdraw()` từ chối → `None`; còn lại → `backoff_delay(attempts_made, ...)`. Kiểm tra số lượt **trước**: request
+   không còn được retry thì không được tiêu token.
+
+5. **Hàm retry.**
+
+   ```python
+   policy.on_request()
+   attempts = 0
+   while True:
+       try:
+           return await fn()
+       except retryable:
+           attempts += 1
+           delay = policy.next_delay(attempts)
+           if delay is None:
+               raise
+           await sleep(delay)
+   ```
+
+   Chỉ bắt `retryable`: `ValueError` (một `400 Bad Request`) đi thẳng ra ngoài ở lần đầu. `raise` không tham số ném lại
+   **chính** exception vừa bắt.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   1000 req/s; the server serves 1200/s but is down from t = 10 s to 15 s
+                                       success rate in each 5 s window           load x
+                                  0s   5s  10s  15s  20s  25s  30s  35s  40s  45s  50s  55s  (30-60s)
+   no retries                   100% 100%   0% 100% 100% 100% 100% 100% 100% 100% 100% 100%     1.0
+   3 retries, 10 ms apart       100% 100%   0%  35%  44%  44%  18%   0%   0%   0%   0%   0%     3.9
+   3 retries, backoff+jitter    100% 100%   0%   5%   6%   7%   6%   6%   5%   5%   4%   5%     3.8
+   same + 10 % retry budget     100% 100%   0% 100% 100% 100% 100% 100% 100% 100% 100% 100%     1.0
+   ```
+
+   Đọc từng dòng:
+
+   - **Không retry:** sự cố 5 giây mất đúng 5 giây request; từ giây 15 mọi thứ bình thường.
+   - **3 retry, 10 ms:** khi server sống lại, mỗi request mới đã có 3 retry đi kèm. Tải gần 4 000/giây so với sức chứa 1 200:
+     server chìm, và **ở lại** đó mãi.
+   - **Backoff + jitter:** retry trải đều hơn nên không có đỉnh, nhưng mỗi request vẫn thử 4 lần: tải vẫn gần 4 lần, server
+     vẫn chìm.
+   - **Retry budget 10 %:** trong sự cố, retry chỉ thêm tối đa khoảng 10 % tải. Khi server sống lại, tải là 1 100/giây,
+     dưới sức chứa: hồi phục ngay.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | So sánh `tokens >= 1` không có `EPS` | `test_requests_earn_retries` hỏng: 10 request chỉ có 0,9999… token |
+   | Hỏi budget **trước** khi kiểm tra số lượt | `test_budget_refuses_and_is_not_spent_when_attempts_are_used_up` hỏng: token bị tiêu cho một retry không bao giờ xảy ra |
+   | `except Exception:` thay vì `except retryable:` | `test_other_errors_are_not_retried` hỏng: một `400` được gửi lại 5 lần |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 15 test.
+- Bạn giải thích được vì sao server đã sống lại ở giây 15 mà dòng thứ ba vẫn 5 % thành công tới cuối mô phỏng.
+- Bạn giải thích được vì sao retry budget gắn với **số request**, không phải một số cố định mỗi giây.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Budget không bao giờ hết | Quên trần `max_tokens` khi nạp theo thời gian | `min(self.max_tokens, ...)` ở cả `_refill` và `deposit` |
+| `test_time_refills_up_to_the_cap` hỏng sau khi đồng hồ nhảy 1 giây | Không cập nhật `self.last` trong `_refill` | Mỗi lần nạp, đặt `last = now` |
+| `retry_call` ném `UnboundLocalError` | `raise e` ngoài khối `except` | Dùng `raise` trong chính khối `except` |
+| Mô phỏng dòng budget vẫn sập | Budget được tạo với đồng hồ thật thay vì `clock` của mô phỏng | `RetryBudget(..., clock=clock)` với `clock` mà `simulate` truyền cho `make_policy` |
+
+## Bài tập mở rộng
+
+1. **Decorrelated jitter.** AWS mô tả `sleep = min(cap, uniform(base, sleep_trước · 3))`. Viết nó và so sánh tổng thời gian
+   chờ và số đợt retry trùng nhau với full jitter khi 1000 client cùng lỗi một lúc.
+2. **Retry ở nhiều tầng.** Ghép hai `retry_call` lồng nhau (tầng A gọi B, B gọi C), mỗi tầng 3 lần thử. Đếm số lời gọi tới C
+   khi C sập. Rồi chỉ cho tầng A retry.
+3. **Đổi WASTE.** Trong `storm.py`, giảm `WASTE` xuống 0,1. Hệ thống còn siêu ổn định với 3 retry không? Tìm giá trị nhỏ
+   nhất mà nó vẫn kẹt — đó là "đòn bẩy" làm một server quá tải tự sập.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Retry budget với ratio = 0,1. 2 % request đang lỗi thoáng qua. Có bao nhiêu phần trăm lỗi được retry?"
+  options={['10 %', 'Gần như tất cả: 2 % lỗi cần 0,02 token mỗi request, dưới mức 0,1 được nạp', '2 %', 'Không lỗi nào']}
+  answer={1}
+>
+Budget chỉ "cắn" khi tỉ lệ lỗi vượt `ratio`. Lúc bình thường nó vô hình; lúc sự cố lớn nó giới hạn tải thêm ở 10 %.
+</Quiz>
+
+<Quiz
+  q="Vì sao không retry khi nhận 400 Bad Request?"
+  options={[
+    'Vì 400 hiếm khi xảy ra',
+    'Vì request sai sẽ sai y như vậy ở lần sau; retry chỉ tốn tài nguyên và làm chậm việc báo lỗi cho người dùng',
+    'Vì HTTP cấm',
+  ]}
+  answer={1}
+>
+Chỉ retry lỗi có thể tự hết: mất kết nối, timeout, `503`, `429` (sau thời gian `Retry-After`). Lỗi của chính request (4xx)
+thì không.
+</Quiz>

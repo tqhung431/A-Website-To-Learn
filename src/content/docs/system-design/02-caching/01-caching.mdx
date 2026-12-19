@@ -1,0 +1,165 @@
+---
+title: Cache
+description: Cache ở đâu (trình duyệt, CDN, trong tiến trình, Redis/Memcached); cache-aside, read-through, write-through, write-behind; LRU, LFU và TTL; vì sao xoá cache khi ghi chứ không cập nhật; cache stampede và cách chống (single flight, refresh sớm ngẫu nhiên, TTL ngẫu nhiên); khoá nóng và negative caching.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Vì sao cache?
+
+Một truy vấn database có index mất khoảng 1 ms và tốn tài nguyên của **một máy dùng chung cho mọi người**. Đọc cùng giá
+trị đó từ RAM của chính tiến trình mất vài trăm nano giây, từ Redis cùng datacenter khoảng 0,3 ms. Cache đổi **độ tươi**
+của dữ liệu lấy **tốc độ** và **sức chứa**:
+
+- Trang chủ được đọc 10 000 lần/giây nhưng chỉ đổi vài lần/phút: cache 5 giây bớt cho database 99,9 % số lần đọc.
+- Lưu lượng thật thường **lệch** (phân phối Zipf): vài phần trăm khoá chiếm phần lớn lượt đọc. Demo của Lab 2.1 cho thấy
+  cache chứa **10 % số khoá** đã phục vụ được **67 %** lượt đọc.
+
+Nhưng cache cũng là một **bản sao** của dữ liệu, và mọi bản sao đều có thể **cũ**. Mỗi quyết định về cache là trả lời câu
+hỏi: dữ liệu này được phép cũ tới mức nào?
+
+## Cache ở đâu
+
+| Tầng | Ví dụ | Nhanh | Ghi chú |
+| --- | --- | --- | --- |
+| Trình duyệt | `Cache-Control: max-age=600` | Không cần mạng | Bạn không xoá được nó; dùng tên file có hash cho tài nguyên tĩnh |
+| CDN | Cloudflare, CloudFront, Fastly | Gần người dùng | Tốt cho nội dung công khai; cẩn thận nội dung theo người dùng |
+| Trong tiến trình | Một `dict`/LRU trong RAM của server | ~100 ns | Mỗi server một bản: N bản, N lần nạp, có thể lệch nhau |
+| Cache phân tán | Redis, Memcached | ~0,3 ms | Một bản cho cả cụm; thêm một hệ thống cần vận hành |
+| Database | Buffer pool, query cache | Tự động | Đừng quên nó có sẵn: dữ liệu nóng thường đã ở RAM |
+
+Hệ thống lớn dùng **nhiều tầng**: CDN cho trang công khai, cache trong tiến trình vài giây cho khoá cực nóng, Redis cho
+phần còn lại.
+
+## Các kiểu dùng cache
+
+**Cache-aside** (phổ biến nhất): ứng dụng hỏi cache; miss thì tự đọc database rồi ghi vào cache.
+
+```python
+def get_user(uid):
+    user = cache.get(uid)
+    if user is None:
+        user = db.query("SELECT ... WHERE id = ?", uid)
+        cache.put(uid, user, ttl=300)
+    return user
+```
+
+- **Read-through:** như trên, nhưng chính thư viện cache gọi loader (Lab 2.1: `get_or_load`).
+- **Write-through:** mỗi lần ghi đi qua cache rồi tới database: cache luôn mới, nhưng mọi lần ghi chậm hơn.
+- **Write-behind (write-back):** ghi vào cache, database được cập nhật sau theo lô. Nhanh, nhưng cache chết là mất dữ liệu.
+
+## Khi dữ liệu đổi: xoá, đừng cập nhật
+
+Cách an toàn nhất với cache-aside: **ghi database, rồi xoá khoá trong cache**. Lần đọc tiếp theo sẽ nạp lại. Vì sao không
+**cập nhật** cache bằng giá trị mới? Vì hai lần ghi đồng thời có thể tới cache theo thứ tự ngược với database:
+
+```text
+A: UPDATE price = 10          B: UPDATE price = 12
+                              B: cache.put(price, 12)
+A: cache.put(price, 10)       ← cache giữ 10 mãi, database là 12
+```
+
+Xoá vẫn có một khe hở nhỏ (một lần đọc nạp giá trị cũ ngay trước lần xoá rồi ghi vào cache sau lần xoá). Facebook xử lý
+bằng **lease** trong Memcache (bài báo "Scaling Memcache at Facebook", 2013); với phần lớn hệ thống, **TTL** là lưới an
+toàn cuối cùng: dữ liệu sai sẽ tự hết hạn.
+
+<Aside type="tip" title="Hai việc khó trong khoa học máy tính">
+"Đặt tên, và làm mất hiệu lực cache." Khi có thể, hãy tránh phải làm mất hiệu lực: dùng **khoá có phiên bản**
+(`user:42:v7`, `app.3f9c2a.js`). Dữ liệu mới có khoá mới; khoá cũ tự bị đẩy ra bởi LRU hoặc TTL.
+</Aside>
+
+## Đẩy ra cái gì khi đầy
+
+- **LRU (least recently used):** đẩy khoá lâu nhất không được đọc. Đơn giản, O(1) với dict + danh sách liên kết kép (Lab
+  2.1), hợp với hầu hết lưu lượng.
+- **LFU (least frequently used):** đẩy khoá ít được đọc nhất. Chống được một lần quét lớn làm trôi hết khoá nóng, nhưng
+  phải đếm và "làm già" bộ đếm.
+- **TinyLFU / W-TinyLFU** (Caffeine trong Java, Ristretto trong Go): chỉ nhận khoá mới vào cache nếu nó được đọc nhiều hơn
+  khoá sắp bị đẩy, ước lượng bằng một count-min sketch nhỏ. Thường cho tỉ lệ hit cao nhất.
+- Redis có `maxmemory-policy` (`allkeys-lru`, `allkeys-lfu`, `volatile-ttl`...) và dùng LRU **xấp xỉ**: lấy mẫu vài khoá
+  rồi đẩy khoá cũ nhất trong mẫu.
+
+**TTL** là chuyện khác với đẩy ra: nó giới hạn **độ cũ**, không phải kích thước. Redis và Memcached hết hạn **lười**: khoá
+chỉ bị xoá khi có người đọc nó (cộng một tiến trình quét chạy ngầm) — Lab 2.1 làm đúng như vậy.
+
+## Cache stampede
+
+Một khoá rất nóng (trang chủ, cấu hình) hết hạn. Trong khoảng 50 ms nạp lại, **mọi** request đọc khoá đó đều miss và
+**cùng** chạy truy vấn. Demo của Lab 2.2:
+
+```text
+plain cache-aside:  1000 loads for 1000 concurrent misses
+with single flight:    1 load
+```
+
+Database vừa được cache bảo vệ khỏi 10 000 request/giây bỗng nhận 1 000 truy vấn giống hệt nhau cùng lúc — đủ làm nó
+chậm, làm cache nạp lâu hơn, làm nhiều request miss hơn. Ba lớp phòng thủ:
+
+1. **Single flight (gộp request):** các miss đồng thời cho **cùng một khoá** chờ **một** lần nạp. NGINX có
+   `proxy_cache_lock`, Go có `singleflight`, Varnish gộp request mặc định.
+2. **Refresh sớm ngẫu nhiên (XFetch):** mỗi lần đọc, với xác suất tăng dần khi gần hết hạn, nạp lại **trước** khi hết
+   hạn, trong nền, và vẫn trả giá trị hiện tại. Khoá nóng không bao giờ thật sự hết hạn; khoá nguội hết hạn bình thường.
+3. **TTL ngẫu nhiên (jitter):** khi nhiều khoá được nạp cùng lúc (sau deploy, sau khi Redis khởi động lại), TTL giống nhau
+   làm chúng **hết hạn cùng một giây**. Demo của Lab 2.1: 1000 khoá, TTL 60 giây, cùng nạp lúc 0:
+
+   ```text
+     jitter ±0%:  1000 loads in one second
+     jitter ±10%:    95 loads in one second
+     jitter ±30%:    40 loads in one second
+   ```
+
+## Những chuyện khác cần biết
+
+- **Negative caching:** "không tìm thấy" cũng nên được cache (với TTL ngắn). Không thì một client hỏi liên tục một id
+  không tồn tại sẽ đi thẳng xuống database mỗi lần — một cách tấn công rất rẻ.
+- **Khoá nóng:** một khoá nhận 100 000 lượt đọc/giây có thể làm nghẽn **một** node Redis dù cả cụm còn rảnh. Giải pháp:
+  cache trong tiến trình vài giây trước Redis, hoặc nhân khoá thành `key#1` … `key#8` và đọc ngẫu nhiên một bản.
+- **Cache lạnh:** sau khi khởi động lại, tỉ lệ hit bằng 0 và database nhận toàn bộ tải. Hệ thống phải chịu được lúc đó,
+  hoặc phải làm nóng cache dần (đưa lưu lượng vào từ từ).
+- **Đừng để cache thành nguồn sự thật:** nếu mất cache làm mất dữ liệu hoặc làm sập database, cache đã trở thành một phần
+  bắt buộc của hệ thống và phải được thiết kế, giám sát như một database.
+
+## Tiếp theo
+
+- [Lab 2.1](../02-lab-lru-ttl-cache/): LRU cache O(1) với TTL, thống kê, cache-aside, negative caching và TTL ngẫu nhiên.
+- [Lab 2.2](../03-lab-cache-stampede/): single flight bằng asyncio và refresh sớm theo XFetch.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Sau khi cập nhật giá sản phẩm trong database, cách nào an toàn nhất với cache-aside?"
+  options={[
+    'Ghi giá mới vào cache trước, rồi ghi database',
+    'Ghi database, rồi xoá khoá trong cache; lần đọc sau sẽ nạp lại',
+    'Ghi database, rồi ghi giá mới vào cache',
+    'Không làm gì, chờ TTL',
+  ]}
+  answer={1}
+>
+Cập nhật cache có thể bị hai lần ghi đồng thời đảo thứ tự và để lại giá trị cũ mãi mãi. Xoá thì lần đọc tiếp theo luôn
+lấy giá trị từ database. Chờ TTL thì người dùng thấy giá cũ suốt TTL đó.
+</Quiz>
+
+<Quiz
+  q="Cache có tỉ lệ hit 99 %. Sau một lần deploy, mọi server khởi động lại với cache rỗng. Database nhận tải gấp bao nhiêu lần lúc bình thường?"
+  options={['Gấp đôi', 'Khoảng 100 lần', 'Không đổi', 'Khoảng 10 lần']}
+  answer={1}
+>
+Bình thường chỉ 1 % lượt đọc tới database; với cache rỗng là 100 %. Đây là lý do deploy từng phần, dùng cache phân tán
+sống lâu hơn tiến trình, và làm nóng cache trước khi nhận toàn bộ lưu lượng.
+</Quiz>
+
+<Quiz
+  q="Single flight gộp các miss đồng thời của một khoá. Nó có chống được 1000 khoá khác nhau cùng hết hạn một lúc không?"
+  options={[
+    'Có, nó gộp mọi lần nạp',
+    'Không: mỗi khoá vẫn cần một lần nạp, nên vẫn là 1000 truy vấn cùng lúc; cần TTL ngẫu nhiên để rải chúng ra',
+    'Có, nếu dùng XFetch',
+  ]}
+  answer={1}
+>
+Single flight gộp theo **khoá**. TTL ngẫu nhiên rải thời điểm hết hạn của **nhiều khoá**. Hai kỹ thuật bổ sung cho nhau.
+</Quiz>

@@ -126,6 +126,8 @@ export default defineConfig({
             { label: 'Tổng quan & lộ trình', slug: 'system-design' },
             mod('Module 0 — Đo trước khi thiết kế', 'system-design/00-foundations'),
             mod('Module 1 — Cân bằng tải', 'system-design/01-load-balancing'),
+            mod('Module 2 — Cache', 'system-design/02-caching'),
+            mod('Module 3 — Chịu lỗi', 'system-design/03-resilience'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

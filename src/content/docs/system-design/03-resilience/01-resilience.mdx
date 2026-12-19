@@ -1,0 +1,156 @@
+---
+title: Chịu lỗi
+description: Lỗi lan truyền thế nào giữa các dịch vụ; timeout và deadline; retry với backoff và jitter, retry budget, và lỗi siêu ổn định (metastable failure) mà retry gây ra; circuit breaker; bulkhead; suy giảm có kiểm soát và fallback.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Lỗi lan truyền như thế nào
+
+Dịch vụ A gọi B, B gọi database. Database chậm đi từ 5 ms lên 2 giây. Không có gì "hỏng", nhưng:
+
+1. Mỗi request của B giữ một kết nối database lâu gấp 400 lần. Theo định luật Little, B cần gấp 400 lần số kết nối; pool
+   cạn, request của B xếp hàng.
+2. A gọi B và chờ. Thread, kết nối, bộ nhớ của A cũng bị giữ. A cạn tài nguyên theo.
+3. Người dùng thấy trang treo, bấm tải lại: thêm request. Client của A tự động retry: thêm request nữa.
+
+Một thành phần chậm làm cả chuỗi sập. Module này là các công cụ để **chặn lỗi lại ở chỗ nó xảy ra**.
+
+## Timeout và deadline
+
+**Mọi lời gọi qua mạng phải có timeout.** Mặc định của nhiều thư viện là "chờ mãi mãi" (`requests` của Python không có
+timeout nếu bạn không truyền vào). Chọn timeout thế nào:
+
+- Dựa trên **độ trễ đo được** của dịch vụ được gọi: hơi trên p99,9 của nó, không phải "30 giây cho chắc".
+- Timeout của bên gọi phải **lớn hơn** tổng timeout của những gì bên được gọi làm, nếu không bên được gọi làm việc vô ích
+  cho một request đã bị bỏ.
+- Tốt hơn: truyền một **deadline** đi theo request (gRPC làm điều này; HTTP thì qua một header). Mỗi tầng biết còn bao
+  nhiêu thời gian, và **không bắt đầu** việc mà chắc chắn không kịp.
+
+## Retry: con dao hai lưỡi
+
+Retry che được lỗi **thoáng qua** (một kết nối bị reset, một máy đang khởi động lại). Nhưng khi lỗi là do **quá tải**,
+mỗi retry là thêm tải đúng lúc hệ thống ít chịu được nhất. Ba tầng, mỗi tầng retry 3 lần, biến một request của người dùng
+thành tới `4³ = 64` request ở tầng dưới cùng.
+
+Retry đúng cách:
+
+- **Chỉ retry lỗi đáng retry:** lỗi kết nối, timeout, `503`. Không retry `400`, `404`, lỗi xác thực — chúng sẽ lỗi y như
+  vậy lần sau. Chỉ retry thao tác idempotent (Module 1, Module 5).
+- **Backoff mũ:** chờ `base · 2ⁿ` trước lần thử thứ n, có trần.
+- **Jitter:** chờ một thời gian **ngẫu nhiên** trong khoảng đó. Không có jitter, mọi client thất bại cùng lúc sẽ thử lại
+  cùng lúc, thành từng đợt sóng. "Full jitter" (`uniform(0, base·2ⁿ)`) theo bài phân tích của AWS là đơn giản và hiệu
+  quả nhất.
+- **Retry budget:** retry chỉ được cộng thêm tối đa, ví dụ, **10 %** lưu lượng. Mỗi request gửi 0,1 token vào một
+  "quỹ", mỗi retry rút ra 1 token; hết quỹ thì không retry. Khi 1 % request lỗi, mọi lỗi đều được thử lại; khi 100 % lỗi,
+  tải chỉ tăng 10 %. Finagle, gRPC (retry throttling) và Envoy đều có cơ chế này.
+
+## Lỗi siêu ổn định (metastable failure)
+
+Demo của Lab 3.1: 1000 request/giây, server chịu được 1200/giây, sập 5 giây rồi sống lại. Khi quá tải, mỗi request vượt
+sức chứa vẫn tốn nửa công của một request thật (nhận, đọc, một truy vấn bị bỏ dở):
+
+```text
+                               0s   5s  10s  15s  20s  25s  30s ...  55s   tải x
+no retries                   100% 100%   0% 100% 100% 100% 100% ... 100%    1.0
+3 retries, 10 ms apart       100% 100%   0%  35%  44%  44%  18% ...   0%    3.9
+3 retries, backoff+jitter    100% 100%   0%   5%   6%   7%   6% ...   5%    3.8
+same + 10 % retry budget     100% 100%   0% 100% 100% 100% 100% ... 100%    1.0
+```
+
+Server **đã sống lại** ở giây 15, nhưng với retry thông thường nó **không bao giờ hồi phục**: request mới lỗi vì quá tải,
+lỗi sinh retry, retry giữ quá tải. Hệ thống có **hai trạng thái ổn định** — khoẻ và sập — và một sự cố ngắn đủ đẩy nó từ
+trạng thái này sang trạng thái kia. Đây là **metastable failure** (Bronson và cộng sự, HotOS 2021), nguyên nhân của nhiều
+sự cố lớn. Backoff **không** sửa được: nó dời retry đi, nhưng tổng số retry vẫn vậy. Chỉ retry budget giới hạn được
+**tải thêm**.
+
+## Circuit breaker
+
+Khi dependency đã chết, gọi nó và chờ timeout 2 giây cho **mỗi** request là lãng phí — và làm dependency khó hồi phục hơn.
+Circuit breaker (Michael Nygard, "Release It!") theo dõi tỉ lệ lỗi và **ngắt mạch**:
+
+```text
+CLOSED ──(≥ 50 % lỗi trong 20 lời gọi gần nhất)──► OPEN ──(sau 10 giây)──► HALF_OPEN
+   ▲                                               ▲                        │
+   └──────────── mọi lời gọi thử thành công ───────┼────────────────────────┤
+                                                   └─── một lời gọi thử lỗi ┘
+```
+
+- **CLOSED:** gọi bình thường, ghi kết quả vào cửa sổ trượt.
+- **OPEN:** từ chối **ngay**, không gọi. Bên gọi dùng fallback hoặc trả lỗi nhanh.
+- **HALF_OPEN:** cho **vài** lời gọi thử qua. Thành công hết thì đóng mạch; một lỗi thì mở lại thêm một chu kỳ.
+
+Demo của Lab 3.2, dependency chết 60 giây, 10 lời gọi/giây:
+
+```text
+no breaker: 1800 calls tried, 600 timed out,   0 refused at once,  1200 s spent waiting
+breaker   : 1206 calls tried,  15 timed out, 594 refused at once,    30 s spent waiting
+```
+
+## Bulkhead
+
+Tên lấy từ vách ngăn trên tàu: một khoang thủng không làm chìm cả tàu. Một server có 200 worker gọi ba dependency. Nếu một
+dependency treo, cả 200 worker có thể kẹt chờ nó, và hai dependency kia — vẫn khoẻ — không ai phục vụ. Bulkhead giới hạn
+mỗi dependency **tối đa N lời gọi đồng thời** (và một hàng chờ nhỏ); vượt quá thì từ chối ngay. Dependency chậm chỉ chiếm
+được phần của nó.
+
+## Suy giảm có kiểm soát
+
+Khi một phần hỏng, hệ thống tốt **làm ít đi** thay vì **không làm gì**:
+
+- Trang sản phẩm không có phần "gợi ý cho bạn" vẫn bán được hàng.
+- Trả dữ liệu cache cũ (stale-if-error, Module 2) khi database chậm.
+- Tắt tính năng tốn kém bằng **feature flag** khi quá tải.
+- Phân loại request: thanh toán quan trọng hơn ghi log phân tích. Khi phải bỏ bớt, bỏ thứ ít quan trọng trước (Module 4).
+
+<Aside type="caution" title="Fallback cũng có thể hỏng">
+Một fallback hiếm khi chạy là code hiếm khi được test. Nếu fallback của bạn gọi một dịch vụ khác, khi dịch vụ chính sập,
+toàn bộ tải chuyển sang dịch vụ fallback — thường nhỏ hơn và chưa từng chịu tải đó. Fallback tốt nhất là thứ **không cần
+mạng**: một giá trị mặc định, một bản cache cục bộ.
+</Aside>
+
+## Tiếp theo
+
+- [Lab 3.1](../02-lab-retry-budget/): backoff có jitter, retry budget, và mô phỏng một cơn bão retry.
+- [Lab 3.2](../03-lab-circuit-breaker/): circuit breaker ba trạng thái và bulkhead bằng asyncio.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một chuỗi gọi 4 tầng, mỗi tầng retry tối đa 2 lần (3 lần thử). Tầng dưới cùng sập hẳn. Một request của người dùng tạo ra bao nhiêu lời gọi tới tầng dưới cùng?"
+  options={['3', '12', '81', '64']}
+  answer={2}
+>
+Tầng 1 gọi tầng 2 ba lần; mỗi lần đó tầng 2 gọi tầng 3 ba lần... tới tầng dưới cùng là `3⁴ = 81`. Quy tắc thường dùng:
+**chỉ retry ở một tầng** (thường là tầng gần người dùng nhất, hoặc tầng ngay trên dependency hay lỗi thoáng qua), các
+tầng khác trả lỗi ngay.
+</Quiz>
+
+<Quiz
+  q="Vì sao backoff mũ có jitter vẫn không cứu được hệ thống trong demo Lab 3.1?"
+  options={[
+    'Vì jitter quá nhỏ',
+    'Vì backoff chỉ dời retry đi chứ không giảm số retry; mỗi request vẫn thử 4 lần, nên tải vẫn gần gấp 4 khi lỗi nhiều',
+    'Vì server quá yếu',
+  ]}
+  answer={1}
+>
+Backoff tránh **đỉnh** đồng loạt và cho dependency thời gian giữa các lần thử. Nhưng khi gần mọi request đều lỗi, tải
+trung bình vẫn là `số lần thử × lưu lượng`. Retry budget chặn chính con số đó.
+</Quiz>
+
+<Quiz
+  q="Circuit breaker đang OPEN. Dependency đã sống lại. Làm sao breaker biết?"
+  options={[
+    'Dependency gửi thông báo',
+    'Sau thời gian open_for, breaker sang HALF_OPEN và cho vài lời gọi thử đi qua; nếu chúng thành công, nó đóng mạch',
+    'Breaker gọi dependency liên tục khi OPEN',
+  ]}
+  answer={1}
+>
+Breaker không có thông tin nào khác ngoài kết quả các lời gọi. HALF_OPEN là cách thăm dò với rủi ro nhỏ: chỉ vài request
+có thể lỗi.
+</Quiz>

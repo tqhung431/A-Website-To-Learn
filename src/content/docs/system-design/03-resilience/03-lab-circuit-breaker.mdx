@@ -1,0 +1,186 @@
+---
+title: "Lab 3.2: Circuit breaker và bulkhead"
+description: Viết một circuit breaker ba trạng thái theo tỉ lệ lỗi trên cửa sổ trượt, với giai đoạn thử nửa mở giới hạn số lời gọi, và một bulkhead bằng asyncio giới hạn số lời gọi đồng thời tới một dependency, từ chối ngay khi đầy và không đếm sai khi người chờ bị huỷ.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 3.1]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết máy trạng thái **CLOSED → OPEN → HALF_OPEN** với tỉ lệ lỗi trên **cửa sổ trượt** và số lời gọi tối thiểu.
+- Giới hạn **số lời gọi thử** ở HALF_OPEN, mở lại ngay khi một lời gọi thử lỗi.
+- Viết **bulkhead** bằng `asyncio.Semaphore`: tối đa N đang chạy, M đang chờ, còn lại bị từ chối ngay.
+- Đo: một dependency chết 60 giây tốn bao nhiêu thời gian chờ, có và không có breaker.
+
+## Lý thuyết cần biết
+
+Đọc bài "Chịu lỗi", phần circuit breaker và bulkhead. Breaker có hai phương thức cốt lõi, tách khỏi việc gọi để dùng
+được ở mọi nơi (sync, async, trong một mô phỏng):
+
+```python
+if breaker.allow():          # được gọi không? (ở HALF_OPEN, mỗi True là một lời gọi thử)
+    ok = do_the_call()
+    breaker.record(ok)       # kết quả
+```
+
+| Trạng thái | `allow()` | `record(ok)` |
+| --- | --- | --- |
+| CLOSED | Luôn `True` | Thêm vào cửa sổ (`deque(maxlen=window)`); đủ `min_calls` và tỉ lệ lỗi ≥ `failure_rate` → OPEN |
+| OPEN | `False`, cho tới khi qua `open_for` giây → chuyển HALF_OPEN | Bỏ qua (kết quả của lời gọi bắt đầu trước khi mở) |
+| HALF_OPEN | `True` cho `trial_calls` lần đầu, rồi `False` | Lỗi → OPEN ngay; đủ `trial_calls` thành công → CLOSED |
+
+`_go(state)` (cho sẵn) đổi trạng thái và đặt lại những gì trạng thái mới đếm: OPEN ghi `opened_at`, HALF_OPEN đặt lại bộ
+đếm lời gọi thử, CLOSED xoá cửa sổ.
+
+`min_calls` tránh mở mạch vì **một** lỗi đầu tiên (1/1 = 100 %). Cửa sổ trượt để lỗi cũ **hết tác dụng**: một đợt lỗi
+sáng nay không được làm breaker nhạy cảm cả ngày.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/07-circuit-breaker
+   make
+   ```
+
+   ```text
+   NotImplementedError: __aenter__
+   ...
+   FAILED (failures=2, errors=10)
+   ```
+
+2. **`allow()`.**
+
+   ```python
+   if self.state == OPEN:
+       if self.clock() - self.opened_at < self.open_for:
+           return False
+       self._go(HALF_OPEN)          # rồi xử lý tiếp như HALF_OPEN
+   if self.state == HALF_OPEN:
+       if self.trials_started >= self.trial_calls:
+           return False
+       self.trials_started += 1
+   return True
+   ```
+
+   Không có timer nào chuyển OPEN sang HALF_OPEN: lời gọi **đầu tiên sau** thời gian chờ làm việc đó. Breaker không tốn gì
+   khi không ai dùng nó.
+
+3. **`record(ok)`.** Ở CLOSED: thêm vào `self.results`, rồi nếu `len >= min_calls` và
+   `results.count(False) / len >= failure_rate` thì `_go(OPEN)`. Ở HALF_OPEN: lỗi → `_go(OPEN)`; thành công → tăng
+   `trials_ok`, đủ `trial_calls` → `_go(CLOSED)`. Ở OPEN: không làm gì.
+
+4. **`call(fn)`.** Không `allow()` → `raise CircuitOpen(self.state)`. Gọi `await fn()`; exception → `record(False)` rồi
+   ném lại; thành công → `record(True)`.
+
+5. **Bulkhead.** `self.sem.locked()` là `True` khi không còn chỗ trống:
+
+   ```python
+   if self.sem.locked():
+       if self.waiting >= self.max_waiting:
+           raise Rejected(...)
+       self.waiting += 1
+       try:
+           await self.sem.acquire()
+       finally:
+           self.waiting -= 1        # cả khi người chờ bị huỷ
+   else:
+       await self.sem.acquire()
+   self.running += 1
+   ```
+
+   `__aexit__` giảm `running` và `release()`. Vì là `async with`, `__aexit__` chạy cả khi khối bên trong ném exception.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   no breaker: 1800 calls tried, 600 timed out,   0 refused at once,  1200 s spent waiting
+   breaker   : 1206 calls tried,  15 timed out, 594 refused at once,    30 s spent waiting
+   breaker states: open at 30.9s, half_open at 40.9s, open at 40.9s, half_open at 50.9s, open at 50.9s, ...,
+                   half_open at 90.9s, closed at 91.1s
+   ```
+
+   - Dependency chết từ giây 30 tới 90. Không có breaker: 600 lời gọi, mỗi lời gọi chờ 2 giây timeout — **20 phút** thời
+     gian của worker bị giữ.
+   - Có breaker: 10 lời gọi đầu (đủ `min_calls`) lỗi, mạch mở ở giây 30,9. Mỗi 10 giây, **một** lời gọi thử, lỗi, mở lại.
+     Tổng cộng 15 lần chờ timeout thay vì 600.
+   - Dependency sống lại ở giây 90; lời gọi thử ở giây 90,9 thành công, ba lời gọi thử thành công thì mạch đóng ở 91,1.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ giới hạn `trials_started >= trial_calls` | `test_half_open_lets_only_the_trials_through` hỏng: HALF_OPEN để mọi lời gọi đi qua như CLOSED |
+   | Ở HALF_OPEN, lỗi không mở lại mạch | `test_a_failed_trial_reopens_for_a_full_period` hỏng |
+   | Bulkhead giảm `waiting` không nằm trong `finally` | `test_cancelled_waiter_is_not_counted` hỏng: người chờ bị huỷ vẫn chiếm một chỗ chờ mãi mãi |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 12 test.
+- Bạn vẽ được máy trạng thái của breaker và nói điều gì làm mỗi mũi tên xảy ra.
+- Bạn giải thích được vì sao bulkhead **từ chối ngay** thay vì để mọi request chờ.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Mạch mở ngay lần lỗi đầu tiên | Không kiểm tra `min_calls` | Chỉ tính tỉ lệ khi `len(results) >= min_calls` |
+| `test_trips_on_the_rate_over_the_window` hỏng | Đếm tổng số lỗi từ đầu thay vì trong cửa sổ | `deque(maxlen=window)` tự bỏ kết quả cũ; đếm trên nó |
+| Mạch không bao giờ đóng lại | Chuyển sang HALF_OPEN mà không đặt lại `trials_ok` | Dùng `_go(HALF_OPEN)` (cho sẵn), đừng gán `self.state` trực tiếp |
+| Bulkhead cho chạy hơn `max_concurrent` | Tăng `running` trước khi `acquire` xong | Chỉ tăng sau khi `await self.sem.acquire()` trả về |
+
+## Bài tập mở rộng
+
+1. **Lỗi chậm.** Coi một lời gọi **thành công nhưng mất hơn 1 giây** là lỗi (Resilience4j có `slowCallRateThreshold`).
+   Vì sao một dependency chậm có thể nguy hiểm hơn một dependency chết hẳn?
+2. **Cửa sổ theo thời gian.** Đổi cửa sổ "20 lời gọi gần nhất" thành "các lời gọi trong 10 giây gần nhất" (các ô theo
+   giây, như Lab 8.1). Khác biệt khi lưu lượng rất thấp, ví dụ 1 lời gọi/phút?
+3. **Breaker + retry.** Ghép `retry_call` (Lab 3.1) với breaker: đặt breaker bên trong hay bên ngoài vòng retry? Thử cả hai
+   và đếm số lời gọi tới dependency khi nó chết.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một dịch vụ có 100 server, mỗi server có breaker riêng cho cùng một dependency. Dependency chết. Có bao nhiêu lời gọi thử mỗi chu kỳ open_for?"
+  options={[
+    '1',
+    'Khoảng 100 × trial_calls: mỗi server tự thăm dò',
+    'Không có',
+  ]}
+  answer={1}
+>
+Breaker là trạng thái **cục bộ** của từng tiến trình. Với số server lớn, các lời gọi thử cộng lại thành tải đáng kể; dùng
+`trial_calls` nhỏ, `open_for` có jitter, hoặc dựa vào health check của load balancer phía trước dependency.
+</Quiz>
+
+<Quiz
+  q="Server có 200 worker; bulkhead cho dependency 'recommendations' là 20. Dependency đó treo. Chuyện gì xảy ra với request không cần recommendations?"
+  options={[
+    'Chúng cũng treo',
+    'Chúng vẫn chạy: tối đa 20 worker kẹt ở recommendations, 180 worker còn lại phục vụ phần khác; request thứ 21 cần recommendations bị từ chối ngay',
+    'Server khởi động lại',
+  ]}
+  answer={1}
+>
+Đó là mục đích của bulkhead: dependency hỏng chỉ lấy được phần tài nguyên đã chia cho nó.
+</Quiz>

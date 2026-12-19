@@ -1,0 +1,181 @@
+---
+title: "Lab 2.1: LRU cache có TTL — O(1), thống kê và cache-aside"
+description: Viết một LRU cache bằng dict và danh sách liên kết kép vòng có sentinel, thêm TTL hết hạn lười như Redis, đếm hit/miss/evict/expire, nạp kiểu cache-aside có negative caching, rồi đo tỉ lệ hit trên lưu lượng Zipf và thấy TTL ngẫu nhiên rải đợt nạp lại sau một lần làm nóng.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Cơ bản
+  requires: ['Bài "Cache"', 'DSA Lab 1.2 (danh sách liên kết kép) giúp ích']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Cài LRU với mọi thao tác **O(1)**: `dict` tìm node, danh sách liên kết kép giữ thứ tự dùng gần nhất.
+- Thêm **TTL** cho từng mục, hết hạn **lười** (xoá khi bị đọc), với đồng hồ tiêm vào để test không phải chờ.
+- **Cache-aside** với `get_or_load`: lỗi không được cache, "không tìm thấy" chỉ được cache khi bạn muốn.
+- Đo **tỉ lệ hit** trên lưu lượng lệch và tác dụng của **TTL ngẫu nhiên**.
+
+## Lý thuyết cần biết
+
+Đọc bài "Cache". Danh sách là **vòng** và có một node **sentinel** `head` không chứa dữ liệu: `head.next` là mục dùng gần
+nhất, `head.prev` là mục lâu nhất. Nhờ sentinel, chèn và gỡ không bao giờ phải xét trường hợp danh sách rỗng hay node ở
+đầu/cuối — cùng mẹo với `list_head` của Linux.
+
+```text
+        ┌──────────────────────────────────────────────────┐
+        ▼                                                  │
+     [head] ⇄ [c] ⇄ [a] ⇄ [b] ───────────────────────────────┘
+      sentinel  mới nhất    cũ nhất (bị đẩy ra trước)
+```
+
+Giao diện (`cache.py`); `__init__`, `get`, `keys`, `hit_ratio` cho sẵn:
+
+```python
+c = LRUCache(capacity, default_ttl=None, clock=time.monotonic)
+c.put(key, value, ttl=None)       # ttl None: dùng default_ttl; cả hai None: không hết hạn
+c.get(key, default=None)
+c.delete(key) -> bool
+c.get_or_load(key, loader, ttl=None, negative_ttl=None)
+c.stats    # {"hits", "misses", "evicted", "expired"}
+jittered_ttl(base, spread, rng)   # base × uniform(1 − spread, 1 + spread)
+```
+
+`_MISSING` không cần dùng ra ngoài: bên trong, `_lookup` trả về **node** (hoặc `None`), nên một giá trị `None` được cache
+vẫn phân biệt được với miss.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/04-lru-ttl-cache
+   make
+   ```
+
+   ```text
+   NotImplementedError: _lookup
+   ...
+   FAILED (errors=12)
+   ```
+
+2. **Hai thao tác danh sách.** `_unlink(node)`: `node.prev.next = node.next` và `node.next.prev = node.prev`.
+   `_push_front(node)`: gắn `node` giữa `head` và `head.next` (bốn phép gán).
+
+3. **Tra cứu.** `_lookup(key)`: không có trong `map` → miss. Có nhưng `expires is not None and clock() >= expires` → gỡ
+   khỏi danh sách **và** khỏi `map`, đếm `expired` và `misses`. Còn lại → chuyển lên đầu, đếm `hits`, trả node.
+
+4. **Ghi.** Tính `expires` từ `ttl` (hoặc `default_ttl`). Khoá đã có: cập nhật giá trị và hạn, chuyển lên đầu. Khoá mới:
+   tạo node, đưa vào `map` và lên đầu. Rồi **đẩy ra từ cuối** khi quá sức chứa:
+
+   ```python
+   while len(self.map) > self.capacity:
+       lru = self.head.prev
+       self._unlink(lru)
+       del self.map[lru.key]
+       self.stats["evicted"] += 1
+   ```
+
+5. **Cache-aside.** `get_or_load`: `_lookup` trước (node có giá trị `None` vẫn là hit). Miss thì gọi `loader(key)`: nếu
+   nó ném exception, để exception đi ra và **không** ghi gì. Kết quả khác `None` thì `put`; kết quả `None` chỉ `put` khi
+   có `negative_ttl`.
+
+6. **TTL ngẫu nhiên.** `jittered_ttl` trả `base * rng.uniform(1 - spread, 1 + spread)`, `ValueError` nếu `spread` ngoài
+   `[0, 1)`.
+
+7. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   10 000 keys, 200 000 requests, Zipf s = 1.0
+     cache size  hit ratio
+            100      39.0%
+            500      58.6%
+           1000      67.4%
+           2500      79.4%
+           5000      88.6%
+
+   1000 keys cached together, ttl 60 s: worst second of database loads after t = 0
+     jitter ±0%:  1000 loads in one second
+     jitter ±10%:    95 loads in one second
+     jitter ±30%:    40 loads in one second
+   ```
+
+   - Cache chứa **1 %** số khoá đã đỡ được **39 %** lượt đọc; 10 % số khoá đỡ 67 %. Mỗi lần tăng gấp đôi kích thước chỉ
+     thêm khoảng 10 điểm phần trăm: phần đuôi dài của lưu lượng gần như không cache được.
+   - Không có jitter, cả 1000 khoá hết hạn cùng lúc ở giây 60, và database nhận 1000 lần nạp trong một giây. Với ±10 %,
+     chúng rải đều trong 12 giây.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Đẩy ra `self.head.next` thay vì `self.head.prev` | `test_evicts_least_recently_used` hỏng: mục **mới nhất** bị đẩy ra |
+   | Khi hết hạn, chỉ đếm mà không gỡ node | `test_entries_expire` hỏng: mục hết hạn vẫn chiếm chỗ trong cache |
+   | `get_or_load` dùng `self.get(key)` rồi so với `None` | `test_negative_caching` hỏng: `None` đã cache bị coi là miss, database bị hỏi lại |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 13 test, trong đó `test_constant_time_operations` chạy 300 000 thao tác trong khoảng một giây.
+- Bạn giải thích được vì sao sentinel làm `_unlink` và `_push_front` không cần câu `if` nào.
+- Bạn giải thích được vì sao lỗi của loader không được cache, còn "không tìm thấy" thì có thể.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `test_constant_time_operations` chậm hàng phút | Tìm mục LRU bằng cách duyệt (`min`, `list.remove`) | Luôn lấy `head.prev`; gỡ bằng con trỏ của chính node |
+| `keys()` lặp vô hạn | Một node bị chèn hai lần mà không gỡ trước | Khi cập nhật khoá đã có, `_unlink` rồi mới `_push_front` |
+| `len(c)` lớn hơn `capacity` | Chỉ đẩy ra khi thêm khoá mới, hoặc quên `del self.map[...]` | Đẩy ra sau **mọi** lần `put`, gỡ cả danh sách lẫn dict |
+| Mục có `ttl=0` vẫn đọc được | So sánh `clock() > expires` | Dùng `>=`: hết hạn đúng lúc `expires` |
+
+## Bài tập mở rộng
+
+1. **Giới hạn theo byte.** Thêm `max_bytes` và một hàm `size(value)`; đẩy ra cho tới khi tổng kích thước dưới giới hạn.
+   Một giá trị lớn hơn cả `max_bytes` thì sao?
+2. **TinyLFU.** Thêm một count-min sketch 4 hàng; khi cache đầy, chỉ nhận khoá mới nếu tần suất ước lượng của nó lớn hơn
+   khoá sắp bị đẩy ra. So sánh tỉ lệ hit với LRU trên lưu lượng Zipf trộn thêm một lần quét toàn bộ khoá.
+3. **Hết hạn chủ động.** Redis lấy mẫu 20 khoá có TTL mỗi 100 ms và xoá những khoá đã hết hạn, lặp lại nếu hơn 25 % đã
+   hết hạn. Viết `sweep(sample, rng)` và đo bộ nhớ bị giữ bởi khoá hết hạn với và không có nó.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một job hằng đêm đọc lần lượt toàn bộ 10 triệu bản ghi qua cùng LRU cache 100 000 mục. Sáng hôm sau chuyện gì xảy ra?"
+  options={[
+    'Không ảnh hưởng gì',
+    'Mọi khoá nóng bị đẩy ra bởi các khoá chỉ được đọc một lần; tỉ lệ hit buổi sáng rơi về gần 0 cho tới khi cache nóng lại',
+    'Cache tự lớn lên',
+  ]}
+  answer={1}
+>
+LRU không phân biệt "đọc một lần" với "đọc liên tục". Cách sửa: job quét dùng đường đọc không đi qua cache, hoặc dùng
+chính sách có tính tần suất (LFU, TinyLFU), hoặc LRU phân đoạn như SLRU.
+</Quiz>
+
+<Quiz
+  q="Vì sao Redis và Lab này xoá khoá hết hạn khi có người đọc, thay vì đặt một timer cho mỗi khoá?"
+  options={[
+    'Vì timer không chính xác',
+    'Vì hàng triệu timer tốn bộ nhớ và CPU; xoá lười chỉ tốn một phép so sánh mỗi lần đọc, và khoá không ai đọc thì không cần vội xoá',
+    'Vì Python không có timer',
+  ]}
+  answer={1}
+>
+Cái giá: khoá hết hạn mà không ai đọc vẫn chiếm bộ nhớ, nên Redis có thêm một vòng quét lấy mẫu chạy ngầm (bài tập mở
+rộng 3).
+</Quiz>

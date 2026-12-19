@@ -14,6 +14,10 @@ The lessons themselves are on the website (in Vietnamese):
 | `01-load-generator/` | 0.2 | Queue simulation, closed vs open loop, coordinated omission, Little's law |
 | `02-balancing-algorithms/` | 1.1 | Round robin, least outstanding, power of two choices, consistent hashing |
 | `03-reverse-proxy/` | 1.2 | asyncio HTTP reverse proxy: retries, timeouts, outlier ejection, health checks, draining |
+| `04-lru-ttl-cache/` | 2.1 | O(1) LRU with TTL, negative caching, jittered expiry, Zipf workload |
+| `05-cache-stampede/` | 2.2 | Single flight, probabilistic early refresh (XFetch), stale-while-revalidate |
+| `06-retry-budget/` | 3.1 | Backoff with jitter, retry budget, retry-storm simulation |
+| `07-circuit-breaker/` | 3.2 | Sliding-window circuit breaker with half-open trials, asyncio bulkhead |
 
 ## Workflow
 

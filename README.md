@@ -84,9 +84,11 @@ All ten RTOS modules (0–9) are written; the overview is on the
 | --- | --- | --- |
 | 0 | `system-design/00-foundations` | 0.1 a latency histogram: HdrHistogram-style buckets, percentiles in bounded memory, merging · 0.2 a load generator: queue simulation, closed vs. open loop, coordinated omission, Little's law |
 | 1 | `system-design/01-load-balancing` | 1.1 round robin, least outstanding, power of two choices and a consistent hash ring, measured with one slow server · 1.2 an asyncio reverse proxy: retries for idempotent methods, timeouts, outlier ejection, health checks, draining |
+| 2 | `system-design/02-caching` | 2.1 an O(1) LRU cache with TTL, negative caching and jittered expiry, measured on a Zipf workload · 2.2 cache stampede: single flight, probabilistic early refresh (XFetch), stale-while-revalidate |
+| 3 | `system-design/03-resilience` | 3.1 backoff with jitter and a retry budget, measured in a metastable retry-storm simulation · 3.2 a sliding-window circuit breaker with half-open trials and an asyncio bulkhead |
 
-Modules 0 and 1 are written; the roadmap (caching, resilience, rate limiting, queues, data,
-consensus, operations, a case study) is on the
+Modules 0–3 are written; the roadmap (rate limiting, queues, data, consensus, operations,
+a case study) is on the
 [System design overview page](https://tqhung431.github.io/A-Website-To-Learn/system-design/). See
 [`labs/system-design/README.md`](labs/system-design/README.md) for the lab workflow.
 

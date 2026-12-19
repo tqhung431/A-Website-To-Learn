@@ -1,0 +1,178 @@
+---
+title: "Lab 2.2: Chống cache stampede — single flight và refresh sớm"
+description: Viết single flight bằng asyncio để mọi miss đồng thời của một khoá chờ chung một lần nạp (kể cả khi lỗi hay khi một người chờ bị huỷ), rồi viết thuật toán XFetch để khoá nóng được nạp lại trong nền trước khi hết hạn mà không ai phải chờ.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: [Lab 2.1, 'Bài "Cân bằng tải" (phần asyncio)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết **single flight**: N lời gọi đồng thời cho một khoá → **một** lần nạp, N người nhận cùng kết quả hoặc cùng lỗi.
+- Hiểu vì sao cần `asyncio.shield`: huỷ một người chờ không được huỷ lần nạp của những người khác.
+- Viết **XFetch** (Vattani và cộng sự, VLDB 2015): xác suất nạp lại sớm tăng dần khi gần hết hạn.
+- Ghép cả hai thành một cache mà khoá nóng **không bao giờ** làm người dùng phải chờ nạp.
+
+## Lý thuyết cần biết
+
+Đọc bài "Cache", phần cache stampede. Một `asyncio.Task` chạy một coroutine và có thể được `await` bởi **nhiều**
+coroutine: tất cả nhận cùng kết quả hoặc cùng exception. Single flight chỉ là một `dict` từ khoá tới task đang chạy.
+
+```python
+task = loop.create_task(fn())                 # bắt đầu chạy fn()
+task.add_done_callback(lambda t: ...)         # gọi khi task xong (thành công, lỗi, hay bị huỷ)
+await asyncio.shield(task)                    # chờ task; nếu NGƯỜI CHỜ bị huỷ, task vẫn chạy tiếp
+```
+
+XFetch: mỗi mục lưu `delta`, thời gian lần nạp gần nhất. Người đọc ở thời điểm `now` nạp lại sớm khi:
+
+```text
+now − delta · beta · ln(U) ≥ expires          U ngẫu nhiên đều trong (0, 1]
+```
+
+`−ln(U)` thường nhỏ (trung vị 0,69) nhưng đôi khi lớn, nên người đọc từ rất sớm hiếm khi nạp lại, còn người đọc trong
+khoảng vài `delta` trước khi hết hạn gần như chắc chắn nạp lại. Với khoá đọc 1000 lần/giây, gần như luôn có **một** người
+nạp lại sớm; với khoá đọc một lần mỗi giờ, nó hết hạn bình thường. `beta > 1` nạp sớm hơn.
+
+Giao diện (`stampede.py`):
+
+```python
+sf = SingleFlight();  await sf.do(key, fn)        # fn: async, không tham số
+xfetch(now, expires, delta, beta, rng) -> bool
+cache = RefreshingCache(loader, ttl, clock, rng, beta);  await cache.get(key)
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/05-cache-stampede
+   make
+   ```
+
+   ```text
+   NotImplementedError: get
+   ...
+   FAILED (failures=1, errors=9)
+   ```
+
+2. **Single flight.**
+
+   ```python
+   task = self.calls.get(key)
+   if task is None:
+       task = asyncio.get_running_loop().create_task(fn())
+       self.calls[key] = task
+       self.started += 1
+       task.add_done_callback(lambda _t: self.calls.pop(key, None))
+   return await asyncio.shield(task)
+   ```
+
+   - Callback xoá khoá khi task **xong**, dù thành công hay lỗi: lỗi không bị "nhớ", người gọi sau sẽ thử lại.
+   - Không có `shield`, người chờ đầu tiên bị huỷ (client đóng kết nối, timeout) sẽ huỷ luôn task chung, và 99 người còn
+     lại nhận `CancelledError` dù họ không làm gì sai.
+
+3. **XFetch.** Một dòng: `return now - delta * beta * math.log(1 - rng.random()) >= expires`. Dùng `1 - rng.random()`
+   vì `random()` có thể trả về đúng 0, và `log(0)` lỗi.
+
+4. **Cache tự làm mới.** `get(key)`:
+
+   - Chưa có hoặc đã hết hạn: `return await self.flight.do(key, lambda: self._load(key))`.
+   - Còn hạn và `xfetch(...)` đúng (và chưa có lần nạp nào đang chạy cho khoá này): tạo một **task nền** chạy
+     `self.flight.do(...)`, thêm vào `self.background`, gỡ ra khi xong — rồi trả **giá trị hiện tại** ngay.
+   - Còn lại: trả giá trị hiện tại.
+
+   <Aside type="caution" title="Giữ tham chiếu tới task nền">
+   Event loop chỉ giữ **tham chiếu yếu** tới task. Một task không ai giữ có thể bị thu gom rác giữa chừng — tài liệu của
+   `asyncio.create_task` cảnh báo đúng điều này. `self.background` là tập giữ chúng sống cho tới khi xong.
+   </Aside>
+
+5. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   plain cache-aside:  1000 loads for 1000 concurrent misses
+   with single flight:    1 load
+   ```
+
+   `test_more_likely_near_expiry` đo XFetch với `delta = 2`, hết hạn ở 100: ở thời điểm 80, gần như không ai nạp lại; ở
+   97, khoảng 22 % (`e^(−3/2)`); ở 99,5, hơn 70 %.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `return await task` thay vì `await asyncio.shield(task)` | `test_cancelling_one_caller_does_not_cancel_the_call` hỏng: huỷ một người chờ làm người kia nhận `CancelledError` |
+   | Bỏ `add_done_callback(...)` | Bốn test hỏng: khoá không bao giờ được quên, mọi lần gọi sau trả lại kết quả (hoặc lỗi) cũ mãi mãi |
+   | Bỏ điều kiện `key not in self.flight.calls` khi refresh sớm | Test vẫn qua (single flight đã gộp), nhưng mỗi lần đọc tạo thêm một task nền chờ lần nạp đang chạy |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 10 test.
+- Bạn giải thích được ba thứ single flight phải làm đúng: gộp, quên khi xong, không để người chờ huỷ việc chung.
+- Bạn giải thích được vì sao XFetch không cần khoá, bộ đếm hay giao tiếp giữa các server.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `RuntimeError: no running event loop` | Tạo task ngoài coroutine | Chỉ gọi `create_task` bên trong `async def` |
+| Cảnh báo `Task exception was never retrieved` | Task nền lỗi mà không ai `await` nó | Single flight `await` nó qua `shield`; với task nền, đọc `t.exception()` trong callback nếu cần ghi log |
+| Lần đọc sau khi refresh sớm vẫn trả giá trị cũ | Đọc trước khi task nền chạy xong | Đúng như thiết kế; test chờ `asyncio.sleep(0.1)` rồi mới đọc |
+| `ValueError: math domain error` | `math.log(rng.random())` khi `random()` trả 0 | `math.log(1 - rng.random())` |
+
+## Bài tập mở rộng
+
+1. **Nhiều server.** Single flight chỉ gộp trong **một** tiến trình: 50 server vẫn là 50 lần nạp. Dùng một khoá phân tán
+   ngắn hạn trong Redis (`SET lock:key 1 NX PX 5000`): ai lấy được thì nạp, người khác đợi một chút rồi đọc lại cache.
+   Điều gì xảy ra nếu người giữ khoá chết?
+2. **Stale-while-revalidate.** HTTP có `Cache-Control: max-age=60, stale-while-revalidate=30`: trong 30 giây sau khi
+   hết hạn, trả giá trị cũ ngay và nạp lại trong nền. Thêm tham số đó vào `RefreshingCache` và so sánh với XFetch.
+3. **Stale-if-error.** Khi loader lỗi, trả giá trị đã hết hạn (nếu chưa quá N phút) thay vì lỗi. Hệ thống của bạn chịu
+   được dữ liệu cũ bao lâu khi database sập?
+
+## Tự kiểm tra
+
+<Quiz
+  q="100 request cùng miss khoá 'home'. Loader ném ConnectionError. Với single flight của lab, chuyện gì xảy ra?"
+  options={[
+    'Một request nhận lỗi, 99 request chờ mãi',
+    'Cả 100 request nhận ConnectionError từ một lần nạp duy nhất; request tiếp theo sẽ thử nạp lại',
+    'Lỗi được cache lại',
+  ]}
+  answer={1}
+>
+Mọi người chờ cùng một task nên cùng nhận exception của nó. Callback xoá khoá khi task xong, nên lỗi không bị nhớ. Muốn
+tránh 100 lỗi cùng lúc, kết hợp với stale-if-error (bài tập mở rộng 3).
+</Quiz>
+
+<Quiz
+  q="Với XFetch, khoá A được đọc 10 000 lần/giây, khoá B được đọc mỗi giờ một lần, cả hai TTL 60 giây. Điều gì xảy ra?"
+  options={[
+    'Cả hai được nạp lại sớm như nhau',
+    'A gần như luôn được nạp lại trước khi hết hạn bởi một trong hàng nghìn lần đọc cuối; B gần như luôn hết hạn và được nạp khi có người đọc',
+    'B được nạp lại mỗi 60 giây',
+  ]}
+  answer={1}
+>
+Xác suất mỗi lần đọc là như nhau; khác biệt nằm ở **số lần đọc**. Khoá nóng tự được giữ tươi, khoá nguội không tốn công
+nạp lại vô ích — và không cần cấu hình gì theo từng khoá.
+</Quiz>
