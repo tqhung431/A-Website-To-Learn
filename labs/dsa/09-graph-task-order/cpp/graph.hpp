@@ -5,7 +5,7 @@
 #define GRAPH_HPP
 
 #include <istream>
-#include <span>
+#include "span.hpp"
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -25,12 +25,12 @@ public:
 
 	unsigned size() const { return (unsigned)names_.size(); }
 	const std::string &name(unsigned v) const { return names_[v]; }
-	std::span<const Edge> edges() const { return edges_; } // in the order they were added
+	lab::span<const Edge> edges() const { return edges_; } // in the order they were added
 
 	// Out-neighbours of v. Valid after finish().
-	std::span<const unsigned> out(unsigned v) const
+	lab::span<const unsigned> out(unsigned v) const
 	{
-		return std::span(adj_).subspan(off_[v], off_[v + 1] - off_[v]);
+		return lab::span(adj_).subspan(off_[v], off_[v + 1] - off_[v]);
 	}
 
 private:

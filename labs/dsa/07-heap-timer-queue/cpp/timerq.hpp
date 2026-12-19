@@ -8,7 +8,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <span>
+#include "span.hpp"
 
 struct Timer {
 	static constexpr std::size_t not_queued = SIZE_MAX;
@@ -39,7 +39,7 @@ enum class AddResult { ok, already_queued, full };
 class TimerQueue {
 public:
 	// Given (timerq_common.cpp). storage must not be empty (std::invalid_argument).
-	explicit TimerQueue(std::span<Timer *> storage);
+	explicit TimerQueue(lab::span<Timer *> storage);
 	Timer *peek() const; // earliest timer, or nullptr
 	bool check() const;  // heap property and idx fields valid?
 	std::size_t size() const { return n_; }
@@ -61,7 +61,7 @@ private:
 	void sift_up(std::size_t i);
 	void sift_down(std::size_t i);
 
-	std::span<Timer *> heap_; // heap_[0] fires first
+	lab::span<Timer *> heap_; // heap_[0] fires first
 	std::size_t n_ = 0;
 	std::uint32_t next_seq_ = 0;
 };

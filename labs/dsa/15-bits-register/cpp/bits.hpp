@@ -3,8 +3,8 @@
 // Kernel equivalents: GENMASK(), FIELD_GET(), FIELD_PREP() in <linux/bitfield.h>,
 // hweight32(), __ffs()/ffs(), fls(), roundup_pow_of_two(), swab32().
 // C++20 has most of them in <bit> (std::popcount, std::countr_zero, std::bit_width,
-// std::bit_ceil, std::has_single_bit; std::byteswap in C++23): the tests use those as
-// the reference, so write yours with shifts and masks only.
+// std::bit_ceil, std::has_single_bit; std::byteswap in C++23). The labs are C++17, so the
+// tests check yours against plain loops; write yours with shifts and masks only.
 //
 // Everything is constexpr: the same code can run at compile time (static_assert) and
 // in a driver at run time.
@@ -12,7 +12,7 @@
 #define BITS_HPP
 
 #include <cstdint>
-#include <span>
+#include <array>
 
 // TODO (Lab 8.1). Shifts and masks only, no <bit> and no __builtin_*.
 //
@@ -102,16 +102,16 @@ enum class GpioFunc : std::uint32_t {
 	alt0 = 4, alt1 = 5, alt2 = 6, alt3 = 7, alt4 = 3, alt5 = 2,
 };
 
-using Gpfsel = std::span<std::uint32_t, 6>;
+using Gpfsel = std::array<std::uint32_t, 6>; // GPFSEL0..5
 
-constexpr void gpio_set_function(Gpfsel gpfsel, unsigned pin, GpioFunc func)
+constexpr void gpio_set_function(Gpfsel &gpfsel, unsigned pin, GpioFunc func)
 {
 	(void)gpfsel;
 	(void)pin;
 	(void)func;
 }
 
-constexpr GpioFunc gpio_get_function(std::span<const std::uint32_t, 6> gpfsel, unsigned pin)
+constexpr GpioFunc gpio_get_function(const Gpfsel &gpfsel, unsigned pin)
 {
 	(void)gpfsel;
 	(void)pin;

@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <istream>
 #include <optional>
-#include <span>
+#include "span.hpp"
 #include <string>
 #include <vector>
 
@@ -31,7 +31,7 @@ struct Lookup {
 // Lab 6.2 (search.cpp). The symbol containing addr in a table sorted with sym_less: the one
 // with the largest address <= addr; when several share that address, the first of them
 // (by name). std::nullopt if addr is below the first symbol.
-std::optional<Lookup> sym_lookup(std::span<const Sym> t, std::uint64_t addr);
+std::optional<Lookup> sym_lookup(lab::span<const Sym> t, std::uint64_t addr);
 
 // Given (symbols_common.cpp): lines "ADDR TYPE NAME"; keeps T/t/W/w only.
 std::vector<Sym> symtab_load(std::istream &in);

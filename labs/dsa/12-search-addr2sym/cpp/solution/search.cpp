@@ -7,7 +7,7 @@ bool sym_less(const Sym &a, const Sym &b)
 	return a.name < b.name;
 }
 
-std::optional<Lookup> sym_lookup(std::span<const Sym> t, std::uint64_t addr)
+std::optional<Lookup> sym_lookup(lab::span<const Sym> t, std::uint64_t addr)
 {
 	std::size_t ub = partition_point(t.size(), [&](std::size_t i) { return t[i].addr <= addr; });
 

@@ -17,7 +17,7 @@ bool sym_less(const Sym &a, const Sym &b)
 	return false;
 }
 
-std::optional<Lookup> sym_lookup(std::span<const Sym> t, std::uint64_t addr)
+std::optional<Lookup> sym_lookup(lab::span<const Sym> t, std::uint64_t addr)
 {
 	(void)t;
 	(void)addr;

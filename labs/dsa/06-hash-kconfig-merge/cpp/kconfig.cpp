@@ -12,17 +12,24 @@ static std::string_view trim(std::string_view s)
 	return s;
 }
 
+// std::string_view::starts_with / ends_with are C++20.
+static bool starts_with(std::string_view s, std::string_view p) { return s.substr(0, p.size()) == p; }
+static bool ends_with(std::string_view s, std::string_view p)
+{
+	return s.size() >= p.size() && s.substr(s.size() - p.size()) == p;
+}
+
 std::optional<ConfigLine> kconfig_parse_line(std::string_view line)
 {
 	constexpr std::string_view not_set = " is not set";
 	std::string_view s = trim(line);
 
-	if (s.starts_with("# CONFIG_")) {
-		if (s.size() <= 9 + not_set.size() || !s.ends_with(not_set))
+	if (starts_with(s, "# CONFIG_")) {
+		if (s.size() <= 9 + not_set.size() || !ends_with(s, not_set))
 			return std::nullopt;
 		return ConfigLine{ s.substr(2, s.size() - 2 - not_set.size()), "n" };
 	}
-	if (!s.starts_with("CONFIG_"))
+	if (!starts_with(s, "CONFIG_"))
 		return std::nullopt; // blank line or comment
 	auto eq = s.find('=');
 	if (eq == std::string_view::npos || eq == 7)

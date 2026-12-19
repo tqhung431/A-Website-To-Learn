@@ -24,7 +24,7 @@ BfsResult mesh_bfs(const Mesh &m, unsigned src)
 	return r;
 }
 
-std::vector<unsigned> mesh_path(std::span<const int> parent, unsigned src, unsigned dst)
+std::vector<unsigned> mesh_path(lab::span<const int> parent, unsigned src, unsigned dst)
 {
 	(void)parent;
 	(void)src;

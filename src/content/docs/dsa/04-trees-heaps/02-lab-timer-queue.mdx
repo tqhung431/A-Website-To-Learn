@@ -58,14 +58,14 @@ enum class AddResult { ok, already_queued, full };
 
 class TimerQueue {
 public:
-	explicit TimerQueue(std::span<Timer *> storage);   // heap con trỏ, do người gọi cấp
+	explicit TimerQueue(lab::span<Timer *> storage);   // heap con trỏ, do người gọi cấp
 	AddResult add(Timer &t, std::uint32_t expires);
 	bool cancel(Timer &t);
 	Timer *pop_expired(std::uint32_t now);             // nullptr nếu chưa có timer nào tới hạn
 private:
 	void place(std::size_t i, Timer &t);   // heap_[i] = &t; t.idx = i
 	void sift_up(std::size_t i), sift_down(std::size_t i);
-	std::span<Timer *> heap_;
+	lab::span<Timer *> heap_;
 	std::size_t n_ = 0;
 	std::uint32_t next_seq_ = 0;
 };
@@ -130,7 +130,7 @@ test gọi sau gần như mỗi thao tác.
 
 ### Làm lab bằng C++
 
-Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+Lab có bản **C++17** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
 `-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
 
 | | C | C++ |

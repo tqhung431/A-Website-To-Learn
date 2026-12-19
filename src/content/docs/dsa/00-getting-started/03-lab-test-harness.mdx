@@ -113,7 +113,7 @@ lỗi to, rõ, có số dòng.
 
 ### Làm lab bằng C++
 
-Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+Lab có bản **C++17** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
 `-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
 
 | | C | C++ |
@@ -125,7 +125,8 @@ Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các
 
 Khác với bản C:
 
-- Hàm nhận `std::span<const std::int32_t>` thay cho cặp con trỏ + độ dài, và trả `std::optional<std::size_t>` thay cho `-1`.
+- Hàm nhận `lab::span<const std::int32_t>` thay cho cặp con trỏ + độ dài, và trả `std::optional<std::size_t>` thay cho `-1`.
+- `lab::span` (trong `labs/dsa/common/span.hpp`) là một view gồm con trỏ + độ dài, cùng tên hàm với `std::span` của C++20: `size()`, `[i]`, `first(k)`, `subspan(off, k)`, duyệt bằng `for`. Các lab nhắm C++17 vì nhiều toolchain embedded dừng ở đó; với C++20, `std::span` thay thẳng vào được.
 - Bản C++ dùng chung `check.h`: thêm `CHECK_THROWS(expr, type)`, và một exception thoát khỏi test được tính là một check sai thay vì làm dừng chương trình.
 - Các demo (`demo-plain`, `demo-asan`, `demo-cache`) và `make bench` chỉ có bản C.
 

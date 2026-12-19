@@ -6,7 +6,7 @@
 #include <cstddef>
 #include <istream>
 #include <optional>
-#include <span>
+#include "span.hpp"
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,7 +25,7 @@ public:
 	std::optional<unsigned> find(std::string_view name) const;
 
 	unsigned size() const { return (unsigned)nbr_.size(); }
-	std::span<const unsigned> neighbours(unsigned v) const { return nbr_[v]; }
+	lab::span<const unsigned> neighbours(unsigned v) const { return nbr_[v]; }
 
 private:
 	unsigned node(std::string_view name);         // index; added if new
@@ -45,7 +45,7 @@ struct BfsResult {
 BfsResult mesh_bfs(const Mesh &m, unsigned src);
 
 // The route src -> dst from a BFS parent array, src first. Empty if dst is unreachable.
-std::vector<unsigned> mesh_path(std::span<const int> parent, unsigned src, unsigned dst);
+std::vector<unsigned> mesh_path(lab::span<const int> parent, unsigned src, unsigned dst);
 
 // Disjoint-set union ("union-find").
 class Dsu {

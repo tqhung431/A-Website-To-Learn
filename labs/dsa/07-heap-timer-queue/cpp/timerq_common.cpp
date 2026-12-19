@@ -3,7 +3,7 @@
 
 #include "timerq.hpp"
 
-TimerQueue::TimerQueue(std::span<Timer *> storage) : heap_(storage)
+TimerQueue::TimerQueue(lab::span<Timer *> storage) : heap_(storage)
 {
 	if (storage.empty())
 		throw std::invalid_argument("TimerQueue: no storage");

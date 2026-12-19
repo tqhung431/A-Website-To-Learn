@@ -52,7 +52,8 @@ constexpr bool is_pow2(std::uint32_t x);
 constexpr std::uint32_t roundup_pow2(std::uint32_t x), bswap32(std::uint32_t x);
 
 enum class GpioFunc : std::uint32_t { in = 0, out = 1, alt0 = 4, /* ... */ alt5 = 2 };
-constexpr void gpio_set_function(std::span<std::uint32_t, 6> gpfsel, unsigned pin, GpioFunc func);
+using Gpfsel = std::array<std::uint32_t, 6>;   // GPFSEL0..5
+constexpr void gpio_set_function(Gpfsel &gpfsel, unsigned pin, GpioFunc func);
 ```
 
 </TabItem>
@@ -102,7 +103,7 @@ dùng chúng.
 
 ### Làm lab bằng C++
 
-Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+Lab có bản **C++17** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
 `-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
 
 | | C | C++ |
@@ -115,8 +116,8 @@ Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các
 Khác với bản C:
 
 - Mọi hàm là `constexpr`: cùng một code chạy được lúc biên dịch (`static_assert(genmask32(6, 5) == 0x60);`) và lúc chạy.
-- Đáp án trong test là `<bit>` của C++20: `std::popcount`, `std::countr_zero`, `std::bit_width`, `std::bit_ceil`, `std::has_single_bit`. Code của bạn **không** dùng chúng.
-- `std::span<std::uint32_t, 6>` mang luôn kích thước 6 thanh ghi trong kiểu.
+- Đáp án trong test là các vòng lặp đi từng bit: chậm nhưng hiển nhiên đúng. (C++20 có sẵn chúng trong `<bit>`: `std::popcount`, `std::countr_zero`, `std::bit_width`, `std::bit_ceil`, `std::has_single_bit`; bản lab là C++17.) Code của bạn chỉ dùng phép dịch và mặt nạ, không `__builtin_*`.
+- `Gpfsel` là `std::array<std::uint32_t, 6>`: kích thước 6 thanh ghi nằm luôn trong kiểu, truyền một khối sai cỡ là lỗi biên dịch.
 - Công cụ `make run` (`regdump`) chỉ có bản C.
 
 ### Làm lab bằng Rust

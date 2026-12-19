@@ -4,7 +4,7 @@
 #define KNAPSACK_HPP
 
 #include <cstdint>
-#include <span>
+#include "span.hpp"
 #include <string>
 #include <vector>
 
@@ -22,6 +22,6 @@ struct KnapsackResult {
 // Lab 7.1 (knapsack.cpp). Best total value of a subset with total kib <= budget.
 // O(n * budget) time; memory: one dp row of budget + 1 values, plus n * (budget + 1) BITS
 // to rebuild the choice (std::vector<bool> stores one bit per element).
-KnapsackResult knapsack(std::span<const Feature> f, std::uint32_t budget);
+KnapsackResult knapsack(lab::span<const Feature> f, std::uint32_t budget);
 
 #endif

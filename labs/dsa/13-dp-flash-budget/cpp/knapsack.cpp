@@ -11,7 +11,7 @@
 // Reconstruct: w = budget; for i = n-1 down to 0: chosen[i] = keep[i * (budget + 1) + w];
 // if chosen, w -= kib. The best value is dp[budget].
 
-KnapsackResult knapsack(std::span<const Feature> f, std::uint32_t budget)
+KnapsackResult knapsack(lab::span<const Feature> f, std::uint32_t budget)
 {
 	(void)budget;
 	return { 0, std::vector<bool>(f.size()) };

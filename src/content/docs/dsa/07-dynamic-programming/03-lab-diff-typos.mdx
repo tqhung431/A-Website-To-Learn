@@ -47,9 +47,9 @@ size_t line_diff(const char *const *a, size_t na, const char *const *b, size_t n
 std::size_t edit_distance(std::string_view a, std::string_view b);   // hai hàng std::vector
 
 struct Edit { char op; std::size_t ai, bi; };                        // ' ', '-', '+'
-std::vector<Edit> line_diff(std::span<const std::string> a, std::span<const std::string> b);
+std::vector<Edit> line_diff(lab::span<const std::string> a, lab::span<const std::string> b);
 
-std::optional<std::size_t> suggest(std::string_view word, std::span<const std::string> dict,
+std::optional<std::size_t> suggest(std::string_view word, lab::span<const std::string> dict,
                                    std::size_t maxdist);              // cho sẵn
 ```
 
@@ -92,7 +92,7 @@ def suggest(word, dict_words, maxdist, edit_distance):
 
 ### Làm lab bằng C++
 
-Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+Lab có bản **C++17** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
 `-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
 
 | | C | C++ |

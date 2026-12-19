@@ -13,8 +13,8 @@
 # would find the starter next to it first, even with SOL=1.
 
 CXX      ?= c++
-CXXSTD   ?= -std=c++20
-CXXFLAGS ?= -Wall -Wextra -Werror -O1 -g -fno-omit-frame-pointer
+CXXSTD   ?= -std=c++17
+CXXFLAGS ?= -Wall -Wextra -Wpedantic -Werror -O1 -g -fno-omit-frame-pointer
 SAN      ?= -fsanitize=address,undefined -fno-sanitize-recover=all
 LDLIBS   ?=
 

@@ -1,4 +1,3 @@
-#include <bit>
 #include <stdexcept>
 
 #include "bitmap.hpp"
@@ -15,7 +14,7 @@ static Word last_word_mask(std::size_t end)
 	return ~Word{ 0 } >> (-end % bits_per_word);
 }
 
-void bitmap_set(std::span<Word> map, std::size_t start, std::size_t len)
+void bitmap_set(lab::span<Word> map, std::size_t start, std::size_t len)
 {
 	std::size_t end = start + len, i = start / bits_per_word;
 	Word mask = first_word_mask(start);
@@ -30,7 +29,7 @@ void bitmap_set(std::span<Word> map, std::size_t start, std::size_t len)
 	map[i] |= mask & last_word_mask(end);
 }
 
-void bitmap_clear(std::span<Word> map, std::size_t start, std::size_t len)
+void bitmap_clear(lab::span<Word> map, std::size_t start, std::size_t len)
 {
 	std::size_t end = start + len, i = start / bits_per_word;
 	Word mask = first_word_mask(start);
@@ -45,7 +44,7 @@ void bitmap_clear(std::span<Word> map, std::size_t start, std::size_t len)
 }
 
 // One routine for both searches: invert = ~0 turns "find zero" into "find one".
-static std::size_t find_next(std::span<const Word> map, std::size_t size, std::size_t start, Word invert)
+static std::size_t find_next(lab::span<const Word> map, std::size_t size, std::size_t start, Word invert)
 {
 	if (start >= size)
 		return size;
@@ -58,21 +57,21 @@ static std::size_t find_next(std::span<const Word> map, std::size_t size, std::s
 			return size;
 		w = map[i] ^ invert;
 	}
-	start = i * bits_per_word + static_cast<std::size_t>(std::countr_zero(w));
+	start = i * bits_per_word + lowest_bit(w);
 	return start < size ? start : size; // the hit may be padding past size
 }
 
-std::size_t find_next_bit(std::span<const Word> map, std::size_t size, std::size_t start)
+std::size_t find_next_bit(lab::span<const Word> map, std::size_t size, std::size_t start)
 {
 	return find_next(map, size, start, 0);
 }
 
-std::size_t find_next_zero_bit(std::span<const Word> map, std::size_t size, std::size_t start)
+std::size_t find_next_zero_bit(lab::span<const Word> map, std::size_t size, std::size_t start)
 {
 	return find_next(map, size, start, ~Word{ 0 });
 }
 
-std::size_t find_next_zero_area(std::span<const Word> map, std::size_t size, std::size_t start,
+std::size_t find_next_zero_area(lab::span<const Word> map, std::size_t size, std::size_t start,
 				std::size_t nr, std::size_t align_mask)
 {
 	for (;;) {

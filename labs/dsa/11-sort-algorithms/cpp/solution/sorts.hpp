@@ -1,4 +1,4 @@
-// Three sorts on a std::span<T>, ordered by `less(a, b)` ("a goes before b"), like std::sort.
+// Three sorts on a lab::span<T>, ordered by `less(a, b)` ("a goes before b"), like std::sort.
 //
 //   isort  insertion sort   stable    in place   O(n^2), very fast for small or nearly sorted n
 //   msort  merge sort       stable    needs a buffer of n elements   O(n log n) always
@@ -16,11 +16,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <functional>
-#include <span>
+#include "span.hpp"
 #include <utility>
 
 template <typename T, typename Less = std::less<>>
-void isort(std::span<T> a, Less less = {})
+void isort(lab::span<T> a, Less less = {})
 {
 	for (std::size_t i = 1; i < a.size(); i++)
 		// Swap the new element left while its left neighbour is STRICTLY greater: equal
@@ -31,7 +31,7 @@ void isort(std::span<T> a, Less less = {})
 
 // Merge the sorted runs [lo, mid) and [mid, hi) of src into dst.
 template <typename T, typename Less>
-void merge_runs(std::span<T> src, std::span<T> dst, std::size_t lo, std::size_t mid, std::size_t hi,
+void merge_runs(lab::span<T> src, lab::span<T> dst, std::size_t lo, std::size_t mid, std::size_t hi,
 		Less &less)
 {
 	std::size_t i = lo, j = mid, k = lo;
@@ -52,10 +52,10 @@ void merge_runs(std::span<T> src, std::span<T> dst, std::size_t lo, std::size_t 
 
 // buf must have at least a.size() elements.
 template <typename T, typename Less = std::less<>>
-void msort(std::span<T> a, std::span<T> buf, Less less = {})
+void msort(lab::span<T> a, lab::span<T> buf, Less less = {})
 {
 	std::size_t n = a.size();
-	std::span<T> src = a, dst = buf.first(n);
+	lab::span<T> src = a, dst = buf.first(n);
 
 	// Bottom-up: merge runs of width 1, 2, 4, ... alternating between the two arrays.
 	// No recursion, so stack use is constant.
@@ -69,7 +69,7 @@ void msort(std::span<T> a, std::span<T> buf, Less less = {})
 }
 
 template <typename T, typename Less>
-void heap_sift_down(std::span<T> a, std::size_t i, std::size_t n, Less &less)
+void heap_sift_down(lab::span<T> a, std::size_t i, std::size_t n, Less &less)
 {
 	for (;;) {
 		std::size_t c = 2 * i + 1;
@@ -86,7 +86,7 @@ void heap_sift_down(std::span<T> a, std::size_t i, std::size_t n, Less &less)
 }
 
 template <typename T, typename Less = std::less<>>
-void hsort(std::span<T> a, Less less = {})
+void hsort(lab::span<T> a, Less less = {})
 {
 	std::size_t n = a.size();
 

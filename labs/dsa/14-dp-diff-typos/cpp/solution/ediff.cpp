@@ -22,7 +22,7 @@ std::size_t edit_distance(std::string_view a, std::string_view b)
 	return prev[b.size()];
 }
 
-std::vector<Edit> line_diff(std::span<const std::string> a, std::span<const std::string> b)
+std::vector<Edit> line_diff(lab::span<const std::string> a, lab::span<const std::string> b)
 {
 	const std::size_t na = a.size(), nb = b.size();
 	std::vector<std::uint32_t> table((na + 1) * (nb + 1), 0);

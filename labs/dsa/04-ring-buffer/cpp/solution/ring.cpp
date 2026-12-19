@@ -10,7 +10,7 @@ static std::uint32_t checked_size(std::size_t n)
 	return static_cast<std::uint32_t>(n);
 }
 
-Ring::Ring(std::span<std::uint8_t> storage)
+Ring::Ring(lab::span<std::uint8_t> storage)
 	: buf_(storage.data()), size_(checked_size(storage.size())), mask_(size_ - 1)
 {
 }
@@ -60,7 +60,7 @@ std::optional<std::uint8_t> Ring::get()
 	return b;
 }
 
-std::size_t Ring::write(std::span<const std::uint8_t> src)
+std::size_t Ring::write(lab::span<const std::uint8_t> src)
 {
 	std::uint32_t head = head_.load(std::memory_order_relaxed);
 	std::uint32_t tail = tail_.load(std::memory_order_acquire);
@@ -74,7 +74,7 @@ std::size_t Ring::write(std::span<const std::uint8_t> src)
 	return n;
 }
 
-std::size_t Ring::read(std::span<std::uint8_t> dst)
+std::size_t Ring::read(lab::span<std::uint8_t> dst)
 {
 	std::uint32_t tail = tail_.load(std::memory_order_relaxed);
 	std::uint32_t head = head_.load(std::memory_order_acquire);

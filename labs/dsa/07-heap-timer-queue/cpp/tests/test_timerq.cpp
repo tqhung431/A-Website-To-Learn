@@ -15,7 +15,7 @@ static constexpr std::uint32_t max32 = std::numeric_limits<std::uint32_t>::max()
 static TimerQueue setup(std::size_t n = cap)
 {
 	tm.fill(Timer{});
-	return TimerQueue(std::span(storage).first(n));
+	return TimerQueue(lab::span(storage).first(n));
 }
 
 TEST(pops_in_deadline_order)

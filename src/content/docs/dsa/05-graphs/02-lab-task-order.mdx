@@ -44,7 +44,7 @@ Struct `graph` khoảng 330 KiB, nên test và công cụ khai báo nó `static`
 
 ### Làm lab bằng C++
 
-Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+Lab có bản **C++17** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
 `-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
 
 ```cpp
@@ -52,7 +52,7 @@ class Graph {                                   // cho sẵn, đã dựng CSR
 public:
 	unsigned size() const;                      // số đỉnh
 	const std::string &name(unsigned v) const;
-	std::span<const unsigned> out(unsigned v) const;   // các đỉnh w có cạnh v -> w
+	lab::span<const unsigned> out(unsigned v) const;   // các đỉnh w có cạnh v -> w
 };
 
 std::vector<unsigned> toposort(const Graph &g);   // ngắn hơn g.size() nghĩa là có chu trình

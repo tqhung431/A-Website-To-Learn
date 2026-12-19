@@ -50,7 +50,7 @@ thước.
 
 ### Làm lab bằng C++
 
-Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+Lab có bản **C++17** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
 `-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
 
 ```cpp
@@ -61,7 +61,7 @@ struct Sym { std::uint64_t addr = 0; char type = 'T'; std::string name; };
 bool sym_less(const Sym &a, const Sym &b);              // search.cpp: bạn viết
 
 struct Lookup { const Sym *sym; std::uint64_t offset, size; };
-std::optional<Lookup> sym_lookup(std::span<const Sym> t, std::uint64_t addr);   // bạn viết
+std::optional<Lookup> sym_lookup(lab::span<const Sym> t, std::uint64_t addr);   // bạn viết
 ```
 
 | | C | C++ |

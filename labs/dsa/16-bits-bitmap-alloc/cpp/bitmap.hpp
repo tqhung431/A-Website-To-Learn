@@ -12,7 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <span>
+#include "span.hpp"
 #include <vector>
 
 using Word = std::uint64_t;
@@ -23,22 +23,29 @@ constexpr std::size_t words_for(std::size_t nbits)
 	return (nbits + bits_per_word - 1) / bits_per_word;
 }
 
-inline bool test_bit(std::size_t n, std::span<const Word> map)
+// Index of the lowest set bit of w, which must not be 0 (the kernel's __ffs).
+// C++20 has std::countr_zero in <bit>; the labs are C++17, so this uses the GCC/Clang builtin.
+constexpr unsigned lowest_bit(Word w)
+{
+	return static_cast<unsigned>(__builtin_ctzll(w));
+}
+
+inline bool test_bit(std::size_t n, lab::span<const Word> map)
 {
 	return (map[n / bits_per_word] >> (n % bits_per_word)) & 1;
 }
 
 // Lab 8.2 (bitmap.cpp). Set or clear bits start .. start + len - 1.
-void bitmap_set(std::span<Word> map, std::size_t start, std::size_t len);
-void bitmap_clear(std::span<Word> map, std::size_t start, std::size_t len);
+void bitmap_set(lab::span<Word> map, std::size_t start, std::size_t len);
+void bitmap_clear(lab::span<Word> map, std::size_t start, std::size_t len);
 
 // Index of the first set (or clear) bit >= start, or size if there is none.
-std::size_t find_next_bit(std::span<const Word> map, std::size_t size, std::size_t start);
-std::size_t find_next_zero_bit(std::span<const Word> map, std::size_t size, std::size_t start);
+std::size_t find_next_bit(lab::span<const Word> map, std::size_t size, std::size_t start);
+std::size_t find_next_zero_bit(lab::span<const Word> map, std::size_t size, std::size_t start);
 
 // Lowest index >= start where nr clear bits begin, with (index & align_mask) == 0,
 // and index + nr <= size. Returns size if there is none. align_mask is 2^k - 1.
-std::size_t find_next_zero_area(std::span<const Word> map, std::size_t size, std::size_t start,
+std::size_t find_next_zero_area(lab::span<const Word> map, std::size_t size, std::size_t start,
 				std::size_t nr, std::size_t align_mask);
 
 // A pool of nbits units (pages), 1 bit each, 1 = in use. Owns its map.
@@ -55,7 +62,7 @@ public:
 	// or not all in use.
 	bool free(std::size_t start, std::size_t nr);
 
-	std::span<const Word> map() const { return map_; }
+	lab::span<const Word> map() const { return map_; }
 	std::size_t size() const { return nbits_; }
 
 private:

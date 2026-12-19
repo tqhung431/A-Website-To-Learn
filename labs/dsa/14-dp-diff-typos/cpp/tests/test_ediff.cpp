@@ -86,7 +86,7 @@ TEST(diff_deletes_before_inserts)
 	CHECK(e.size() == 3 && e[0].op == '-');
 }
 
-static std::size_t lcs_ref(std::span<const std::string> a, std::span<const std::string> b)
+static std::size_t lcs_ref(lab::span<const std::string> a, lab::span<const std::string> b)
 {
 	if (a.empty() || b.empty())
 		return 0;

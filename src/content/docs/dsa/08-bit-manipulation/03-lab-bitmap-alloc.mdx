@@ -52,13 +52,13 @@ int  pool_free(struct bitmap_pool *p, size_t start, size_t nr);           /* 0 h
 using Word = std::uint64_t;
 inline constexpr std::size_t bits_per_word = 64;
 constexpr std::size_t words_for(std::size_t nbits);
-bool test_bit(std::size_t n, std::span<const Word> map);   // cho sẵn
+bool test_bit(std::size_t n, lab::span<const Word> map);   // cho sẵn
 
-void bitmap_set(std::span<Word> map, std::size_t start, std::size_t len);
-void bitmap_clear(std::span<Word> map, std::size_t start, std::size_t len);
-std::size_t find_next_bit(std::span<const Word> map, std::size_t size, std::size_t start);
-std::size_t find_next_zero_bit(std::span<const Word> map, std::size_t size, std::size_t start);
-std::size_t find_next_zero_area(std::span<const Word> map, std::size_t size, std::size_t start,
+void bitmap_set(lab::span<Word> map, std::size_t start, std::size_t len);
+void bitmap_clear(lab::span<Word> map, std::size_t start, std::size_t len);
+std::size_t find_next_bit(lab::span<const Word> map, std::size_t size, std::size_t start);
+std::size_t find_next_zero_bit(lab::span<const Word> map, std::size_t size, std::size_t start);
+std::size_t find_next_zero_area(lab::span<const Word> map, std::size_t size, std::size_t start,
                                 std::size_t nr, std::size_t align_mask);
 
 class BitmapPool {
@@ -123,7 +123,7 @@ từ, không phải đếm bit.
 
 ### Làm lab bằng C++
 
-Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+Lab có bản **C++17** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
 `-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
 
 | | C | C++ |
@@ -135,7 +135,7 @@ Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các
 
 Khác với bản C:
 
-- Từ luôn là `std::uint64_t` thay cho `unsigned long` (32 hay 64 bit tuỳ nền tảng). Dùng `std::countr_zero` thay cho `__builtin_ctzl`.
+- Từ luôn là `std::uint64_t` thay cho `unsigned long` (32 hay 64 bit tuỳ nền tảng). Bit thấp nhất của một từ: `lowest_bit(w)`, cho sẵn trong `bitmap.hpp` (bọc `__builtin_ctzll`; C++20 có `std::countr_zero`).
 - `alloc` ném `std::invalid_argument` khi `nr == 0` hoặc căn lề quá lớn (lỗi của người gọi), trả `std::nullopt` khi hết chỗ (tình huống bình thường).
 - Công cụ `make stats` (`cmasim`) chỉ có bản C.
 

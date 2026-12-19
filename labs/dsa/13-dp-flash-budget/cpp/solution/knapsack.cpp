@@ -1,6 +1,6 @@
 #include "knapsack.hpp"
 
-KnapsackResult knapsack(std::span<const Feature> f, std::uint32_t budget)
+KnapsackResult knapsack(lab::span<const Feature> f, std::uint32_t budget)
 {
 	const std::size_t row = std::size_t{ budget } + 1;
 	std::vector<std::uint32_t> dp(row, 0);   // dp[c] = best value with capacity c so far

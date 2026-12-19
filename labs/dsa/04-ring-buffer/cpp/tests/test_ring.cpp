@@ -15,8 +15,8 @@ TEST(constructor_rejects_bad_sizes)
 {
 	std::array<u8, 8> s;
 
-	CHECK_THROWS(Ring(std::span(s).first(0)), std::invalid_argument);
-	CHECK_THROWS(Ring(std::span(s).first(6)), std::invalid_argument);
+	CHECK_THROWS(Ring(lab::span(s).first(0)), std::invalid_argument);
+	CHECK_THROWS(Ring(lab::span(s).first(6)), std::invalid_argument);
 	Ring r(s);
 	CHECK_EQ(r.mask(), 7);
 }

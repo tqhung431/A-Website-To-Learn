@@ -13,8 +13,8 @@ TEST(constructor_checks_capacity)
 {
 	std::array<Slot, 12> s;
 
-	CHECK_THROWS(HashMap(std::span(s), hash_golden), std::invalid_argument); // 12: not a power of two
-	CHECK_THROWS(HashMap(std::span(s).first(2), hash_golden), std::invalid_argument);
+	CHECK_THROWS(HashMap(lab::span(s), hash_golden), std::invalid_argument); // 12: not a power of two
+	CHECK_THROWS(HashMap(lab::span(s).first(2), hash_golden), std::invalid_argument);
 }
 
 TEST(put_get_update)

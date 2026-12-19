@@ -1,6 +1,6 @@
 #include "search.hpp"
 
-std::optional<std::size_t> linear_search(std::span<const std::int32_t> a, std::int32_t key)
+std::optional<std::size_t> linear_search(lab::span<const std::int32_t> a, std::int32_t key)
 {
 	for (std::size_t i = 0; i < a.size(); i++)
 		if (a[i] == key)
@@ -8,7 +8,7 @@ std::optional<std::size_t> linear_search(std::span<const std::int32_t> a, std::i
 	return std::nullopt;
 }
 
-std::optional<std::size_t> binary_search(std::span<const std::int32_t> a, std::int32_t key)
+std::optional<std::size_t> binary_search(lab::span<const std::int32_t> a, std::int32_t key)
 {
 	std::size_t lo = 0, hi = a.size(); // invariant: if key is present, it is in [lo, hi)
 

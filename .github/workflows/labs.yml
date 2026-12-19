@@ -19,17 +19,24 @@ concurrency:
 
 jobs:
   dsa:
-    name: DSA (${{ matrix.lang }})
+    name: DSA (${{ matrix.lang }}${{ matrix.compiler == 'clang' && ', clang' || '' }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         lang: [c, cpp, rust, python]
+        compiler: [gcc]
+        # The C++ labs are C++17: build them with Clang too, so they stay portable.
+        include:
+          - lang: cpp
+            compiler: clang
+    env:
+      CXX: ${{ matrix.compiler == 'clang' && 'clang++' || 'g++' }}
     steps:
       - uses: actions/checkout@v4
       # ASan and TSan cannot map their shadow memory with the runner's 32-bit mmap ASLR.
       - run: sudo sysctl -w vm.mmap_rnd_bits=28
-      - run: gcc --version | head -1 && g++ --version | head -1
+      - run: gcc --version | head -1 && $CXX --version | head -1
       - if: matrix.lang == 'rust'
         run: |
           rustup toolchain install stable --profile minimal --component clippy --no-self-update

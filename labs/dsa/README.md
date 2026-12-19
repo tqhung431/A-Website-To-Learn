@@ -1,8 +1,8 @@
-# DSA labs (C11, C++20, Rust and Python)
+# DSA labs (C11, C++17, Rust and Python)
 
 Starter code, tests and reference solutions for the **DSA** track: data structures and
 algorithms for any software engineer, with many examples from the Linux kernel and embedded code.
-Every lab comes in four languages: **C** (C11) in the lab folder, **C++** (C++20) in its `cpp/`
+Every lab comes in four languages: **C** (C11) in the lab folder, **C++** (C++17) in its `cpp/`
 subfolder, **Rust** (edition 2021, standard library only) in its `rust/` subfolder and **Python**
 (3.11 or later, standard library only) in its `python/` subfolder, with the same algorithm and the
 same tests.
@@ -48,7 +48,7 @@ NN-name/
 ├── solution/           # reference solution (try first, then compare)
 ├── *_common.c, ...     # given code shared by starter and solution (some labs; do not edit)
 ├── Makefile
-├── cpp/                # the same lab in C++20
+├── cpp/                # the same lab in C++17
     ├── *.hpp / *.cpp   # starter code (the files with TODOs) and given code
     ├── tests/test_name.cpp
     ├── solution/
@@ -69,7 +69,7 @@ NN-name/
 cd labs/dsa/01-dynamic-array
 make            # build with -Wall -Wextra -Werror + ASan/UBSan, run the tests on YOUR code
 make SOL=1      # the same tests against the reference solution
-make cpp        # the C++ version: build cpp/ with -std=c++20 and the same flags, run its tests
+make cpp        # the C++ version: build cpp/ with -std=c++17 -Wpedantic and the same flags, run its tests
 make cpp SOL=1  # the C++ tests against cpp/solution/
 make rust       # the Rust version: cargo test in rust/ (debug build, overflow checks on)
 make rust SOL=1 # the Rust tests against rust/solution/ (cargo test --features sol)
@@ -84,7 +84,12 @@ All Rust labs share one Cargo workspace (`labs/dsa/Cargo.toml`) and one `target/
 `make python` (or `make python SOL=1`) runs every Python lab. To run only some Python tests, use
 `python3 -m unittest discover -s tests -k NAME` inside a lab's `python/` folder (your code only).
 
-The C++ labs use the standard library where a C++ programmer would (`std::span`, `std::optional`,
+The C++ labs target **C++17**, which many embedded and older toolchains stop at (GCC 8+, Clang 7+);
+`-Wpedantic -Werror` keeps C++20 extensions out. For views of arrays they use `lab::span`
+(`common/span.hpp`): the part of C++20's `std::span` the labs need, with the same names, so on a
+C++20 compiler `std::span` drops straight in.
+
+The C++ labs use the standard library where a C++ programmer would (`lab::span`, `std::optional`,
 `std::vector`, `std::atomic`, exceptions, templates) but still implement the data structure
 itself: `Vec<T>` is written by hand, not a wrapper around `std::vector`. The extra targets below
 (benchmarks and command-line tools) exist for the C version only, except `make -C cpp tsan` in 2.2.

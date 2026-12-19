@@ -1,5 +1,4 @@
 #include <array>
-#include <bit>
 #include <cstdint>
 #include <cstring>
 
@@ -92,15 +91,44 @@ TEST(reg_update_keeps_other_bits)
 	CHECK_EQ(bad, 0);
 }
 
-TEST(popcount_ffs_fls_match_std_bit)
+// Reference versions, one bit at a time: slow but obviously right. (C++20's <bit> has
+// std::popcount, std::countr_zero, std::bit_width, std::bit_ceil and std::has_single_bit.)
+static unsigned ref_popcount(std::uint32_t x)
+{
+	unsigned n = 0;
+	for (; x; x >>= 1)
+		n += x & 1;
+	return n;
+}
+static unsigned ref_ffs(std::uint32_t x) // 1-based, 0 for 0
+{
+	for (unsigned i = 0; i < 32; i++)
+		if (x & (1u << i))
+			return i + 1;
+	return 0;
+}
+static unsigned ref_fls(std::uint32_t x) // 1-based, 0 for 0
+{
+	unsigned n = 0;
+	for (; x; x >>= 1)
+		n++;
+	return n;
+}
+static std::uint32_t ref_roundup_pow2(std::uint32_t x)
+{
+	std::uint32_t p = 1;
+	while (p < x)
+		p <<= 1;
+	return p;
+}
+
+TEST(popcount_ffs_fls_match_reference)
 {
 	int bad = 0;
 
 	for (int i = 0; i < 100000; i++) {
 		std::uint32_t x = sample(i);
-		unsigned pc = (unsigned)std::popcount(x);
-		unsigned f = x ? (unsigned)std::countr_zero(x) + 1 : 0;
-		unsigned l = (unsigned)std::bit_width(x);
+		unsigned pc = ref_popcount(x), f = ref_ffs(x), l = ref_fls(x);
 
 		if (popcount32(x) != pc || ffs32(x) != f || fls32(x) != l) {
 			if (bad++ < 3) {
@@ -121,7 +149,7 @@ TEST(powers_of_two)
 	int bad = 0;
 
 	for (std::uint32_t x = 1; x <= 70000; x++)
-		if (roundup_pow2(x) != std::bit_ceil(x) || is_pow2(x) != std::has_single_bit(x))
+		if (roundup_pow2(x) != ref_roundup_pow2(x) || is_pow2(x) != (ref_popcount(x) == 1))
 			bad++;
 	CHECK_EQ(bad, 0);
 	CHECK(!is_pow2(0));
@@ -139,7 +167,10 @@ TEST(bswap_reads_fdt_header)
 	std::uint32_t raw;
 
 	std::memcpy(&raw, dtb, 4);
-	if constexpr (std::endian::native == std::endian::little)
+	const std::uint16_t one = 1; // little endian if its low byte comes first in memory
+	unsigned char first;
+	std::memcpy(&first, &one, 1);
+	if (first == 1)
 		CHECK_EQ(bswap32(raw), 0xd00dfeedu);
 	CHECK_EQ(bswap32(0x11223344u), 0x44332211u);
 	CHECK_EQ(bswap32(0x000000ffu), 0xff000000u);
@@ -190,7 +221,7 @@ int main()
 	RUN(genmask_all_ranges);
 	RUN(field_get_and_prep);
 	RUN(reg_update_keeps_other_bits);
-	RUN(popcount_ffs_fls_match_std_bit);
+	RUN(popcount_ffs_fls_match_reference);
 	RUN(powers_of_two);
 	RUN(bswap_reads_fdt_header);
 	RUN(gpio_uart_pins);

@@ -40,13 +40,13 @@ void hsort(void *base, size_t n, size_t size, cmp_fn cmp);
 
 ```cpp
 template <typename T, typename Less = std::less<>>
-void isort(std::span<T> a, Less less = {});
+void isort(lab::span<T> a, Less less = {});
 
 template <typename T, typename Less = std::less<>>
-void msort(std::span<T> a, std::span<T> buf, Less less = {});   // buf.size() >= a.size()
+void msort(lab::span<T> a, lab::span<T> buf, Less less = {});   // buf.size() >= a.size()
 
 template <typename T, typename Less = std::less<>>
-void hsort(std::span<T> a, Less less = {});
+void hsort(lab::span<T> a, Less less = {});
 ```
 
 </TabItem>
@@ -84,7 +84,7 @@ bộ đệm có thể là một mảng tĩnh dùng chung.
 
 ### Làm lab bằng C++
 
-Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+Lab có bản **C++17** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
 `-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
 
 | | C | C++ |

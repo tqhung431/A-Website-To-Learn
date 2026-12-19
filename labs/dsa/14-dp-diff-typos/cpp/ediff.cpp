@@ -26,7 +26,7 @@ std::size_t edit_distance(std::string_view a, std::string_view b)
 	return 0;
 }
 
-std::vector<Edit> line_diff(std::span<const std::string> a, std::span<const std::string> b)
+std::vector<Edit> line_diff(lab::span<const std::string> a, lab::span<const std::string> b)
 {
 	(void)a;
 	(void)b;

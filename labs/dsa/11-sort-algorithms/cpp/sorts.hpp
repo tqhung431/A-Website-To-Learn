@@ -1,4 +1,4 @@
-// Three sorts on a std::span<T>, ordered by `less(a, b)` ("a goes before b"), like std::sort.
+// Three sorts on a lab::span<T>, ordered by `less(a, b)` ("a goes before b"), like std::sort.
 //
 //   isort  insertion sort   stable    in place   O(n^2), very fast for small or nearly sorted n
 //   msort  merge sort       stable    needs a buffer of n elements   O(n log n) always
@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <functional>
-#include <span>
+#include "span.hpp"
 #include <utility>
 
 // TODO (Lab 6.1). Element i is a[i]. Move elements with std::swap or std::move: never copy
@@ -35,7 +35,7 @@
 //        down. Careful: i is std::size_t, so "for (i = n/2 - 1; i >= 0; i--)" never ends.
 
 template <typename T, typename Less = std::less<>>
-void isort(std::span<T> a, Less less = {})
+void isort(lab::span<T> a, Less less = {})
 {
 	(void)a;
 	(void)less;
@@ -43,7 +43,7 @@ void isort(std::span<T> a, Less less = {})
 
 // buf must have at least a.size() elements.
 template <typename T, typename Less = std::less<>>
-void msort(std::span<T> a, std::span<T> buf, Less less = {})
+void msort(lab::span<T> a, lab::span<T> buf, Less less = {})
 {
 	(void)a;
 	(void)buf;
@@ -51,7 +51,7 @@ void msort(std::span<T> a, std::span<T> buf, Less less = {})
 }
 
 template <typename T, typename Less = std::less<>>
-void hsort(std::span<T> a, Less less = {})
+void hsort(lab::span<T> a, Less less = {})
 {
 	(void)a;
 	(void)less;

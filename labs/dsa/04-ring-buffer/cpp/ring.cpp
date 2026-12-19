@@ -10,7 +10,7 @@ static std::uint32_t checked_size(std::size_t n)
 	return static_cast<std::uint32_t>(n);
 }
 
-Ring::Ring(std::span<std::uint8_t> storage)
+Ring::Ring(lab::span<std::uint8_t> storage)
 	: buf_(storage.data()), size_(checked_size(storage.size())), mask_(size_ - 1)
 {
 }
@@ -51,7 +51,7 @@ std::optional<std::uint8_t> Ring::get()
 	return std::nullopt;
 }
 
-std::size_t Ring::write(std::span<const std::uint8_t> src)
+std::size_t Ring::write(lab::span<const std::uint8_t> src)
 {
 	// TODO: copy min(src.size(), space) bytes with at most two std::copy_n calls (the data
 	// may wrap past the end of buf_), then publish head once.
@@ -59,7 +59,7 @@ std::size_t Ring::write(std::span<const std::uint8_t> src)
 	return 0;
 }
 
-std::size_t Ring::read(std::span<std::uint8_t> dst)
+std::size_t Ring::read(lab::span<std::uint8_t> dst)
 {
 	// TODO: mirror image of write().
 	(void)dst;

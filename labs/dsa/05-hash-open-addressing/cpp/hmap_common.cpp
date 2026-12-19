@@ -33,7 +33,7 @@ static unsigned log2_of(std::uint32_t cap)
 	return bits;
 }
 
-HashMap::HashMap(std::span<Slot> storage, HashFn hash)
+HashMap::HashMap(lab::span<Slot> storage, HashFn hash)
 	: slots_(storage), cap_(checked_cap(storage.size())), bits_(log2_of(cap_)),
 	  max_used_(cap_ / 4 * 3), hash_(hash)
 {

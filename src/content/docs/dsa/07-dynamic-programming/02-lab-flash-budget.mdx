@@ -47,7 +47,7 @@ struct KnapsackResult {
 	std::vector<bool> chosen;   // một cờ cho mỗi tính năng
 };
 
-KnapsackResult knapsack(std::span<const Feature> f, std::uint32_t budget);
+KnapsackResult knapsack(lab::span<const Feature> f, std::uint32_t budget);
 ```
 
 </TabItem>
@@ -85,7 +85,7 @@ mỗi hàng `(budget + 1 + 7) / 8` byte; bit `c` của hàng `i` nghĩa là "tí
 
 ### Làm lab bằng C++
 
-Lab có bản **C++20** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
+Lab có bản **C++17** trong thư mục `cpp/`: cùng thuật toán, cùng các test (viết lại cho C++), cùng cờ
 `-Wall -Wextra -Werror` và ASan + UBSan. Các bước bên dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
 
 | | C | C++ |

@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <span>
+#include "span.hpp"
 
 // Single-producer / single-consumer byte ring buffer, like the RX buffer between a UART
 // interrupt handler (producer) and a reader thread (consumer).
@@ -20,7 +20,7 @@ class Ring {
 public:
 	// storage.size() must be a power of two, 1 .. 2^31: otherwise std::invalid_argument.
 	// The ring does not own the storage.
-	explicit Ring(std::span<std::uint8_t> storage);
+	explicit Ring(lab::span<std::uint8_t> storage);
 
 	// Test hook: start both counters at `start` (e.g. just below UINT32_MAX). Empty ring only.
 	void reset_to(std::uint32_t start);
@@ -33,8 +33,8 @@ public:
 	std::optional<std::uint8_t> get();  // consumer: std::nullopt if empty
 
 	// Bulk versions: move up to src.size() / dst.size() bytes, return how many were moved.
-	std::size_t write(std::span<const std::uint8_t> src);
-	std::size_t read(std::span<std::uint8_t> dst);
+	std::size_t write(lab::span<const std::uint8_t> src);
+	std::size_t read(lab::span<std::uint8_t> dst);
 
 private:
 	std::uint8_t *buf_;

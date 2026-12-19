@@ -3,7 +3,7 @@
 
 #include <cstdint>
 #include <optional>
-#include <span>
+#include "span.hpp"
 
 // Fixed-capacity hash map uint32_t -> uint32_t with open addressing and linear probing.
 // The caller owns the slot array (static storage, no heap), e.g. a table from CAN
@@ -31,7 +31,7 @@ class HashMap {
 public:
 	// storage.size() must be a power of two between 4 and 2^24, otherwise
 	// std::invalid_argument. Clears the storage (all slots empty).
-	HashMap(std::span<Slot> storage, HashFn hash);
+	HashMap(lab::span<Slot> storage, HashFn hash);
 
 	// Insert or update. false if inserting a NEW key would exceed max_used().
 	bool put(std::uint32_t key, std::uint32_t value);
@@ -58,7 +58,7 @@ private:
 	};
 	Found find(std::uint32_t key) const;
 
-	std::span<Slot> slots_;
+	lab::span<Slot> slots_;
 	std::uint32_t cap_;  // power of two
 	unsigned bits_;      // cap_ == 1u << bits_
 	std::uint32_t used_ = 0;

@@ -45,12 +45,12 @@ template <typename T, typename Less>
 static void run_sort(Algo algo, std::vector<T> &a, Less less)
 {
 	if (algo == Algo::insertion) {
-		isort(std::span(a), less);
+		isort(lab::span(a), less);
 	} else if (algo == Algo::merge) {
 		std::vector<T> buf(a.size()); // exactly n: ASan checks the bounds
-		msort(std::span(a), std::span(buf), less);
+		msort(lab::span(a), lab::span(buf), less);
 	} else {
-		hsort(std::span(a), less);
+		hsort(lab::span(a), less);
 	}
 }
 
@@ -124,7 +124,7 @@ TEST(insertion_sort)
 	CHECK(strings_and_move_only(Algo::insertion));
 	std::iota(a.begin(), a.end(), 0u);
 	ncmp = 0;
-	isort(std::span(a), CountingLess{});
+	isort(lab::span(a), CountingLess{});
 	CHECK_EQ(ncmp, 999); // already sorted: one comparison per element
 }
 
@@ -139,7 +139,7 @@ TEST(merge_sort)
 	for (auto &x : a)
 		x = (std::uint32_t)rng();
 	ncmp = 0;
-	msort(std::span(a), std::span(buf), CountingLess{});
+	msort(lab::span(a), lab::span(buf), CountingLess{});
 	CHECK(std::is_sorted(a.begin(), a.end()));
 	CHECK(ncmp > 0 && ncmp <= limit);
 }
@@ -155,7 +155,7 @@ TEST(heap_sort)
 		for (std::size_t i = 0; i < a.size(); i++)
 			a[i] = pat ? (std::uint32_t)i : (std::uint32_t)rng();
 		ncmp = 0;
-		hsort(std::span(a), CountingLess{});
+		hsort(lab::span(a), CountingLess{});
 		CHECK(std::is_sorted(a.begin(), a.end()));
 		CHECK(ncmp > 0 && ncmp <= limit); // no worst case, unlike quicksort
 	}

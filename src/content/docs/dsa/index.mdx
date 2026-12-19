@@ -7,7 +7,7 @@ import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
 
 Track này dạy cấu trúc dữ liệu & giải thuật cho **mọi kỹ sư phần mềm** — backend, công cụ, ứng dụng, embedded hay
 firmware. Mỗi lab có bốn bản: **C** (C11), nên bạn thấy từng byte và từng con trỏ thay vì dựa vào thư viện có sẵn;
-**C++** (C++20) với class, RAII, template, `std::span` và `std::optional`; **Rust** với `Option`, `Result`, slice và
+**C++** (C++17) với class, RAII, template, `std::optional`, `std::string_view` và `lab::span` (như `std::span` của C++20); **Rust** với `Option`, `Result`, slice và
 borrow checker; và **Python** (3.11+), nơi bạn vẫn tự dựng cấu trúc thay vì gọi `list.sort()` hay `heapq`. Cùng thuật toán, cùng test; bạn chọn một, hoặc làm nhiều bản để so sánh. Khái niệm thì dùng được ở mọi ngôn ngữ. Mỗi khái niệm đi kèm một **lab có test tự động** — bạn biết chắc code của mình đúng hay sai,
 không phải đoán.
 
@@ -45,7 +45,7 @@ bảng đối chiếu từng module với phần mềm nói chung và với embe
 - **C cơ bản** (con trỏ, `struct`, `malloc`/`free`), **C++ cơ bản** (class, tham chiếu, `std::vector`, template đơn
   giản), **Rust cơ bản** (ownership và borrow, `Option`/`Result`, `Vec`, slice), hoặc **Python cơ bản** (class, list, dict,
   exception). Không cần biết trước cấu trúc dữ liệu nào.
-- Một máy **Linux** (hoặc WSL2) có `gcc`, `g++` (bản 11 trở lên, cho C++20) và `make`; với bản Rust thêm `cargo` (cài bằng [rustup](https://rustup.rs), bản stable 1.82 trở lên); với bản Python thêm `python3` 3.11 trở lên (không cần cài package nào). Đây cũng là máy host của track BSP.
+- Một máy **Linux** (hoặc WSL2) có `gcc`, `g++` (bản 8 trở lên, cho C++17) và `make`; với bản Rust thêm `cargo` (cài bằng [rustup](https://rustup.rs), bản stable 1.82 trở lên); với bản Python thêm `python3` 3.11 trở lên (không cần cài package nào). Đây cũng là máy host của track BSP.
 - Không cần board. Phần mở rộng của vài lab dùng `qemu-aarch64` để chạy code trên ARM64 giả lập.
 
 <Aside type="tip" title="Học song song với track BSP">

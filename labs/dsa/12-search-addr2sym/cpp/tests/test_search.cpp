@@ -72,7 +72,7 @@ TEST(lookup_edges)
 	CHECK(r && r->offset == 4 && r->size == 0xc0);
 	r = sym_lookup(s, 0x1180);
 	CHECK(r && r->sym == &s[3] && r->offset == 0x80 && r->size == 0); // last: size unknown
-	CHECK(!sym_lookup(std::span(s).first(0), 0x1000));
+	CHECK(!sym_lookup(lab::span(s).first(0), 0x1000));
 }
 
 TEST(sample_system_map)

@@ -26,7 +26,7 @@ LinkResult Mesh::link(unsigned a, unsigned b)
 void Mesh::isolate(unsigned v)
 {
 	for (unsigned w : nbr_[v])
-		std::erase(nbr_[w], v);
+		nbr_[w].erase(std::remove(nbr_[w].begin(), nbr_[w].end(), v), nbr_[w].end()); // std::erase in C++20
 	nbr_[v].clear();
 }
 

@@ -6,7 +6,7 @@
 
 #include <cstddef>
 #include <optional>
-#include <span>
+#include "span.hpp"
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,11 +22,11 @@ struct Edit {
 
 // Lab 7.2 (ediff.cpp). Line diff from the LCS table: at most a.size() + b.size() edits.
 // On a tie, a deletion comes before an insertion (like diff -u).
-std::vector<Edit> line_diff(std::span<const std::string> a, std::span<const std::string> b);
+std::vector<Edit> line_diff(lab::span<const std::string> a, lab::span<const std::string> b);
 
 // Given (ediff_common.cpp): index of the word in dict closest to `word` with
 // distance <= maxdist (first one on ties), or nullopt.
-std::optional<std::size_t> suggest(std::string_view word, std::span<const std::string> dict,
+std::optional<std::size_t> suggest(std::string_view word, lab::span<const std::string> dict,
 				   std::size_t maxdist);
 
 #endif
