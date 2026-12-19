@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import LbLayers from '../../../../components/diagrams/system-design/LbLayers.astro';
+import LbPick from '../../../../components/diagrams/system-design/LbPick.astro';
+import HashRing from '../../../../components/diagrams/system-design/HashRing.astro';
 
 ## Load balancer làm gì?
 
@@ -19,12 +22,7 @@ backend. Nó cho ba thứ cùng lúc:
 
 ## Các tầng cân bằng tải
 
-```text
-người dùng → DNS / GeoDNS / anycast   chọn vùng (datacenter) gần nhất còn sống
-           → LB tầng 4 (TCP/UDP)      chọn máy theo kết nối, không đọc nội dung
-           → LB tầng 7 (HTTP)         đọc request: định tuyến theo path/header, retry, TLS
-           → backend
-```
+<LbLayers />
 
 | | Tầng 4 (L4) | Tầng 7 (L7) |
 | --- | --- | --- |
@@ -64,6 +62,8 @@ hashing đặt các máy lên một **vòng băm**; khoá thuộc về máy đ�
 của **vùng nó chen vào**: khoảng 1/n khoá di chuyển. Mỗi máy được đặt lên vòng nhiều lần (**virtual node**) để các vùng
 đều nhau:
 
+<HashRing />
+
 | Số virtual node mỗi máy | Phần khoá của 5 máy (lý tưởng 20 %) |
 | --- | --- |
 | 1 | 5,8 % … 31,7 % |
@@ -82,6 +82,8 @@ round robin   27 608 ms   (hàng đợi của máy chậm dài mãi)
 least            6,8 ms
 p2c             27,0 ms
 ```
+
+<LbPick />
 
 ## Biết backend nào còn khoẻ
 

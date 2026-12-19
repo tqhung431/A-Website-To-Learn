@@ -1,0 +1,37 @@
+---
+// Module 3: circuit breaker state machine.
+import Figure from '../Figure.astro';
+
+const S = { closed: [110, 120], open: [370, 120], half: [620, 120] } as const;
+---
+<Figure id="sd-breaker" w={720} h={262}
+  title="Ba trạng thái của circuit breaker"
+  desc="CLOSED chuyển sang OPEN khi từ 50 % lời gọi lỗi trong 20 lời gọi gần nhất. OPEN chuyển sang HALF_OPEN sau 10 giây. HALF_OPEN quay về CLOSED khi mọi lời gọi thử thành công, và quay lại OPEN khi một lời gọi thử lỗi."
+  caption="CLOSED gọi bình thường và đếm lỗi. OPEN từ chối ngay, không chờ timeout. HALF_OPEN cho vài lời gọi thử qua để biết dependency đã sống lại chưa.">
+  <rect class="bx-ok" x={S.closed[0] - 80} y={S.closed[1] - 32} width="160" height="64" rx="32" />
+  <text class="t-lg t-mid" x={S.closed[0]} y={S.closed[1] - 2}>CLOSED</text>
+  <text class="t-sm t-muted t-mid" x={S.closed[0]} y={S.closed[1] + 16}>gọi bình thường</text>
+
+  <rect class="bx-bad" x={S.open[0] - 80} y={S.open[1] - 32} width="160" height="64" rx="32" />
+  <text class="t-lg t-mid" x={S.open[0]} y={S.open[1] - 2}>OPEN</text>
+  <text class="t-sm t-muted t-mid" x={S.open[0]} y={S.open[1] + 16}>từ chối ngay</text>
+
+  <rect class="bx-acc" x={S.half[0] - 80} y={S.half[1] - 32} width="160" height="64" rx="32" />
+  <text class="t-lg t-mid" x={S.half[0]} y={S.half[1] - 2}>HALF_OPEN</text>
+  <text class="t-sm t-muted t-mid" x={S.half[0]} y={S.half[1] + 16}>cho vài lời gọi thử</text>
+
+  <line class="ln-bad" x1={S.closed[0] + 82} y1={S.closed[1]} x2={S.open[0] - 86} y2={S.open[1]} marker-end="url(#sd-breaker-arr-bad)" />
+  <text class="t-sm t-mid" x={(S.closed[0] + S.open[0]) / 2} y={S.open[1] + 52}>≥ 50 % lỗi trong</text>
+  <text class="t-sm t-mid" x={(S.closed[0] + S.open[0]) / 2} y={S.open[1] + 66}>20 lời gọi gần nhất</text>
+
+  <line class="ln" x1={S.open[0] + 82} y1={S.open[1]} x2={S.half[0] - 86} y2={S.half[1]} marker-end="url(#sd-breaker-arr)" />
+  <text class="t-sm t-mid" x={(S.open[0] + S.half[0]) / 2} y={S.half[1] - 10}>sau 10 giây</text>
+
+  <path class="ln-bad" d={`M${S.half[0] - 40} ${S.half[1] + 32} C ${S.half[0] - 70} ${S.half[1] + 82}, ${S.open[0] + 70} ${S.open[1] + 82}, ${S.open[0] + 40} ${S.open[1] + 38}`}
+    marker-end="url(#sd-breaker-arr-bad)" />
+  <text class="t-sm t-bad t-mid" x={(S.open[0] + S.half[0]) / 2} y={S.half[1] + 84}>một lời gọi thử lỗi</text>
+
+  <path class="ln-ok" d={`M${S.half[0]} ${S.half[1] - 32} C ${S.half[0]} ${S.half[1] - 110}, ${S.closed[0]} ${S.closed[1] - 110}, ${S.closed[0]} ${S.closed[1] - 38}`}
+    marker-end="url(#sd-breaker-arr-ok)" />
+  <text class="t-sm t-ok t-mid" x={(S.closed[0] + S.half[0]) / 2} y={S.closed[1] - 74}>mọi lời gọi thử thành công</text>
+</Figure>

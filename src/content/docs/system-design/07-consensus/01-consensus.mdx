@@ -7,6 +7,8 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import Quorum from '../../../../components/diagrams/system-design/Quorum.astro';
+import Fencing from '../../../../components/diagrams/system-design/Fencing.astro';
 
 ## Hai lời hứa
 
@@ -39,6 +41,8 @@ N bản sao. Một lệnh ghi thành công khi **W** bản sao xác nhận; mộ
 R + W > N   ⇒  mọi nhóm đọc giao mọi nhóm ghi ở ít nhất một bản sao
                ⇒  lệnh đọc thấy lệnh ghi đã xác nhận gần nhất
 ```
+
+<Quorum />
 
 Demo của Lab 7.1, N = 3, các bản sao chậm nhận lệnh ghi sau 0,5 giây:
 
@@ -113,6 +117,8 @@ trừ đi một biên cho đồng hồ lệch. Vẫn chưa đủ: một tiến t
 **Fencing token:** mỗi lần cấp lease, kho lease cấp một số **tăng dần**. Leader gửi số đó kèm mọi lệnh ghi. Tài nguyên
 (storage, database) nhớ số lớn nhất đã thấy và **từ chối** số nhỏ hơn. Leader cũ bị dừng tỉnh dậy, ghi với token 1, trong
 khi leader mới đã ghi với token 2: bị từ chối.
+
+<Fencing />
 
 ```text
                                                  writes A  writes B  stale  rejected  tokens

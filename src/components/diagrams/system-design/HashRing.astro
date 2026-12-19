@@ -1,0 +1,55 @@
+---
+// Module 1: consistent hashing. Adding node D on the ring moves only the keys of the arc it takes over.
+import Figure from '../Figure.astro';
+
+const CX = 175, CY = 150, R = 105;
+const at = (deg: number, r = R): [number, number] => {
+  const a = (deg * Math.PI) / 180;
+  return [CX + r * Math.sin(a), CY - r * Math.cos(a)];
+};
+const nodes: [string, number, boolean][] = [['A', 20, false], ['B', 140, false], ['C', 250, false], ['D', 320, true]];
+const keys = [0, 50, 80, 110, 170, 200, 230, 280, 300, 340];
+const moved = (k: number) => k > 250 && k <= 320;
+const [ax, ay] = at(250), [bx, by] = at(320);
+// Bars on the right: share of keys that change node when going from 5 to 6 nodes.
+const BX = 410, BW = 280;
+---
+<Figure id="sd-ring" w={720} h={300}
+  title="Consistent hashing: thêm máy D chỉ lấy khoá của cung nó chen vào"
+  desc="Bốn máy A, B, C, D nằm trên một vòng băm. Mỗi khoá thuộc máy đầu tiên theo chiều kim đồng hồ. Khi thêm D giữa C và A, chỉ hai khoá trên cung từ C tới D chuyển từ A sang D. Bên phải: đi từ 5 lên 6 máy, hash mod n làm khoảng 83 % khoá đổi máy, vòng băm chỉ khoảng 17 %."
+  caption="Mỗi khoá thuộc máy đầu tiên gặp được khi đi theo chiều kim đồng hồ. D chen vào giữa C và A nên chỉ lấy phần của A trên cung đó; các khoá khác không nhúc nhích.">
+  <circle class="ln" cx={CX} cy={CY} r={R} />
+  <path class="ln-acc" style="stroke-width:5;opacity:.55" d={`M${ax} ${ay} A ${R} ${R} 0 0 1 ${bx} ${by}`} />
+  <text class="t-sm t-muted t-mid" x={CX} y={CY - 6}>vòng băm</text>
+  <text class="t-sm t-muted t-mid" x={CX} y={CY + 10}>0 … 2³²</text>
+  <path class="ln" d={`M${CX + 30} ${CY - R - 14} a 40 40 0 0 1 32 14`} marker-end="url(#sd-ring-arr)" />
+  {keys.map((k) => {
+    const [x, y] = at(k);
+    return <circle class={`dot ${moved(k) ? 'dot-acc' : 'dot-muted'}`} cx={x} cy={y} r="5" />;
+  })}
+  {nodes.map(([n, deg, isNew]) => {
+    const [x, y] = at(deg);
+    const [lx, ly] = at(deg, R + 30);
+    return (
+      <>
+        <rect class={isNew ? 'bx-acc' : 'bx'} x={x - 13} y={y - 13} width="26" height="26" rx="5" />
+        <text class="t-b t-mid" x={x} y={y + 5}>{n}</text>
+        {isNew && <text class="t-sm t-acc t-mid" x={lx - 18} y={ly - 4}>máy mới</text>}
+      </>
+    );
+  })}
+  <circle class="dot dot-acc" cx="26" cy="285" r="5" />
+  <text class="t-sm" x="38" y="289">khoá chuyển từ A sang D</text>
+  <circle class="dot dot-muted" cx="214" cy="285" r="5" />
+  <text class="t-sm" x="226" y="289">khoá đứng yên</text>
+
+  <text class="t-b" x={BX} y="96">Từ 5 lên 6 máy, bao nhiêu khoá đổi máy?</text>
+  <text class="t-sm" x={BX} y="128">hash(key) % n</text>
+  <rect class="bx-bad" x={BX} y="136" width={BW * 0.83} height="22" rx="3" />
+  <text class="t-mono t-b" x={BX + BW * 0.83 + 8} y="152">83 %</text>
+  <text class="t-sm" x={BX} y="186">vòng băm</text>
+  <rect class="bx-ok" x={BX} y="194" width={BW / 6} height="22" rx="3" />
+  <text class="t-mono t-b" x={BX + BW / 6 + 8} y="210">≈ 17 % (1/6)</text>
+  <text class="t-sm t-muted" x={BX} y="244">Với cache, 83 % là gần như mất trắng:</text>
+  <text class="t-sm t-muted" x={BX} y="259">mọi request đó đổ xuống database.</text>
+</Figure>

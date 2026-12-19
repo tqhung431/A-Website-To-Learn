@@ -1,0 +1,43 @@
+---
+// Module 8: error budget left over 30 days at burn rates 1, 6 and 14.4.
+import Figure from '../Figure.astro';
+import { lin, path, vi } from '../chart';
+
+const L = 70, R = 640, T = 20, B = 210;
+const x = lin(0, 30, L, R);
+const y = lin(0, 100, B, T);
+const rates: [number, string, string][] = [
+  [1, '1', 'hết đúng sau 30 ngày'],
+  [6, '2', 'hết sau 5 ngày → page (6 giờ)'],
+  [14.4, '3', 'hết sau 2,1 ngày → page (1 giờ)'],
+];
+---
+<Figure id="sd-burn" w={720} h={262}
+  title="Ngân sách lỗi còn lại theo burn rate"
+  desc="Burn rate 1 tiêu hết ngân sách sau đúng 30 ngày. Burn rate 6 tiêu hết sau 5 ngày. Burn rate 14,4 tiêu hết sau khoảng 2,1 ngày, tức 2 % ngân sách mỗi giờ."
+  caption="Burn rate = tỉ lệ lỗi / (1 − SLO). Burn rate 1 là tốc độ vừa đủ tiêu hết ngân sách đúng hạn; càng cao càng gấp, và ngưỡng cảnh báo chọn theo đó.">
+  {[0, 25, 50, 75, 100].map((v) => (
+    <>
+      <line class="grid" x1={L} y1={y(v)} x2={R} y2={y(v)} />
+      <text class="t-sm t-muted t-end" x={L - 8} y={y(v) + 4}>{v} %</text>
+    </>
+  ))}
+  {[0, 5, 10, 15, 20, 25, 30].map((d) => <text class="t-sm t-muted t-mid" x={x(d)} y={B + 18}>{d}</text>)}
+  <text class="t-sm t-muted t-mid" x={(L + R) / 2} y={B + 38}>ngày (cửa sổ SLO 30 ngày); trục dọc: ngân sách còn lại</text>
+  {rates.map(([r, c, note], i) => (
+    <>
+      <line class={`series s${c}`} x1={x(13)} y1={y(96 - i * 9)} x2={x(14.5)} y2={y(96 - i * 9)} />
+      <text class="t-sm" x={x(15)} y={y(96 - i * 9) + 4}><tspan class="t-b">burn rate {vi(r, r % 1 ? 1 : 0)}</tspan>: {note}</text>
+    </>
+  ))}
+  {rates.map(([r, c]) => {
+    const end = 30 / r;
+    return (
+      <>
+        <path class={`series s${c}`} d={path([[x(0), y(100)], [x(end), y(0)]])} />
+        <circle class={`dot f${c}`} cx={x(end)} cy={y(0)} r="5" />
+        <text class="t-sm t-b" x={x(end) + 8} y={y(0) - 6}>{vi(r, r % 1 ? 1 : 0)}</text>
+      </>
+    );
+  })}
+</Figure>

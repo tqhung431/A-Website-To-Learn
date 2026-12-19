@@ -1,0 +1,44 @@
+---
+// Module 5: life of one message under a visibility timeout: a worker dies, the message comes back, another worker deletes it.
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const x = lin(0, 75, 150, 700);
+const segs: [number, number, string, string][] = [
+  [0, 5, 'hiện', 'bx'],
+  [5, 35, 'ẩn · worker 1 giữ receipt r1', 'bx-acc'],
+  [35, 40, 'hiện lại', 'bx'],
+  [40, 58, 'ẩn · worker 2 (r2)', 'bx-acc'],
+];
+---
+<Figure id="sd-vis" w={720} h={250}
+  title="Visibility timeout: message được giao lại khi worker chết"
+  desc="Giây 5, worker 1 nhận message và nó bị ẩn 30 giây. Worker 1 chết ở giây 15. Giây 35 hết visibility timeout, message hiện lại. Giây 40 worker 2 nhận với receipt r2 mới, làm xong và xoá ở giây 58. Receipt r1 cũ không còn xoá được."
+  caption="Không ai báo worker 1 đã chết: hàng đợi chỉ biết rằng hết 30 giây mà message chưa bị xoá. Nếu cùng một message bị nhận quá max_receives lần, nó đi vào dead-letter queue.">
+  <text class="t-b t-end" x="136" y="64">message</text>
+  {segs.map(([a, b, label, cls]) => (
+    <>
+      <rect class={cls} x={x(a)} y="44" width={x(b) - x(a) - 2} height="32" rx="4" />
+      <text class="t-sm t-mid" x={(x(a) + x(b)) / 2} y="64">{b - a > 10 ? label : ''}</text>
+    </>
+  ))}
+  <rect class="bx-ok" x={x(58)} y="44" width={x(75) - x(58)} height="32" rx="4" />
+  <text class="t-sm t-mid t-ok t-b" x={(x(58) + x(75)) / 2} y="64">đã xoá ✓</text>
+
+  <text class="t-b t-end" x="136" y="124">worker 1</text>
+  <line class="ln-acc" x1={x(5)} y1="120" x2={x(15)} y2="120" />
+  <text class="t-b t-bad t-mid" x={x(15)} y="126">✕</text>
+  <text class="t-sm t-bad" x={x(15) + 10} y="124">chết, không kịp xoá</text>
+
+  <text class="t-b t-end" x="136" y="164">worker 2</text>
+  <line class="ln-acc" x1={x(40)} y1="160" x2={x(58)} y2="160" />
+  <text class="t-sm t-ok" x={x(58) + 6} y="164">delete(r2)</text>
+
+  <line class="ln dash" x1={x(5)} y1="36" x2={x(5)} y2="200" />
+  <line class="ln dash" x1={x(35)} y1="36" x2={x(35)} y2="200" />
+  <path class="ln" d={`M${x(5)} 194 H${x(35)}`} marker-end="url(#sd-vis-arr)" marker-start="url(#sd-vis-arr)" />
+  <text class="t-sm t-mid" x={(x(5) + x(35)) / 2} y="212">visibility_timeout = 30 s</text>
+  <text class="t-sm t-muted t-mid" x={x(5)} y="30">receive()</text>
+  <text class="t-sm t-muted t-mid" x={x(35)} y="30">hết hạn</text>
+  {[0, 15, 30, 45, 60, 75].map((s) => <text class="t-sm t-muted t-mid" x={x(s)} y="240">{s} s</text>)}
+</Figure>

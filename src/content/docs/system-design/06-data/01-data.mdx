@@ -7,6 +7,8 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import ReadYourWrites from '../../../../components/diagrams/system-design/ReadYourWrites.astro';
+import Partitions from '../../../../components/diagrams/system-design/Partitions.astro';
 
 ## Phần khó nhất
 
@@ -46,6 +48,8 @@ thường ổn, trừ vài trường hợp người dùng **nhận ra**:
 
 Cách làm, như Lab 6.1: router (hoặc thư viện client) giữ trong **phiên** của người dùng LSN của lần ghi cuối và của lần
 đọc cuối. Lệnh đọc chỉ được gửi tới replica đã áp dụng tới LSN đó; không có replica nào như vậy thì đọc từ primary.
+
+<ReadYourWrites />
 
 ```text
 mode               own write missing  went backwards  reads on primary
@@ -105,6 +109,8 @@ adding an 11th node to 10:
   256 fixed partitions    9.0 % of keys move  (23 partitions, all to node-10: True)
   the least possible      9.1 %
 ```
+
+<Partitions />
 
 Consistent hashing (Module 1, Lab 1.1) đạt cùng kết quả bằng một vòng băm; partition cố định đơn giản hơn để **vận hành**:
 bảng ánh xạ đọc được, chuyển từng partition một, đo được tiến độ.

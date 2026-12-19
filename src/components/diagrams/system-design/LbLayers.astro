@@ -1,0 +1,36 @@
+---
+// Module 1: the layers a request crosses on its way to a backend.
+import Figure from '../Figure.astro';
+
+const stages = [
+  { x: 128, name: 'DNS / anycast', what: ['chọn vùng gần', 'nhất còn sống'] },
+  { x: 278, name: 'LB tầng 4', what: ['chọn máy theo', 'kết nối TCP'] },
+  { x: 428, name: 'LB tầng 7', what: ['đọc HTTP: path,', 'header, retry, TLS'] },
+];
+const W = 122;
+---
+<Figure id="sd-lblayers" w={720} h={196}
+  title="Các tầng cân bằng tải"
+  desc="Người dùng đi qua DNS hoặc anycast để chọn vùng, rồi LB tầng 4 chọn máy theo kết nối, rồi LB tầng 7 đọc request HTTP và chọn backend cho từng request. Bên phải là ba backend không trạng thái."
+  caption="Mỗi tầng thấy nhiều hơn tầng trước và quyết định ở mức chi tiết hơn: vùng, rồi kết nối, rồi từng request.">
+  <rect class="bx" x="16" y="54" width="84" height="44" rx="22" />
+  <text class="t-b t-mid" x="58" y="81">người dùng</text>
+  {stages.map((s, i) => (
+    <>
+      <line class="ln" x1={i ? stages[i - 1].x + W : 100} y1="76" x2={s.x - 4} y2="76" marker-end="url(#sd-lblayers-arr)" />
+      <rect class={i === 2 ? 'bx-acc' : 'bx'} x={s.x} y="54" width={W} height="44" rx="6" />
+      <text class="t-b t-mid" x={s.x + W / 2} y="81">{s.name}</text>
+      {s.what.map((t, j) => <text class="t-sm t-muted t-mid" x={s.x + W / 2} y={122 + j * 15}>{t}</text>)}
+    </>
+  ))}
+  {[0, 1, 2].map((i) => (
+    <>
+      <line class="ln" x1={550} y1="76" x2={598} y2={40 + i * 36} marker-end="url(#sd-lblayers-arr)" />
+      <rect class="bx" x="602" y={24 + i * 36} width="100" height="30" rx="4" />
+      <text class="t-sm t-mid" x="652" y={44 + i * 36}>backend {i + 1}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted t-mid" x="652" y="152">không trạng thái:</text>
+  <text class="t-sm t-muted t-mid" x="652" y="167">máy nào cũng trả lời</text>
+  <text class="t-sm t-muted t-mid" x="652" y="182">được request nào</text>
+</Figure>

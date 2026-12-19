@@ -1,0 +1,40 @@
+---
+// Module 6: replicas lag behind the primary's log; a session's LSN decides which replica may serve its read.
+import Figure from '../Figure.astro';
+
+const LSNS = [1040, 1041, 1042, 1043, 1044, 1045, 1046];
+const CW = 46;
+const X0 = 250;
+const rows: [string, number, string][] = [
+  ['primary', 1046, 'bx-acc'],
+  ['replica 1', 1046, 'bx'],
+  ['replica 2', 1042, 'bx'],
+];
+const SESSION = 1045;
+---
+<Figure id="sd-ryw" w={720} h={268}
+  title="Read your writes bằng LSN"
+  desc="Log của primary có các bản ghi LSN 1040 đến 1046. Replica 1 đã áp dụng tới 1046, replica 2 mới tới 1042. Phiên của người dùng vừa ghi ở LSN 1045, nên lệnh đọc chỉ được gửi tới replica đã áp dụng ít nhất tới 1045: replica 1 được, replica 2 không, vì nó chưa có lần ghi đó."
+  caption="Replica áp dụng log theo đúng thứ tự, nên một con số (LSN đã áp dụng) nói hết nó có gì. Phiên chỉ cần nhớ LSN của lần ghi cuối của chính nó.">
+  {LSNS.map((l, i) => <text class="t-sm t-muted t-mid t-mono" x={X0 + i * CW + CW / 2} y="22">{l}</text>)}
+  {rows.map(([name, upto, cls], r) => {
+    const y = 34 + r * 54;
+    return (
+      <>
+        <rect class={cls} x="20" y={y} width="120" height="36" rx="6" />
+        <text class="t-b t-mid" x="80" y={y + 23}>{name}</text>
+        {LSNS.map((l, i) => (
+          <rect class={l <= upto ? (l === SESSION ? 'bx-ok' : 'bx') : 'bx-ghost'} x={X0 + i * CW + 2} y={y + 4} width={CW - 4} height="28" rx="3" />
+        ))}
+        <text class="t-sm t-muted" x={X0 + LSNS.length * CW + 10} y={y + 23}>áp dụng tới {upto}</text>
+      </>
+    );
+  })}
+  <path class="ln dash" d={`M${X0 + 5 * CW + CW / 2} 30 V 178`} />
+  <rect class="bx-ok" x="20" y="200" width="250" height="44" rx="6" />
+  <text class="t-sm t-b" x="32" y="218">phiên của người dùng</text>
+  <text class="t-sm" x="32" y="235">lần ghi cuối: LSN <tspan class="t-mono t-b">1045</tspan></text>
+  <text class="t-sm t-ok" x="300" y="218">✓ replica 1: 1046 ≥ 1045, đọc được</text>
+  <text class="t-sm t-bad" x="300" y="238">✕ replica 2: 1042 &lt; 1045, sẽ thấy dữ liệu cũ</text>
+  <text class="t-sm t-muted" x="300" y="258">không replica nào đủ mới thì đọc từ primary</text>
+</Figure>

@@ -1,0 +1,48 @@
+---
+// Module 2: 1000 keys loaded at t = 0 with TTL 60 s expire in one second; jitter spreads them out.
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const L = 64, R = 690, T = 18, B = 214;
+const x = lin(36, 84, L, R);
+const y = lin(0, 1000, B, T);
+// [label, spread ± in %, busiest second measured in Lab 2.1, series class]
+const rows: [string, number, number, string][] = [
+  ['±0 %', 0, 1000, '1'],
+  ['±10 %', 10, 95, '2'],
+  ['±30 %', 30, 40, '3'],
+];
+---
+<Figure id="sd-jitter" w={720} h={262}
+  title="TTL ngẫu nhiên trải lần hết hạn của 1000 khoá ra nhiều giây"
+  desc="1000 khoá cùng nạp lúc 0 với TTL 60 giây. Không có jitter, cả 1000 khoá hết hạn trong giây thứ 60. Jitter ±10 % trải chúng từ giây 54 đến 66, giây đông nhất 95 khoá. Jitter ±30 % trải từ 42 đến 78, giây đông nhất 40 khoá."
+  caption="Diện tích mỗi khối đều là 1000 lần nạp lại; jitter chỉ trải chúng ra. Con số trên mỗi khối là giây đông nhất mà Lab 2.1 đo được.">
+  {[0, 250, 500, 750, 1000].map((v) => (
+    <>
+      <line class="grid" x1={L} y1={y(v)} x2={R} y2={y(v)} />
+      <text class="t-sm t-muted t-end" x={L - 8} y={y(v) + 4}>{v}</text>
+    </>
+  ))}
+  {[36, 42, 48, 54, 60, 66, 72, 78, 84].map((s) => <text class="t-sm t-muted t-mid" x={x(s)} y={B + 18}>{s} s</text>)}
+  <text class="t-sm t-muted t-mid" x={(L + R) / 2} y={B + 38}>thời điểm hết hạn (giây), trục dọc: số lần nạp lại mỗi giây</text>
+  {rows.map(([name, spread, peak, c]) => {
+    const a = spread ? 60 * (1 - spread / 100) : 59.6;
+    const b = spread ? 60 * (1 + spread / 100) : 60.4;
+    const h = 1000 / (spread ? b - a : 1);
+    // label position: right of the shape, joined to its top-right corner by a leader line
+    const ly = spread === 0 ? 900 : spread === 10 ? 330 : 170;
+    const left = spread === 30; // no room on the right of the widest block
+    const cx = left ? x(a) + 1 : x(b);
+    const lx = left ? x(a) + 14 : x(b) + (spread === 0 ? 10 : 20);
+    return (
+      <>
+        <rect class={`f${c}`} style="opacity:.18" x={x(a)} y={y(h)} width={x(b) - x(a)} height={B - y(h)} />
+        <path class={`series s${c}`} d={`M${x(a)} ${B} V${y(h)} H${x(b)} V${B}`} />
+        {spread > 0 && <line class="ln" style="stroke-width:1" x1={cx} y1={y(h)} x2={lx + (left ? 10 : -4)} y2={y(ly) + (left ? 8 : 4)} />}
+        <text class="t-sm" x={lx} y={y(ly) + 4}>
+          <tspan class="t-b">{name}</tspan>: giây đông nhất <tspan class="t-mono">{peak}</tspan>
+        </text>
+      </>
+    );
+  })}
+</Figure>

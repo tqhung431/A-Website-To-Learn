@@ -1,0 +1,46 @@
+---
+// Module 3: retry times of eight clients that failed together, exponential backoff without and with full jitter.
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const N = 8, BASE = 100;
+// Small seeded generator, so the picture is the same on every build.
+let seed = 7;
+const rand = () => ((seed = (seed * 48271) % 2147483647) / 2147483647);
+const times = (jitter: boolean) =>
+  Array.from({ length: N }, () => {
+    let t = 0;
+    return [0, 1, 2].map((n) => (t += jitter ? rand() * BASE * 2 ** n : BASE * 2 ** n));
+  });
+const plain = times(false); // 100, 300, 700 ms for everyone
+const jittered = times(true);
+const x = lin(0, 800, 190, 700);
+const panels: [string, number[][], number][] = [['không jitter', plain, 30], ['full jitter', jittered, 160]];
+---
+<Figure id="sd-backoff" w={720} h={300}
+  title="Backoff mũ có và không có jitter"
+  desc="Tám client lỗi cùng lúc ở 0 ms. Không jitter: cả tám thử lại đúng lúc 100, 300 và 700 ms, thành ba đợt sóng dồn vào server. Full jitter: mỗi lần chờ là một số ngẫu nhiên từ 0 tới base nhân 2 mũ n, nên các lần thử lại trải đều theo thời gian."
+  caption="Mỗi hàng là một client, mỗi chấm là một lần thử lại. Không jitter, các client lỗi cùng lúc sẽ thử lại cùng lúc — đợt sóng sau lại làm server quá tải như đợt trước.">
+  {panels.map(([name, rows, y0], p) => (
+    <>
+      <text class="t-b" x="16" y={y0 + 40}>{name}</text>
+      <text class="t-sm t-muted" x="16" y={y0 + 56}>{p ? 'chờ uniform(0, 100·2ⁿ) ms' : 'chờ 100, 200, 400 ms'}</text>
+      {rows.map((ts, i) => {
+        const y = y0 + 8 + i * 12;
+        return (
+          <>
+            <line class="grid" x1={x(0)} y1={y} x2={x(800)} y2={y} />
+            <circle class="dot-bad" cx={x(0)} cy={y} r="3.5" />
+            {ts.map((t) => <circle class={p ? 'f3' : 'f1'} cx={x(t)} cy={y} r="4" />)}
+          </>
+        );
+      })}
+    </>
+  ))}
+  {[100, 300, 700].map((t) => (
+    <text class="t-sm t-acc t-mid" x={x(t)} y="30">đợt sóng</text>
+  ))}
+  {[0, 200, 400, 600, 800].map((t) => <text class="t-sm t-muted t-mid" x={x(t)} y="272">{t} ms</text>)}
+  <circle class="dot-bad" cx="160" cy="290" r="3.5" />
+  <text class="t-sm t-muted" x="170" y="294">lỗi đầu tiên, cùng lúc</text>
+</Figure>

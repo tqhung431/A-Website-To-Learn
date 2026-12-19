@@ -1,0 +1,59 @@
+---
+/**
+ * A diagram: an inline SVG drawn with the site's colour tokens, so it follows the dark/light theme.
+ *
+ *   <Figure id="sd-fanout" w={720} h={300} title="..." desc="..." caption="...">
+ *     ...SVG elements, styled with the .dg-* classes in docs.css...
+ *   </Figure>
+ *
+ * `id` must be unique on the page: the arrow markers are named `${id}-arr`, `${id}-arr-acc`,
+ * `${id}-arr-ok`, `${id}-arr-bad`, so a diagram uses marker-end="url(#<id>-arr)".
+ * `title` and `desc` are what a screen reader announces; `caption` is the visible text below.
+ * On narrow screens the drawing keeps a readable size and the frame scrolls sideways; only then does the frame
+ * become a keyboard stop (so it can be scrolled with the arrow keys), named after the diagram.
+ */
+interface Props { id: string; w: number; h: number; title: string; desc: string; caption?: string; minWidth?: number }
+const { id, w, h, title, desc, caption, minWidth = 560 } = Astro.props;
+const markers = [['arr', 'dg-mk'], ['arr-acc', 'dg-mk-acc'], ['arr-ok', 'dg-mk-ok'], ['arr-bad', 'dg-mk-bad']];
+---
+<figure class="dg not-content">
+  <div class="dg-frame" data-label={title}>
+    <svg viewBox={`0 0 ${w} ${h}`} style={`min-width:${Math.min(minWidth, w)}px`} role="img"
+      aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`}>
+      <title id={`${id}-t`}>{title}</title>
+      <desc id={`${id}-d`}>{desc}</desc>
+      <defs>
+        {markers.map(([name, cls]) => (
+          <marker id={`${id}-${name}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7"
+            orient="auto-start-reverse">
+            <path d="M0 0 L10 5 L0 10 z" class={cls} />
+          </marker>
+        ))}
+      </defs>
+      <slot />
+    </svg>
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<script>
+  // Make a frame focusable only while its drawing is wider than it (narrow screens).
+  const frames = document.querySelectorAll<HTMLElement>('.dg-frame');
+  const update = () => {
+    for (const f of frames) {
+      if (f.scrollWidth > f.clientWidth + 1) {
+        f.tabIndex = 0;
+        f.setAttribute('role', 'region');
+        f.setAttribute('aria-label', `${f.dataset.label} (cuộn ngang)`);
+      } else {
+        f.removeAttribute('tabindex');
+        f.removeAttribute('role');
+        f.removeAttribute('aria-label');
+      }
+    }
+  };
+  if (frames.length) {
+    update();
+    new ResizeObserver(update).observe(document.documentElement);
+  }
+</script>

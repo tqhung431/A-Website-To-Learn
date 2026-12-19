@@ -1,0 +1,35 @@
+---
+// Module 7: a leader frozen between its lease check and its write; fencing tokens make storage refuse the stale write.
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const x = lin(0, 30, 150, 700);
+---
+<Figure id="sd-fence" w={720} h={282}
+  title="Lease và fencing token khi leader cũ bị dừng"
+  desc="Giây 0, A lấy lease với token 1, TTL 10 giây. Giây 3, A kiểm tra lease còn hạn rồi bị dừng 15 giây. Lease của A hết hạn ở giây 10; giây 11 B lấy lease với token 2 và ghi vào storage. Giây 18 A tỉnh dậy và ghi với token 1. Storage đã thấy token 2 nên từ chối lệnh ghi của A."
+  caption="A không biết mình đã bị dừng: theo A, nó vừa kiểm tra lease xong. Chỉ storage, nơi nhớ token lớn nhất đã thấy, mới chặn được lệnh ghi cũ.">
+  <text class="t-b t-end" x="136" y="50">lease của A</text>
+  <rect class="bx-acc" x={x(0)} y="34" width={x(10) - x(0)} height="26" rx="4" />
+  <text class="t-sm t-mid" x={(x(0) + x(10)) / 2} y="51">token 1 · TTL 10 s</text>
+  <text class="t-b t-end" x="136" y="86">lease của B</text>
+  <rect class="bx-ok" x={x(11)} y="70" width={x(30) - x(11)} height="26" rx="4" />
+  <text class="t-sm t-mid" x={(x(11) + x(30)) / 2} y="87">token 2</text>
+
+  <text class="t-b t-end" x="136" y="134">tiến trình A</text>
+  <line class="ln-acc" x1={x(0)} y1="130" x2={x(3)} y2="130" />
+  <text class="t-sm" x={x(0)} y="112">kiểm tra: còn lease ✓</text>
+  <rect class="bx-bad" x={x(3)} y="120" width={x(18) - x(3)} height="20" rx="3" />
+  <text class="t-sm t-mid t-bad" x={x(7.5)} y="134">bị dừng 15 s</text>
+  <line class="ln-acc" x1={x(18)} y1="130" x2={x(20)} y2="130" />
+
+  <text class="t-b t-end" x="136" y="234">storage</text>
+  <line class="axis" x1={x(0)} y1="230" x2={x(30)} y2="230" />
+  <line class="ln-ok" x1={x(13)} y1="96" x2={x(13)} y2="224" marker-end="url(#sd-fence-arr-ok)" />
+  <text class="t-sm t-ok" x={x(13) + 6} y="176">B ghi, token 2 ✓</text>
+  <text class="t-sm t-ok" x={x(13) + 6} y="191">nhớ: lớn nhất = 2</text>
+  <line class="ln-bad" x1={x(20)} y1="140" x2={x(20)} y2="224" marker-end="url(#sd-fence-arr-bad)" />
+  <text class="t-sm t-bad" x={x(20) + 6} y="158">A tỉnh dậy, ghi với token 1</text>
+  <text class="t-sm t-bad t-b" x={x(20) + 6} y="212">1 &lt; 2 → từ chối</text>
+  {[0, 5, 10, 15, 20, 25, 30].map((s) => <text class="t-sm t-muted t-mid" x={x(s)} y="266">{s} s</text>)}
+</Figure>

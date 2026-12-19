@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test';
+import { collectErrors } from './helpers';
+
+// Every System design theory page carries diagrams (src/components/diagrams).
+const THEORY = [
+  '00-foundations/01-measure-first/',
+  '01-load-balancing/01-load-balancing/',
+  '02-caching/01-caching/',
+  '03-resilience/01-resilience/',
+  '04-rate-limiting/01-rate-limiting/',
+  '05-queues/01-queues/',
+  '06-data/01-data/',
+  '07-consensus/01-consensus/',
+  '08-operations/01-operations/',
+  '09-case-study/01-url-shortener-design/',
+].map((p) => `system-design/${p}`);
+
+test('diagrams: named, described, unique ids, markers resolve, drawn inside the frame', async ({ page }) => {
+  const errors = collectErrors(page);
+  for (const path of THEORY) {
+    await page.goto(path);
+    const figs = await page.evaluate(() =>
+      [...document.querySelectorAll('figure.dg')].map((f) => {
+        const svg = f.querySelector('svg')!;
+        const title = document.getElementById(svg.getAttribute('aria-labelledby') ?? '')?.textContent ?? '';
+        const desc = document.getElementById(svg.getAttribute('aria-describedby') ?? '')?.textContent ?? '';
+        // Every url(#id) reference must point at an element on the page.
+        const refs = [...svg.querySelectorAll('[marker-end],[marker-start]')].flatMap((e) =>
+          ['marker-end', 'marker-start'].map((a) => e.getAttribute(a)).filter(Boolean),
+        );
+        const broken = refs.filter((r) => !document.getElementById(r!.slice(5, -1)));
+        // Text that spills outside the viewBox is cut off.
+        const vb = svg.viewBox.baseVal;
+        const spill = [...svg.querySelectorAll('text')]
+          .map((t) => ({ t: t.textContent!.trim(), b: t.getBBox() }))
+          .filter(({ b }) => b.width > 0 && (b.x < -1 || b.y < -1 || b.x + b.width > vb.width + 1 || b.y + b.height > vb.height + 1))
+          .map(({ t }) => t);
+        return { title, desc, broken, spill };
+      }),
+    );
+    expect(figs.length, `/${path} has diagrams`).toBeGreaterThan(0);
+    for (const f of figs) {
+      expect(f.title.length, `a diagram on /${path} has a title`).toBeGreaterThan(10);
+      expect(f.desc.length, `"${f.title}" has a description`).toBeGreaterThan(40);
+      expect(f.broken, `"${f.title}": arrow markers`).toEqual([]);
+      expect(f.spill, `"${f.title}": text outside the drawing`).toEqual([]);
+    }
+    const ids = await page.evaluate(() => [...document.querySelectorAll('[id]')].map((e) => e.id));
+    expect(ids.length, `/${path}: duplicate ids`).toBe(new Set(ids).size);
+  }
+  expect(errors).toEqual([]);
+});
+
+test('diagrams: a frame is a keyboard stop only when it scrolls', async ({ page }) => {
+  const path = THEORY[1];
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(path);
+  await expect(page.locator('.dg-frame[tabindex]')).toHaveCount(0);
+  await page.setViewportSize({ width: 375, height: 800 });
+  const frame = page.locator('.dg-frame').first();
+  await expect(frame).toHaveAttribute('tabindex', '0');
+  await expect(frame).toHaveAttribute('role', 'region');
+  await frame.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => frame.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+});

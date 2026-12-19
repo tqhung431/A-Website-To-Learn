@@ -1,0 +1,26 @@
+---
+// Module 0: Little's law, L = λ · W, with the connection-pool example of the page.
+import Figure from '../Figure.astro';
+
+// 50 busy connections as a 10 × 5 grid of dots inside the box.
+const dots = Array.from({ length: 50 }, (_, i) => [300 + (i % 10) * 15, 78 + Math.floor(i / 10) * 15]);
+---
+<Figure id="sd-little" w={720} h={230}
+  title="Định luật Little với một pool kết nối database"
+  desc="2 000 request mỗi giây đi vào dịch vụ, mỗi request giữ một kết nối 25 ms. Bên trong luôn có trung bình 50 kết nối bận, vì L bằng lambda nhân W: 2 000 nhân 0,025 bằng 50."
+  caption="Không cần biết phân phối hay số worker: biết hai trong ba đại lượng là suy ra đại lượng thứ ba.">
+  <text class="t-b" x="40" y="96">λ = 2 000</text>
+  <text class="t-sm t-muted" x="40" y="114">request/s đi vào</text>
+  <line class="ln-acc" x1="150" y1="104" x2="262" y2="104" marker-end="url(#sd-little-arr-acc)" />
+  <rect class="bx" x="270" y="40" width="210" height="128" rx="8" />
+  <text class="t-sm t-muted" x="284" y="60">dịch vụ: kết nối đang bận</text>
+  {dots.map(([cx, cy]) => <circle class="dot-acc" cx={cx + 3} cy={cy} r="4.5" />)}
+  <text class="t-b" x="284" y="160">L = 50 bận, trung bình</text>
+  <line class="ln-acc" x1="488" y1="104" x2="600" y2="104" marker-end="url(#sd-little-arr-acc)" />
+  <text class="t-sm t-muted" x="608" y="100">2 000/s</text>
+  <text class="t-sm t-muted" x="608" y="116">đi ra</text>
+  <path class="ln" d="M270 182 v6 H480 v-6" />
+  <text class="t-mid" x="375" y="206"><tspan class="t-b">W = 25 ms</tspan> mỗi request giữ một kết nối</text>
+  <text class="t-lg t-acc t-end" x="700" y="44">L = λ · W</text>
+  <text class="t-mono t-end" x="700" y="64">2 000 × 0,025 = 50</text>
+</Figure>

@@ -1,0 +1,31 @@
+---
+// Module 4: goodput at 120 % load under three policies (Lab 4.2 demo).
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const rows: [string, number, string, string][] = [
+  ['hàng đợi FIFO không giới hạn', 7.7, 'p99 995 ms', '5461 câu trả lời không ai nhận'],
+  ['hàng đợi CoDel', 97.5, 'p99 304 ms', 'từ chối sớm 1273 request'],
+  ['giới hạn đồng thời AIMD', 97.4, 'p99 219 ms', 'từ chối sớm 1340 request'],
+];
+const L = 230, R = 640;
+const x = lin(0, 100, L, R);
+---
+<Figure id="sd-goodput" w={720} h={210}
+  title="Goodput ở 120 % tải với ba chính sách"
+  desc="Sức chứa 100 request mỗi giây, tải 120 %. Hàng đợi FIFO không giới hạn: goodput chỉ 7,7 mỗi giây, p99 995 ms, 5461 câu trả lời trễ không ai nhận. CoDel: 97,5 mỗi giây, p99 304 ms. AIMD: 97,4 mỗi giây, p99 219 ms."
+  caption="Goodput là số câu trả lời tới kịp client mỗi giây. Cả ba server đều bận 100 % thời gian; chỉ hai server biết từ chối sớm mới làm ra việc có ích.">
+  <line class="ln dash" x1={x(100)} y1="14" x2={x(100)} y2="168" />
+  <text class="t-sm t-muted t-mid" x={x(100)} y="186">sức chứa 100/s</text>
+  {rows.map(([name, g, p99, note], i) => {
+    const yy = 24 + i * 50;
+    return (
+      <>
+        <text class="t-sm t-b t-end" x={L - 10} y={yy + 14}>{name}</text>
+        <rect class={g < 50 ? 'dot-bad' : 'f3'} x={L} y={yy} width={Math.max(2, x(g) - L)} height="22" rx="3" />
+        <text class={`t-mono t-b ${g < 50 ? '' : 't-inv t-end'}`} x={x(g) + (g < 50 ? 8 : -8)} y={yy + 15}>{g.toFixed(1).replace('.', ',')}/s</text>
+        <text class="t-sm t-muted" x={L} y={yy + 38}>{p99} · {note}</text>
+      </>
+    );
+  })}
+</Figure>

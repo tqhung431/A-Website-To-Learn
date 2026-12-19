@@ -1,0 +1,41 @@
+---
+// Module 2: a hot key expires; without single flight every concurrent miss queries the database.
+import Figure from '../Figure.astro';
+
+const N = 10;
+const ys = Array.from({ length: N }, (_, i) => 44 + i * 17);
+const MID = ys[0] + (ys[N - 1] - ys[0]) / 2;
+const panels = [
+  { x0: 0, name: 'cache-aside thường', single: false },
+  { x0: 366, name: 'có single flight', single: true },
+];
+---
+<Figure id="sd-stampede" w={720} h={262}
+  title="Cache stampede: khoá nóng hết hạn, mọi miss cùng xuống database"
+  desc="Bên trái: mười request đồng thời miss cùng một khoá và mỗi request tự truy vấn database, tức mười truy vấn giống hệt nhau. Lab 2.2 đo được 1000 lần nạp cho 1000 miss. Bên phải: với single flight, request đầu tiên nạp, các request còn lại chờ kết quả đó, database chỉ nhận một truy vấn."
+  caption="Mỗi chấm là một request đang miss cùng một khoá. Lab 2.2 đo được: 1000 lần nạp cho 1000 miss đồng thời, và 1 lần nạp khi có single flight.">
+  {panels.map((p) => (
+    <>
+      <text class="t-b" x={p.x0 + 14} y="22">{p.name}</text>
+      {ys.map((y) => <circle class="dot dot-acc" cx={p.x0 + 24} cy={y} r="5" />)}
+      {p.single ? (
+        <>
+          {ys.map((y) => <line class="ln" x1={p.x0 + 32} y1={y} x2={p.x0 + 128} y2={MID} style="stroke-width:1" />)}
+          <rect class="bx-ok" x={p.x0 + 130} y={MID - 26} width="98" height="52" rx="6" />
+          <text class="t-sm t-b t-mid" x={p.x0 + 179} y={MID - 4}>single flight</text>
+          <text class="t-sm t-muted t-mid" x={p.x0 + 179} y={MID + 12}>1 nạp, 9 chờ</text>
+          <line class="ln-ok" x1={p.x0 + 228} y1={MID} x2={p.x0 + 262} y2={MID} marker-end="url(#sd-stampede-arr-ok)" />
+        </>
+      ) : (
+        ys.map((y) => <line class="ln-bad" x1={p.x0 + 32} y1={y} x2={p.x0 + 262} y2={MID + (y - MID) * 0.35} style="stroke-width:1.3"
+          marker-end="url(#sd-stampede-arr-bad)" />)
+      )}
+      <rect class={p.single ? 'bx' : 'bx-bad'} x={p.x0 + 266} y={MID - 40} width="84" height="80" rx="8" />
+      <text class="t-b t-mid" x={p.x0 + 308} y={MID - 4}>database</text>
+      <text class={`t-sm t-b t-mid ${p.single ? 't-ok' : 't-bad'}`} x={p.x0 + 308} y={MID + 16}>{p.single ? '1 truy vấn' : '10 truy vấn'}</text>
+    </>
+  ))}
+  <line class="grid" x1="358" y1="10" x2="358" y2="250" />
+  <text class="t-sm t-muted" x="14" y="240">mỗi miss tự đi nạp: tải lên database tăng theo số request</text>
+  <text class="t-sm t-muted" x="380" y="240">các miss cùng khoá chờ chung một lần nạp</text>
+</Figure>

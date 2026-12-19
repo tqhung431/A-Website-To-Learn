@@ -1,0 +1,30 @@
+---
+// Module 2: the cache-aside read path, hit and miss.
+import Figure from '../Figure.astro';
+---
+<Figure id="sd-aside" w={720} h={230}
+  title="Cache-aside: đường đi của một lần đọc"
+  desc="Ứng dụng hỏi cache trước. Hit: trả về ngay, khoảng 0,3 ms. Miss: ứng dụng tự truy vấn database, ghi kết quả vào cache với TTL, rồi trả về."
+  caption="Ứng dụng là bên điều phối: cache và database không biết gì về nhau. Lần miss trả giá một lần, các lần đọc sau là hit cho tới khi TTL hết.">
+  <rect class="bx" x="20" y="88" width="120" height="50" rx="8" />
+  <text class="t-b t-mid" x="80" y="118">ứng dụng</text>
+
+  <rect class="bx-ok" x="300" y="20" width="140" height="50" rx="8" />
+  <text class="t-b t-mid" x="370" y="44">cache</text>
+  <text class="t-sm t-muted t-mid" x="370" y="60">Redis · ~0,3 ms</text>
+
+  <rect class="bx" x="300" y="160" width="140" height="50" rx="8" />
+  <text class="t-b t-mid" x="370" y="184">database</text>
+  <text class="t-sm t-muted t-mid" x="370" y="200">~1 ms · dùng chung</text>
+
+  <line class="ln" x1="140" y1="98" x2="296" y2="40" marker-end="url(#sd-aside-arr)" />
+  <text class="t-sm" x="150" y="44">① cache.get(key)</text>
+  <line class="ln-ok" x1="296" y1="58" x2="146" y2="112" marker-end="url(#sd-aside-arr-ok)" />
+  <text class="t-sm t-ok" x="214" y="112">hit: trả ngay</text>
+
+  <line class="ln-acc dash" x1="140" y1="128" x2="296" y2="182" marker-end="url(#sd-aside-arr-acc)" />
+  <text class="t-sm t-acc" x="150" y="172">② miss: SELECT</text>
+  <path class="ln-acc dash" d="M440 185 C 540 185, 540 45, 446 45" marker-end="url(#sd-aside-arr-acc)" />
+  <text class="t-sm t-acc" x="530" y="110">③ cache.put(key,</text>
+  <text class="t-sm t-acc" x="530" y="125">giá trị, ttl=300)</text>
+</Figure>

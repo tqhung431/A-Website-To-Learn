@@ -8,6 +8,7 @@ const PAGES = [
   'dsa/',
   'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',
   'system-design/01-load-balancing/02-lab-balancing-algorithms/',
+  'system-design/01-load-balancing/01-load-balancing/', // diagrams
 ];
 
 for (const width of WIDTHS) {

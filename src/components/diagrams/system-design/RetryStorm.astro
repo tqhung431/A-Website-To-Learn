@@ -1,0 +1,40 @@
+---
+// Module 3: success rate per 5 s window in the Lab 3.1 demo (server down from 10 s to 15 s), one row per policy.
+import Figure from '../Figure.astro';
+
+const rows: [string, number[], string][] = [
+  ['không retry', [100, 100, 0, 100, 100, 100, 100, 100, 100, 100, 100, 100], '1,0'],
+  ['3 retry, cách 10 ms', [100, 100, 0, 35, 44, 44, 18, 0, 0, 0, 0, 0], '3,9'],
+  ['3 retry, backoff + jitter', [100, 100, 0, 5, 6, 7, 6, 6, 5, 5, 4, 5], '3,8'],
+  ['như trên + retry budget 10 %', [100, 100, 0, 100, 100, 100, 100, 100, 100, 100, 100, 100], '1,0'],
+];
+const X0 = 214, BW = 32, GAP = 4, RH = 46, Y0 = 46;
+const bx = (i: number) => X0 + i * (BW + GAP);
+const RIGHT = bx(12);
+---
+<Figure id="sd-storm" w={720} h={290}
+  title="Retry giữ hệ thống ở trạng thái sập sau khi server đã sống lại"
+  desc="Bốn hàng, mỗi hàng là tỉ lệ thành công trong từng khoảng 5 giây từ 0 đến 60 giây; server chết từ giây 10 đến 15. Không retry và có retry budget: về 100 % ngay ở khoảng 15 giây, tải gấp 1,0. Ba retry cách 10 ms: 35, 44, 44, 18 rồi 0 % mãi, tải gấp 3,9. Backoff và jitter: chỉ khoảng 5 % mãi, tải gấp 3,8."
+  caption="Mỗi cột là tỉ lệ request thành công trong một khoảng 5 giây (số liệu demo Lab 3.1). Cột xanh: từ 90 % trở lên. Server chỉ chết trong khoảng đỏ, nhưng hai hàng giữa không bao giờ hồi phục: lỗi sinh retry, retry giữ quá tải.">
+  <rect class="zone-bad" x={bx(2) - 2} y={Y0 - 30} width={BW + 4} height={RH * 4 + 26} rx="3" />
+  <text class="t-sm t-bad t-mid" x={bx(2) + BW / 2} y={Y0 - 16}>chết</text>
+  {Array.from({ length: 12 }, (_, i) => (
+    <text class="t-sm t-muted t-mid" x={bx(i) + BW / 2} y={Y0 + RH * 4 + 16}>{i * 5}s</text>
+  ))}
+  <text class="t-sm t-muted t-end" x={RIGHT + 64} y={Y0 - 16}>tải ×</text>
+  {rows.map(([name, v, amp], r) => {
+    const base = Y0 + RH * (r + 1) - 8;
+    const h = RH - 14;
+    return (
+      <>
+        <text class="t-sm t-b t-end" x={X0 - 12} y={base - h / 2 + 4}>{name}</text>
+        <line class="grid" x1={X0} y1={base} x2={RIGHT - GAP} y2={base} />
+        {v.map((p, i) => (
+          <rect class={p >= 90 ? 'f3' : p > 0 ? 'f1' : 'dot-muted'} x={bx(i)} y={base - Math.max(1.5, (h * p) / 100)}
+            width={BW} height={Math.max(1.5, (h * p) / 100)} rx="2" />
+        ))}
+        <text class={`t-mono t-end ${amp === '1,0' ? 't-ok' : 't-bad'}`} x={RIGHT + 64} y={base - h / 2 + 4}>{amp}</text>
+      </>
+    );
+  })}
+</Figure>

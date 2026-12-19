@@ -1,0 +1,41 @@
+---
+// Module 4: fixed window lets 2× the limit through at a boundary; the sliding window counter blends two windows.
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const x = lin(0, 2, 70, 670);
+---
+<Figure id="sd-windows" w={720} h={300}
+  title="Fixed window và sliding window counter với giới hạn 100 request/giây"
+  desc="Trên: fixed window đếm theo từng giây lịch. 100 request lúc 0,99 giây và 100 request lúc 1,00 giây đều qua, tức 200 request trong 10 ms. Dưới: sliding window counter lúc 1,25 giây. Cửa sổ trước có 80, cửa sổ hiện tại có 30. Cửa sổ trượt một giây còn chồng 75 % lên cửa sổ trước, nên ước lượng bằng 80 nhân 0,75 cộng 30 bằng 90."
+  caption="Fixed window chỉ nhìn giây lịch nên một đợt dồn ở ranh giới lọt gấp đôi giới hạn. Sliding window counter giả định cửa sổ trước rải đều và lấy phần còn chồng lên.">
+  <text class="t-b" x="16" y="24">fixed window</text>
+  <line class="axis" x1={x(0)} y1="100" x2={x(2)} y2="100" />
+  {[0, 1, 2].map((s) => (
+    <>
+      <line class="ln" x1={x(s)} y1="40" x2={x(s)} y2="106" />
+      <text class="t-sm t-muted t-mid" x={x(s)} y="120">{s},00 s</text>
+    </>
+  ))}
+  <text class="t-sm t-muted t-mid" x={x(0.5)} y="56">bộ đếm giây 0: 100 ✓</text>
+  <text class="t-sm t-muted t-mid" x={x(1.5)} y="56">bộ đếm giây 1: 100 ✓</text>
+  <rect class="f1" x={x(0.99) - 14} y="68" width="13" height="32" rx="2" />
+  <rect class="f1" x={x(1.0) + 1} y="68" width="13" height="32" rx="2" />
+  <text class="t-sm t-b t-bad t-end" x={x(1) - 20} y="82">100 lúc 0,99 s</text>
+  <text class="t-sm t-b t-bad" x={x(1) + 20} y="82">100 lúc 1,00 s</text>
+  <text class="t-sm t-bad t-mid" x={x(1)} y="140">→ 200 request trong 10 ms</text>
+
+  <text class="t-b" x="16" y="176">sliding window counter, lúc 1,25 s</text>
+  <rect class="bx" x={x(0)} y="196" width={x(1) - x(0)} height="40" />
+  <rect class="f2" style="opacity:.3" x={x(0.25)} y="196" width={x(1) - x(0.25)} height="40" />
+  <text class="t-mid" x={x(0.5)} y="221">cửa sổ trước: <tspan class="t-b">80</tspan></text>
+  <rect class="bx-acc" x={x(1)} y="196" width={x(1.25) - x(1)} height="40" />
+  <text class="t-mid" x={x(1.125)} y="221"><tspan class="t-b">30</tspan></text>
+  <rect class="bx-ghost" x={x(1.25)} y="196" width={x(2) - x(1.25)} height="40" />
+  <text class="t-sm t-muted t-mid" x={x(1.625)} y="221">phần còn lại của giây 1</text>
+  <path class="ln" d={`M${x(0.25)} 250 v6 H${x(1.25)} v-6`} />
+  <text class="t-sm t-mid" x={x(0.75)} y="272">cửa sổ trượt 1 giây: chồng 75 % lên cửa sổ trước</text>
+  <text class="t-mono t-acc t-mid" x={x(0.75)} y="292">80 × 0,75 + 30 = 90 ≤ 100 → cho qua</text>
+  <line class="ln-acc" x1={x(1.25)} y1="186" x2={x(1.25)} y2="246" />
+  <text class="t-sm t-acc" x={x(1.25) + 6} y="190">bây giờ</text>
+</Figure>

@@ -1,0 +1,35 @@
+---
+// Module 2: two concurrent writers update the cache in the opposite order to the database.
+import Figure from '../Figure.astro';
+
+const lanes = [['A', 90], ['B', 250], ['database', 430], ['cache', 590]] as const;
+const X = Object.fromEntries(lanes) as Record<string, number>;
+// [from, to, label, y, class]
+const msgs: [string, string, string, number, string][] = [
+  ['A', 'database', 'UPDATE price = 10', 76, 'ln'],
+  ['B', 'database', 'UPDATE price = 12', 112, 'ln'],
+  ['B', 'cache', 'put(price, 12)', 148, 'ln'],
+  ['A', 'cache', 'put(price, 10)  ← tới sau', 184, 'ln-bad'],
+];
+---
+<Figure id="sd-race" w={720} h={262}
+  title="Vì sao không cập nhật cache khi ghi: hai lần ghi tới cache theo thứ tự ngược"
+  desc="A ghi 10 vào database, rồi B ghi 12. B cập nhật cache thành 12 trước, A cập nhật cache thành 10 sau. Kết quả: database giữ 12, cache giữ 10 cho tới khi hết TTL."
+  caption="Thời gian chạy từ trên xuống. Database thấy A rồi B, cache thấy B rồi A: hai bản sao lệch nhau mà không ai báo lỗi.">
+  {lanes.map(([n, x]) => (
+    <>
+      <rect class={n === 'cache' ? 'bx-bad' : 'bx'} x={x - 52} y="14" width="104" height="30" rx="6" />
+      <text class="t-b t-mid" x={x} y="34">{n}</text>
+      <line class="grid" x1={x} y1="44" x2={x} y2="206" style="stroke-dasharray:3 4" />
+    </>
+  ))}
+  {msgs.map(([a, b, label, y, cls]) => (
+    <>
+      <line class={cls} x1={X[a]} y1={y} x2={X[b] - 6} y2={y} marker-end={`url(#sd-race-arr${cls === 'ln-bad' ? '-bad' : ''})`} />
+      <text class={`t-sm ${cls === 'ln-bad' ? 't-bad t-b' : ''}`} x={X[a] + 10} y={y - 6}>{label}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={X.database - 40} y="232">giữ <tspan class="t-b t-ok">12</tspan></text>
+  <text class="t-sm t-muted" x={X.cache - 40} y="232">giữ <tspan class="t-b t-bad">10</tspan> mãi</text>
+  <text class="t-sm t-muted" x={X.cache - 40} y="248">(tới khi hết TTL)</text>
+</Figure>

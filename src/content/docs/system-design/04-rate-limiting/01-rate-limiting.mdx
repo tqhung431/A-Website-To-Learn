@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import Windows from '../../../../components/diagrams/system-design/Windows.astro';
+import TokenBucket from '../../../../components/diagrams/system-design/TokenBucket.astro';
+import Goodput from '../../../../components/diagrams/system-design/Goodput.astro';
 
 ## Hai câu hỏi khác nhau
 
@@ -38,6 +41,8 @@ Giới hạn: 100 request/giây.
 lúc 1,25 s: cửa sổ [0,1) có 80, [1,2) có 30  →  80 × 0,75 + 30 = 90
 ```
 
+<Windows />
+
 Giả định request của cửa sổ trước rải đều. Cloudflare đo sai số của cách này trên lưu lượng thật: rất nhỏ, với hai số
 nguyên mỗi client.
 
@@ -45,6 +50,8 @@ nguyên mỗi client.
 token thì bị từ chối. Trung bình dài hạn là `rate`, nhưng sau một lúc yên lặng client được gửi dồn tới `burst` request:
 đúng với cách người dùng thật dùng (mở một trang = 30 request cùng lúc, rồi đọc một phút). Không cần timer: lượng token
 được tính lại từ thời gian đã trôi mỗi lần xô được dùng. Đây là thuật toán của hầu hết API gateway (AWS, Stripe, Envoy).
+
+<TokenBucket />
 
 **Leaky bucket** là cùng ý tưởng nhìn từ phía ra: request vào một hàng đợi, được lấy ra với tốc độ đều. Nó **làm mượt**
 thay vì cho phép burst. **GCRA** (dùng trong ATM, và trong `redis-cell`) là token bucket viết bằng **một** timestamp thay
@@ -96,6 +103,8 @@ load  policy           good/s  wasted  shed   p50     p99
 120%  CoDel queue        97.5       0   1273    94 ms  304 ms
 120%  AIMD limit         97.4       0   1340   129 ms  219 ms
 ```
+
+<Goodput />
 
 Server bận 100 % thời gian, nhưng **goodput** (câu trả lời tới kịp client) gần bằng 0. Đây là lý do một hệ thống quá tải
 20 % có thể "chết" hẳn, và là lý do **phải từ chối sớm** một phần request: từ chối 20 % để phục vụ trọn vẹn 80 %.

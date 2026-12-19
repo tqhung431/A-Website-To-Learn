@@ -1,0 +1,32 @@
+---
+// Module 8: a canary rollout with an SLI gate between each step.
+import Figure from '../Figure.astro';
+
+const steps = ['1 %', '10 %', '50 %', '100 %'];
+const W = 104, GAP = 70, X0 = 20;
+---
+<Figure id="sd-canary" w={720} h={190}
+  title="Canary: tăng dần phần lưu lượng của phiên bản mới, có cổng kiểm tra SLI"
+  desc="Phiên bản mới nhận 1 %, rồi 10 %, 50 %, 100 % lưu lượng. Giữa mỗi bước, SLI của phiên bản mới được so với phiên bản cũ; nếu xấu hơn thì tự động rollback về 0 %."
+  caption="Mỗi bước giữ đủ lâu để SLI có ý nghĩa. Một lỗi chỉ chạm 1 % người dùng trước khi bị chặn, thay vì tất cả.">
+  {steps.map((s, i) => {
+    const x = X0 + i * (W + GAP);
+    return (
+      <>
+        <rect class={i === 3 ? 'bx-ok' : 'bx-acc'} x={x} y="30" width={W} height="52" rx="8" />
+        <text class="t-lg t-mid" x={x + W / 2} y="54">{s}</text>
+        <text class="t-sm t-muted t-mid" x={x + W / 2} y="72">lưu lượng</text>
+        {i < 3 && (
+          <>
+            <line class="ln-ok" x1={x + W + 4} y1="56" x2={x + W + GAP - 6} y2="56" marker-end="url(#sd-canary-arr-ok)" />
+            <text class="t-sm t-ok t-mid" x={x + W + GAP / 2} y="46">SLI ổn</text>
+            <path class="ln-bad dash" d={`M${x + W + GAP / 2} 64 V 130 H ${X0 + 60}`} marker-end="url(#sd-canary-arr-bad)" />
+          </>
+        )}
+      </>
+    );
+  })}
+  <rect class="bx-bad" x={X0} y="116" width="56" height="28" rx="6" />
+  <text class="t-sm t-mid t-b" x={X0 + 28} y="135">0 %</text>
+  <text class="t-sm t-bad" x={X0 + 160} y="150">SLI xấu hơn bản cũ → rollback tự động</text>
+</Figure>

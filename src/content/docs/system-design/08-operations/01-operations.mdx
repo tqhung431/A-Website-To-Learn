@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import ErrorBudget from '../../../../components/diagrams/system-design/ErrorBudget.astro';
+import BurnRate from '../../../../components/diagrams/system-design/BurnRate.astro';
+import Canary from '../../../../components/diagrams/system-design/Canary.astro';
 
 ## Ba loại tín hiệu
 
@@ -46,6 +49,8 @@ SLO       lỗi cho phép trong 30 ngày
 99,99 %   4 phút 19 giây
 ```
 
+<ErrorBudget />
+
 Một dịch vụ không thể tốt hơn những dịch vụ nó phụ thuộc mà không có dự phòng: gọi tuần tự ba dịch vụ 99,9 % cho nhiều nhất
 khoảng 99,7 %.
 
@@ -75,6 +80,8 @@ page    6 giờ        30 phút       > 6         5 % trong 6 giờ
 ticket  3 ngày       6 giờ         > 1         10 % trong 3 ngày
 ```
 
+<BurnRate />
+
 Cửa sổ dài nói "đã đủ lâu để đáng quan tâm" (một đợt lỗi 2 phút không đánh thức ai); cửa sổ ngắn nói "và **vẫn đang** xảy
 ra" (cảnh báo tắt ngay sau khi sự cố hết, không kêu thêm một giờ). Demo của Lab 8.1:
 
@@ -100,6 +107,8 @@ Phần lớn sự cố bắt đầu bằng một **thay đổi**: code mới, c�
 - **Rollback phải nhanh và đã được thử.** Thay đổi schema database phải tương thích hai chiều: thêm cột trước, dùng sau,
   xoá cột cũ ở một lần triển khai sau nữa.
 - **Cấu hình cũng là code:** được review, được triển khai dần, rollback được.
+
+<Canary />
 
 ## Khi sự cố xảy ra
 

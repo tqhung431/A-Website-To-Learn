@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import Percentiles from '../../../../components/diagrams/system-design/Percentiles.astro';
+import FanOut from '../../../../components/diagrams/system-design/FanOut.astro';
+import QueueCurve from '../../../../components/diagrams/system-design/QueueCurve.astro';
+import LittleLaw from '../../../../components/diagrams/system-design/LittleLaw.astro';
 
 ## Thiết kế để đạt điều gì?
 
@@ -54,6 +58,8 @@ Demo của Lab 0.1 mô phỏng 100 000 request của một dịch vụ: phần l
       p100    899.7 ms
 ```
 
+<Percentiles />
+
 - **Trung bình 12,5 ms** không mô tả request nào: không ai thấy 12,5 ms, người dùng hoặc thấy khoảng 10 ms, hoặc thấy gần
   một giây.
 - **p99 = 23,6 ms** nghĩa là 99 % request nhanh hơn hoặc bằng 23,6 ms. **p99,9 = 754 ms**: một request trong một nghìn
@@ -83,6 +89,8 @@ P(chậm) = 1 − 0,99ⁿ
 | 10 | 9,6 % |
 | 100 | 63 % |
 
+<FanOut />
+
 Với fan-out 100, **p99 của từng dịch vụ trở thành p37 của người dùng**. Hệ thống càng lớn, đuôi độ trễ của từng thành
 phần càng quan trọng — đây là ý chính của bài báo "The Tail at Scale" (Dean và Barroso, 2013). Module 1 sẽ thấy cách
 load balancer làm đuôi ngắn lại hoặc dài ra.
@@ -108,6 +116,8 @@ một server một worker, mỗi request trung bình 8 ms (request đến đều
         95%     83.1    347.8       9.86
 ```
 
+<QueueCurve />
+
 Bài học thực tế: **không chạy hệ thống ở gần 100 % tải**. Để dư khoảng trống (thường nhắm 50–70 % lúc cao điểm), vì đó là
 chỗ đệm cho một máy chết, một đợt tải tăng đột ngột, hay một lần deploy.
 
@@ -130,6 +140,8 @@ L = λ · W
 - Một hàng đợi có trung bình **3 000 job** và xử lý **500 job/s** → mỗi job chờ trung bình **6 giây**.
 - Độ trễ tăng gấp đôi mà throughput giữ nguyên → số request đang dở dang (bộ nhớ, kết nối, thread) cũng **gấp đôi**. Đây là
   cách một dịch vụ phía sau chậm đi làm cạn tài nguyên của dịch vụ phía trước.
+
+<LittleLaw />
 
 ## Đo cho đúng: hệ đóng và hệ mở
 

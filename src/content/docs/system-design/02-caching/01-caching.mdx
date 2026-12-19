@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import CacheRace from '../../../../components/diagrams/system-design/CacheRace.astro';
+import CacheAside from '../../../../components/diagrams/system-design/CacheAside.astro';
+import Stampede from '../../../../components/diagrams/system-design/Stampede.astro';
+import TtlJitter from '../../../../components/diagrams/system-design/TtlJitter.astro';
 
 ## Vì sao cache?
 
@@ -47,6 +51,8 @@ def get_user(uid):
     return user
 ```
 
+<CacheAside />
+
 - **Read-through:** như trên, nhưng chính thư viện cache gọi loader (Lab 2.1: `get_or_load`).
 - **Write-through:** mỗi lần ghi đi qua cache rồi tới database: cache luôn mới, nhưng mọi lần ghi chậm hơn.
 - **Write-behind (write-back):** ghi vào cache, database được cập nhật sau theo lô. Nhanh, nhưng cache chết là mất dữ liệu.
@@ -56,11 +62,7 @@ def get_user(uid):
 Cách an toàn nhất với cache-aside: **ghi database, rồi xoá khoá trong cache**. Lần đọc tiếp theo sẽ nạp lại. Vì sao không
 **cập nhật** cache bằng giá trị mới? Vì hai lần ghi đồng thời có thể tới cache theo thứ tự ngược với database:
 
-```text
-A: UPDATE price = 10          B: UPDATE price = 12
-                              B: cache.put(price, 12)
-A: cache.put(price, 10)       ← cache giữ 10 mãi, database là 12
-```
+<CacheRace />
 
 Xoá vẫn có một khe hở nhỏ (một lần đọc nạp giá trị cũ ngay trước lần xoá rồi ghi vào cache sau lần xoá). Facebook xử lý
 bằng **lease** trong Memcache (bài báo "Scaling Memcache at Facebook", 2013); với phần lớn hệ thống, **TTL** là lưới an
@@ -95,6 +97,8 @@ plain cache-aside:  1000 loads for 1000 concurrent misses
 with single flight:    1 load
 ```
 
+<Stampede />
+
 Database vừa được cache bảo vệ khỏi 10 000 request/giây bỗng nhận 1 000 truy vấn giống hệt nhau cùng lúc — đủ làm nó
 chậm, làm cache nạp lâu hơn, làm nhiều request miss hơn. Ba lớp phòng thủ:
 
@@ -110,6 +114,8 @@ chậm, làm cache nạp lâu hơn, làm nhiều request miss hơn. Ba lớp ph�
      jitter ±10%:    95 loads in one second
      jitter ±30%:    40 loads in one second
    ```
+
+<TtlJitter />
 
 ## Những chuyện khác cần biết
 

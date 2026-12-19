@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import BreakerStates from '../../../../components/diagrams/system-design/BreakerStates.astro';
+import Backoff from '../../../../components/diagrams/system-design/Backoff.astro';
+import RetryStorm from '../../../../components/diagrams/system-design/RetryStorm.astro';
 
 ## Lỗi lan truyền như thế nào
 
@@ -48,6 +51,8 @@ Retry đúng cách:
   "quỹ", mỗi retry rút ra 1 token; hết quỹ thì không retry. Khi 1 % request lỗi, mọi lỗi đều được thử lại; khi 100 % lỗi,
   tải chỉ tăng 10 %. Finagle, gRPC (retry throttling) và Envoy đều có cơ chế này.
 
+<Backoff />
+
 ## Lỗi siêu ổn định (metastable failure)
 
 Demo của Lab 3.1: 1000 request/giây, server chịu được 1200/giây, sập 5 giây rồi sống lại. Khi quá tải, mỗi request vượt
@@ -61,6 +66,8 @@ no retries                   100% 100%   0% 100% 100% 100% 100% ... 100%    1.0
 same + 10 % retry budget     100% 100%   0% 100% 100% 100% 100% ... 100%    1.0
 ```
 
+<RetryStorm />
+
 Server **đã sống lại** ở giây 15, nhưng với retry thông thường nó **không bao giờ hồi phục**: request mới lỗi vì quá tải,
 lỗi sinh retry, retry giữ quá tải. Hệ thống có **hai trạng thái ổn định** — khoẻ và sập — và một sự cố ngắn đủ đẩy nó từ
 trạng thái này sang trạng thái kia. Đây là **metastable failure** (Bronson và cộng sự, HotOS 2021), nguyên nhân của nhiều
@@ -72,12 +79,7 @@ sự cố lớn. Backoff **không** sửa được: nó dời retry đi, nhưng 
 Khi dependency đã chết, gọi nó và chờ timeout 2 giây cho **mỗi** request là lãng phí — và làm dependency khó hồi phục hơn.
 Circuit breaker (Michael Nygard, "Release It!") theo dõi tỉ lệ lỗi và **ngắt mạch**:
 
-```text
-CLOSED ──(≥ 50 % lỗi trong 20 lời gọi gần nhất)──► OPEN ──(sau 10 giây)──► HALF_OPEN
-   ▲                                               ▲                        │
-   └──────────── mọi lời gọi thử thành công ───────┼────────────────────────┤
-                                                   └─── một lời gọi thử lỗi ┘
-```
+<BreakerStates />
 
 - **CLOSED:** gọi bình thường, ghi kết quả vào cửa sổ trượt.
 - **OPEN:** từ chối **ngay**, không gọi. Bên gọi dùng fallback hoặc trả lỗi nhanh.

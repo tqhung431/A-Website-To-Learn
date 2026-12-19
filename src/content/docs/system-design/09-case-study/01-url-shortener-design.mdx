@@ -7,6 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import ShortenerArch from '../../../../components/diagrams/system-design/ShortenerArch.astro';
 
 ## Yêu cầu
 
@@ -63,15 +64,7 @@ bảng Postgres với replica là đủ rất lâu, và nếu cần shard thì s
 
 ## Đường đọc
 
-```text
-client → CDN/edge ──hit──→ 301
-            │miss
-            ▼
-        load balancer → app (stateless) → cache (LRU / Redis) ──hit──→ 301
-                                              │miss
-                                              ▼
-                                         replica database → 301 hoặc 404 (cache cả 404)
-```
+<ShortenerArch />
 
 - **301 hay 302?** `301 Moved Permanently` cho phép trình duyệt và CDN cache chuyển hướng: lần bấm sau không tới server, rẻ
   hơn và nhanh hơn, nhưng **không đếm được**. `302` luôn tới server. Nhiều dịch vụ dùng 301 kèm `Cache-Control` ngắn, hoặc

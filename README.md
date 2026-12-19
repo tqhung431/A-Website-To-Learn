@@ -108,7 +108,7 @@ src/
 │   ├── dsa/NN-topic/NN-lesson.mdx
 │   ├── rtos/NN-topic/NN-lesson.mdx
 │   └── system-design/NN-topic/NN-lesson.mdx
-├── components/              # Quiz, Checkpoint, LabPageTitle (lab info strip)
+├── components/              # Quiz, Checkpoint, LabPageTitle (lab info strip), diagrams/ (themed SVG figures)
 ├── styles/                  # tokens.css (design tokens), docs.css (Starlight theme)
 ├── langs/                   # syntax highlighting for BitBake and device tree
 └── redirects.mjs            # old page paths → current paths
@@ -173,6 +173,8 @@ See the contributing page on the site (`src/content/docs/contributing.mdx`). In 
 - Add an `.mdx` file to a module folder; it appears in the sidebar automatically.
 - Lab pages add a `lab:` block to the frontmatter (`duration`, `level`, `requires`) and use the
   `Checkpoint` and `Quiz` components.
+- Diagrams are SVG components in `src/components/diagrams/<track>/`, drawn inside `Figure` with the `.dg-*` classes of
+  `docs.css`, so they follow the light/dark theme.
 - Folder and file names are English, lowercase, hyphenated; page titles and text are Vietnamese.
 
 ## Design

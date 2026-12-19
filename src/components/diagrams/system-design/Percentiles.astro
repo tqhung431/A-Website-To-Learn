@@ -1,0 +1,44 @@
+---
+// Module 0: where the percentiles of the Lab 0.1 demo fall on a log time axis.
+import Figure from '../Figure.astro';
+import { log, vi } from '../chart';
+
+const x = log(5, 1000, 50, 690);
+const AXIS = 140;
+const ticks = [5, 10, 20, 50, 100, 200, 500, 1000];
+// [label, value in ms, height of the stem top, label left (end) or right (start) of the stem, is the mean]
+const marks: [string, number, number, 'end' | 'start', boolean][] = [
+  ['p50', 10, 104, 'end', false],
+  ['trung bình', 12.5, 74, 'end', true],
+  ['p90', 15.6, 44, 'start', false],
+  ['p99', 23.6, 104, 'start', false],
+  ['p99,9', 753.7, 104, 'end', false],
+  ['p100', 899.7, 74, 'end', false],
+];
+---
+<Figure id="sd-pct" w={720} h={205}
+  title="Các percentile của 100 000 request trên trục thời gian logarit"
+  desc="p50 10 ms, trung bình 12,5 ms, p90 15,6 ms, p99 23,6 ms nằm sát nhau quanh 10 ms; p99,9 754 ms và p100 900 ms nằm ở vùng 400–900 ms của 0,3 % request bị dừng. Trung bình nằm ở chỗ gần như không có request nào."
+  caption="Trục thời gian logarit. Trung bình bị đuôi kéo lên, nhưng vẫn không cho thấy đuôi: chỉ p99,9 trở lên mới lộ ra vùng gần một giây.">
+  <rect class="zone-bad" x={x(400)} y="20" width={x(900) - x(400)} height={AXIS - 20} rx="4" />
+  <text class="t-sm t-bad t-mid" x={(x(400) + x(900)) / 2} y="36">0,3 % request</text>
+  <text class="t-sm t-bad t-mid" x={(x(400) + x(900)) / 2} y="50">dừng 400–900 ms</text>
+  <line class="axis" x1="50" y1={AXIS} x2="690" y2={AXIS} />
+  {ticks.map((t) => (
+    <>
+      <line class="axis" x1={x(t)} y1={AXIS} x2={x(t)} y2={AXIS + 5} />
+      <text class="t-sm t-muted t-mid" x={x(t)} y={AXIS + 19}>{t} ms</text>
+    </>
+  ))}
+  {marks.map(([name, v, ly, side, mean]) => (
+    <>
+      <line class={mean ? 'ln-bad dash' : 'ln'} x1={x(v)} y1={AXIS} x2={x(v)} y2={ly - 4} />
+      <circle class={`dot ${mean ? 'dot-bad' : 'dot-acc'}`} cx={x(v)} cy={AXIS} r="5" />
+      <text text-anchor={side} x={x(v) + (side === 'end' ? -7 : 7)} y={ly + 4}>
+        <tspan class={mean ? 't-bad t-b' : 't-b'}>{name}</tspan> <tspan class="t-sm t-mono t-muted">{vi(v, 1)}</tspan>
+      </text>
+    </>
+  ))}
+  <path class="ln" d={`M${x(7)} ${AXIS + 30} v6 H${x(26)} v-6`} />
+  <text class="t-sm t-muted t-mid" x={(x(7) + x(26)) / 2} y={AXIS + 56}>99,7 % request quanh 10 ms</text>
+</Figure>

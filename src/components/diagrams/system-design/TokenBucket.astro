@@ -1,0 +1,59 @@
+---
+// Module 4: tokens in a bucket (burst 10, rate 2/s) over time, and which requests pass.
+import Figure from '../Figure.astro';
+import { lin, path } from '../chart';
+
+const RATE = 2, BURST = 10;
+// Requests: a page load of 14 at t = 1, a few later, another burst of 10 at t = 6.5.
+const reqs = [
+  ...Array.from({ length: 14 }, (_, i) => 1 + i * 0.02),
+  3.2, 3.9, 4.6,
+  ...Array.from({ length: 10 }, (_, i) => 6.5 + i * 0.02),
+];
+// Walk the timeline exactly as the lab does: refill from elapsed time, then take one token or refuse.
+let tokens = BURST, last = 0;
+const pts: [number, number][] = [[0, BURST]];
+const marks: [number, boolean][] = [];
+for (const t of reqs) {
+  const refilled = Math.min(BURST, tokens + (t - last) * RATE);
+  if (refilled === BURST && tokens < BURST) pts.push([last + (BURST - tokens) / RATE, BURST]);
+  tokens = refilled;
+  last = t;
+  pts.push([t, tokens]);
+  const ok = tokens >= 1;
+  if (ok) tokens -= 1;
+  pts.push([t, tokens]);
+  marks.push([t, ok]);
+}
+const END = 10;
+const full = last + (BURST - tokens) / RATE;
+pts.push([Math.min(full, END), Math.min(BURST, tokens + (END - last) * RATE)]);
+if (full < END) pts.push([END, BURST]);
+
+const L = 70, R = 690, T = 20, B = 190;
+const x = lin(0, END, L, R);
+const y = lin(0, BURST, B, T);
+const okCount = marks.filter(([, ok]) => ok).length;
+const first = marks.slice(0, 14).filter(([, ok]) => ok).length;
+const second = marks.slice(17).filter(([, ok]) => ok).length;
+---
+<Figure id="sd-bucket" w={720} h={290}
+  title="Token bucket: burst 10, nạp 2 token mỗi giây"
+  desc={`Xô bắt đầu đầy 10 token. Lúc 1 giây trang gửi 14 request cùng lúc: ${first} qua, ${14 - first} bị từ chối vì xô cạn. Xô nạp lại 2 token mỗi giây; ba request lẻ sau đó đều qua. Lúc 6,5 giây một đợt 10 request: ${second} qua, ${10 - second} bị từ chối. Tổng cộng ${okCount} trên ${marks.length} request qua.`}
+  caption="Đường là số token trong xô. Mỗi request lấy một token; xô cạn thì request bị từ chối (429). Sau một lúc yên lặng client lại được gửi dồn tới 10 request.">
+  {[0, 5, 10].map((v) => (
+    <>
+      <line class="grid" x1={L} y1={y(v)} x2={R} y2={y(v)} />
+      <text class="t-sm t-muted t-end" x={L - 8} y={y(v) + 4}>{v}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={L} y={T - 6}>token trong xô (burst = 10)</text>
+  <path class="series s2" d={path(pts.map(([t, v]) => [x(t), y(v)]))} />
+  {marks.map(([t, ok], i) => (
+    <rect class={ok ? 'dot-ok' : 'dot-bad'} x={x(t) - 1.5} y={ok ? 214 : 236} width="3" height="16" rx="1" />
+  ))}
+  <text class="t-sm t-ok t-end" x={L - 8} y="226">qua</text>
+  <text class="t-sm t-bad t-end" x={L - 8} y="248">429</text>
+  {Array.from({ length: END + 1 }, (_, s) => <text class="t-sm t-muted t-mid" x={x(s)} y="272">{s} s</text>)}
+  <text class="t-sm t-muted" x={x(7.9)} y={y(1)}>nạp lại 2 token/giây</text>
+</Figure>

@@ -1,0 +1,35 @@
+---
+// Module 0: P(at least one of n parallel calls is slow) = 1 − 0.99^n.
+import Figure from '../Figure.astro';
+import { lin, log, path, steps, vi } from '../chart';
+
+const L = 60, R = 680, T = 24, B = 220;
+const x = log(1, 100, L, R);
+const y = lin(0, 100, B, T);
+const p = (n: number) => 100 * (1 - 0.99 ** n);
+const curve = path(steps(1, 100, 99).map((n) => [x(n), y(p(n))]));
+const marks = [1, 10, 100];
+---
+<Figure id="sd-fanout" w={720} h={262}
+  title="Xác suất request của người dùng chậm theo số lời gọi song song"
+  desc="Đường cong 1 − 0,99 mũ n: 1 % với một lời gọi, 9,6 % với mười, 63 % với một trăm."
+  caption="Mỗi lời gọi chỉ có 1 % khả năng chậm, nhưng request của người dùng phải chờ lời gọi chậm nhất, nên khả năng nó chậm tăng rất nhanh theo n.">
+  {[0, 25, 50, 75, 100].map((v) => (
+    <>
+      <line class="grid" x1={L} y1={y(v)} x2={R} y2={y(v)} />
+      <text class="t-sm t-muted t-end" x={L - 8} y={y(v) + 4}>{v} %</text>
+    </>
+  ))}
+  {[1, 2, 5, 10, 20, 50, 100].map((n) => <text class="t-sm t-muted t-mid" x={x(n)} y={B + 18}>{n}</text>)}
+  <text class="t-sm t-muted t-mid" x={(L + R) / 2} y={B + 38}>số lời gọi song song n (thang logarit)</text>
+  <path class="series s1" d={curve} />
+  {marks.map((n) => (
+    <>
+      <circle class="dot dot-acc" cx={x(n)} cy={y(p(n))} r="5" />
+      <text class={`t-b ${n === 100 ? 't-end' : ''}`} x={x(n) + (n === 100 ? -10 : 4)} y={y(p(n)) - 12}>
+        n = {n}: {vi(p(n), n === 100 ? 0 : 1)} %
+      </text>
+    </>
+  ))}
+  <text class="t-sm t-muted t-end" x={x(100) - 10} y={y(p(100)) - 34}>p99 của từng dịch vụ thành p37 của người dùng</text>
+</Figure>

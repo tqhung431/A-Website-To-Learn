@@ -13,6 +13,7 @@ const PAGES = [
   'dsa/00-getting-started/03-lab-test-harness/',
   'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',
   'system-design/01-load-balancing/03-lab-reverse-proxy/',
+  'system-design/02-caching/01-caching/', // diagrams
   'bsp/06-device-tree/',
   'contributing/',
   '404',

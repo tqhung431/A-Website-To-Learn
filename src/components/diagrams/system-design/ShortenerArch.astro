@@ -1,0 +1,67 @@
+---
+// Module 9: the URL shortener: read path, write path and the click-count pipeline.
+import Figure from '../Figure.astro';
+
+const box = (x: number, y: number, w: number, h: number) => ({ x, y, w, h, cx: x + w / 2, cy: y + h / 2 });
+const client = box(14, 136, 78, 44);
+const cdn = box(120, 136, 84, 44);
+const lb = box(232, 136, 70, 44);
+const app = box(330, 128, 96, 60);
+const cache = box(478, 30, 104, 44);
+const replica = box(478, 136, 104, 44);
+const primary = box(478, 240, 104, 44);
+const queue = box(620, 240, 86, 44);
+---
+<Figure id="sd-arch" w={720} h={330}
+  title="Kiến trúc dịch vụ rút gọn link"
+  desc="Đường đọc: client tới CDN; CDN hit trả 301 ngay. Miss thì qua load balancer tới app không trạng thái, app hỏi cache; cache hit trả 301, miss thì đọc replica database, trả 301 hoặc 404 và cache cả 404. Đường ghi: app sinh id, ghi vào primary, đưa link mới vào cache. Primary sao chép sang replica. Mỗi lượt bấm được app đẩy vào hàng đợi, một consumer gộp theo phút rồi ghi vào bảng clicks."
+  caption="Xanh: đường đọc, chiếm khoảng 99 % lưu lượng, phần lớn dừng ở CDN hoặc cache. Cam: đường ghi. Xanh dương: thống kê lượt bấm, đi qua hàng đợi để chuyển hướng không phải chờ.">
+  {[[client, 'client', ''], [cdn, 'CDN / edge', ''], [lb, 'LB', '']].map(([b, n]) => (
+    <>
+      <rect class="bx" x={b.x} y={b.y} width={b.w} height={b.h} rx="6" />
+      <text class="t-sm t-b t-mid" x={b.cx} y={b.cy + 5}>{n}</text>
+    </>
+  ))}
+  <rect class="bx" x={app.x + 8} y={app.y - 8} width={app.w} height={app.h} rx="6" />
+  <rect class="bx" x={app.x + 4} y={app.y - 4} width={app.w} height={app.h} rx="6" />
+  <rect class="bx" x={app.x} y={app.y} width={app.w} height={app.h} rx="6" />
+  <text class="t-sm t-b t-mid" x={app.cx} y={app.cy}>app × N</text>
+  <text class="t-sm t-muted t-mid" x={app.cx} y={app.cy + 15}>không trạng thái</text>
+
+  <rect class="bx-ok" x={cache.x} y={cache.y} width={cache.w} height={cache.h} rx="6" />
+  <text class="t-sm t-b t-mid" x={cache.cx} y={cache.cy}>cache</text>
+  <text class="t-sm t-muted t-mid" x={cache.cx} y={cache.cy + 15}>LRU / Redis</text>
+  <rect class="bx" x={replica.x} y={replica.y} width={replica.w} height={replica.h} rx="6" />
+  <text class="t-sm t-b t-mid" x={replica.cx} y={replica.cy + 5}>replica DB</text>
+  <rect class="bx-acc" x={primary.x} y={primary.y} width={primary.w} height={primary.h} rx="6" />
+  <text class="t-sm t-b t-mid" x={primary.cx} y={primary.cy + 5}>primary DB</text>
+  <rect class="bx" x={queue.x} y={queue.y} width={queue.w} height={queue.h} rx="6" />
+  <text class="t-sm t-b t-mid" x={queue.cx} y={queue.cy}>hàng đợi</text>
+  <text class="t-sm t-muted t-mid" x={queue.cx} y={queue.cy + 15}>lượt bấm</text>
+
+  <!-- read path -->
+  <line class="ln-ok" x1={client.x + client.w} y1={client.cy} x2={cdn.x - 5} y2={cdn.cy} marker-end="url(#sd-arch-arr-ok)" />
+  <line class="ln-ok" x1={cdn.x + cdn.w} y1={cdn.cy} x2={lb.x - 5} y2={lb.cy} marker-end="url(#sd-arch-arr-ok)" />
+  <text class="t-sm t-ok t-mid" x={(cdn.x + cdn.w + lb.x) / 2} y={cdn.cy - 8}>miss</text>
+  <line class="ln-ok" x1={lb.x + lb.w} y1={lb.cy} x2={app.x - 5} y2={lb.cy} marker-end="url(#sd-arch-arr-ok)" />
+  <path class="ln-ok" d={`M${cdn.cx} ${cdn.y} V 104 H ${client.cx} V ${client.y - 5}`} marker-end="url(#sd-arch-arr-ok)" />
+  <text class="t-sm t-ok t-mid" x={(cdn.cx + client.cx) / 2} y="98">hit → 301</text>
+  <line class="ln-ok" x1={app.x + app.w + 8} y1={app.y + 6} x2={cache.x - 5} y2={cache.cy} marker-end="url(#sd-arch-arr-ok)" />
+  <text class="t-sm t-ok t-end" x={cache.x - 24} y={cache.y + 12}>① tra mã</text>
+  <line class="ln-ok" x1={app.x + app.w} y1={replica.cy} x2={replica.x - 5} y2={replica.cy} marker-end="url(#sd-arch-arr-ok)" />
+  <text class="t-sm t-ok" x={app.x + app.w + 12} y={replica.cy - 8}>② miss</text>
+  <text class="t-sm t-muted" x={replica.x + replica.w + 8} y={replica.cy - 4}>301, hoặc 404</text>
+  <text class="t-sm t-muted" x={replica.x + replica.w + 8} y={replica.cy + 11}>(cache cả 404)</text>
+
+  <!-- write path -->
+  <path class="ln-acc" d={`M${app.cx} ${app.y + app.h} V ${primary.cy} H ${primary.x - 5}`} marker-end="url(#sd-arch-arr-acc)" />
+  <text class="t-sm t-acc" x={app.cx + 6} y={primary.cy - 8}>tạo link: INSERT</text>
+  <line class="ln-acc dash" x1={primary.cx} y1={primary.y} x2={primary.cx} y2={replica.y + replica.h + 5} marker-end="url(#sd-arch-arr-acc)" />
+  <text class="t-sm t-acc" x={primary.cx + 6} y={primary.y - 22}>replication</text>
+
+  <!-- analytics -->
+  <path class="ln dash s2" style="stroke:var(--dg-c2)" d={`M${app.cx - 24} ${app.y + app.h} V 306 H ${queue.cx} V ${queue.y + queue.h + 5}`} marker-end="url(#sd-arch-arr)" />
+  <text class="t-sm" style="fill:var(--dg-c2)" x={app.cx - 18} y="300">mỗi lượt bấm, không chờ</text>
+  <path class="ln dash" style="stroke:var(--dg-c2)" d={`M${queue.x} ${queue.y + 10} H ${primary.x + primary.w + 5}`} marker-end="url(#sd-arch-arr)" />
+  <text class="t-sm" style="fill:var(--dg-c2)" x={queue.cx} y={queue.y - 8} text-anchor="middle">gộp theo phút</text>
+</Figure>

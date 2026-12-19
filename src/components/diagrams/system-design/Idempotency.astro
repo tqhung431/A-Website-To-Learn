@@ -1,0 +1,33 @@
+---
+// Module 5: a lost response and a retry with the same idempotency key.
+import Figure from '../Figure.astro';
+
+const C = 110, S = 400, D = 620;
+---
+<Figure id="sd-idem" w={720} h={280}
+  title="Idempotency key: retry không trừ tiền hai lần"
+  desc="Client gửi POST trừ 500 000 đồng với Idempotency-Key k1. Server ghi khoá đang xử lý, trừ tiền, lưu câu trả lời 201 dưới k1. Câu trả lời bị mất trên mạng. Client gửi lại với cùng k1. Server thấy k1 đã xong và trả lại đúng câu trả lời đã lưu, không trừ tiền lần nữa."
+  caption="Khoá do client tạo, một khoá cho một thao tác, gửi kèm mọi lần thử. Server lưu câu trả lời cùng với khoá trong cùng giao dịch với việc trừ tiền.">
+  {[[C, 'client'], [S, 'server'], [D, 'bảng khoá + tiền']].map(([x, n]) => (
+    <>
+      <rect class="bx" x={Number(x) - 70} y="10" width="140" height="30" rx="6" />
+      <text class="t-b t-mid" x={x} y="30">{n}</text>
+      <line class="grid" x1={x} y1="40" x2={x} y2="262" style="stroke-dasharray:3 4" />
+    </>
+  ))}
+  <line class="ln" x1={C} y1="66" x2={S - 6} y2="66" marker-end="url(#sd-idem-arr)" />
+  <text class="t-sm" x={C + 10} y="60">POST /charges · Idempotency-Key: k1</text>
+  <line class="ln" x1={S} y1="88" x2={D - 6} y2="88" marker-end="url(#sd-idem-arr)" />
+  <text class="t-sm" x={S + 10} y="82">k1 mới: trừ tiền, lưu 201</text>
+  <line class="ln-bad dash" x1={S} y1="114" x2={C + 140} y2="114" />
+  <text class="t-b t-bad t-mid" x={C + 128} y="119">✕</text>
+  <text class="t-sm t-bad" x={C + 154} y="108">201 bị mất trên mạng</text>
+  <text class="t-sm t-muted" x={C + 8} y="146">không biết đã trừ chưa → gửi lại</text>
+
+  <line class="ln-acc" x1={C} y1="176" x2={S - 6} y2="176" marker-end="url(#sd-idem-arr-acc)" />
+  <text class="t-sm t-acc" x={C + 10} y="170">POST /charges · Idempotency-Key: k1</text>
+  <line class="ln" x1={S} y1="198" x2={D - 6} y2="198" marker-end="url(#sd-idem-arr)" />
+  <text class="t-sm" x={S + 10} y="192">k1 đã xong: lấy câu trả lời</text>
+  <line class="ln-ok" x1={S} y1="232" x2={C + 6} y2="232" marker-end="url(#sd-idem-arr-ok)" />
+  <text class="t-sm t-ok" x={C + 14} y="226">201, đúng câu trả lời cũ — không trừ lần hai</text>
+</Figure>

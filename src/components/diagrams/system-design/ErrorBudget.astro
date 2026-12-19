@@ -1,0 +1,31 @@
+---
+// Module 8: allowed downtime in 30 days for each SLO.
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const MIN = 30 * 24 * 60;
+const rows: [string, number, string][] = [
+  ['99 %', 0.99, '7 giờ 12 phút'],
+  ['99,9 %', 0.999, '43 phút'],
+  ['99,95 %', 0.9995, '21 phút'],
+  ['99,99 %', 0.9999, '4 phút 19 giây'],
+];
+const L = 110, R = 560;
+const x = lin(0, MIN * 0.01, L, R);
+---
+<Figure id="sd-budget" w={720} h={196}
+  title="Thời gian được phép lỗi trong 30 ngày theo SLO"
+  desc="SLO 99 %: 7 giờ 12 phút. 99,9 %: 43 phút. 99,95 %: 21 phút. 99,99 %: 4 phút 19 giây."
+  caption="Mỗi số 9 thêm vào chia ngân sách cho mười. Với 99,99 %, một lần rollback mất 5 phút đã tiêu hết cả tháng.">
+  {rows.map(([name, slo, label], i) => {
+    const y = 20 + i * 42;
+    const m = MIN * (1 - slo);
+    return (
+      <>
+        <text class="t-b t-end" x={L - 12} y={y + 17}>{name}</text>
+        <rect class="f2" x={L} y={y} width={Math.max(3, x(m) - L)} height="24" rx="3" />
+        <text class="t-sm t-mono" x={Math.max(L + 3, x(m)) + 8} y={y + 17}>{label}</text>
+      </>
+    );
+  })}
+</Figure>

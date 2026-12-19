@@ -376,3 +376,71 @@ code, kbd, pre, .expressive-code { font-variant-ligatures: none; font-feature-se
   outline: 2px solid var(--el-accent);
   outline-offset: -2px;
 }
+
+/* ---------- Diagrams (src/components/diagrams) ---------- */
+.dg { margin: 1.75rem 0; }
+.dg-frame {
+  overflow-x: auto;
+  padding: 1rem;
+  border: 1px solid var(--el-border);
+  border-radius: var(--el-radius-md);
+  background: var(--el-surface);
+}
+.dg-frame:focus-visible { outline: 2px solid var(--el-accent); outline-offset: 2px; }
+.dg svg { display: block; width: 100%; height: auto; font-family: var(--el-font-sans); font-size: 13px; }
+.dg figcaption {
+  margin-top: 0.55rem;
+  font-size: var(--el-text-sm);
+  line-height: 1.6;
+  color: var(--el-text-muted);
+}
+/* Categorical series, validated for both themes (CVD and 3:1 contrast on the surface). */
+.dg { --dg-c1: #d9824a; --dg-c2: #338ced; --dg-c3: #00a888; --dg-c4: #9887ef; }
+:root[data-theme='light'] .dg { --dg-c1: #a4501c; --dg-c2: #257de0; --dg-c3: #00866c; --dg-c4: #6a4ce2; }
+
+.dg text { fill: var(--el-text); }
+.dg .t-muted { fill: var(--el-text-muted); }
+.dg .t-sm { font-size: 11.5px; }
+.dg .t-lg { font-size: 15px; font-weight: 700; }
+.dg .t-b { font-weight: 700; }
+.dg .t-mono { font-family: var(--el-font-mono); font-size: 12px; }
+.dg .t-acc { fill: var(--el-accent-strong); }
+.dg .t-ok { fill: var(--el-ok); }
+.dg .t-bad { fill: var(--el-bad); }
+.dg .t-mid { text-anchor: middle; }
+.dg .t-end { text-anchor: end; }
+
+/* Boxes */
+.dg .bx { fill: var(--el-surface-2); stroke: var(--el-border-strong); stroke-width: 1.2; }
+.dg .bx-acc { fill: var(--el-accent-soft); stroke: var(--el-accent); stroke-width: 1.5; }
+.dg .bx-ok { fill: var(--el-ok-soft); stroke: var(--el-ok); stroke-width: 1.5; }
+.dg .bx-bad { fill: var(--el-bad-soft); stroke: var(--el-bad); stroke-width: 1.5; }
+.dg .bx-ghost { fill: none; stroke: var(--el-border-strong); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.dg .zone { fill: var(--el-ok-soft); }
+.dg .zone-bad { fill: var(--el-bad-soft); }
+
+/* Lines and arrows */
+.dg .ln { fill: none; stroke: var(--el-text-muted); stroke-width: 1.5; }
+.dg .ln-acc { fill: none; stroke: var(--el-accent); stroke-width: 2; }
+.dg .ln-ok { fill: none; stroke: var(--el-ok); stroke-width: 2; }
+.dg .ln-bad { fill: none; stroke: var(--el-bad); stroke-width: 2; }
+.dg .dash { stroke-dasharray: 5 4; }
+.dg .grid { stroke: var(--el-border); stroke-width: 1; }
+.dg .axis { stroke: var(--el-border-strong); stroke-width: 1.2; }
+.dg .dg-mk { fill: var(--el-text-muted); }
+.dg .dg-mk-acc { fill: var(--el-accent); }
+.dg .dg-mk-ok { fill: var(--el-ok); }
+.dg .dg-mk-bad { fill: var(--el-bad); }
+
+/* Chart marks */
+.dg .s1 { stroke: var(--dg-c1); } .dg .f1 { fill: var(--dg-c1); }
+.dg .s2 { stroke: var(--dg-c2); } .dg .f2 { fill: var(--dg-c2); }
+.dg .s3 { stroke: var(--dg-c3); } .dg .f3 { fill: var(--dg-c3); }
+.dg .s4 { stroke: var(--dg-c4); } .dg .f4 { fill: var(--dg-c4); }
+.dg .series { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.dg .dot { stroke: var(--el-surface); stroke-width: 2; }
+.dg .dot-acc { fill: var(--el-accent); }
+.dg .dot-ok { fill: var(--el-ok); }
+.dg .dot-bad { fill: var(--el-bad); }
+.dg .dot-muted { fill: var(--el-text-faint); }
+.dg .t-inv { fill: var(--el-bg); }

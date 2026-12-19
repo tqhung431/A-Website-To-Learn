@@ -59,6 +59,7 @@ import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
     - Checkpoint.astro hộp "kết quả mong đợi"
     - Quiz.astro câu hỏi tự kiểm tra
     - LabPageTitle.astro khung thông tin lab + nút "đã hoàn thành"
+    - diagrams/ hình minh hoạ SVG (Figure.astro, chart.ts, và các hình của từng track)
   - styles/
     - tokens.css màu, font, khoảng cách dùng chung
     - docs.css giao diện các trang bài học
@@ -126,6 +127,26 @@ import Quiz from '../../../../components/Quiz.astro';
 Giải thích hiện ra khi chọn đúng (answer tính từ 0).
 </Quiz>
 ```
+
+### Hình minh hoạ
+
+Một hình là một component trong `src/components/diagrams/<track>/`, vẽ bằng SVG bên trong `Figure`. Màu lấy từ các
+class `.dg-*` trong `docs.css`, nên hình tự đổi theo giao diện sáng/tối:
+
+```astro
+---
+import Figure from '../Figure.astro';
+---
+<Figure id="sd-vi-du" w={720} h={200} title="Tên hình" desc="Mô tả đầy đủ cho trình đọc màn hình."
+  caption="Chú thích hiện bên dưới hình.">
+  <rect class="bx" x="20" y="20" width="120" height="40" rx="6" />
+  <line class="ln" x1="140" y1="40" x2="240" y2="40" marker-end="url(#sd-vi-du-arr)" />
+</Figure>
+```
+
+`id` phải là duy nhất trên trang. Số liệu trong hình lấy từ output thật của lab; hình chỉ để minh hoạ thì ghi rõ
+"minh hoạ" trong chú thích. `tests/ui/diagrams.spec.ts` kiểm tra mỗi hình có tên, mô tả, mũi tên không gãy và chữ
+không tràn ra ngoài khung.
 
 Lưu ý khi viết MDX: trong đoạn văn thường, ký tự `{`, `}` và `<` có ý nghĩa đặc biệt. Hãy để
 `${VAR}` và các đoạn code trong dấu backtick (`` `...` ``) hoặc khối code.
