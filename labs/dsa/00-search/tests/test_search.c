@@ -60,6 +60,29 @@ TEST(binary_matches_linear_on_random_data)
 	free(a);
 }
 
+/*
+ * A binary search only looks where a SORTED array could hold the key. Break the order on
+ * purpose: put the biggest value at the front (or the smallest at the back). A binary
+ * search always steps away from it and answers "not found"; a scan finds it.
+ */
+TEST(binary_does_not_scan)
+{
+	enum { M = 1024 };
+	int32_t *a = malloc(M * sizeof(*a));
+
+	CHECK(a != NULL);
+	if (!a)
+		return;
+	for (size_t i = 0; i < M; i++)
+		a[i] = (int32_t)(2 * i);
+	a[0] = INT32_MAX;
+	CHECK_EQ(binary_search(a, M, INT32_MAX), -1); /* found it: that was a linear scan */
+	a[0] = 0;
+	a[M - 1] = INT32_MIN;
+	CHECK_EQ(binary_search(a, M, INT32_MIN), -1);
+	free(a);
+}
+
 int main(void)
 {
 	RUN(linear_finds_every_element);
@@ -67,5 +90,6 @@ int main(void)
 	RUN(binary_missing_keys);
 	RUN(binary_edge_sizes);
 	RUN(binary_matches_linear_on_random_data);
+	RUN(binary_does_not_scan);
 	return check_summary();
 }

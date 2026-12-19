@@ -213,7 +213,8 @@ Khác với bản C:
      FAIL binary_edge_sizes
        FAIL tests/test_search.c:56: b == l (got -1, want 0)
      FAIL binary_matches_linear_on_random_data
-   2/5 tests passed, 10/25 checks failed
+     ok   binary_does_not_scan
+   3/6 tests passed, 10/28 checks failed
    ```
 
    Để ý `binary_missing_keys` **qua** dù hàm chưa làm gì: trả `-1` luôn đúng với khoá không tồn tại. Đây là lý do
@@ -250,8 +251,12 @@ Khác với bản C:
    make
    ```
 
-   Khi đúng, bạn thấy `5/5 tests passed, 0/24 checks failed`. Tổng là 24 chứ không phải 25 như lúc đầu, vì test
-   ngẫu nhiên chỉ gọi `CHECK_EQ` khi phát hiện sai lệch. So với lời giải: `diff search.c solution/search.c`, hoặc chạy test với lời
+   Khi đúng, bạn thấy `6/6 tests passed, 0/27 checks failed`. Tổng là 27 chứ không phải 28 như lúc đầu, vì test
+   ngẫu nhiên chỉ gọi `CHECK_EQ` khi phát hiện sai lệch.
+
+   `binary_does_not_scan` (qua ngay với starter, vì khung trả -1) bắt một lối tắt: viết `binary_search` bằng vòng
+   quét. Nó cố ý phá thứ tự của mảng, đặt giá trị lớn nhất ở đầu: tìm nhị phân luôn bước sang phải, không bao giờ
+   nhìn ô đầu, nên trả -1; vòng quét thì thấy ngay. So với lời giải: `diff search.c solution/search.c`, hoặc chạy test với lời
    giải bằng `make SOL=1`.
 
 6. **Thấy sanitizer làm việc.** `demo/off_by_one.c` có lỗi kinh điển: vòng lặp `i <= 8` đọc phần tử thứ 9 của mảng
@@ -309,7 +314,7 @@ Khác với bản C:
 ## Checkpoint
 
 <Checkpoint>
-- `make` in `5/5 tests passed` với `binary_search` của bạn.
+- `make` in `6/6 tests passed` với `binary_search` của bạn.
 - `make demo-plain` in một tổng sai mà không báo lỗi; `make demo-asan` dừng với `heap-buffer-overflow` và chỉ đúng dòng 15.
 - Trong bảng của `make bench`, cột `linear` gần như gấp đôi mỗi dòng, cột `binary` gần như không đổi.
 </Checkpoint>

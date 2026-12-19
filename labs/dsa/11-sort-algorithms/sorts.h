@@ -13,6 +13,16 @@
 #define SORTS_H
 
 #include <stddef.h>
+#include <stdlib.h> /* before the poison below: it declares qsort() */
+
+/*
+ * qsort() is the C library's version of what you write here, so sorts.c may not call it:
+ * using it is a compile error. The tests and bench.c compare against it, so they define
+ * SORTS_USE_QSORT first.
+ */
+#ifndef SORTS_USE_QSORT
+#pragma GCC poison qsort
+#endif
 
 typedef int (*cmp_fn)(const void *a, const void *b);
 

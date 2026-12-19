@@ -101,6 +101,15 @@ impl SymTab {
         st
     }
 
+    /// For the tests only: rename a symbol but leave it in the bucket of its old name, to
+    /// check that find() looks in one bucket (the new name's) and not at every symbol.
+    #[doc(hidden)]
+    pub fn rename_in_place(&mut self, old: &str, new: &str) {
+        if let Some(s) = self.syms.iter_mut().find(|s| s.name == old) {
+            s.name = new.to_string();
+        }
+    }
+
     pub fn clear(&mut self) {
         self.syms.clear();
         self.buckets.iter_mut().for_each(|b| *b = None);

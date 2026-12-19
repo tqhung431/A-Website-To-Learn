@@ -83,6 +83,20 @@ fn ten_thousand_symbols() {
     assert!(t.is_empty() && t.find("CONFIG_SYM_1").is_none());
 }
 
+/// Rename a symbol in place, behind the table's back: it stays in the bucket of its OLD
+/// name. A find() that hashes the name and walks that one bucket cannot see it any more;
+/// a find() that walks every symbol (all()) still finds it.
+#[test]
+fn find_looks_in_one_bucket() {
+    let mut t = SymTab::new();
+    assert_eq!(t.set("CONFIG_SPY_0", "y"), SetResult::Added);
+    let home = SymTab::bucket_index("CONFIG_SPY_0");
+    let moved = (1..).map(|i| format!("CONFIG_SPY_{i}")).find(|n| SymTab::bucket_index(n) != home).unwrap();
+    t.rename_in_place("CONFIG_SPY_0", &moved);
+    assert_eq!(t.all()[0].name, moved);
+    assert!(t.find(&moved).is_none(), "found {moved}: find() did not use the hash");
+}
+
 #[test]
 fn first_seen_order_is_kept() {
     let mut t = SymTab::new();

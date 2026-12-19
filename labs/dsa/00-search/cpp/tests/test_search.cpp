@@ -58,6 +58,22 @@ TEST(binary_matches_linear_on_random_data)
 	}
 }
 
+// A binary search only looks where a SORTED array could hold the key. Break the order on
+// purpose: put the biggest value at the front (or the smallest at the back). A binary
+// search always steps away from it and answers "not found"; a scan finds it.
+TEST(binary_does_not_scan)
+{
+	std::vector<std::int32_t> a(1024);
+
+	for (std::size_t i = 0; i < a.size(); i++)
+		a[i] = static_cast<std::int32_t>(2 * i);
+	a.front() = INT32_MAX;
+	CHECK(!binary_search(a, INT32_MAX)); // found it: that was a linear scan
+	a.front() = 0;
+	a.back() = INT32_MIN;
+	CHECK(!binary_search(a, INT32_MIN));
+}
+
 int main()
 {
 	RUN(linear_finds_every_element);
@@ -65,5 +81,6 @@ int main()
 	RUN(binary_missing_keys);
 	RUN(binary_edge_sizes);
 	RUN(binary_matches_linear_on_random_data);
+	RUN(binary_does_not_scan);
 	return check_summary();
 }

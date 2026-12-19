@@ -198,7 +198,7 @@ Khác với bản C:
        FAIL tests/test_symtab.c:20: fnv1a("") == 0x811c9dc5u (got 0, want 2166136261)
        FAIL tests/test_symtab.c:21: fnv1a("a") == 0xe40c292cu (got 0, want 3826002220)
        ...
-   1/8 tests passed, 32/48 checks failed
+   1/9 tests passed, 34/50 checks failed
    ```
 
    Test duy nhất qua là `parse_config_lines` — nó kiểm tra phần đã cho sẵn.
@@ -260,11 +260,16 @@ Khác với bản C:
      ok   set_find_replace
      ok   colliding_names_share_a_bucket
      ok   ten_thousand_symbols
+     ok   find_looks_in_one_bucket
      ok   first_seen_order_is_kept
      ok   parse_config_lines
      ok   merge_sample_fragments
-   8/8 tests passed, 0/59 checks failed
+   9/9 tests passed, 0/62 checks failed
    ```
+
+   `find_looks_in_one_bucket` kiểm tra `symtab_find` thật sự dùng bảng băm: nó đổi tên một symbol ngay tại chỗ,
+   sau lưng bảng, nên symbol vẫn nằm ở bucket của tên **cũ**. `find` đúng băm tên mới, đi đúng một bucket và không
+   thấy; `find` duyệt cả danh sách `all` thì vẫn thấy, và test báo sai.
 
    `ten_thousand_symbols` thêm 10 000 symbol (khoảng 19,5 mỗi bucket), kiểm tra không bucket nào dài quá 40, rồi gọi
    `symtab_free`. Nếu bạn quên `free` thứ gì, **LeakSanitizer** báo khi chương trình thoát và `make` thất bại dù mọi
@@ -328,7 +333,7 @@ Khác với bản C:
 ## Checkpoint
 
 <Checkpoint>
-- `make` in `8/8 tests passed`, không có báo cáo của LeakSanitizer.
+- `make` in `9/9 tests passed`, không có báo cáo của LeakSanitizer.
 - `make run` in đúng ba thông báo `redefined`, và `CONFIG_DYNAMIC_DEBUG` đứng cuối `.config` gộp.
 - Trên defconfig arm64, `--stats` cho số bucket rỗng gần 23 và chuỗi dài nhất khoảng 10–12.
 </Checkpoint>

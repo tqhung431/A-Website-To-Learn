@@ -7,6 +7,18 @@
 #include <vector>
 
 #include "check.h"
+
+// The reference the tests compare against. Defined before the poison below.
+template <typename V>
+static void reference_sort(V &v)
+{
+	std::sort(v.begin(), v.end());
+}
+
+// The library sorts and heaps are what you write here, so sorts.hpp may not use them:
+// using one is a compile error ("attempt to use poisoned").
+#pragma GCC poison sort stable_sort partial_sort nth_element inplace_merge
+#pragma GCC poison make_heap push_heap pop_heap sort_heap priority_queue
 #include "sorts.hpp"
 
 static std::mt19937 rng(31);
@@ -42,7 +54,7 @@ static void run_sort(Algo algo, std::vector<T> &a, Less less)
 	}
 }
 
-// Sort each pattern and compare against std::sort.
+// Sort each pattern and compare against the library sort.
 static int check_patterns(Algo algo, std::size_t maxn)
 {
 	static const std::size_t sizes[] = { 0, 1, 2, 3, 7, 64, 1000, 4097 };
@@ -61,7 +73,7 @@ static int check_patterns(Algo algo, std::size_t maxn)
 				       pat == 3 ? 42u :                           // all equal
 				       (std::uint32_t)(i < n / 2 ? i : n - i);    // organ pipe
 			std::vector<std::uint32_t> want = a;
-			std::sort(want.begin(), want.end());
+			reference_sort(want);
 			run_sort(algo, a, CountingLess{});
 			if (a != want)
 				bad++;
@@ -95,7 +107,7 @@ static bool strings_and_move_only(Algo algo)
 		p[i] = std::make_unique<int>((int)(rng() % 1000));
 	}
 	std::vector<std::string> want = s;
-	std::sort(want.begin(), want.end());
+	reference_sort(want);
 	run_sort(algo, s, std::less<>{});
 	run_sort(algo, p, [](const auto &x, const auto &y) { return *x < *y; });
 	return s == want &&

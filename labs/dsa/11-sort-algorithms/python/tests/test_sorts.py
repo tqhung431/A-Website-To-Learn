@@ -1,5 +1,9 @@
+import ast
 import random
 import unittest
+from pathlib import Path
+
+import sorts
 
 from sorts import hsort, isort, msort
 
@@ -105,3 +109,18 @@ class TestHeap(Base, unittest.TestCase):
             # 2 n log2 n: two compares per level, and no worst case, unlike quicksort
             self.assertTrue(0 < c.n <= 2 * n * 14, c.n)
 
+
+class TestNoLibrarySort(unittest.TestCase):
+    def test_no_library_sort(self):
+        """sorted(), list.sort(), heapq and bisect are what you write here: sorts.py may not use them."""
+        tree = ast.parse(Path(sorts.__file__).read_text())
+        for node in ast.walk(tree):
+            used = None
+            if isinstance(node, ast.Name) and node.id == "sorted":
+                used = "sorted()"
+            elif isinstance(node, ast.Attribute) and node.attr == "sort":
+                used = ".sort()"
+            elif isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [a.name for a in node.names] + [getattr(node, "module", None) or ""]
+                used = next((m for m in names if m.split(".")[0] in ("heapq", "bisect")), None)
+            self.assertIsNone(used, f"sorts.py line {getattr(node, 'lineno', '?')}: {used} is the library's sort")

@@ -127,6 +127,27 @@ TEST(ten_thousand_symbols)
 	CHECK(t.find("CONFIG_SYM_1") == nullptr);
 }
 
+// Rename a symbol in place, behind the table's back: it stays in the bucket of its OLD
+// name. A find() that hashes the name and walks that one bucket cannot see it any more;
+// a find() that walks every symbol (all()) still finds it.
+TEST(find_looks_in_one_bucket)
+{
+	std::string name = "CONFIG_SPY_0";
+	SymTab t;
+
+	CHECK(t.set(name, "y") == SetResult::added);
+	Sym *s = const_cast<Sym *>(t.find(name)); // the table owns a non-const Sym
+	CHECK(s != nullptr);
+	if (!s)
+		return;
+	std::size_t home = t.bucket_index(name);
+	do
+		name.back()++; // CONFIG_SPY_1, _2, ...: until it hashes to another bucket
+	while (t.bucket_index(name) == home);
+	s->name = name;
+	CHECK(t.find(name) == nullptr); // found: find() did not use the hash
+}
+
 TEST(first_seen_order_is_kept)
 {
 	SymTab t;
@@ -186,6 +207,7 @@ int main()
 	RUN(set_find_replace);
 	RUN(colliding_names_share_a_bucket);
 	RUN(ten_thousand_symbols);
+	RUN(find_looks_in_one_bucket);
 	RUN(first_seen_order_is_kept);
 	RUN(parse_config_lines);
 	RUN(merge_sample_fragments);

@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "check.h"
+#define SORTS_USE_QSORT /* the reference */
 #include "sorts.h"
 
 static unsigned long ncmp;

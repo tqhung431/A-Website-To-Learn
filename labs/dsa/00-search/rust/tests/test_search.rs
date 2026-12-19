@@ -47,3 +47,16 @@ fn binary_matches_linear_on_random_data() {
         assert_eq!(binary_search(&a, key), linear_search(&a, key), "key {key}");
     }
 }
+
+/// A binary search only looks where a SORTED slice could hold the key. Break the order on
+/// purpose: put the biggest value at the front (or the smallest at the back). A binary
+/// search always steps away from it and answers None; a scan finds it.
+#[test]
+fn binary_does_not_scan() {
+    let mut a: Vec<i32> = (0..1024).map(|i| 2 * i).collect();
+    a[0] = i32::MAX;
+    assert_eq!(binary_search(&a, i32::MAX), None, "found it: a linear scan");
+    a[0] = 0;
+    a[1023] = i32::MIN;
+    assert_eq!(binary_search(&a, i32::MIN), None, "found it: a linear scan");
+}

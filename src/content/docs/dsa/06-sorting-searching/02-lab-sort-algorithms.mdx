@@ -98,6 +98,7 @@ Khác với bản C:
 
 - Template thay cho `void *` + `size`: trình biên dịch biết kiểu phần tử, nên so sánh được inline. Dịch chuyển bằng `std::move`/`std::swap`, không dùng `memcpy`.
 - Test sắp cả `std::string` và `std::unique_ptr` (chỉ move được): code lén copy phần tử sẽ không biên dịch.
+- Test "đầu độc" (`#pragma GCC poison`) `sort`, `stable_sort`, `partial_sort`, `nth_element`, `inplace_merge`, các hàm heap và `priority_queue` trước khi include `sorts.hpp`: dùng chúng là lỗi biên dịch `attempt to use poisoned`.
 - Công cụ `make bench` chỉ có bản C.
 
 ### Làm lab bằng Rust
@@ -118,6 +119,7 @@ Khác với bản C:
 
 - Generic thay cho `void *` + `size`: hàm so sánh là closure `less`, kiểu phần tử do trình biên dịch kiểm tra.
 - Không có `memcpy` trên phần tử: `isort` và `hsort` dùng `swap`; `msort` chuyển phần tử sang `buf` bằng `std::mem::take`, nên cần `T: Default` (với `String` hay `Box`, `take` để lại một giá trị rỗng, không có gì bị nhân đôi).
+- Test `no_library_sort` đọc mã nguồn `sorts.rs` của bạn và báo sai nếu thấy `sort`, `sort_by`, `sort_unstable`, `select_nth_unstable` hay `BinaryHeap` (ngoài comment).
 - Công cụ `make bench` chỉ có bản C, không có ở bản Rust.
 
 ### Làm lab bằng Python
@@ -137,7 +139,7 @@ Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ k
 
 Khác với bản C:
 
-- Không dùng `sorted()`, `list.sort()` hay `heapq`. Hàm so sánh là một callable `less`, nên cùng code sắp được số, chuỗi hay bản ghi theo khoá bất kỳ.
+- Không dùng `sorted()`, `list.sort()`, `heapq` hay `bisect`: test `test_no_library_sort` đọc mã nguồn `sorts.py` (bằng `ast`, nên docstring và comment không tính) và báo sai nếu thấy chúng. Hàm so sánh là một callable `less`, nên cùng code sắp được số, chuỗi hay bản ghi theo khoá bất kỳ.
 - Phần tử là tham chiếu: chuyển nó đi không chép object, và test kiểm tra danh sách sau khi sắp vẫn là đúng các object cũ.
 - Công cụ `make bench` chỉ có bản C, không có ở bản Python.
 
@@ -206,6 +208,10 @@ Khác với bản C:
    Ngoài đúng/sai, test còn giới hạn số phép so sánh: merge sort ≤ n·log₂ n, heapsort ≤ 2·n·log₂ n với 65 536 phần tử, cả
    ngẫu nhiên lẫn đã sắp xếp. Bộ đệm của `msort` được cấp **đúng** n·size byte, nên ghi lố một byte là ASan báo.
 
+   `qsort` cũng bị cấm, và không chỉ trên giấy: `sorts.h` "đầu độc" tên này bằng `#pragma GCC poison qsort`, nên
+   `sorts.c` gọi nó là lỗi biên dịch. Test và `make bench` cần `qsort` để so sánh nên định nghĩa `SORTS_USE_QSORT`
+   trước khi include.
+
 6. **Đo:**
 
    ```bash
@@ -251,6 +257,7 @@ Khác với bản C:
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
+| `error: attempt to use poisoned "qsort"` | `sorts.c` gọi `qsort` | Đó chính là thứ bạn đang viết: tự cài thuật toán |
 | `odd_size` sai, các test khác đúng | Dùng `int *` hoặc `memcpy(..., 4)` ở đâu đó | Mọi phép dịch chuyển dùng `size` |
 | `make` báo `comparison of unsigned expression in '>= 0' is always true` | Vòng `for (size_t i = n/2 - 1; i >= 0; i--)` | `for (size_t i = n / 2; i-- > 0;)` |
 | ASan `heap-buffer-overflow` trong `merge` | Không kẹp `mid`/`hi` về `n` ở đoạn cuối | `mid = min(lo + w, n)`, `hi = min(lo + 2w, n)` |

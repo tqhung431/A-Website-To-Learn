@@ -147,6 +147,32 @@ TEST(ten_thousand_symbols)
 	CHECK(symtab_find(&t, "CONFIG_SYM_1") == NULL);
 }
 
+/*
+ * Rename a symbol in place, behind the table's back: it stays in the bucket of its OLD
+ * name. A find() that hashes the name and walks that one bucket cannot see it any more;
+ * a find() that walks every symbol (the `all` list) still finds it.
+ */
+TEST(find_looks_in_one_bucket)
+{
+	char name[] = "CONFIG_SPY_0";
+	size_t last = sizeof(name) - 2, home;
+	struct sym *s;
+
+	symtab_init(&t);
+	CHECK_EQ(symtab_set(&t, name, "y"), 0);
+	s = symtab_find(&t, name);
+	CHECK(s != NULL);
+	if (!s)
+		return;
+	home = fnv1a(name) & (SYMTAB_SIZE - 1);
+	do
+		name[last]++; /* CONFIG_SPY_1, _2, ...: until it hashes to another bucket */
+	while ((fnv1a(name) & (SYMTAB_SIZE - 1)) == home);
+	s->name[last] = name[last];
+	CHECK(symtab_find(&t, name) == NULL); /* found: find() did not use the hash */
+	symtab_free(&t);
+}
+
 TEST(first_seen_order_is_kept)
 {
 	const char *want[] = { "CONFIG_C", "CONFIG_A", "CONFIG_B" };
@@ -224,6 +250,7 @@ int main(void)
 	RUN(set_find_replace);
 	RUN(colliding_names_share_a_bucket);
 	RUN(ten_thousand_symbols);
+	RUN(find_looks_in_one_bucket);
 	RUN(first_seen_order_is_kept);
 	RUN(parse_config_lines);
 	RUN(merge_sample_fragments);

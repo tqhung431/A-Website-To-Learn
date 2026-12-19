@@ -118,3 +118,18 @@ fn heap_sort() {
         assert!(ncmp.get() > 0 && ncmp.get() <= 2 * (1 << 16) * 16);
     }
 }
+
+/// The library sorts and heaps are what you write here, so sorts.rs may not use them.
+#[test]
+fn no_library_sort() {
+    #[cfg(not(feature = "sol"))]
+    let src = include_str!("../src/sorts.rs");
+    #[cfg(feature = "sol")]
+    let src = include_str!("../solution/sorts.rs");
+    for (n, line) in src.lines().enumerate() {
+        let code = line.split("//").next().unwrap();
+        for banned in [".sort", "::sort", "sort_by", "sort_unstable", "select_nth", "BinaryHeap"] {
+            assert!(!code.contains(banned), "sorts.rs line {}: {banned} is the library's sort", n + 1);
+        }
+    }
+}

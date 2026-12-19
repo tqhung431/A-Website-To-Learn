@@ -6,6 +6,7 @@
 #include <string.h>
 #include <time.h>
 
+#define SORTS_USE_QSORT /* the reference */
 #include "sorts.h"
 
 static int cmp_u32(const void *a, const void *b)
