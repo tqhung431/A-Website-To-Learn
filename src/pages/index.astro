@@ -1,7 +1,7 @@
 ---
 /**
  * Landing page. Built outside Starlight so the layout is not template-bound,
- * but it shares tokens, fonts and the theme key with the docs.
+ * but it shares tokens, fonts, the theme key and the lab-progress key with the docs.
  */
 import '@fontsource/be-vietnam-pro/300.css';
 import '@fontsource/be-vietnam-pro/400.css';
@@ -63,29 +63,111 @@ const rtos: Mod[] = [
   { n: '09', dir: 'rtos/09-zephyr', title: 'Zephyr', note: 'Devicetree, Kconfig, thread' },
 ];
 const withLinks = (mods: Mod[]) =>
-  mods.map((m) => {
-    const pages = pagesIn(m.dir);
-    return { ...m, href: pages[0] ? url(pages[0].id) : undefined, count: pages.length, labs: pages.filter((p) => p.data.lab).length };
-  });
-const bspMods = withLinks(bsp);
-const dsaMods = withLinks(dsa).filter((m) => m.count > 0);
-const rtosMods = withLinks(rtos).filter((m) => m.count > 0);
-
-const bspLabs = bspMods.reduce((s, m) => s + m.labs, 0);
-const dsaLabs = dsaMods.reduce((s, m) => s + m.labs, 0);
-const rtosLabs = rtosMods.reduce((s, m) => s + m.labs, 0);
+  mods
+    .map((m) => {
+      const pages = pagesIn(m.dir);
+      const labIds = pages.filter((p) => p.data.lab).map((p) => p.id);
+      return { ...m, href: pages[0] ? url(pages[0].id) : undefined, count: pages.length, labIds };
+    })
+    .filter((m) => m.count > 0);
+const tracks = [
+  { key: 'bsp', mods: withLinks(bsp) },
+  { key: 'dsa', mods: withLinks(dsa) },
+  { key: 'rtos', mods: withLinks(rtos) },
+].map((t) => ({ ...t, labIds: t.mods.flatMap((m) => m.labIds), pages: t.mods.reduce((s, m) => s + m.count, 0) }));
+const [bspT, dsaT, rtosT] = tracks;
+const totalLabs = tracks.reduce((s, t) => s + t.labIds.length, 0);
 const totalPages = docs.length;
+const firstPage = (dir: string) => url(pagesIn(dir)[0]?.id ?? dir);
 
-const bootLog: { t: string; tag?: string; href?: string; cls?: string }[] = [
-  { t: 'U-Boot 2024.01-mylab', tag: 'M7 · U-Boot', href: 'bsp/07-u-boot', cls: 'dim' },
-  { t: 'Hit any key to stop autoboot:  0' },
-  { t: 'mylab=> load virtio 0:1 ${kernel_addr_r} /boot/Image', cls: 'cmd' },
-  { t: 'mylab=> booti ${kernel_addr_r} - ${fdt_addr}', cls: 'cmd' },
-  { t: 'Starting kernel ...', tag: 'M5 · Kernel', href: 'bsp/05-kernel' },
-  { t: '[    0.000000] Machine model: Embedded Lab QEMU virt board', tag: 'M6 · Device tree', href: 'bsp/06-device-tree', cls: 'dim' },
-  { t: '[    1.284113] mylab mylab-dev: san sang: /dev/mylab, revision 3', tag: 'M9 · Driver', href: 'bsp/09-driver', cls: 'dim' },
-  { t: 'Poky (Yocto Project Reference Distro) 5.0 mylab ttyAMA0', tag: 'M4 · Image', href: 'bsp/04-custom-image' },
-  { t: 'mylab login: root', cls: 'cmd' },
+/* The hero console: one real session per track. Every line is lab output from the site. */
+type Line = { t: string; cls?: string; tag?: string; href?: string };
+const sessions: { key: string; label: string; title: string; lines: Line[]; caption: string }[] = [
+  {
+    key: 'bsp',
+    label: 'BSP',
+    title: 'qemu-system-aarch64 — mylab-qemu',
+    caption: 'Mỗi dòng log là một module bạn sẽ tự dựng lại.',
+    lines: [
+      { t: 'U-Boot 2024.01-mylab', cls: 'dim', tag: 'M7 · U-Boot', href: 'bsp/07-u-boot' },
+      { t: 'mylab=> booti ${kernel_addr_r} - ${fdt_addr}', cls: 'cmd' },
+      { t: 'Starting kernel ...', tag: 'M5 · Kernel', href: 'bsp/05-kernel' },
+      { t: '[    0.000000] Machine model: Embedded Lab QEMU virt board', cls: 'dim', tag: 'M6 · DT', href: 'bsp/06-device-tree' },
+      { t: '[    1.284113] mylab mylab-dev: san sang: /dev/mylab, revision 3', cls: 'dim', tag: 'M9 · Driver', href: 'bsp/09-driver' },
+      { t: 'Poky (Yocto Project Reference Distro) 5.0 mylab ttyAMA0', tag: 'M4 · Image', href: 'bsp/04-custom-image' },
+      { t: 'mylab login: root', cls: 'cmd' },
+    ],
+  },
+  {
+    key: 'dsa',
+    label: 'DSA',
+    title: 'labs/dsa/06-hash-kconfig-merge',
+    caption: 'Một lab, bốn ngôn ngữ, cùng một bộ test.',
+    lines: [
+      { t: '$ make', cls: 'cmd', tag: 'M3 · Hash table', href: 'dsa/03-hash-tables' },
+      { t: '  ok   colliding_names_share_a_bucket', cls: 'ok' },
+      { t: '  ok   ten_thousand_symbols', cls: 'ok' },
+      { t: '  ok   find_looks_in_one_bucket', cls: 'ok' },
+      { t: '9/9 tests passed, 0/62 checks failed', tag: 'ASan · UBSan' },
+      { t: '$ make rust', cls: 'cmd', tag: 'C · C++ · Rust · Python', href: 'dsa' },
+      { t: 'test result: ok. 9 passed; 0 failed', cls: 'ok' },
+    ],
+  },
+  {
+    key: 'rtos',
+    label: 'RTOS',
+    title: 'qemu-system-arm -M mps2-an385',
+    caption: 'Bạn ghi lại từng lần chuyển task, rồi đọc scheduler từ biểu đồ.',
+    lines: [
+      { t: 'Lab 1.1: who runs when (priority in brackets)', cls: 'dim', tag: 'M1 · Scheduler', href: 'rtos/01-tasks-scheduler' },
+      { t: 'ctrl   (3)  ##........##........##....', cls: 'g' },
+      { t: 'comm   (2)  ..#####...............####', cls: 'g' },
+      { t: 'log_a  (1)  .......#.#...#.#..........', cls: 'g' },
+      { t: 'log_b  (1)  ........#...#.#.#.........', cls: 'g' },
+      { t: 'IDLE   (0)  .................###......', cls: 'g dim' },
+      { t: 'switches recorded: 31, dropped: 0', tag: 'FreeRTOS', href: 'rtos' },
+    ],
+  },
+];
+
+/* RTOS card: the same trace, as a chart. One string per task, '#' = running in that tick. */
+const gantt = [
+  { name: 'ctrl', prio: 3, row: '##........##........##........##........' },
+  { name: 'comm', prio: 2, row: '..#####...............#####.............' },
+  { name: 'log_a', prio: 1, row: '.......#.#...#.#...........#.#...#.#....' },
+  { name: 'log_b', prio: 1, row: '........#...#.#.#...........#...#.#.#...' },
+  { name: 'IDLE', prio: 0, row: '.................###.................###' },
+];
+const runs = (row: string) => {
+  const out: { s: number; l: number }[] = [];
+  for (let i = 0; i < row.length; i++) {
+    if (row[i] !== '#') continue;
+    const s = i;
+    while (row[i + 1] === '#') i++;
+    out.push({ s, l: i - s + 1 });
+  }
+  return out;
+};
+
+/* DSA card: a sorted array and the probes of a binary search for searchFor. */
+const arr = [2, 5, 8, 12, 16, 23, 38, 42, 56, 72, 91];
+const searchFor = 72;
+const path: number[] = [];
+for (let lo = 0, hi = arr.length; lo < hi; ) {
+  const mid = (lo + hi) >> 1;
+  path.push(mid);
+  if (arr[mid] === searchFor) break;
+  if (arr[mid] < searchFor) lo = mid + 1;
+  else hi = mid;
+}
+
+const bspStack = [
+  { k: 'Ứng dụng', d: 'systemd, dịch vụ của bạn' },
+  { k: 'Root filesystem', d: 'Yocto image · Buildroot' },
+  { k: 'Linux kernel', d: 'config fragment · driver' },
+  { k: 'Device tree', d: 'mô tả phần cứng' },
+  { k: 'U-Boot', d: 'bootloader · FIT ký số' },
+  { k: 'QEMU / Raspberry Pi 4', d: 'phần cứng' },
 ];
 const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 ---
@@ -96,7 +178,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Embedded Lab — Học BSP, Yocto, DSA và RTOS theo dạng lab</title>
-    <meta name="description" content="Lộ trình BSP với Yocto, DSA cho mọi kỹ sư phần mềm và RTOS trên vi điều khiển, viết bằng tiếng Việt. Mỗi bài là một lab chạy được trên QEMU." />
+    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, và RTOS trên vi điều khiển, viết bằng tiếng Việt. Mỗi bài là một lab chạy được trên QEMU." />
     <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <script is:inline>
       (() => {
@@ -116,106 +198,190 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
           <span>Embedded Lab</span>
         </a>
         <nav class="nav__links" aria-label="Chính">
-          <a href={url('introduction')}>Giới thiệu</a>
-          <a href="#lo-trinh">Lộ trình</a>
+          <a href={url('introduction')}>BSP</a>
           <a href={url('dsa')}>DSA</a>
           <a href={url('rtos')}>RTOS</a>
+          <a href="#lo-trinh">Lộ trình</a>
           <a href="https://github.com/tqhung431/A-Website-To-Learn" rel="noopener">GitHub</a>
           <button class="theme" type="button" aria-label="Đổi giao diện sáng/tối">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
+            <svg class="theme__moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9Z" /></svg>
+            <svg class="theme__sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor" /><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
           </button>
         </nav>
       </div>
     </header>
 
     <main id="main">
-      <!-- HERO: split, text left 56% / annotated boot log right -->
+      <!-- HERO: copy left, a console that replays one real session per track right -->
       <section class="hero">
+        <svg class="traces" viewBox="0 0 1200 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <radialGradient id="glow" cx="72%" cy="38%" r="55%">
+              <stop offset="0" stop-color="var(--el-accent)" stop-opacity="0.16" />
+              <stop offset="1" stop-color="var(--el-accent)" stop-opacity="0" />
+            </radialGradient>
+            <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+              <circle cx="1" cy="1" r="1" fill="var(--el-border-strong)" />
+            </pattern>
+            <linearGradient id="fade" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0.55" stop-color="#fff" />
+              <stop offset="1" stop-color="#000" />
+            </linearGradient>
+            <linearGradient id="side" x1="0" x2="1" y1="0" y2="0">
+              <stop offset="0.25" stop-color="#000" />
+              <stop offset="0.6" stop-color="#fff" />
+            </linearGradient>
+            <mask id="m"><rect width="1200" height="720" fill="url(#fade)" /></mask>
+            <mask id="ms"><rect width="1200" height="720" fill="url(#side)" /></mask>
+          </defs>
+          <rect width="1200" height="720" fill="url(#dots)" mask="url(#m)" opacity="0.55" />
+          <rect width="1200" height="720" fill="url(#glow)" />
+          <g mask="url(#ms)"><g class="traces__lines" mask="url(#m)">
+            <path id="t1" d="M-20 120 H380 l60 60 H700 l40 -40 H1220" />
+            <path id="t2" d="M-20 560 H220 l80 -80 H560 l60 60 H880 l50 -50 H1220" />
+            <path id="t3" d="M640 -20 V90 l40 40 V250" />
+            <path id="t4" d="M1040 740 V600 l-60 -60 V420" />
+            <path id="t5" d="M560 330 H600 l40 40 H700" />
+          </g></g>
+          <g mask="url(#ms)"><g class="traces__pulses" mask="url(#m)">
+            <use href="#t1" style="--d:0s;--t:7s" />
+            <use href="#t2" style="--d:2.2s;--t:8s" />
+            <use href="#t3" style="--d:1s;--t:4.5s" />
+            <use href="#t4" style="--d:3.4s;--t:5s" />
+            <use href="#t5" style="--d:4.1s;--t:4s" />
+          </g></g>
+        </svg>
+
         <div class="wrap hero__grid">
           <div class="hero__copy" data-reveal>
-            <p class="eyebrow">BSP · Yocto · DSA · RTOS — tiếng Việt</p>
-            <h1>Hiểu Embedded Linux qua từng dòng <em>log boot</em>.</h1>
+            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS — viết bằng tiếng Việt</p>
+            <h1>Hiểu hệ thống bằng cách <em>tự tay dựng</em> nó.</h1>
             <p class="lead">
-              Mỗi bài là một lab chạy được trên QEMU: lý thuyết vừa đủ, lệnh thật, output để đối chiếu.
-              Không cần board để bắt đầu.
+              Ba lộ trình lab: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn ngôn ngữ, và RTOS trên
+              Cortex-M. Mọi thứ chạy trên QEMU, mọi bài có test tự chấm.
             </p>
             <div class="cta">
               <a class="btn btn--primary" href={firstLab}>Bắt đầu Lab 0 <span aria-hidden="true">→</span></a>
-              <a class="btn btn--ghost" href="#lo-trinh">Xem lộ trình</a>
+              <a class="btn btn--ghost" href="#ba-lo-trinh">Chọn lộ trình</a>
             </div>
             <dl class="stats">
-              <div><dt>Module BSP</dt><dd>{bspMods.length}</dd></div>
-              <div><dt>Bài lab</dt><dd>{bspLabs + dsaLabs + rtosLabs}</dd></div>
+              <div><dt>Lộ trình</dt><dd data-count="3">3</dd></div>
+              <div><dt>Bài lab</dt><dd data-count={totalLabs}>{totalLabs}</dd></div>
+              <div><dt>Ngôn ngữ</dt><dd data-count="4">4</dd></div>
               <div><dt>Board cần mua</dt><dd>0</dd></div>
             </dl>
           </div>
 
-          <figure class="term" data-reveal aria-label="Log boot mẫu của máy mylab-qemu trong các lab">
-            <div class="term__bar"><span></span><span></span><span></span><code>qemu-system-aarch64 — mylab-qemu</code></div>
-            <ol class="term__body">
-              {bootLog.map((l, i) => (
-                <li style={`--i:${i}`} class={l.cls}>
-                  <code>{l.t}</code>
-                  {l.tag && <a class="term__tag" href={url(pagesIn(l.href!)[0]?.id ?? l.href!)}>{l.tag}</a>}
-                </li>
-              ))}
-            </ol>
-            <figcaption>Mỗi dòng ở trên là một module bạn sẽ tự dựng lại.</figcaption>
+          <figure class="term" data-reveal aria-label="Output thật của ba lab mẫu">
+            <div class="term__bar">
+              <span class="term__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <div class="term__tabs" role="tablist" aria-label="Phiên mẫu">
+                {sessions.map((s, i) => (
+                  <button role="tab" type="button" id={`tab-${s.key}`} aria-controls={`sess-${s.key}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} data-key={s.key}>
+                    {s.label}<span class="term__timer" aria-hidden="true"></span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {sessions.map((s, i) => (
+              <div class="term__sess" role="tabpanel" id={`sess-${s.key}`} aria-labelledby={`tab-${s.key}`} hidden={i !== 0} data-key={s.key}>
+                <p class="term__title"><code>{s.title}</code></p>
+                <ol class="term__body">
+                  {s.lines.map((l, j) => (
+                    <li style={`--i:${j}`} class={l.cls}>
+                      <code>{l.t}</code>
+                      {l.tag && (l.href ? <a class="term__tag" href={firstPage(l.href)}>{l.tag}</a> : <span class="term__tag">{l.tag}</span>)}
+                    </li>
+                  ))}
+                  <li class="term__cursor" style={`--i:${s.lines.length}`} aria-hidden="true"><code>▍</code></li>
+                </ol>
+                <figcaption>{s.caption}</figcaption>
+              </div>
+            ))}
           </figure>
         </div>
       </section>
 
-      <!-- TRACKS: asymmetric bento: BSP wide + DSA on the first row, RTOS across the second -->
-      <section class="tracks">
+      <!-- TRACKS: three cards, each with a picture of what you build -->
+      <section class="tracks" id="ba-lo-trinh">
         <div class="wrap">
           <header class="sec-head" data-reveal>
             <p class="eyebrow">Ba lộ trình</p>
             <h2>Embedded Linux, nền tảng phần mềm, và vi điều khiển.</h2>
+            <p class="muted">Học riêng từng lộ trình, hoặc đi cả ba: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA.</p>
           </header>
+
           <div class="bento">
-            <a class="card card--bsp" href={url('introduction')} data-reveal>
-              <span class="card__k">Track 01</span>
-              <h3>BSP & Firmware với Yocto</h3>
-              <p>
-                Từ quá trình boot tới layer, recipe, kernel, device tree, U-Boot, driver và OTA A/B.
-                Một máy ảo <code>mylab-qemu</code> đi xuyên suốt {bspMods.length} module.
-              </p>
-              <ul class="chips" aria-label="Chủ đề chính">
-                <li>BitBake</li><li>Device tree</li><li>U-Boot</li><li>Kernel module</li><li>RAUC</li><li>FIT ký số</li>
-              </ul>
-              <span class="card__more">{bspLabs} lab · {bspMods.reduce((s, m) => s + m.count, 0)} bài <span aria-hidden="true">→</span></span>
+            <a class="card card--bsp" href={url('introduction')} data-reveal data-labs={JSON.stringify(bspT.labIds)}>
+              <div class="card__head">
+                <span class="card__k">Track 01 · {bspT.mods.length} module</span>
+                <h3>BSP & Firmware với Yocto</h3>
+                <p>
+                  Từ quá trình boot tới layer, recipe, kernel, device tree, U-Boot, driver và OTA A/B. Một máy ảo <code>mylab-qemu</code> đi xuyên suốt; cuối lộ trình chạy được trên Raspberry Pi 4.
+                </p>
+              </div>
+              <ol class="stack" aria-label="Các lớp bạn sẽ dựng, từ trên xuống">
+                {bspStack.map((l, i) => (
+                  <li style={`--i:${i}`}><b>{l.k}</b><span>{l.d}</span></li>
+                ))}
+              </ol>
+              <div class="card__foot">
+                <span class="progress" aria-live="polite"><span class="progress__bar"><i></i></span><span class="progress__txt">{bspT.labIds.length} lab</span></span>
+                <span class="card__more">Bắt đầu <span aria-hidden="true">→</span></span>
+              </div>
             </a>
-            <a class="card card--dsa" href={url('dsa')} data-reveal>
-              <span class="card__k">Track 02</span>
-              <h3>DSA bằng C, C++, Rust và Python</h3>
-              <p>
-                Cho mọi kỹ sư phần mềm, không riêng firmware. Mỗi lab có bản C, C++, Rust và Python, đo bằng test và sanitizer; ví dụ lấy cả từ <code>git diff</code>,
-                package manager lẫn kernel: <code>list_head</code>, ring buffer, <code>rbtree</code>.
-              </p>
-              <span class="card__more">{dsaLabs} lab · {dsaMods.length} module <span aria-hidden="true">→</span></span>
-            </a>
-            <a class="card card--rtos" href={url('rtos')} data-reveal>
-              <span class="card__k">Track 03 <b class="new">Mới</b></span>
-              <h3>RTOS trên Cortex-M</h3>
-              <p>
-                Từ code khởi động bare metal tới task, queue, mutex và scheduler, với FreeRTOS chạy trên Cortex-M3
-                giả lập. Output được kiểm tra tự động.
-              </p>
-              <ul class="chips" aria-label="Chủ đề chính">
-                <li>FreeRTOS</li><li>Cortex-M3</li><li>SysTick & PendSV</li><li>Queue</li><li>Mutex</li><li>QEMU</li>
+
+            <a class="card card--dsa" href={url('dsa')} data-reveal data-labs={JSON.stringify(dsaT.labIds)}>
+              <div class="card__head">
+                <span class="card__k">Track 02 · {dsaT.mods.length} module</span>
+                <h3>DSA bằng C, C++, Rust và Python</h3>
+                <p>
+                  Cho mọi kỹ sư phần mềm. Mỗi lab có bốn bản, chấm bằng test và sanitizer, với ví dụ từ <code>git diff</code>, package manager và kernel.
+                </p>
+              </div>
+              <div class="bsearch" aria-label={`Tìm nhị phân số ${searchFor} trong mảng đã sắp`} role="img">
+                <div class="bsearch__row">
+                  {arr.map((v, i) => (
+                    <span class:list={['bsearch__cell', { 'is-hit': i === path[path.length - 1] }]} style={`--probe:${path.indexOf(i)}`} data-probe={path.includes(i) ? '' : undefined}>{v}</span>
+                  ))}
+                </div>
+                <p class="bsearch__cap"><code>binary_search(a, {searchFor})</code> · {path.length} bước, không phải {arr.indexOf(searchFor) + 1}</p>
+              </div>
+              <ul class="langs" aria-label="Ngôn ngữ">
+                <li>C</li><li>C++</li><li>Rust</li><li>Python</li>
               </ul>
-              <span class="card__more">{rtosLabs} lab đã mở <span aria-hidden="true">→</span></span>
+              <div class="card__foot">
+                <span class="progress" aria-live="polite"><span class="progress__bar"><i></i></span><span class="progress__txt">{dsaT.labIds.length} lab</span></span>
+                <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
+
+            <a class="card card--rtos" href={url('rtos')} data-reveal data-labs={JSON.stringify(rtosT.labIds)}>
+              <div class="card__head">
+                <span class="card__k">Track 03 · {rtosT.mods.length} module</span>
+                <h3>RTOS trên Cortex-M</h3>
+                <p>
+                  Từ code khởi động bare metal tới task, queue, mutex, ngắt và chính scheduler, với FreeRTOS trên
+                  Cortex-M3 giả lập, rồi Zephyr. Output được so tự động với kết quả mong đợi.
+                </p>
+              </div>
+              <div class="gantt" role="img" aria-label="Biểu đồ scheduler từ Lab 1.1: task ưu tiên cao chạy trước, IDLE chạy khi mọi task khác bị chặn">
+                {gantt.map((g) => (
+                  <div class="gantt__row" data-prio={g.prio}>
+                    <span class="gantt__name">{g.name} <i>({g.prio})</i></span>
+                    <span class="gantt__lane">
+                      {runs(g.row).map((r) => <b style={`--s:${r.s};--l:${r.l}`}></b>)}
+                    </span>
+                  </div>
+                ))}
+                <span class="gantt__head" aria-hidden="true"></span>
+              </div>
+              <div class="card__foot">
+                <span class="progress" aria-live="polite"><span class="progress__bar"><i></i></span><span class="progress__txt">{rtosT.labIds.length} lab</span></span>
+                <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
+              </div>
             </a>
           </div>
-        </div>
-      </section>
-
-      <!-- BREATHING: pulled quote -->
-      <section class="quote">
-        <div class="wrap">
-          <blockquote data-reveal>
-            <p>Đọc mười trang về device tree không bằng một lần tự sửa node, build lại DTB và thấy driver probe.</p>
-          </blockquote>
         </div>
       </section>
 
@@ -227,11 +393,14 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
             <h2>Bốn nhịp, lặp lại ở mọi bài.</h2>
           </header>
           <ol class="steps">
-            <li data-reveal><span class="steps__n">01</span><h3>Lý thuyết vừa đủ</h3><p>Chỉ những gì cần để hiểu lệnh sắp gõ.</p></li>
-            <li data-reveal><span class="steps__n">02</span><h3>Làm từng bước</h3><p>Lệnh copy được, kèm lý do vì sao gõ nó.</p></li>
-            <li data-reveal><span class="steps__n">03</span><h3>Checkpoint</h3><p>Output thật để đối chiếu, và bảng gỡ lỗi khi lệch.</p></li>
-            <li data-reveal><span class="steps__n">04</span><h3>Tự kiểm tra</h3><p>Câu hỏi có giải thích, không chỉ đúng/sai.</p></li>
+            <li data-reveal style="--i:0"><span class="steps__n">01</span><h3>Lý thuyết vừa đủ</h3><p>Chỉ những gì cần để hiểu lệnh sắp gõ.</p></li>
+            <li data-reveal style="--i:1"><span class="steps__n">02</span><h3>Làm từng bước</h3><p>Lệnh copy được, kèm lý do vì sao gõ nó.</p></li>
+            <li data-reveal style="--i:2"><span class="steps__n">03</span><h3>Checkpoint</h3><p>Test tự chấm, output thật để đối chiếu, bảng gỡ lỗi khi lệch.</p></li>
+            <li data-reveal style="--i:3"><span class="steps__n">04</span><h3>Tự kiểm tra</h3><p>Câu hỏi có giải thích, không chỉ đúng/sai.</p></li>
           </ol>
+          <blockquote class="quote" data-reveal>
+            <p>Đọc mười trang về device tree không bằng một lần tự sửa node, build lại DTB và thấy driver probe.</p>
+          </blockquote>
         </div>
       </section>
 
@@ -241,53 +410,33 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
           <header class="sec-head sec-head--side" data-reveal>
             <p class="eyebrow">Lộ trình</p>
             <h2>Học theo thứ tự. Mỗi module dựa trên module trước.</h2>
-            <p class="muted">Tổng cộng {totalPages} trang, viết bằng tiếng Việt, kiểm chứng trên QEMU.</p>
+            <p class="muted">Tổng cộng {totalPages} trang và {totalLabs} lab. Đánh dấu một lab là xong ở cuối phần tiêu đề của nó; tiến độ được lưu trong trình duyệt và hiện ở đây.</p>
+            <p class="overall" data-labs={JSON.stringify(tracks.flatMap((t) => t.labIds))}>
+              <span class="overall__n">0</span>/{totalLabs} lab đã xong
+            </p>
           </header>
           <div class="curr__lists">
-            <div>
-              <h3 class="list-title">BSP & Firmware</h3>
-              <ol class="mods">
-                {bspMods.map((m) => (
-                  <li>
-                    <a href={m.href}>
-                      <span class="mods__n">{m.n}</span>
-                      <span class="mods__t">{m.title}</span>
-                      <span class="mods__d">{m.note}</span>
-                    </a>
-                  </li>
-                ))}
-              </ol>
-            </div>
-            <div class="curr__stack">
-              <div>
-                <h3 class="list-title">DSA</h3>
+            {[
+              { t: 'BSP & Firmware', track: bspT },
+              { t: 'DSA', track: dsaT },
+              { t: 'RTOS', track: rtosT },
+            ].map(({ t, track }) => (
+              <div class="curr__col">
+                <h3 class="list-title">{t}</h3>
                 <ol class="mods">
-                  {dsaMods.map((m) => (
+                  {track.mods.map((m) => (
                     <li>
-                      <a href={m.href}>
+                      <a href={m.href} data-labs={JSON.stringify(m.labIds)}>
                         <span class="mods__n">{m.n}</span>
                         <span class="mods__t">{m.title}</span>
                         <span class="mods__d">{m.note}</span>
+                        <span class="mods__dots" aria-hidden="true">{m.labIds.map(() => <i></i>)}</span>
                       </a>
                     </li>
                   ))}
                 </ol>
               </div>
-              <div>
-                <h3 class="list-title">RTOS</h3>
-                <ol class="mods">
-                  {rtosMods.map((m) => (
-                    <li>
-                      <a href={m.href}>
-                        <span class="mods__n">{m.n}</span>
-                        <span class="mods__t">{m.title}</span>
-                        <span class="mods__d">{m.note}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            </div>
+            ))}
           </div>
         </div>
       </section>
@@ -295,8 +444,11 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
       <!-- FINAL CTA -->
       <section class="final">
         <div class="wrap final__inner" data-reveal>
-          <h2>Mở terminal. Bắt đầu từ Lab 0.</h2>
-          <a class="btn btn--primary" href={firstLab}>Dựng máy host <span aria-hidden="true">→</span></a>
+          <h2>Mở terminal. <span>Bắt đầu từ Lab 0.</span></h2>
+          <div class="cta">
+            <a class="btn btn--primary" href={firstLab}>Dựng máy host <span aria-hidden="true">→</span></a>
+            <a class="btn btn--ghost" href={firstPage('dsa/00-getting-started')}>Hoặc bắt đầu DSA</a>
+          </div>
         </div>
       </section>
     </main>
@@ -313,21 +465,124 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
     </footer>
 
     <script>
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
       // Theme toggle shares Starlight's storage key so the docs follow the choice.
       document.querySelector('.theme')?.addEventListener('click', () => {
         const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
         document.documentElement.dataset.theme = next;
         localStorage.setItem('starlight-theme', next);
       });
-      // Progressive-enhancement reveal: content is visible without JS.
+
+      // Progress: the docs store { [pageId]: true } under this key when a lab is marked done.
+      let done: Record<string, boolean> = {};
+      try { done = JSON.parse(localStorage.getItem('embedded-lab:done') || '{}'); } catch { /* no progress yet */ }
+      const countDone = (el: HTMLElement) => {
+        const ids: string[] = JSON.parse(el.dataset.labs || '[]');
+        return { n: ids.filter((id) => done[id]).length, total: ids.length };
+      };
+      for (const card of document.querySelectorAll<HTMLElement>('.card[data-labs]')) {
+        const { n, total } = countDone(card);
+        card.style.setProperty('--p', String(total ? n / total : 0));
+        const txt = card.querySelector('.progress__txt');
+        if (txt && n > 0) txt.textContent = `${n}/${total} lab đã xong`;
+        card.classList.toggle('has-progress', n > 0);
+      }
+      for (const a of document.querySelectorAll<HTMLElement>('.mods a[data-labs]')) {
+        const ids: string[] = JSON.parse(a.dataset.labs || '[]');
+        a.querySelectorAll('.mods__dots i').forEach((dot, i) => dot.classList.toggle('on', !!done[ids[i]]));
+      }
+      const overall = document.querySelector<HTMLElement>('.overall');
+      if (overall) {
+        const { n } = countDone(overall);
+        overall.querySelector('.overall__n')!.textContent = String(n);
+        overall.classList.toggle('has-progress', n > 0);
+      }
+
+      // Console tabs: replay one session per track, rotate until the reader picks one.
+      const tabs = [...document.querySelectorAll<HTMLButtonElement>('.term__tabs [role=tab]')];
+      const panels = [...document.querySelectorAll<HTMLElement>('.term__sess')];
+      const term = document.querySelector<HTMLElement>('.term');
+      let cur = 0;
+      let timer: number | undefined;
+      const show = (i: number, focus = false) => {
+        cur = (i + tabs.length) % tabs.length;
+        tabs.forEach((t, j) => {
+          const on = j === cur;
+          t.setAttribute('aria-selected', String(on));
+          t.tabIndex = on ? 0 : -1;
+          // restart the timer bar animation
+          t.classList.remove('is-timing');
+        });
+        panels.forEach((p, j) => {
+          p.hidden = j !== cur;
+          if (j === cur) { p.classList.remove('play'); void p.offsetWidth; p.classList.add('play'); }
+        });
+        if (focus) tabs[cur].focus();
+      };
+      const ROTATE = 7000;
+      const schedule = () => {
+        window.clearTimeout(timer);
+        if (reduced || !term?.dataset.auto) return;
+        void tabs[cur].offsetWidth;
+        tabs[cur].classList.add('is-timing');
+        timer = window.setTimeout(() => { show(cur + 1); schedule(); }, ROTATE);
+      };
+      const stopAuto = () => { if (term) delete term.dataset.auto; window.clearTimeout(timer); tabs.forEach((t) => t.classList.remove('is-timing')); };
+      tabs.forEach((t, i) => {
+        t.addEventListener('click', () => { stopAuto(); show(i); });
+        t.addEventListener('keydown', (e) => {
+          const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (d) { e.preventDefault(); stopAuto(); show(cur + d, true); }
+        });
+      });
+      if (term) {
+        term.dataset.auto = '1';
+        term.addEventListener('pointerenter', () => { window.clearTimeout(timer); tabs[cur].classList.remove('is-timing'); });
+        term.addEventListener('pointerleave', () => schedule());
+      }
+
+      // Spotlight that follows the pointer on the track cards.
+      for (const card of document.querySelectorAll<HTMLElement>('.card')) {
+        card.addEventListener('pointermove', (e) => {
+          const r = card.getBoundingClientRect();
+          card.style.setProperty('--mx', `${e.clientX - r.left}px`);
+          card.style.setProperty('--my', `${e.clientY - r.top}px`);
+        });
+      }
+
+      // Count the stats up once they are on screen. The real numbers are in the HTML.
+      const countUp = (el: HTMLElement) => {
+        const to = Number(el.dataset.count);
+        const t0 = performance.now();
+        const step = (t: number) => {
+          const k = Math.min(1, (t - t0) / 900);
+          el.textContent = String(Math.round(to * (1 - Math.pow(1 - k, 3))));
+          if (k < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      };
+
+      // Progressive-enhancement reveal: content is visible without JS, when printing, and with reduced motion.
       const els = document.querySelectorAll<HTMLElement>('[data-reveal]');
-      if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if ('IntersectionObserver' in window && !reduced) {
         document.documentElement.classList.add('js-reveal');
         const io = new IntersectionObserver(
-          (entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }),
-          { rootMargin: '0px 0px -10% 0px' },
+          (entries) =>
+            entries.forEach((e) => {
+              if (!e.isIntersecting) return;
+              const el = e.target as HTMLElement;
+              el.classList.add('is-in');
+              el.querySelectorAll<HTMLElement>('[data-count]').forEach(countUp);
+              if (el === term) { show(0); schedule(); }
+              io.unobserve(el);
+            }),
+          { rootMargin: '0px 0px -8% 0px' },
         );
         els.forEach((el) => io.observe(el));
+        addEventListener('beforeprint', () => els.forEach((el) => el.classList.add('is-in')));
+      } else {
+        show(0);
       }
     </script>
   </body>
@@ -347,13 +602,15 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--el-accent); outline-offset: 3px; }
   code { font-family: var(--el-font-mono); font-size: 0.9em; font-variant-ligatures: none; font-feature-settings: 'liga' 0, 'calt' 0; }
+  ::selection { background: var(--el-accent); color: var(--el-accent-ink); }
 </style>
 
 <style>
-  .wrap { max-width: 1200px; margin-inline: auto; padding-inline: clamp(1.25rem, 5vw, 3rem); }
+  .wrap { max-width: 1200px; margin-inline: auto; padding-inline: clamp(1.25rem, 5vw, 3rem); position: relative; }
   .skip { position: absolute; left: -9999px; }
   .skip:focus { left: 1rem; top: 1rem; z-index: 10; background: var(--el-accent); color: var(--el-accent-ink); padding: 0.5rem 1rem; }
   .eyebrow {
+    display: flex; align-items: center; gap: 0.6rem;
     margin: 0 0 var(--el-space-4);
     font: 600 var(--el-text-xs) / 1.2 var(--el-font-mono);
     letter-spacing: 0.12em;
@@ -361,140 +618,280 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
     color: var(--el-accent-strong);
   }
   .muted { color: var(--el-text-muted); }
+  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--el-ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--el-ok) 60%, transparent); animation: ping 2.4s var(--el-ease-out) infinite; }
+  @keyframes ping { 70%, 100% { box-shadow: 0 0 0 8px transparent; } }
 
   /* Nav */
-  .nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--el-bg) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--el-border); }
+  .nav { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--el-bg) 80%, transparent); backdrop-filter: saturate(140%) blur(12px); border-bottom: 1px solid var(--el-border); }
   .nav__inner { display: flex; align-items: center; justify-content: space-between; height: 4rem; }
   .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 800; letter-spacing: -0.02em; text-decoration: none; }
   .brand__mark :global(svg) { width: 1.6rem; height: 1.6rem; display: block; }
   .brand--sm { font-size: var(--el-text-sm); }
   .nav__links { display: flex; align-items: center; gap: clamp(0.75rem, 2.5vw, 2rem); font-size: var(--el-text-sm); }
-  .nav__links a { text-decoration: none; color: var(--el-text-muted); transition: color var(--el-dur-fast) var(--el-ease-ui); }
+  .nav__links a { position: relative; text-decoration: none; color: var(--el-text-muted); transition: color var(--el-dur-fast) var(--el-ease-ui); }
+  .nav__links a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -0.35rem; height: 1px; background: var(--el-accent); transform: scaleX(0); transform-origin: left; transition: transform var(--el-dur) var(--el-ease-out); }
   .nav__links a:hover { color: var(--el-text); }
+  .nav__links a:hover::after { transform: scaleX(1); }
   .theme { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: var(--el-radius-md); border: 1px solid var(--el-border); background: transparent; color: var(--el-text-muted); cursor: pointer; }
   .theme:hover { color: var(--el-text); border-color: var(--el-border-strong); }
+  .theme__sun { display: none; }
+  :global([data-theme='light']) .theme__sun { display: block; }
+  :global([data-theme='light']) .theme__moon { display: none; }
   @media (max-width: 640px) { .nav__links a:not(:last-of-type) { display: none; } }
 
   /* Hero */
-  .hero { padding-block: clamp(4rem, 9vw, 7.5rem) clamp(4rem, 8vw, 6.5rem); }
-  .hero__grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(2.5rem, 5vw, 4.5rem); align-items: center; }
+  .hero { position: relative; overflow: hidden; padding-block: clamp(4rem, 9vw, 7rem) clamp(4rem, 8vw, 6.5rem); isolation: isolate; }
+  .traces { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  .traces__lines path { fill: none; stroke: var(--el-border-strong); stroke-width: 1.5; }
+  .traces__pulses use { fill: none; stroke: var(--el-accent-strong); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 60 2000; stroke-dashoffset: 60; animation: pulse var(--t) linear var(--d) infinite; filter: drop-shadow(0 0 4px var(--el-accent)); opacity: 0.9; }
+    @keyframes pulse { to { stroke-dashoffset: -1500; } }
+  @media (prefers-reduced-motion: reduce) { .traces__pulses { display: none; } .pulse-dot { animation: none; } }
+  :global([data-theme='light']) .traces__pulses use { filter: none; }
+
+  .hero__grid { display: grid; grid-template-columns: 1.05fr 1fr; gap: clamp(2.5rem, 5vw, 4.5rem); align-items: center; }
   @media (max-width: 960px) { .hero__grid { grid-template-columns: 1fr; } }
   h1 {
     margin: 0;
-    font-size: clamp(2.4rem, 1.7rem + 2.6vw, 3.9rem);
+    font-size: clamp(2.5rem, 1.7rem + 3vw, 4.25rem);
     font-weight: 800;
-    line-height: 1.06;
-    letter-spacing: -0.035em;
+    line-height: 1.04;
+    letter-spacing: -0.04em;
     text-wrap: balance;
   }
-  h1 em { font-family: var(--el-font-serif); font-style: italic; font-weight: 500; letter-spacing: -0.02em; color: var(--el-accent-strong); }
+  h1 em {
+    font-family: var(--el-font-serif); font-style: italic; font-weight: 500; letter-spacing: -0.02em;
+    background: linear-gradient(100deg, var(--el-accent-strong), var(--el-accent) 60%, var(--el-accent-strong));
+    background-size: 200% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    padding-right: 0.06em;
+    animation: sheen 6s ease-in-out infinite alternate;
+  }
+  @keyframes sheen { to { background-position: 100% 0; } }
   .lead { margin: var(--el-space-6) 0 0; max-width: 34rem; font-size: var(--el-text-lg); font-weight: 300; color: var(--el-text-muted); line-height: 1.6; }
   .cta { display: flex; flex-wrap: wrap; gap: var(--el-space-3); margin-top: var(--el-space-8); }
   .btn {
-    display: inline-flex; align-items: center; gap: 0.5rem;
+    position: relative; display: inline-flex; align-items: center; gap: 0.5rem;
     padding: 0.8rem 1.3rem; border-radius: var(--el-radius-md);
     font-weight: 600; font-size: var(--el-text-sm); text-decoration: none;
-    transition: transform var(--el-dur) var(--el-ease-ui), box-shadow var(--el-dur) var(--el-ease-ui), border-color var(--el-dur) var(--el-ease-ui);
+    transition: transform var(--el-dur) var(--el-ease-ui), box-shadow var(--el-dur) var(--el-ease-ui), border-color var(--el-dur) var(--el-ease-ui), background var(--el-dur) var(--el-ease-ui);
   }
-  .btn--primary { background: var(--el-accent); color: var(--el-accent-ink); }
-  .btn--primary:hover { transform: translateY(-2px); box-shadow: var(--el-shadow); }
+  .btn span { transition: transform var(--el-dur) var(--el-ease-out); }
+  .btn:hover span { transform: translateX(3px); }
+  .btn--primary { background: var(--el-accent); color: var(--el-accent-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--el-accent-strong) 50%, transparent) inset, 0 6px 24px -8px var(--el-accent); }
+  .btn--primary:hover { transform: translateY(-2px); background: var(--el-accent-strong); box-shadow: 0 10px 30px -8px var(--el-accent); }
   .btn--primary:active { transform: translateY(0) scale(0.98); transition-duration: 100ms; }
-  .btn--ghost { border: 1px solid var(--el-border-strong); color: var(--el-text); }
+  .btn--ghost { border: 1px solid var(--el-border-strong); color: var(--el-text); background: color-mix(in srgb, var(--el-bg) 60%, transparent); backdrop-filter: blur(4px); }
   .btn--ghost:hover { border-color: var(--el-text-muted); }
-  .stats { display: flex; gap: 0; margin: var(--el-space-12) 0 0; border-top: 1px solid var(--el-border); }
-  .stats div { padding: var(--el-space-4) var(--el-space-8) 0 0; margin-right: var(--el-space-8); border-right: 1px solid var(--el-border); }
+  .stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; margin: var(--el-space-12) 0 0; border-top: 1px solid var(--el-border); }
+  .stats div { padding: var(--el-space-4) clamp(1rem, 2.4vw, 2rem) 0 0; margin-right: clamp(1rem, 2.4vw, 2rem); border-right: 1px solid var(--el-border); }
   .stats div:last-child { border-right: 0; }
-  .stats dt { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--el-text-faint); }
+  @media (max-width: 520px) { .stats { grid-template-columns: 1fr 1fr; row-gap: 1rem; } .stats div:nth-child(2) { border-right: 0; } }
+  .stats dt { white-space: nowrap; font: 600 var(--el-text-xs) / 1.2 var(--el-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--el-text-faint); }
   .stats dd { margin: 0.5rem 0 0; font-size: var(--el-text-2xl); font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 
   /* Terminal */
-  .term { margin: 0; border: 1px solid var(--el-border-strong); border-radius: var(--el-radius-md); background: var(--el-code-bg); box-shadow: var(--el-shadow); overflow: hidden; }
-  .term__bar { display: flex; align-items: center; gap: 6px; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--el-border); background: var(--el-surface); }
-  .term__bar span { width: 9px; height: 9px; border-radius: 50%; background: var(--el-border-strong); }
-  .term__bar code { margin-left: 0.6rem; font-size: var(--el-text-xs); color: var(--el-text-faint); }
-  .term__body { list-style: none; margin: 0; padding: 1rem 0.9rem 1.1rem; font-size: clamp(0.7rem, 0.66rem + 0.2vw, 0.8rem); line-height: 1.95; }
+  .term {
+    position: relative; margin: 0; border-radius: 12px; background: var(--el-code-bg);
+    border: 1px solid var(--el-border-strong);
+    box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.6), 0 0 0 1px color-mix(in srgb, var(--el-accent) 8%, transparent);
+    overflow: hidden;
+  }
+  .term::before {
+    /* a copper rim light along the top edge */
+    content: ''; position: absolute; inset: 0 0 auto; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--el-accent-strong), transparent);
+    opacity: 0.7;
+  }
+  :global([data-theme='light']) .term { box-shadow: 0 30px 60px -30px rgba(92, 70, 45, 0.35); }
+  .term__bar { display: flex; align-items: center; gap: 0.9rem; padding: 0.55rem 0.9rem; border-bottom: 1px solid var(--el-border); background: var(--el-surface); }
+  .term__dots { display: flex; gap: 6px; }
+  .term__dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--el-border-strong); }
+  .term__tabs { display: flex; gap: 0.25rem; }
+  .term__tabs button {
+    position: relative; overflow: hidden;
+    font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.06em;
+    padding: 0.45rem 0.7rem; border-radius: var(--el-radius-sm);
+    border: 1px solid transparent; background: transparent; color: var(--el-text-faint); cursor: pointer;
+    transition: color var(--el-dur-fast) var(--el-ease-ui), background var(--el-dur-fast) var(--el-ease-ui);
+  }
+  .term__tabs button:hover { color: var(--el-text); }
+  .term__tabs button[aria-selected='true'] { color: var(--el-accent-strong); background: var(--el-accent-soft); border-color: color-mix(in srgb, var(--el-accent) 35%, transparent); }
+  .term__timer { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--el-accent); transform: scaleX(0); transform-origin: left; }
+  .term__tabs button.is-timing .term__timer { animation: timer 7s linear forwards; }
+  @keyframes timer { to { transform: scaleX(1); } }
+  .term__title { margin: 0; padding: 0.7rem 0.9rem 0; font-size: var(--el-text-xs); color: var(--el-text-faint); }
+  .term__body { list-style: none; margin: 0; padding: 0.6rem 0.9rem 1rem; min-height: 15.5rem; font-size: clamp(0.7rem, 0.66rem + 0.2vw, 0.8rem); line-height: 1.95; }
   .term__body li { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; white-space: nowrap; }
-  .term__body li code { overflow: hidden; text-overflow: ellipsis; color: var(--el-text); font-size: inherit; }
+  .term__body li code { overflow: hidden; text-overflow: ellipsis; color: var(--el-text); font-size: inherit; white-space: pre; }
   .term__body li.dim code { color: var(--el-text-muted); }
   .term__body li.cmd code { color: var(--el-accent-strong); }
+  .term__body li.ok code { color: var(--el-ok); }
+  .term__body li.g code { color: var(--el-text); letter-spacing: 0.02em; }
+  .term__cursor code { color: var(--el-accent) !important; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
   .term__tag {
-    flex: none; font: 600 0.68rem / 1 var(--el-font-mono); letter-spacing: 0.04em; text-decoration: none;
+    flex: none; font: 600 0.66rem / 1 var(--el-font-mono); letter-spacing: 0.04em; text-decoration: none;
     padding: 0.25rem 0.45rem; border: 1px solid var(--el-border-strong); border-radius: var(--el-radius-sm); color: var(--el-text-muted);
-    transition: color var(--el-dur-fast) var(--el-ease-ui), border-color var(--el-dur-fast) var(--el-ease-ui);
+    transition: color var(--el-dur-fast) var(--el-ease-ui), border-color var(--el-dur-fast) var(--el-ease-ui), background var(--el-dur-fast) var(--el-ease-ui);
   }
-  .term__tag:hover { color: var(--el-accent-strong); border-color: var(--el-accent); }
+  a.term__tag:hover { color: var(--el-accent-strong); border-color: var(--el-accent); background: var(--el-accent-soft); }
   .term figcaption { padding: 0.7rem 0.9rem; border-top: 1px solid var(--el-border); font-size: var(--el-text-xs); color: var(--el-text-faint); }
-  :global(.js-reveal) .term__body li { opacity: 0; transform: translateY(6px); }
-  :global(.js-reveal) .term.is-in .term__body li { animation: line 420ms var(--el-ease-out) forwards; animation-delay: calc(var(--i) * 110ms + 150ms); }
+  :global(.js-reveal) .term__sess .term__body li { opacity: 0; transform: translateY(6px); }
+  :global(.js-reveal) .term__sess.play .term__body li { animation: line 380ms var(--el-ease-out) forwards; animation-delay: calc(var(--i) * 140ms + 120ms); }
   @keyframes line { to { opacity: 1; transform: none; } }
 
   /* Sections */
   section { position: relative; }
-  .sec-head { max-width: 40rem; margin-bottom: clamp(2rem, 4vw, 3.5rem); }
+  .sec-head { max-width: 44rem; margin-bottom: clamp(2rem, 4vw, 3.5rem); }
+  .sec-head .muted { margin: var(--el-space-4) 0 0; font-size: var(--el-text-lg); font-weight: 300; }
   h2 { margin: 0; font-size: var(--el-text-3xl); font-weight: 800; line-height: 1.1; letter-spacing: -0.03em; text-wrap: balance; }
   h3 { margin: 0; }
 
+  /* Tracks */
   .tracks { padding-block: var(--el-section); background: var(--el-surface); border-block: 1px solid var(--el-border); }
-  .bento { display: grid; grid-template-columns: 1.6fr 1fr; gap: var(--el-space-4); }
-  @media (max-width: 860px) { .bento { grid-template-columns: 1fr; } }
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--el-space-4); }
+  .card--bsp { grid-column: span 3; grid-row: span 2; }
+  .card--dsa, .card--rtos { grid-column: span 3; }
+  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos { grid-column: auto; grid-row: auto; } }
   .card {
-    display: flex; flex-direction: column; gap: var(--el-space-4);
-    padding: clamp(1.5rem, 3vw, 2.5rem); text-decoration: none;
+    --mx: 50%; --my: 0%;
+    position: relative; isolation: isolate; overflow: hidden;
+    display: flex; flex-direction: column; gap: var(--el-space-6);
+    padding: clamp(1.5rem, 3vw, 2.25rem); text-decoration: none;
     border: 1px solid var(--el-border); border-radius: var(--el-radius-lg); background: var(--el-bg);
-    transition: transform var(--el-dur) var(--el-ease-ui), border-color var(--el-dur) var(--el-ease-ui);
+    transition: transform var(--el-dur) var(--el-ease-ui), border-color var(--el-dur) var(--el-ease-ui), box-shadow var(--el-dur) var(--el-ease-ui);
   }
-  .card:hover { transform: translateY(-3px); border-color: var(--el-accent); }
-  .card--bsp { min-height: 22rem; }
-  .card--dsa { border-radius: var(--el-radius-0); border-top: 3px solid var(--el-accent); }
-  .card--rtos { grid-column: 1 / -1; border-radius: var(--el-radius-0); border-top: 3px solid var(--el-text-faint); }
+  .card::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0;
+    background: radial-gradient(420px circle at var(--mx) var(--my), color-mix(in srgb, var(--el-accent) 14%, transparent), transparent 60%);
+    transition: opacity var(--el-dur) var(--el-ease-ui);
+  }
+  .card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--el-accent) 60%, var(--el-border)); box-shadow: var(--el-shadow); }
+  .card:hover::before { opacity: 1; }
+  .card__head { display: grid; gap: var(--el-space-3); }
   .card__k { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--el-text-faint); }
-  .new { margin-left: 0.5rem; padding: 0.15rem 0.4rem; background: var(--el-accent); color: var(--el-accent-ink); font-weight: 700; }
   .card h3 { font-size: var(--el-text-2xl); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
   .card p { margin: 0; color: var(--el-text-muted); max-width: 36rem; }
   .card p code { color: var(--el-text); }
-  .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0; }
-  .chips li { font: 500 var(--el-text-xs) / 1 var(--el-font-mono); padding: 0.4rem 0.55rem; border: 1px solid var(--el-border); border-radius: var(--el-radius-sm); color: var(--el-text-muted); }
-  .card__more { margin-top: auto; font-weight: 600; font-size: var(--el-text-sm); color: var(--el-accent-strong); }
+  .card__foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: var(--el-space-4); border-top: 1px solid var(--el-border); }
+  .card__more { font-weight: 600; font-size: var(--el-text-sm); color: var(--el-accent-strong); white-space: nowrap; }
+  .card__more span { display: inline-block; transition: transform var(--el-dur) var(--el-ease-out); }
+  .card:hover .card__more span { transform: translateX(4px); }
+  .progress { display: flex; align-items: center; gap: 0.7rem; font: 500 var(--el-text-xs) / 1 var(--el-font-mono); color: var(--el-text-faint); }
+  .progress__bar { width: 5.5rem; height: 4px; border-radius: 4px; background: var(--el-surface-2); overflow: hidden; display: none; }
+  .progress__bar i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--el-ok); border-radius: inherit; }
+  .card.has-progress .progress__bar { display: block; }
+  .card.has-progress .progress__txt { color: var(--el-ok); }
 
-  .quote { padding-block: clamp(5rem, 11vw, 9rem); }
-  .quote blockquote { margin: 0 auto; max-width: 52rem; }
+  /* BSP: the layer stack */
+  .stack { flex: 1; list-style: none; margin: 0; padding: 0; display: grid; grid-auto-rows: minmax(2.6rem, 3.4rem); align-content: center; gap: 6px; }
+  .stack li {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    padding: 0.7rem 0.95rem; border: 1px solid var(--el-border); border-radius: var(--el-radius-sm);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--el-accent) calc(4% + var(--i) * 3%), var(--el-surface)), var(--el-surface));
+    transition: transform var(--el-dur) var(--el-ease-out), border-color var(--el-dur) var(--el-ease-ui);
+    transition-delay: calc(var(--i) * 30ms);
+  }
+  .stack li b { font-weight: 700; font-size: var(--el-text-sm); letter-spacing: -0.01em; }
+  .stack li span { font: 500 var(--el-text-xs) / 1.2 var(--el-font-mono); color: var(--el-text-faint); text-align: right; }
+  .stack li:last-child { border-style: dashed; background: transparent; }
+  .card--bsp:hover .stack li { transform: translateX(calc((5 - var(--i)) * 3px)); border-color: color-mix(in srgb, var(--el-accent) 35%, var(--el-border)); }
+
+  /* DSA: a binary search, probe by probe */
+  .bsearch { display: grid; gap: 0.6rem; }
+  .bsearch__row { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
+  .bsearch__cell {
+    position: relative; display: grid; place-items: center; aspect-ratio: 1; min-width: 0;
+    font: 600 clamp(0.62rem, 0.55rem + 0.25vw, 0.78rem) / 1 var(--el-font-mono); color: var(--el-text-muted);
+    border: 1px solid var(--el-border); border-radius: var(--el-radius-sm); background: var(--el-surface);
+  }
+  .bsearch__cell[data-probe] { animation: probe 6s var(--el-ease-ui) infinite; animation-delay: calc(var(--probe) * 0.9s); }
+  .bsearch__cell.is-hit[data-probe] { animation-name: hit; }
+  @keyframes probe {
+    0% { border-color: var(--el-border); color: var(--el-text-muted); background: var(--el-surface); }
+    6%, 14% { border-color: var(--el-accent); color: var(--el-accent-strong); background: var(--el-accent-soft); transform: translateY(-3px); }
+    24%, 100% { border-color: var(--el-border-strong); color: var(--el-text-faint); background: var(--el-surface); transform: none; }
+  }
+  @keyframes hit {
+    0% { border-color: var(--el-border); color: var(--el-text-muted); background: var(--el-surface); }
+    6%, 60% { border-color: var(--el-ok); color: var(--el-ok); background: var(--el-ok-soft); transform: translateY(-3px); }
+    75%, 100% { border-color: var(--el-border); color: var(--el-text-muted); background: var(--el-surface); transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .bsearch__cell[data-probe] { animation: none; border-color: var(--el-accent); } .bsearch__cell.is-hit { border-color: var(--el-ok); color: var(--el-ok); } }
+  .bsearch__cap { margin: 0; font-size: var(--el-text-xs); color: var(--el-text-faint) !important; }
+  .langs { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; padding: 0; margin: 0; }
+  .langs li { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); padding: 0.4rem 0.6rem; border: 1px solid var(--el-border-strong); border-radius: 999px; color: var(--el-text-muted); }
+
+  /* RTOS: the scheduler chart from Lab 1.1 */
+  .gantt { position: relative; display: grid; gap: 5px; padding: 0.8rem 0.9rem; border: 1px solid var(--el-border); border-radius: var(--el-radius-md); background: var(--el-code-bg); }
+  .gantt__row { display: grid; grid-template-columns: 4.6rem 1fr; align-items: center; gap: 0.6rem; }
+  .gantt__name { font: 500 var(--el-text-xs) / 1 var(--el-font-mono); color: var(--el-text-muted); white-space: nowrap; }
+  .gantt__name i { font-style: normal; color: var(--el-text-faint); }
+  .gantt__lane { position: relative; height: 12px; border-radius: 2px; background: repeating-linear-gradient(90deg, var(--el-border) 0 1px, transparent 1px calc(100% / 40)); }
+  .gantt__lane b { position: absolute; top: 0; bottom: 0; left: calc(var(--s) * 100% / 40); width: calc(var(--l) * 100% / 40); border-radius: 2px; background: var(--c); }
+  .gantt__row[data-prio='3'] { --c: var(--el-accent-strong); }
+  .gantt__row[data-prio='2'] { --c: var(--el-accent); }
+  .gantt__row[data-prio='1'] { --c: color-mix(in srgb, var(--el-accent) 55%, var(--el-text-faint)); }
+  .gantt__row[data-prio='0'] { --c: var(--el-border-strong); }
+  .gantt__head {
+    position: absolute; top: 0.5rem; bottom: 0.5rem; width: 2px; left: calc(0.9rem + 4.6rem + 0.6rem);
+    background: var(--el-text); box-shadow: 0 0 10px var(--el-text); opacity: 0.6; border-radius: 2px;
+    animation: playhead 8s linear infinite;
+  }
+  @keyframes playhead { to { left: calc(100% - 0.9rem); } }
+  @media (prefers-reduced-motion: reduce) { .gantt__head { display: none; } }
+
+  /* How + quote */
+  .how { padding-block: var(--el-section); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid var(--el-accent); }
+  @media (max-width: 860px) { .steps { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
+  .steps li { padding: var(--el-space-6) var(--el-space-6) 0 0; position: relative; transition-delay: calc(var(--i) * 90ms) !important; }
+  .steps li::before { content: ''; position: absolute; top: -7px; left: 0; width: 12px; height: 12px; background: var(--el-bg); border: 2px solid var(--el-accent); transition: background var(--el-dur) var(--el-ease-ui); }
+  .steps li:hover::before { background: var(--el-accent); }
+  .steps__n { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); color: var(--el-text-faint); letter-spacing: 0.1em; }
+  .steps h3 { margin: 0.75rem 0 0.4rem; font-size: var(--el-text-lg); font-weight: 700; letter-spacing: -0.015em; }
+  .steps p { margin: 0; color: var(--el-text-muted); font-size: var(--el-text-sm); }
+  .quote { margin: clamp(4rem, 9vw, 7rem) auto 0; max-width: 52rem; }
   .quote p {
     margin: 0; font-family: var(--el-font-serif); font-style: italic; font-weight: 400;
     font-size: var(--el-text-3xl); line-height: 1.25; letter-spacing: -0.015em; text-wrap: balance;
   }
   .quote p::before { content: '“'; color: var(--el-accent); margin-right: 0.05em; }
 
-  .how { padding-block: 0 var(--el-section); }
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid var(--el-accent); }
-  @media (max-width: 860px) { .steps { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
-  .steps li { padding: var(--el-space-6) var(--el-space-6) 0 0; position: relative; }
-  .steps li::before { content: ''; position: absolute; top: -7px; left: 0; width: 12px; height: 12px; background: var(--el-bg); border: 2px solid var(--el-accent); }
-  .steps__n { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); color: var(--el-text-faint); letter-spacing: 0.1em; }
-  .steps h3 { margin: 0.75rem 0 0.4rem; font-size: var(--el-text-lg); font-weight: 700; letter-spacing: -0.015em; }
-  .steps p { margin: 0; color: var(--el-text-muted); font-size: var(--el-text-sm); }
-
+  /* Curriculum */
   .curr { padding-block: var(--el-section); background: var(--el-surface); border-top: 1px solid var(--el-border); }
-  .curr__grid { display: grid; grid-template-columns: 0.8fr 1.6fr; gap: clamp(2rem, 5vw, 4rem); }
-  @media (max-width: 960px) { .curr__grid { grid-template-columns: 1fr; } }
-  .sec-head--side { position: sticky; top: 6rem; align-self: start; }
-  .sec-head--side h2 { font-size: var(--el-text-2xl); }
-  .curr__lists { display: grid; grid-template-columns: 1.3fr 1fr; gap: clamp(1.5rem, 3vw, 2.5rem); }
-  @media (max-width: 700px) { .curr__lists { grid-template-columns: 1fr; } }
-  .curr__stack { display: grid; gap: clamp(1.5rem, 3vw, 2.5rem); align-content: start; }
+  .curr__grid { display: grid; gap: 0; }
+  .sec-head--side { display: grid; grid-template-columns: 1fr auto; column-gap: 2rem; align-items: end; max-width: none; }
+  .sec-head--side > :not(.overall) { grid-column: 1; max-width: 44rem; }
+  .sec-head--side .muted { font-size: var(--el-text-base); font-weight: 400; }
+  .overall { grid-column: 2; grid-row: 1 / span 3; align-self: end; display: none; margin: 0; padding: 1rem 1.25rem; border: 1px solid color-mix(in srgb, var(--el-ok) 40%, var(--el-border)); border-radius: var(--el-radius-md); background: var(--el-ok-soft); font: 600 var(--el-text-sm) / 1 var(--el-font-mono); color: var(--el-ok); }
+  .overall.has-progress { display: block; }
+  .overall__n { font-size: var(--el-text-2xl); letter-spacing: -0.03em; }
+  @media (max-width: 760px) { .sec-head--side { grid-template-columns: 1fr; } .overall { grid-column: 1; grid-row: auto; margin-top: var(--el-space-6); justify-self: start; } }
+  .curr__lists { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1.25rem, 2.5vw, 2rem); }
+  @media (max-width: 760px) { .curr__lists { grid-template-columns: 1fr; } }
   .list-title { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--el-text-faint); padding-bottom: 0.9rem; border-bottom: 1px solid var(--el-border-strong); }
   .mods { list-style: none; margin: 0; padding: 0; }
   .mods li { border-bottom: 1px solid var(--el-border); }
-  .mods a { display: grid; grid-template-columns: 2.6rem 1fr; column-gap: 0.75rem; padding: 0.85rem 0; text-decoration: none; }
-  .mods a { transition: padding var(--el-dur) var(--el-ease-ui); }
+  .mods a { position: relative; display: grid; grid-template-columns: 2.1rem 1fr; column-gap: 0.6rem; padding: 0.8rem 0; text-decoration: none; transition: padding var(--el-dur) var(--el-ease-out); }
+  .mods a::before { content: ''; position: absolute; left: -0.75rem; top: 0.95rem; bottom: 0.95rem; width: 2px; background: var(--el-accent); transform: scaleY(0); transition: transform var(--el-dur) var(--el-ease-out); }
+  .mods a:hover { padding-left: 0.35rem; }
+  .mods a:hover::before { transform: scaleY(1); }
   .mods a:hover .mods__t { color: var(--el-accent-strong); }
-  .mods__n { grid-row: span 2; font: 600 var(--el-text-sm) / 1.5 var(--el-font-mono); color: var(--el-accent); }
-  .mods__t { font-weight: 700; letter-spacing: -0.01em; transition: color var(--el-dur-fast) var(--el-ease-ui); }
-  .mods__d { font-size: var(--el-text-sm); color: var(--el-text-muted); }
+  .mods__n { grid-row: span 3; font: 600 var(--el-text-sm) / 1.5 var(--el-font-mono); color: var(--el-accent); }
+  .mods__t { font-weight: 700; font-size: var(--el-text-sm); letter-spacing: -0.01em; transition: color var(--el-dur-fast) var(--el-ease-ui); }
+  .mods__d { font-size: var(--el-text-xs); color: var(--el-text-muted); line-height: 1.5; }
+  .mods__dots { display: flex; gap: 4px; margin-top: 0.45rem; }
+  .mods__dots i { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--el-border-strong); }
+  .mods__dots i.on { background: var(--el-ok); border-color: var(--el-ok); }
 
-  .final { padding-block: clamp(4rem, 8vw, 6rem); }
+  .final { padding-block: clamp(4rem, 8vw, 6rem); overflow: hidden; }
+  .final::before { content: ''; position: absolute; inset: auto -10% -60% -10%; height: 120%; background: radial-gradient(50% 50% at 50% 100%, color-mix(in srgb, var(--el-accent) 14%, transparent), transparent 70%); pointer-events: none; }
   .final__inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--el-space-6); }
-  .final h2 { font-size: var(--el-text-2xl); }
+  .final h2 { font-size: var(--el-text-3xl); }
+  .final h2 span { color: var(--el-text-muted); }
+  .final .cta { margin-top: 0; }
 
   .foot { border-top: 1px solid var(--el-border); padding-block: var(--el-space-8); font-size: var(--el-text-sm); color: var(--el-text-muted); }
   .foot__inner { display: flex; flex-wrap: wrap; gap: var(--el-space-4); align-items: center; justify-content: space-between; }
@@ -505,4 +902,5 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   /* Reveal (only when JS added .js-reveal) */
   :global(.js-reveal) [data-reveal] { opacity: 0; transform: translateY(24px); transition: opacity var(--el-dur-slow) var(--el-ease-out), transform var(--el-dur-slow) var(--el-ease-out); }
   :global(.js-reveal) [data-reveal].is-in { opacity: 1; transform: none; }
+  @media print { :global(.js-reveal) [data-reveal] { opacity: 1; transform: none; } }
 </style>

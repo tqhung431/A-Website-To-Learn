@@ -34,9 +34,19 @@ const lab = entry.data.lab;
 <script>
   // Progress is stored per browser; the key is shared with the landing page.
   const KEY = 'embedded-lab:done';
+  const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
   const read = (): Record<string, boolean> => {
     try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; }
   };
+  // Every page: put a check mark next to the finished labs in the sidebar.
+  const markSidebar = () => {
+    const done = read();
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('#starlight__sidebar a[href]')) {
+      const id = new URL(a.href).pathname.slice(BASE.length).replace(/^\/|\/$/g, '');
+      a.classList.toggle('is-done', !!done[id]);
+    }
+  };
+  markSidebar();
   for (const btn of document.querySelectorAll<HTMLButtonElement>('.lab-done')) {
     const id = btn.dataset.labId!;
     const box = btn.querySelector<HTMLElement>('.lab-done__box')!;
@@ -53,6 +63,7 @@ const lab = entry.data.lab;
       s[id] = !s[id];
       localStorage.setItem(KEY, JSON.stringify(s));
       render();
+      markSidebar();
     });
     render();
   }

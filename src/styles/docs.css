@@ -329,3 +329,44 @@ code, kbd, pre, .expressive-code { font-variant-ligatures: none; font-feature-se
 
 /* The first h2 of a page sits right under the title block: no rule above it. */
 .sl-markdown-content > .sl-heading-wrapper.level-h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+
+/* ---------- Progress & reading position ---------- */
+/* A finished lab (marked on its page) gets a check mark in the sidebar. */
+#starlight__sidebar a.is-done::after {
+  content: '✓';
+  margin-left: 0.4em;
+  font-weight: 700;
+  color: var(--el-ok);
+}
+
+/* A thin copper bar under the header shows how far down the page you are. */
+@supports (animation-timeline: scroll()) {
+  header.header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--el-accent), var(--el-accent-strong));
+    transform-origin: left;
+    transform: scaleX(0);
+    animation: el-read linear both;
+  }
+  /* A rule of its own: a minifier that folds the timeline into the animation shorthand
+     produces a form browsers reject. */
+  html header.header::after { animation-timeline: scroll(root); }
+  @keyframes el-read { to { transform: scaleX(1); } }
+}
+@media (prefers-reduced-motion: reduce) { header.header::after { display: none; } }
+
+/* Headings get a short copper tick, echoing the landing page. */
+.sl-markdown-content h2::before {
+  content: '';
+  display: block;
+  width: 1.75rem;
+  height: 3px;
+  margin-bottom: 0.75rem;
+  border-radius: 2px;
+  background: var(--el-accent);
+}
