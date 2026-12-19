@@ -419,10 +419,10 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 
             <a class="card card--sysd" href={url('system-design')} data-reveal data-labs={JSON.stringify(sysdT.labIds)}>
               <div class="card__head">
-                <span class="card__k">Track 04 · {sysdT.mods.length} module · đang viết</span>
+                <span class="card__k">Track 04 · {sysdT.mods.length} module</span>
                 <h3>System design cho hệ thống web</h3>
                 <p>
-                  Ổn định, mở rộng được, dễ vận hành: tự viết histogram độ trễ, load generator, load balancer và reverse proxy có health check bằng Python và <code>asyncio</code>, rồi đo p99 của chúng.
+                  Ổn định, mở rộng được, dễ vận hành: tự viết load balancer, cache, rate limiter, job queue, quorum và leader lease bằng Python và <code>asyncio</code>, đo p99 của chúng, rồi ghép thành một dịch vụ rút gọn link.
                 </p>
               </div>
               <div class="lb" role="img" aria-label="Số request mỗi server trong mô phỏng Lab 1.1: round robin gửi đều cho cả server chậm và p99 lên 27 giây; power of two choices gửi rất ít cho server chậm và p99 còn 27 ms">

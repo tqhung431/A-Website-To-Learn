@@ -1,0 +1,153 @@
+---
+title: Vận hành — đo, cảnh báo, sự cố
+description: Metric, log và trace, mỗi thứ trả lời câu hỏi gì; RED và USE; SLI, SLO, SLA và error budget; cảnh báo theo triệu chứng, theo burn rate trên hai cửa sổ; triển khai an toàn (canary, feature flag, rollback); xử lý sự cố và postmortem không đổ lỗi.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Ba loại tín hiệu
+
+| | Metric | Log | Trace |
+| --- | --- | --- | --- |
+| Là gì | Con số theo thời gian: bộ đếm, gauge, histogram | Một dòng cho mỗi sự kiện | Đường đi của **một** request qua mọi dịch vụ |
+| Trả lời | "Có chuyện gì không? Từ khi nào? Bao nhiêu?" | "Chuyện gì đã xảy ra với request này?" | "Thời gian của request này đi đâu?" |
+| Chi phí | Rẻ, cố định theo số chuỗi | Đắt, tỉ lệ với lưu lượng | Đắt; thường lấy mẫu |
+| Công cụ | Prometheus, OpenTelemetry metrics | Loki, Elasticsearch | Jaeger, Tempo, OpenTelemetry |
+
+Metric để **phát hiện**, trace và log để **tìm nguyên nhân**. Vài quy tắc:
+
+- **Histogram, không phải trung bình.** Lab 0.1: trung bình che đuôi độ trễ. Lưu histogram, tính p50/p99 khi xem.
+- **Nhãn có số giá trị hữu hạn.** `status`, `route`, `region`: được. `user_id`, URL đầy đủ: không, mỗi giá trị là một chuỗi
+  thời gian riêng, và hệ thống metric sẽ sập vì "cardinality".
+- **Log có cấu trúc** (JSON, mỗi trường một khoá), có `trace_id` để nối log với trace.
+- **Trace cần truyền ngữ cảnh**: header `traceparent` (W3C) đi theo mọi lời gọi, kể cả qua hàng đợi (Module 5).
+
+**RED** cho mỗi dịch vụ: **R**ate (request/giây), **E**rrors (tỉ lệ lỗi), **D**uration (histogram độ trễ). **USE** cho mỗi
+tài nguyên (CPU, đĩa, pool kết nối, hàng đợi): **U**tilization, **S**aturation (bao nhiêu việc đang chờ), **E**rrors. Lab 1.2
+và Lab 9.1 có endpoint `/metrics` theo đúng tinh thần đó.
+
+## SLI, SLO, SLA
+
+- **SLI** (indicator): một con số đo trải nghiệm người dùng. "Tỉ lệ request `GET /` trả lời thành công trong 300 ms." Đo
+  càng gần người dùng càng tốt: ở load balancer tốt hơn ở ứng dụng.
+- **SLO** (objective): mục tiêu cho SLI trên một cửa sổ. "99,9 % trong 30 ngày."
+- **SLA** (agreement): hợp đồng với khách hàng, có phạt tiền. Luôn **lỏng hơn** SLO, để bạn biết trước khi phải trả tiền.
+
+Chọn mục tiêu: 100 % là sai (không thể đạt, và cấm mọi thay đổi). Mỗi số 9 thêm vào đắt gấp nhiều lần:
+
+```text
+SLO       lỗi cho phép trong 30 ngày
+99 %      7 giờ 12 phút
+99,9 %    43 phút
+99,95 %   21 phút
+99,99 %   4 phút 19 giây
+```
+
+Một dịch vụ không thể tốt hơn những dịch vụ nó phụ thuộc mà không có dự phòng: gọi tuần tự ba dịch vụ 99,9 % cho nhiều nhất
+khoảng 99,7 %.
+
+## Error budget
+
+Với SLO 99,9 %, **0,1 %** request được phép lỗi. Đó là **ngân sách**: được tiêu vào triển khai, thử nghiệm, bảo trì, sự cố.
+
+- Còn ngân sách: triển khai thoải mái, thử nghiệm.
+- Hết ngân sách: dừng tính năng mới, tập trung vào độ tin cậy, cho tới khi ngân sách hồi lại.
+
+Error budget biến cuộc tranh cãi "nhanh hay ổn định" giữa đội sản phẩm và đội vận hành thành một **con số** mà cả hai cùng
+nhìn.
+
+## Cảnh báo
+
+Một cảnh báo đánh thức người lúc 3 giờ sáng phải: **khẩn cấp**, **cần người** (máy không tự sửa được), và **ảnh hưởng người
+dùng**. Cảnh báo theo **triệu chứng** (người dùng thấy lỗi, SLO đang bị tiêu) chứ không theo **nguyên nhân** (CPU 90 %: có
+thể chẳng sao cả).
+
+**Burn rate** là tốc độ tiêu ngân sách: `tỉ_lệ_lỗi / (1 − SLO)`. Burn rate 1 tiêu hết ngân sách đúng 30 ngày; 14,4 tiêu 2 %
+trong một giờ. Cảnh báo trên **hai cửa sổ** cùng lúc (Site Reliability Workbook, chương 5):
+
+```text
+mức     cửa sổ dài   cửa sổ ngắn   burn rate   nghĩa là
+page    1 giờ        5 phút        > 14,4      2 % ngân sách trong 1 giờ
+page    6 giờ        30 phút       > 6         5 % trong 6 giờ
+ticket  3 ngày       6 giờ         > 1         10 % trong 3 ngày
+```
+
+Cửa sổ dài nói "đã đủ lâu để đáng quan tâm" (một đợt lỗi 2 phút không đánh thức ai); cửa sổ ngắn nói "và **vẫn đang** xảy
+ra" (cảnh báo tắt ngay sau khi sự cố hết, không kêu thêm một giờ). Demo của Lab 8.1:
+
+```text
+                                     page after    stops   ticket  budget  naive page    stops
+outage, 100 % errors for 10 min           0 min   28 min    3 min   23.1%       0 min    3 min
+bad deploy, 5 % errors for 1 h           17 min   25 min        -    6.9%       0 min    3 min
+slow leak, 0.5 % errors for 2 days            -        -   12.0 h   32.0%       0 min    3 min
+spike, 20 % errors for 2 min                  -        -        -    0.9%       0 min    3 min
+blip, 2 % errors for 20 min                   -        -        -    0.9%       0 min    3 min
+```
+
+Cảnh báo "ngây thơ" (tỉ lệ lỗi 5 phút > 0,1 %) kêu cho **mọi** dòng, kể cả hai dòng cuối chỉ tốn 0,9 % ngân sách. Kêu
+nhiều thì người trực học cách bỏ qua nó, và bỏ qua cả lần quan trọng.
+
+## Triển khai an toàn
+
+Phần lớn sự cố bắt đầu bằng một **thay đổi**: code mới, cấu hình mới. Vì vậy:
+
+- **Canary:** đưa phiên bản mới cho 1 % lưu lượng, so SLI của nó với phiên bản cũ, rồi mới tăng dần. Tự động dừng khi SLI
+  xấu đi.
+- **Feature flag:** tách **triển khai** (code có mặt) khỏi **phát hành** (tính năng bật). Tắt một flag nhanh hơn rollback.
+- **Rollback phải nhanh và đã được thử.** Thay đổi schema database phải tương thích hai chiều: thêm cột trước, dùng sau,
+  xoá cột cũ ở một lần triển khai sau nữa.
+- **Cấu hình cũng là code:** được review, được triển khai dần, rollback được.
+
+## Khi sự cố xảy ra
+
+1. **Giảm thiểu trước, tìm nguyên nhân sau.** Rollback, tắt flag, chuyển lưu lượng sang vùng khác, bật load shedding
+   (Module 4). Người dùng cần dịch vụ chạy lại, không cần bạn hiểu ngay vì sao nó hỏng.
+2. **Một người chỉ huy** (incident commander): điều phối, không tự sửa. Một kênh liên lạc. Ghi lại thời gian và hành động.
+3. **Postmortem không đổ lỗi:** dòng thời gian, tác động (bao nhiêu ngân sách đã tiêu), nguyên nhân gốc **và** những yếu tố
+   góp phần, những gì đã tốt, việc cần làm có người chịu trách nhiệm. Câu hỏi là "hệ thống đã cho phép lỗi này xảy ra như
+   thế nào", không phải "ai đã làm sai".
+
+<Aside type="tip" title="Tập dượt">
+Một runbook chưa từng được chạy thì chưa chắc đã đúng. Tập dượt có chủ đích: tắt một replica trong giờ làm việc, rút điện
+một vùng trên staging, thử khôi phục từ backup mỗi quý. Backup chưa từng khôi phục thử chưa phải là backup.
+</Aside>
+
+## Tiếp theo
+
+- [Lab 8.1](../02-lab-slo-burn-rate/): bộ đếm theo phút bằng tổng tích luỹ, error budget, và cảnh báo burn rate nhiều cửa
+  sổ trên năm sự cố khác nhau.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Dịch vụ có SLO 99,9 % theo request. Tháng này có 100 triệu request. Error budget là bao nhiêu request lỗi?"
+  options={['1000', '100 000', '1 000 000']}
+  answer={1}
+>
+`0,1 % × 100 000 000 = 100 000`. Ngân sách theo request tự co giãn theo lưu lượng: tháng đông khách được phép lỗi nhiều request hơn.
+</Quiz>
+
+<Quiz
+  q="Vì sao không cảnh báo khi CPU > 90 %?"
+  options={[
+    'CPU không quan trọng',
+    'Đó là nguyên nhân, không phải triệu chứng: CPU 90 % có thể không ảnh hưởng ai (batch job), còn người dùng có thể đang lỗi với CPU 20 % (database chết). Cảnh báo theo SLI; dùng CPU khi tìm nguyên nhân và để lên kế hoạch sức chứa',
+    'Vì CPU luôn ở 90 %',
+  ]}
+  answer={1}
+>
+Metric nguyên nhân vẫn có giá trị trên dashboard và cho cảnh báo **ticket** (không đánh thức ai) khi chúng dự báo được sự cố,
+như đĩa sẽ đầy trong 4 giờ.
+</Quiz>
+
+<Quiz
+  q="Một sự cố làm 5 % request lỗi (burn rate 50). Với cảnh báo 1 giờ/5 phút > 14,4, sau bao lâu thì page?"
+  options={['Ngay lập tức', 'Khoảng 17 phút: burn rate trung bình trên 1 giờ đạt 14,4 khi 50 × t / 60 > 14,4', '1 giờ']}
+  answer={1}
+>
+Lỗi càng nặng thì page càng nhanh: 100 % lỗi (burn rate 1000) page sau chưa tới một phút. Đó là thiết kế: thời gian phát
+hiện tỉ lệ nghịch với mức nghiêm trọng.
+</Quiz>

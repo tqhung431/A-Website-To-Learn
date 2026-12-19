@@ -1,0 +1,175 @@
+---
+title: "Lab 8.1: SLO, error budget và cảnh báo burn rate"
+description: Viết bộ đếm request theo phút bằng tổng tích luỹ trong một vòng đệm, để đếm trên cửa sổ bất kỳ bằng một phép trừ; tính burn rate, error budget còn lại, và cảnh báo nhiều cửa sổ; rồi chạy năm sự cố — từ sập hẳn tới rò rỉ chậm — và so với một cảnh báo ngây thơ.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: ['Bài "Vận hành"', 'Lab 4.1 (đồng hồ giả, cửa sổ)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `MinuteCounter`: số request và số lỗi theo phút cho 30 ngày, đếm trên **mọi** cửa sổ trong `O(1)`.
+- Viết `burn_rate`, `SLO.budget_remaining`, `SLO.firing`.
+- Thấy vì sao cảnh báo cần **hai** cửa sổ, và vì sao thời gian phát hiện tỉ lệ nghịch với mức nghiêm trọng.
+
+## Lý thuyết cần biết
+
+Đọc bài "Vận hành", phần error budget và cảnh báo. Ba cảnh báo trong `ALERTS` (cho sẵn):
+
+```python
+("page", 60, 5, 14.4)          # cửa sổ dài 1 giờ, ngắn 5 phút, burn rate > 14,4
+("page", 6 * 60, 30, 6.0)
+("ticket", 3 * 1440, 6 * 60, 1.0)
+```
+
+Mỗi phút, ta cần đếm trên sáu cửa sổ, cửa sổ dài nhất 3 ngày (4320 phút), và error budget trên 30 ngày (43 200 phút). Cộng
+từng phút mỗi lần là quá chậm. Thay vào đó, lưu **tổng tích luỹ**: ở cuối phút `m`, tổng số request và lỗi **từ đầu**. Số
+request trong `k` phút kết thúc ở `now` là:
+
+```text
+window(now, k) = cum[now] − cum[now − k]
+```
+
+Đó là **tổng tiền tố** (prefix sum), lưu trong một **vòng đệm** `capacity + 1` ô, ô của phút `m` là `m % (capacity + 1)`.
+Mỗi ô ghi cả số phút của nó: nếu `slots[m % (capacity+1)]` có số phút khác `m`, phút đó đã bị ghi đè, tức là quá cũ.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/16-slo-burn-rate
+   make
+   ```
+
+   ```text
+   NotImplementedError: burn_rate
+   ...
+   FAILED (errors=12)
+   ```
+
+2. **`MinuteCounter.add(minute, total, errors)`.**
+
+   ```python
+   if self.last is None:
+       self.first = self.last = minute
+   elif minute < self.last:
+       raise ValueError(...)
+   elif minute > self.last:
+       # những phút không có request nào: tổng tích luỹ giữ nguyên
+       for m in range(max(self.last + 1, minute - self.capacity), minute):
+           self.slots[m % (self.capacity + 1)] = (m, self.total, self.errors)
+       self.last = minute
+   self.total += total
+   self.errors += errors
+   self.slots[minute % (self.capacity + 1)] = (minute, self.total, self.errors)
+   ```
+
+   `max(..., minute - capacity)`: một khoảng trống 10 năm không được tốn 5 triệu vòng lặp; chỉ `capacity` phút cuối còn
+   được giữ.
+
+3. **`_at(minute)`**: trước `first` là `(0, 0)`; từ `last` trở đi là tổng hiện tại; ở giữa là ô của nó (số phút phải khớp,
+   không thì `ValueError`). **`window(now, k)`** là `_at(now) − _at(now − k)`.
+
+4. **`burn_rate(requests, errors, target)`** là `(errors / requests) / (1 − target)`, và `0` khi không có request.
+   **`budget_remaining(now)`** là `1 − lỗi / ((1 − target) · request)` trên cửa sổ 30 ngày: có thể **âm** khi đã tiêu quá
+   ngân sách.
+
+5. **`firing(now)`**: những cảnh báo có burn rate **trên ngưỡng ở cả hai cửa sổ**.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+                                        page after    stops   ticket  budget  naive page    stops
+   outage, 100 % errors for 10 min           0 min   28 min    3 min   23.1%       0 min    3 min
+   bad deploy, 5 % errors for 1 h           17 min   25 min        -    6.9%       0 min    3 min
+   slow leak, 0.5 % errors for 2 days            -        -   12.0 h   32.0%       0 min    3 min
+   spike, 20 % errors for 2 min                  -        -        -    0.9%       0 min    3 min
+   blip, 2 % errors for 20 min                   -        -        -    0.9%       0 min    3 min
+   ```
+
+   100 request/giây, nền 0,02 % lỗi, 30 ngày yên ổn rồi một sự cố. "page after" tính từ đầu sự cố, "stops" từ cuối sự cố.
+
+   - **Sập 10 phút:** page ngay phút đầu. Nó kêu thêm 28 phút sau khi hết, vì cảnh báo 6 giờ/30 phút: cửa sổ 30 phút còn
+     chứa sự cố. 10 phút sập tiêu **23 %** ngân sách cả tháng.
+   - **Triển khai lỗi, 5 %:** page sau 17 phút: `60 × 14,4 / 50`. Không có ticket: cửa sổ 3 ngày chưa đủ.
+   - **Rò rỉ chậm, 0,5 % trong 2 ngày** (burn rate 5): không bao giờ page (5 < 6), ticket sau 12 giờ, nhưng tiêu **32 %**
+     ngân sách. Đây là loại sự cố mà cảnh báo ngưỡng cố định trên 5 phút không phân biệt được với một đợt lỗi vô hại.
+   - **Đợt lỗi ngắn:** không cảnh báo nào, tốn chưa tới 1 % ngân sách. Cảnh báo ngây thơ đánh thức người trực cho cả hai.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `add` không ghi những phút bị bỏ trống | 2 test lỗi: `window` gặp ô của một phút cũ hơn và báo "no longer kept" |
+   | `firing` bỏ kiểm tra cửa sổ dài | `test_short_window_alone_does_not_page` hỏng: một đợt lỗi 2 phút đánh thức người |
+   | `firing` bỏ kiểm tra cửa sổ ngắn | `test_outage_pages_and_stops` hỏng: page kêu tiếp tới một giờ sau khi sự cố hết |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 12 test.
+- Bạn giải thích được vì sao "rò rỉ chậm" tiêu nhiều ngân sách hơn "sập 10 phút" mà không page.
+- Bạn tính được bằng tay sau bao lâu thì page với 10 % lỗi (burn rate 100): `60 × 14,4 / 100 ≈ 8,6` phút.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `window` chậm khi có khoảng trống dài | Vòng lặp lấp chỗ trống chạy qua mọi phút | Bắt đầu từ `max(last + 1, minute - capacity)` |
+| 6 test lỗi, kể cả `test_now_after_the_last_add` | `_at` tra ô cho cả những phút từ `last` trở đi | Sau `last`, tổng tích luỹ không đổi: trả tổng hiện tại |
+| `ZeroDivisionError` | `burn_rate` khi không có request | Trả `0.0` |
+| Ngân sách lệch khi test với `period_minutes=100` | Cửa sổ ngân sách cố định 30 ngày thay vì `self.period` | Dùng `self.period` |
+
+## Bài tập mở rộng
+
+1. **SLO theo độ trễ.** Thêm một SLI thứ hai: request chậm hơn 300 ms tính là "xấu". Bộ đếm cần thêm gì? Một request vừa
+   lỗi vừa chậm tính mấy lần?
+2. **Dự báo.** Từ burn rate trên 6 giờ, tính "ngân sách sẽ hết sau bao lâu nếu cứ thế này", và cảnh báo ticket khi con số
+   đó dưới 7 ngày.
+3. **Lưu lượng thấp.** Một dịch vụ nội bộ có 10 request/phút. Một request lỗi trong 5 phút đã là burn rate 20. Cảnh báo
+   burn rate còn dùng được không? Workbook gợi ý gì (tạo lưu lượng nhân tạo, gộp dịch vụ, cửa sổ dài hơn)?
+
+## Tự kiểm tra
+
+<Quiz
+  q="MinuteCounter có capacity = 43 200 (30 ngày). Vì sao vòng đệm có capacity + 1 ô?"
+  options={[
+    'Để có chỗ dự phòng',
+    'window(now, capacity) cần cả cum[now] lẫn cum[now − capacity]: hai phút cách nhau capacity, nên cần capacity + 1 ô để cả hai cùng còn',
+    'Không cần, capacity ô là đủ',
+  ]}
+  answer={1}
+>
+Cửa sổ `k` phút là hiệu của hai điểm, cách nhau `k`. Đây là lỗi "lệch một" kinh điển của tổng tiền tố.
+</Quiz>
+
+<Quiz
+  q="Một cảnh báo page khi burn rate > 14,4 trên 1 giờ, KHÔNG có cửa sổ ngắn. Sự cố 10 phút đã được sửa. Cảnh báo tắt khi nào?"
+  options={[
+    'Ngay khi sửa xong',
+    'Khi burn rate trung bình 1 giờ xuống dưới 14,4, có thể gần một giờ sau, vì 10 phút lỗi vẫn nằm trong cửa sổ',
+    'Không bao giờ',
+  ]}
+  answer={1}
+>
+Người trực không biết sự cố đã hết hay chưa, và một sự cố thứ hai trong giờ đó không làm cảnh báo kêu lại. Cửa sổ 5 phút
+(một phần mười hai cửa sổ dài) sửa cả hai.
+</Quiz>

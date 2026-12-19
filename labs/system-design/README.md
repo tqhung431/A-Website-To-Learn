@@ -2,9 +2,10 @@
 
 Starter code, tests and reference solutions for the **System design** track: how to build web
 services that stay fast and available under load. Each lab builds one real mechanism (a latency
-histogram, a load generator, load balancing algorithms, a reverse proxy with health checks) and
-measures it. Everything runs on one machine: simulations use integer time and fixed seeds, and the
-network labs only use `127.0.0.1`. Nothing to install beyond Python 3.11 or later.
+histogram, load balancing algorithms, a reverse proxy, a cache, a retry budget, a rate limiter, a
+job queue, a quorum store, a leader lease, burn-rate alerts, a URL shortener) and measures it.
+Everything runs on one machine: simulations use fake clocks and fixed seeds, and the network labs
+only use `127.0.0.1`. Nothing to install beyond Python 3.11 or later.
 The lessons themselves are on the website (in Vietnamese):
 <https://tqhung431.github.io/A-Website-To-Learn/system-design/>
 
@@ -26,6 +27,8 @@ The lessons themselves are on the website (in Vietnamese):
 | `13-sharding/` | 6.2 | Fixed partitions, minimal-move rebalance, hash mod N, hot partitions |
 | `14-quorum/` | 7.1 | N/R/W quorums, versions, read repair, availability with nodes down |
 | `15-leader-lease/` | 7.2 | Lease store, fencing tokens, clock drift, GC pause and partition scenarios |
+| `16-slo-burn-rate/` | 8.1 | Per-minute running totals, error budget, multi-window burn-rate alerts |
+| `17-url-shortener/` | 9.1 | asyncio URL shortener: base 62, Snowflake ids, cache, rate limits, metrics, load test |
 
 ## Workflow
 

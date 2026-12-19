@@ -1,0 +1,202 @@
+---
+title: "Lab 9.1: Dựng dịch vụ rút gọn link và cho nó chịu tải"
+description: Dựng một dịch vụ rút gọn link bằng asyncio và sqlite3 — base 62, id kiểu Snowflake, cache LRU có negative caching, rate limit theo client, endpoint /metrics — viết test đầu-cuối qua HTTP, rồi chạy một bài kiểm tra tải với lưu lượng Zipf và một client lạm dụng.
+sidebar:
+  order: 2
+lab:
+  duration: 1,5–2 giờ
+  level: Trung bình
+  requires: ['Bài "Ghép lại"', 'Lab 1.2 (asyncio, httpmini)', 'Lab 2.1', 'Lab 4.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `encode62`/`decode62` và một bộ sinh id **Snowflake**: 41 bit thời gian, 10 bit worker, 12 bit số thứ tự.
+- Viết `Shortener.create` và `Shortener.resolve`, ghép cache, rate limit và kho dữ liệu.
+- Chạy dịch vụ thật qua HTTP, đo throughput, độ trễ và cache hit ratio dưới tải Zipf.
+
+## Lý thuyết cần biết
+
+Đọc bài "Ghép lại". Cho sẵn:
+
+| File | Nội dung |
+| --- | --- |
+| `httpmini.py` | HTTP/1.1 tối thiểu của Lab 1.2, thêm vài mã trạng thái và header cho `fetch` |
+| `parts.py` | `LRU` (Lab 2.1), `TokenBucket` và `Limiters` (Lab 4.1), `Metrics` (bộ đếm và p50/p99) |
+| `shortener.py` | `Store` (sqlite3), `handle` (định tuyến HTTP), `serve` (server asyncio); bạn viết phần còn lại |
+
+Bố cục id Snowflake:
+
+```text
+ 63      22 21      12 11         0
+┌──────────┬──────────┬────────────┐
+│ ms từ    │ worker   │ số thứ tự  │      41 bit ms: 69 năm kể từ EPOCH_MS (2024-01-01)
+│ EPOCH_MS │ (10 bit) │ (12 bit)   │      4096 id mỗi ms mỗi worker
+└──────────┴──────────┴────────────┘
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/17-url-shortener
+   make
+   ```
+
+   ```text
+   NotImplementedError: decode62
+   ...
+   FAILED (failures=1, errors=13)
+   ```
+
+   `failures=1` là test HTTP: server cho sẵn bắt exception của bạn và trả `500` thay vì sập, nên test nhận được câu trả lời,
+   chỉ là sai.
+
+2. **Base 62.** `encode62`: `divmod(n, 62)` lặp lại, lấy chữ số theo thứ tự ngược; `0` là `"0"`. `decode62`: `n = n · 62 +
+   chỉ_số(c)`, ném `ValueError` cho chuỗi rỗng hoặc ký tự lạ (dùng `ALPHABET.find(c)`, trả `-1` khi không có).
+
+3. **`Snowflake.next_id()`.**
+
+   ```python
+   ms = self._now_ms()
+   if ms < self.last_ms:
+       raise ClockMovedBackwards(...)            # đồng hồ chạy lùi (NTP): dừng, đừng sinh trùng
+   if ms == self.last_ms:
+       self.sequence = (self.sequence + 1) & 4095
+       if self.sequence == 0:                    # hết 4096 id trong ms này
+           while ms <= self.last_ms:
+               ms = self._now_ms()               # chờ ms kế tiếp
+   else:
+       self.sequence = 0
+   self.last_ms = ms
+   return ms << 22 | self.worker << 12 | self.sequence
+   ```
+
+4. **`create(url, client)`.** Kiểm tra bằng `urllib.parse.urlsplit`: scheme `http` hoặc `https`, có `netloc`, dài tối đa
+   `MAX_URL`; không thì `ValueError` (thành `400`). `self.limits.bucket(client).try_acquire()` thất bại thì tăng
+   `rate_limited` và ném `RateLimited(bucket.retry_after())` (thành `429` với `Retry-After`). Rồi sinh id, `store.insert`,
+   `code = encode62(id)`, **đưa vào cache ngay**, tăng `created`.
+
+5. **`resolve(code)`.** Thứ tự kiểm tra rẻ trước:
+
+   - `decode62` thất bại, hoặc id `>= 2**63`: `None`, không tra gì. Mã 20 ký tự `z` giải ra một số mà sqlite3 không lưu
+     được (`OverflowError`).
+   - Cache có: tăng `cache_hit`, trả URL (hoặc `None` nếu là `MISSING`).
+   - Không có: tăng `cache_miss`, `store.get(id)`, rồi `cache.put(code, url or MISSING)`.
+
+6. **Chạy test và kiểm tra tải:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   create 1000 links, 100 clients       1000 req     4315 req/s  p50   4.7 ms  p99   7.0 ms  {201: 1000}
+   20 000 redirects, Zipf              20000 req     4894 req/s  p50  11.1 ms  p99  12.9 ms  {301: 20000}
+                                      cache hit ratio 77.0 % with 200 of 1000 links cached; 4591 database reads
+   200 unknown codes                     200 req     7118 req/s  p50   2.7 ms  p99   3.0 ms  {404: 200}
+   one client creates 200 links          200 req     6219 req/s  p50   3.1 ms  p99   3.8 ms  {201: 20, 429: 180}
+   ```
+
+   Con số throughput và độ trễ của bạn sẽ khác (máy, phiên bản Python); tỉ lệ thì không.
+
+   - Cache chỉ chứa **20 %** số link nhưng trả lời **77 %** lượt đọc: đó là phân bố Zipf (Lab 2.1).
+   - 200 mã không tồn tại, nhưng chỉ có vài lượt tra database: mỗi mã sai được cache như `MISSING`, và mã không giải được
+     không bao giờ tới database.
+   - Client lạm dụng được 20 link (`burst`) rồi nhận `429`.
+   - Mọi request mở một kết nối TCP mới (httpmini không có keep-alive): phần lớn của 11 ms là chi phí kết nối và việc
+     chờ lượt trong vòng lặp sự kiện với 50 client đồng thời, không phải việc tra link.
+
+7. **Thử bằng tay:**
+
+   ```bash
+   make demo ARGS=--serve
+   ```
+
+   Ở một terminal khác:
+
+   ```bash
+   curl -s -X POST localhost:8080/links -d '{"url": "https://example.com"}'
+   ```
+
+   ```bash
+   curl -si localhost:8080/T0gnM21AHY
+   ```
+
+   ```bash
+   curl -s localhost:8080/metrics
+   ```
+
+   (Thay `T0gnM21AHY` bằng mã mà lệnh đầu tiên trả về.)
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Không chờ ms kế tiếp khi `sequence` quay về 0 | `test_sequence_overflow_waits_for_the_next_millisecond` hỏng: id trùng |
+   | Bỏ kiểm tra đồng hồ chạy lùi | `test_clock_going_back_is_refused` hỏng: sau khi NTP chỉnh giờ, id có thể trùng id cũ |
+   | Không cache mã không tồn tại | `test_unknown_codes` hỏng: mỗi mã rác là một lượt tra database |
+   | Bỏ kiểm tra `id >= 2**63` | `test_unknown_codes` lỗi `OverflowError` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 14 test.
+- Bạn giải thích được cache hit ratio 77 % với cache chỉ bằng 20 % số link.
+- Bạn chỉ ra được trong code: mỗi module của track (cache, rate limit, metric, idempotency còn thiếu) nằm ở đâu.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `encode62(0)` trả `""` | Vòng `while n` không chạy lần nào | Trường hợp riêng cho 0 |
+| `test_layout` hỏng | Dịch worker sai số bit (`worker << 10` thay vì `<< 12`): worker đè lên số thứ tự | Worker dịch `SEQUENCE_BITS`, thời gian dịch `WORKER_BITS + SEQUENCE_BITS` |
+| Mọi lượt bấm đều là `cache_miss` | `create` không đưa link mới vào cache, và `resolve` không `put` sau khi tra | Cả hai chỗ |
+| Test HTTP nhận `500` | Exception trong code của bạn; server cho sẵn biến nó thành 500 | Xem `errors` trong `/metrics` và chạy test đơn vị trước |
+
+## Bài tập mở rộng
+
+1. **Không chặn vòng lặp sự kiện.** `sqlite3` là blocking: một lượt tra chậm dừng mọi request khác. Chuyển `store.get`
+   sang `await asyncio.to_thread(...)` và đo lại p99 khi database chậm (thêm `time.sleep(0.01)` vào `Store.get`).
+2. **Thống kê lượt bấm.** Đẩy mỗi lượt bấm vào một `asyncio.Queue`, một task nền gộp theo `(code, phút)` và ghi vào bảng
+   `clicks` mỗi giây. Thêm `GET /links/<code>/stats`. Đo: throughput chuyển hướng có giảm không?
+3. **Idempotency.** Hỗ trợ header `Idempotency-Key` cho `POST /links` bằng `IdempotencyStore` của Lab 5.2.
+4. **Hai worker.** Chạy hai tiến trình dịch vụ với `worker=1` và `worker=2` trên cùng file sqlite, sau reverse proxy của
+   Lab 1.2. Mã có bao giờ trùng không? Link vừa tạo trên worker 1 có đọc được ngay từ worker 2 không (cache cục bộ!)?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Hai worker Snowflake có cùng worker id, chạy cùng lúc. Chuyện gì có thể xảy ra?"
+  options={[
+    'Không sao',
+    'Hai id trùng nhau khi cả hai sinh id trong cùng một ms với cùng số thứ tự: INSERT thứ hai lỗi khoá chính, hoặc tệ hơn, ghi đè',
+    'Id của worker sau lớn hơn',
+  ]}
+  answer={1}
+>
+Worker id phải được **cấp** duy nhất: từ cấu hình, từ thứ tự pod trong StatefulSet, hoặc từ một lease (Lab 7.2).
+</Quiz>
+
+<Quiz
+  q="Vì sao đưa link mới vào cache ngay khi tạo, thay vì đợi lượt đọc đầu tiên?"
+  options={[
+    'Để tiết kiệm bộ nhớ',
+    'Link vừa tạo thường được bấm ngay (người tạo thử nó), và với database có replica, lượt đọc đầu tiên có thể tới một replica chưa có link: 404 cho một link vừa tạo',
+    'Không có lý do',
+  ]}
+  answer={1}
+>
+Đây là read-your-writes (Lab 6.1) giải bằng cache: rẻ, nhưng chỉ đúng khi lượt đọc tới đúng server có cache đó.
+</Quiz>

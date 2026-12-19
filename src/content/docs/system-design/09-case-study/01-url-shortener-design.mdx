@@ -1,0 +1,159 @@
+---
+title: Ghép lại — thiết kế một dịch vụ rút gọn link
+description: Đi từ yêu cầu tới kiến trúc cho một dịch vụ rút gọn link — ước lượng tải và dung lượng, API, cách sinh mã, mô hình dữ liệu, đường đọc và đường ghi, cache, giới hạn tải, thống kê qua hàng đợi, replica và shard, SLO — và mỗi quyết định dùng module nào của track này.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Yêu cầu
+
+**Chức năng:**
+
+- `POST /links {"url": ...}` → một mã ngắn; `GET /<mã>` → chuyển hướng tới URL gốc.
+- Mã không bao giờ đổi đích (một link đã in lên tờ rơi phải chạy mãi).
+- Đếm lượt bấm cho mỗi link (cho người tạo link xem).
+
+**Phi chức năng**, những thứ quyết định kiến trúc:
+
+- Chuyển hướng **nhanh**: p99 dưới 50 ms ở server. Mỗi lượt bấm là một người đang chờ một trang khác tải.
+- Chuyển hướng **sẵn sàng hơn** tạo link: link hỏng làm hỏng trang của người khác. SLO 99,95 % cho `GET`, 99,9 % cho `POST`.
+- Chống lạm dụng: spam, phishing, một client tạo hàng triệu link.
+
+## Ước lượng nhanh
+
+Giả định: 100 triệu link mới mỗi tháng, mỗi link được bấm trung bình 100 lần trong đời.
+
+```text
+ghi trung bình   100 000 000 / (30 × 86 400)   ≈ 40 link/s       đỉnh ×5  ≈ 200/s
+đọc trung bình   40 × 100                      ≈ 4 000 lượt/s    đỉnh ×5  ≈ 20 000/s
+dung lượng       500 byte/link × 100 M × 12 × 5 năm  ≈ 3 TB
+mã               62⁷ ≈ 3,5 × 10¹² mã 7 ký tự: đủ cho 3000 năm với tốc độ này
+```
+
+Kết luận từ những con số (Module 0): ghi rất **ít**, một server database dư sức. Đọc **nhiều** và theo phân bố Zipf: một
+phần nhỏ link nhận hầu hết lượt bấm, nên **cache** gánh phần lớn. 3 TB vừa một máy, nhưng chật; shard là việc của vài năm
+sau, không phải bây giờ.
+
+## Sinh mã
+
+| Cách | Ưu | Nhược |
+| --- | --- | --- |
+| Hash URL (SHA-256, lấy 7 ký tự base 62) | Cùng URL ra cùng mã | Va chạm: phải kiểm tra và thử lại; mọi người rút gọn cùng URL dùng chung một mã (chung thống kê) |
+| Bộ đếm trong database | Mã ngắn nhất | Một điểm ghi duy nhất; mã **đoán được** (`abc124` ngay sau `abc123`) |
+| Bộ đếm theo **dải**: mỗi server xin một dải 1000 số | Ngắn, ít phối hợp | Vẫn đoán được; một server chết làm phí dải của nó (không sao) |
+| **Snowflake**: thời gian · worker · số thứ tự | Không cần phối hợp; xếp theo thời gian | 10 ký tự; vẫn đoán được thời điểm tạo |
+| Ngẫu nhiên 7–8 ký tự, thử lại khi trùng | Không đoán được | Phải kiểm tra trùng mỗi lần ghi (một `INSERT` với khoá duy nhất là đủ) |
+
+Lab 9.1 dùng Snowflake vì nó gói trọn một ý tưởng (id duy nhất trên nhiều máy mà không cần hỏi ai): `T0gnM21AHY` là một mã
+của nó, 10 ký tự. Nếu link riêng tư (tài liệu chia sẻ) là một trường hợp dùng, chọn mã **ngẫu nhiên**: mã đoán được cho
+phép người khác duyệt qua mọi link.
+
+## Mô hình dữ liệu
+
+```text
+links(id BIGINT PRIMARY KEY, url TEXT, owner, created_at)      ← tra theo id: một lần đọc theo khoá
+clicks(link_id, minute, count)                                 ← tổng hợp, không phải một dòng mỗi lượt
+```
+
+Mọi truy vấn nóng là "tra theo khoá chính". Không join, không truy vấn khoảng. Đó là tải mà mọi kho dữ liệu làm tốt; một
+bảng Postgres với replica là đủ rất lâu, và nếu cần shard thì shard theo `id` (Module 6).
+
+## Đường đọc
+
+```text
+client → CDN/edge ──hit──→ 301
+            │miss
+            ▼
+        load balancer → app (stateless) → cache (LRU / Redis) ──hit──→ 301
+                                              │miss
+                                              ▼
+                                         replica database → 301 hoặc 404 (cache cả 404)
+```
+
+- **301 hay 302?** `301 Moved Permanently` cho phép trình duyệt và CDN cache chuyển hướng: lần bấm sau không tới server, rẻ
+  hơn và nhanh hơn, nhưng **không đếm được**. `302` luôn tới server. Nhiều dịch vụ dùng 301 kèm `Cache-Control` ngắn, hoặc
+  302 khi thống kê là sản phẩm chính.
+- **Cache** (Module 2): link không đổi, nên không cần TTL ngắn, không có vấn đề vô hiệu hoá. Cache cả "không có" (negative
+  caching) để mã rác không đi tới database.
+- **Đọc từ replica** (Module 6): độ trễ bản sao chỉ ảnh hưởng một link vừa tạo; giải bằng cách đặt link mới vào cache ngay
+  khi tạo (Lab 9.1 làm vậy), hoặc read-your-writes theo LSN.
+
+## Đường ghi
+
+```text
+client → LB → app: kiểm tra URL, rate limit theo API key → sinh id → INSERT vào primary → đưa vào cache → 201
+```
+
+- **Rate limit** theo API key và theo IP (Module 4), chặt hơn hẳn cho người dùng ẩn danh.
+- **Kiểm tra URL:** chỉ `http`/`https`, độ dài tối đa, và (ngoài lab) đối chiếu danh sách phishing/malware, bất đồng bộ.
+- **Idempotency key** (Module 5) cho API: client retry sau một timeout không tạo hai link.
+
+## Thống kê
+
+Một `UPDATE clicks SET count = count + 1` cho mỗi lượt bấm là 20 000 lệnh ghi/giây vào database, nhiều gấp trăm lần lệnh
+tạo link. Thay vào đó (Module 5):
+
+1. Server ghi mỗi lượt bấm vào một hàng đợi hoặc log (Kafka), **không chờ**: chuyển hướng không được chậm vì thống kê.
+2. Một consumer gộp theo `(link, phút)` trong bộ nhớ và ghi một lần mỗi phút.
+3. Mất vài lượt bấm khi một server chết là chấp nhận được (at most once cho thống kê); chuyển hướng thì không.
+
+## Chịu lỗi và vận hành
+
+| Sự cố | Hậu quả | Module |
+| --- | --- | --- |
+| Cache chết, mọi lượt đọc đổ về database | Database quá tải | Module 2 (single flight), Module 4 (load shedding) |
+| Database primary chết | Không tạo được link; chuyển hướng vẫn chạy từ cache và replica | Module 6 (failover), Module 3 (circuit breaker) |
+| Một link được chia sẻ trên mạng xã hội, 50 000 lượt/giây | Một khoá nóng | Module 2 (cache nhiều tầng, CDN), Module 6 (hot key) |
+| Một client spam tạo link | Database đầy rác, tên miền bị đưa vào danh sách đen | Module 4 (rate limit theo key) |
+| Triển khai lỗi, 5 % chuyển hướng trả 500 | Error budget bị tiêu | Module 8 (burn-rate alert, canary, rollback) |
+| Hàng đợi thống kê chậm | Số liệu trễ, chuyển hướng không ảnh hưởng | Module 5 (backpressure, tuổi message) |
+
+<Aside type="tip" title="Thứ tự xây">
+Một server ứng dụng, một Postgres, một cache trong tiến trình: đó là Lab 9.1, và nó chịu được vài nghìn lượt mỗi giây trên
+một laptop. Thêm từng thứ **khi con số đòi hỏi**: load balancer và server thứ hai khi cần chịu lỗi; Redis khi có nhiều
+server; replica khi database bận đọc; hàng đợi khi thống kê làm chậm chuyển hướng; shard khi dung lượng vượt một máy.
+</Aside>
+
+## Tiếp theo
+
+- [Lab 9.1](../02-lab-url-shortener/): dựng dịch vụ bằng asyncio và sqlite3 từ những phần của các module trước (base 62,
+  Snowflake, cache, rate limit, metric), viết test đầu-cuối, và chạy một bài kiểm tra tải.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Đọc 20 000 lượt/giây ở đỉnh, cache hit 95 %. Database nhận bao nhiêu lượt đọc mỗi giây?"
+  options={['20 000', '1000', '200']}
+  answer={1}
+>
+`20 000 × 5 % = 1000`, trong khả năng của một replica. Mỗi điểm phần trăm hit ratio ở đây đáng giá 200 lượt đọc database mỗi
+giây: lý do để đo nó (Lab 9.1 đo).
+</Quiz>
+
+<Quiz
+  q="Vì sao không ghi một dòng vào database cho mỗi lượt bấm?"
+  options={[
+    'Database không lưu được',
+    'Vì đó là đường nóng nhất (20 000/s): mỗi chuyển hướng phải chờ một lệnh ghi, và database chịu gấp trăm lần tải ghi thật. Gộp theo phút qua một hàng đợi',
+    'Vì không ai cần thống kê',
+  ]}
+  answer={1}
+>
+Tách việc **phải nhanh** (chuyển hướng) khỏi việc **có thể chậm** (thống kê) là bài học của Module 5.
+</Quiz>
+
+<Quiz
+  q="Dùng 301 với Cache-Control: max-age=3600. Người tạo link đổi ý muốn trỏ nó sang URL khác. Chuyện gì xảy ra?"
+  options={[
+    'Mọi người thấy URL mới ngay',
+    'Trình duyệt và CDN đã cache chuyển hướng tiếp tục dùng URL cũ tới khi hết hạn (tới 1 giờ, lâu hơn nếu trình duyệt bỏ qua max-age cho 301)',
+    'Link hỏng',
+  ]}
+  answer={1}
+>
+Vì thế yêu cầu "mã không bao giờ đổi đích" ở đầu bài là một **quyết định thiết kế**, không phải giới hạn kỹ thuật: nó làm
+mọi tầng cache trở nên an toàn.
+</Quiz>

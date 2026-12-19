@@ -57,8 +57,8 @@ thật mà `make` build, chạy và so output tự động. Xem [tổng quan & l
 ## Track System design
 
 Track thứ tư dạy cách xây **hệ thống web ổn định và mở rộng được**: đo độ trễ cho đúng (percentile, coordinated
-omission, định luật Little), cân bằng tải, cache, chịu lỗi, giới hạn tải, hàng đợi và dữ liệu phân tán. Mỗi lab tự viết
-một cơ chế thật bằng Python và `asyncio` — histogram, load generator, load balancer, reverse proxy có health check — rồi
+omission, định luật Little), cân bằng tải, cache, chịu lỗi, giới hạn tải, hàng đợi, dữ liệu phân tán, đồng thuận và vận hành, rồi ghép tất cả thành một dịch vụ rút gọn link. Mỗi lab tự viết
+một cơ chế thật bằng Python và `asyncio` — histogram, load balancer, reverse proxy, cache, rate limiter, job queue, quorum, lease — rồi
 đo nó, tất cả chạy trên một máy. Xem [tổng quan & lộ trình System design](../system-design/).
 
 Bốn track độc lập — bạn có thể học song song.

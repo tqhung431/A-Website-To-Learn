@@ -90,8 +90,10 @@ All ten RTOS modules (0–9) are written; the overview is on the
 | 5 | `system-design/05-queues` | 5.1 an SQS-style job queue: visibility timeout, receipts, heartbeats, dead-letter queue · 5.2 idempotency keys on sqlite3, a transactional outbox, a relay and a deduplicating consumer |
 | 6 | `system-design/06-data` | 6.1 replicas with lag and a router that keeps read-your-writes and monotonic reads with LSNs · 6.2 fixed partitions with a minimal-move rebalance, against hash mod N, and a hot partition |
 | 7 | `system-design/07-consensus` | 7.1 quorum reads and writes, versions and read repair, R/W against nodes down · 7.2 a leader lease with fencing tokens, against a partition, a pause and a slow clock |
+| 8 | `system-design/08-operations` | 8.1 an SLO with an error budget and multi-window burn-rate alerts over per-minute running totals, against five incidents |
+| 9 | `system-design/09-case-study` | 9.1 a URL shortener on asyncio and sqlite3: base 62, Snowflake ids, an LRU cache with negative caching, per-client rate limits, metrics, end-to-end tests and a load test |
 
-Modules 0–7 are written; the roadmap (operations, a case study) is on the
+All ten modules are written; the roadmap is on the
 [System design overview page](https://tqhung431.github.io/A-Website-To-Learn/system-design/). See
 [`labs/system-design/README.md`](labs/system-design/README.md) for the lab workflow.
 

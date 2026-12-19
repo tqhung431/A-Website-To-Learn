@@ -132,6 +132,8 @@ export default defineConfig({
             mod('Module 5 — Hàng đợi', 'system-design/05-queues'),
             mod('Module 6 — Dữ liệu', 'system-design/06-data'),
             mod('Module 7 — Nhất quán', 'system-design/07-consensus'),
+            mod('Module 8 — Vận hành', 'system-design/08-operations'),
+            mod('Module 9 — Ghép lại', 'system-design/09-case-study'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.
