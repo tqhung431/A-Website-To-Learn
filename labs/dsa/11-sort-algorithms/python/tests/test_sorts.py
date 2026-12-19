@@ -4,11 +4,20 @@ import unittest
 from sorts import hsort, isort, msort
 
 
+class NoSort(list):
+    """A list whose built-in sort is off limits: it is the thing you are writing."""
+
+    def sort(self, *args, **kwargs):
+        raise AssertionError("list.sort() called: write the sort yourself")
+
+
 def run(algo, a, less):
+    g = NoSort(a)
     if algo is msort:
-        msort(a, [None] * len(a), less)
+        msort(g, NoSort([None] * len(a)), less)
     else:
-        algo(a, less)
+        algo(g, less)
+    a[:] = g
 
 
 def lt(x, y):
@@ -66,7 +75,7 @@ class TestInsertion(StableBase, unittest.TestCase):
 
     def test_sorted_input_is_linear(self):
         c = Counter()
-        isort(list(range(1000)), c)
+        isort(NoSort(range(1000)), c)
         self.assertEqual(c.n, 999)  # already sorted: one comparison per element
 
 
@@ -77,6 +86,7 @@ class TestMerge(StableBase, unittest.TestCase):
         n = 1 << 14
         a = [self.rng.getrandbits(32) for _ in range(n)]
         c = Counter()
+        a = NoSort(a)
         msort(a, [None] * n, c)
         self.assertEqual(a, sorted(a))
         self.assertTrue(0 < c.n <= n * 14, c.n)  # n log2 n
@@ -89,11 +99,9 @@ class TestHeap(Base, unittest.TestCase):
         n = 1 << 14
         for a in ([self.rng.getrandbits(32) for _ in range(n)], list(range(n))):
             c = Counter()
+            a = NoSort(a)
             hsort(a, c)
             self.assertEqual(a, sorted(a))
             # 2 n log2 n: two compares per level, and no worst case, unlike quicksort
             self.assertTrue(0 < c.n <= 2 * n * 14, c.n)
 
-
-if __name__ == "__main__":
-    unittest.main()

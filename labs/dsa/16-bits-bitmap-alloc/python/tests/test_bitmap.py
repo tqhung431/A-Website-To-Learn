@@ -141,6 +141,3 @@ class TestBitmap(unittest.TestCase):
         self.assertFalse(p.free(7, 2**64 - 1))  # an "overflowing" length
         self.assertEqual(p.alloc(5, 0), 2)  # 2..6
 
-
-if __name__ == "__main__":
-    unittest.main()

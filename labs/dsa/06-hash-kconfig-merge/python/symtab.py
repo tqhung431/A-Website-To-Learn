@@ -1,7 +1,7 @@
 """Lab 3.2: a chained hash table of Kconfig symbols (512 hlist buckets)."""
 from enum import Enum
 
-from hlist import HListHead, HListNode, hlist_add_head, hlist_del, hlist_iter
+from hlist import HListHead, HListNode, hlist_add_head, hlist_del, hlist_iter  # noqa: F401  (set() needs hlist_add_head)
 
 SYMTAB_BITS = 9  # 512 buckets: about 2 symbols per bucket for a big defconfig
 SYMTAB_SIZE = 1 << SYMTAB_BITS

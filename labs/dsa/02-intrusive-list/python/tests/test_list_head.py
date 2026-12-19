@@ -100,6 +100,3 @@ class TestListHead(unittest.TestCase):
         self.assertEqual(names(ready), "bdc")
         self.assertEqual(names(wait), "a")
 
-
-if __name__ == "__main__":
-    unittest.main()

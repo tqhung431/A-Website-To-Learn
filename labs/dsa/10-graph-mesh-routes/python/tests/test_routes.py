@@ -147,6 +147,3 @@ class TestDsu(unittest.TestCase):
         self.assertEqual((r.dist[attic], r.dist[garage]), (None, None))
         self.assertEqual(mesh_components(m)[0], 4)  # main part, attic+garage, bedroom, the dead router
 
-
-if __name__ == "__main__":
-    unittest.main()

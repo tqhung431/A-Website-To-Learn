@@ -105,6 +105,3 @@ class TestDynArray(unittest.TestCase):
         self.assertLessEqual(sizes, {4, 8, 16, 32, 64, 128, 256}, "storage changed size outside _grow_to")
         self.assertEqual(len(v._slots), v.capacity)
 
-
-if __name__ == "__main__":
-    unittest.main()

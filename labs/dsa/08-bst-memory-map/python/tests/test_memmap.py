@@ -139,6 +139,3 @@ class TestMemoryMap(unittest.TestCase):
         self.assertEqual(asc.height(), 512)
         self.assertTrue(10 <= rnd.height() < 40, rnd.height())  # about 2-3x log2(512)
 
-
-if __name__ == "__main__":
-    unittest.main()

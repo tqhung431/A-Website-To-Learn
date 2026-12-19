@@ -103,6 +103,3 @@ class TestToposort(unittest.TestCase):
             self.assertLess(len(toposort(g)), n)
             self.assertTrue(valid_cycle(g, find_cycle(g)))
 
-
-if __name__ == "__main__":
-    unittest.main()

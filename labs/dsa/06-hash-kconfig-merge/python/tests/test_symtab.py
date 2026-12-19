@@ -78,6 +78,22 @@ class TestSymTab(unittest.TestCase):
         self.assertEqual(len(t), 0)
         self.assertIsNone(t.find("CONFIG_SYM_1"))
 
+    def test_find_looks_in_one_bucket(self):
+        # find() must hash to a bucket, not scan the list of all symbols.
+        class Hidden(list):
+            def _scan(self, *args):
+                raise AssertionError("find() scanned every symbol instead of one bucket")
+
+            __iter__ = __getitem__ = __contains__ = index = _scan
+
+        t = SymTab()
+        for i in range(2000):
+            t.set(f"CONFIG_SYM_{i}", "y")
+        t.syms = Hidden(t.syms)
+        for i in range(0, 2000, 7):
+            self.assertEqual(t.find(f"CONFIG_SYM_{i}").name, f"CONFIG_SYM_{i}")
+        self.assertIsNone(t.find("CONFIG_NOT_THERE"))
+
     def test_first_seen_order_is_kept(self):
         t = SymTab()
         for n, v in (("CONFIG_C", "y"), ("CONFIG_A", "y"), ("CONFIG_B", "y"), ("CONFIG_C", "m")):
@@ -105,6 +121,3 @@ class TestKconfig(unittest.TestCase):
         self.assertEqual(t.syms[-1].name, "CONFIG_DYNAMIC_DEBUG")
         self.assertEqual(len(log), 3)  # LOG_BUF_SHIFT is set to the same value: no message
 
-
-if __name__ == "__main__":
-    unittest.main()

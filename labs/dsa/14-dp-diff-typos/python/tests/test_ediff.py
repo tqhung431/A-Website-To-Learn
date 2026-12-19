@@ -88,6 +88,3 @@ class TestLineDiff(unittest.TestCase):
                     same += 1
             self.assertEqual((ia, ib, same), (len(a), len(b), lcs_ref(a, b)), rnd)
 
-
-if __name__ == "__main__":
-    unittest.main()

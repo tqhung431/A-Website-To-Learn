@@ -99,6 +99,3 @@ class TestTwoThreads(unittest.TestCase):
         self.assertEqual(len(got), TOTAL)
         self.assertEqual(bytes(got), data)
 
-
-if __name__ == "__main__":
-    unittest.main()

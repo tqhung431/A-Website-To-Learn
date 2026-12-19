@@ -75,13 +75,14 @@ make rust       # the Rust version: cargo test in rust/ (debug build, overflow c
 make rust SOL=1 # the Rust tests against rust/solution/ (cargo test --features sol)
 make python     # the Python version: python3 -m unittest in python/
 make python SOL=1 # the Python tests against python/solution/
-make clean      # cleans the C, C++ and Rust builds
+make clean      # cleans the C and C++ builds (Rust: `make clean` in labs/dsa runs cargo clean)
 ```
 
 From `labs/dsa/`, `make` (or `make SOL=1`) runs every C lab and `make cpp` (or `make cpp SOL=1`)
 every C++ lab, and `make rust` (or `make rust SOL=1`) every Rust lab in one `cargo test --workspace`.
 All Rust labs share one Cargo workspace (`labs/dsa/Cargo.toml`) and one `target/` folder.
-`make python` (or `make python SOL=1`) runs every Python lab.
+`make python` (or `make python SOL=1`) runs every Python lab. To run only some Python tests, use
+`python3 -m unittest discover -s tests -k NAME` inside a lab's `python/` folder (your code only).
 
 The C++ labs use the standard library where a C++ programmer would (`std::span`, `std::optional`,
 `std::vector`, `std::atomic`, exceptions, templates) but still implement the data structure

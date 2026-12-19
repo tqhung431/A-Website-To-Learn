@@ -37,7 +37,8 @@ class TestSearch(unittest.TestCase):
             self.assertEqual(binary_search(a, key), linear_search(a, key), key)
 
     def test_binary_is_logarithmic(self):
-        # Count comparisons: a list subclass sees every a[i].
+        # Count reads: a list subclass sees every a[i]. Walking the list, `in` and index()
+        # would read it without a[i], so they are refused outright: they are linear scans.
         class Counting(list):
             reads = 0
 
@@ -45,12 +46,14 @@ class TestSearch(unittest.TestCase):
                 Counting.reads += 1
                 return list.__getitem__(self, i)
 
+            def _linear(self, *args):
+                raise AssertionError("binary_search walked the whole list: that is a linear scan")
+
+            __iter__ = __contains__ = index = count = _linear
+
         a = Counting(range(0, 2_000_000, 2))
         for key in (0, 1, 999_998, 1_999_998, -1):
             Counting.reads = 0
             binary_search(a, key)
             self.assertLessEqual(Counting.reads, 2 * 21, key)  # 2 reads per step, log2(1e6) = 20
 
-
-if __name__ == "__main__":
-    unittest.main()

@@ -64,6 +64,3 @@ class TestKnapsack(unittest.TestCase):
         self.assertEqual(r.value, 565)
         self.assertTrue(consistent(f, 1024, r))
 
-
-if __name__ == "__main__":
-    unittest.main()

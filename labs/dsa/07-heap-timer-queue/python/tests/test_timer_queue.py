@@ -122,6 +122,3 @@ class TestTimerQueue(unittest.TestCase):
                 q.add(x, x.expires + period[x.data])  # re-arm from the deadline: no drift
         self.assertEqual(fired, [30_000 // p for p in period])
 
-
-if __name__ == "__main__":
-    unittest.main()

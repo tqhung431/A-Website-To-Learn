@@ -109,6 +109,3 @@ class TestBits(unittest.TestCase):
         self.assertIs(gpio_get_function(gpfsel, 57), GpioFunc.ALT2)
         self.assertIs(gpio_get_function(gpfsel, 58), GpioFunc.IN)
 
-
-if __name__ == "__main__":
-    unittest.main()

@@ -13,7 +13,8 @@ from gpio import U32, GpioFunc  # noqa: F401  (you will need them)
 # TODO (Lab 8.1). Shifts, masks and loops only: no int.bit_count(), int.bit_length(),
 # int.to_bytes(), bin() or format() tricks; the tests use those as the reference.
 #
-# genmask32:    bits h..l set: (U32 >> (31 - h)) & (U32 << l), cut to 32 bits.
+# genmask32:    all ones shifted right keeps the low bits, all ones shifted left keeps the
+#               high bits; AND them. "All ones" is U32 here, not ~0 (that is -1).
 # field_get:    (reg & mask) >> (index of the lowest bit of mask).
 # field_prep:   (val << that index) & mask: bits that do not fit are dropped.
 # reg_update:   clear the field (reg & ~mask, then & U32), OR in the new value.

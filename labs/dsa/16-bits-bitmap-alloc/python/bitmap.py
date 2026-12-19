@@ -4,7 +4,7 @@ Kernel equivalents: bitmap_set(), bitmap_clear(), find_next_bit(), find_next_zer
 and bitmap_find_next_zero_area() in lib/bitmap.c and lib/find_bit.c; CMA (mm/cma.c)
 keeps one bit per page this way.
 """
-from words import BITS_PER_WORD, WORD_MASK, ctz64, words_for
+from words import BITS_PER_WORD, WORD_MASK, ctz64, words_for  # noqa: F401  (you will need them)
 
 # TODO (Lab 8.2). Work a WORD at a time, not a bit at a time.
 #

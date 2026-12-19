@@ -87,6 +87,3 @@ class TestLookup(unittest.TestCase):
             size = next((x.addr - w.addr for x in s if x.addr > w.addr), 0)
             self.assertTrue(r.sym is w and r.offset == a - w.addr and r.size == size, hex(a))
 
-
-if __name__ == "__main__":
-    unittest.main()

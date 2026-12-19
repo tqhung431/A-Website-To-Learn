@@ -62,7 +62,7 @@ class TimerQueue:
     # _sift_up(i):     move heap[i] up while it is earlier (timer_less) than its parent.
     # _sift_down(i):   move heap[i] down while the earlier of its children is earlier.
     # add(t, expires): ALREADY_QUEUED if t.idx is not None, FULL if n == capacity. Set
-    #                  expires and seq (next_seq, wrapping at 32 bits), place it at the end,
+    #                  expires and seq (self._next_seq, then advance it modulo 2**32), place it at the end,
     #                  sift up -> OK.
     # cancel(t):       False if not queued. Otherwise take the LAST timer out, put it in t's
     #                  slot and sift it up OR down (it may belong either way); t.idx = None.

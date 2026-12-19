@@ -68,6 +68,3 @@ class TestDtsCheck(unittest.TestCase):
         self.assertIsNone(dts_check((SAMPLES / "good.dts").read_text()))
         self.assertIsNotNone(dts_check((SAMPLES / "bad.dts").read_text()))
 
-
-if __name__ == "__main__":
-    unittest.main()

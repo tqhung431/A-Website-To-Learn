@@ -168,7 +168,7 @@ Các bước bên dưới viết cho C; với Python bạn làm y hệt, chỉ k
 Khác với bản C:
 
 - "Không tới được" là `None`; hàng đợi BFS là một list với chỉ số `head` (mỗi node vào đúng một lần), hoặc `collections.deque`.
-- `find` viết bằng vòng lặp với path halving, không đệ quy: cây chưa nén có thể sâu hơn giới hạn đệ quy của Python.
+- `find` dùng path halving trong một vòng lặp, như bản C; union by size giữ mọi node cách gốc không quá log2 n bước, và một test đo độ sâu đó.
 - Công cụ `make run` chỉ có bản C, không có ở bản Python.
 
 ## Các bước thực hành

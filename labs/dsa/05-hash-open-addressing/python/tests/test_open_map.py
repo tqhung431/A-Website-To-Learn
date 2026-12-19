@@ -97,6 +97,3 @@ class TestOpenMap(unittest.TestCase):
         total = sum(m.probes(k * 64) for k in range(128))
         self.assertLess(total, 128 * 2, "fewer than 2 probes per key expected")
 
-
-if __name__ == "__main__":
-    unittest.main()
