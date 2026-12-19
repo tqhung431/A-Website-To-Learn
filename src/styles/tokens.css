@@ -41,7 +41,7 @@
   --el-border-strong: #45403a;
   --el-text: #e8e3db;
   --el-text-muted: #a49c90;
-  --el-text-faint: #7a7268;
+  --el-text-faint: #948c80; /* >= 4.5:1 on every dark surface (WCAG AA, small text) */
   --el-accent: #d9824a;
   --el-accent-strong: #f0a370;
   --el-accent-soft: #2b1c12;
@@ -63,7 +63,7 @@
   --el-border-strong: #cbc2b4;
   --el-text: #1c1a17;
   --el-text-muted: #5d564c;
-  --el-text-faint: #857d71;
+  --el-text-faint: #675f54; /* >= 4.5:1 on every light surface */
   --el-accent: #a4501c;
   --el-accent-strong: #7d3a10;
   --el-accent-soft: #f6e6d7;
