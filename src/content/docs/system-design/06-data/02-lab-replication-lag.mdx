@@ -1,0 +1,170 @@
+---
+title: "Lab 6.1: Read replica và độ trễ — read-your-writes bằng LSN"
+description: Viết replica áp dụng log của primary theo thứ tự với một độ trễ, và một router giữ LSN theo phiên để đọc từ replica mà vẫn đảm bảo read-your-writes và monotonic reads; rồi đo năm chế độ đọc với ba replica, một trong số đó chậm 3 giây.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Cơ bản
+  requires: ['Bài "Dữ liệu — replication và sharding"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `Replica.catch_up`: áp dụng log **theo thứ tự**, dừng ở bản ghi đầu tiên còn quá mới.
+- Viết `Router`: lệnh ghi tới primary, lệnh đọc tới một replica **đủ mới** cho phiên đó.
+- Thấy rằng read-your-writes và monotonic reads là **hai** đảm bảo khác nhau.
+- Đo: bao nhiêu lệnh đọc vẫn đi được tới replica khi có cả hai đảm bảo.
+
+## Lý thuyết cần biết
+
+Đọc bài "Dữ liệu", phần độ trễ bản sao. Cho sẵn trong `replication.py`:
+
+- `Primary`: `write(key, value)` trả LSN (1, 2, 3...), ghi `Entry(lsn, at, key, value)` vào `log`; `applied_lsn` là LSN
+  cuối cùng; `get(key)` trả `(value, lsn của lần ghi)`.
+- `Session`: `last_write`, `last_read`, hai số nguyên mà router gắn với một client. Trong thực tế chúng nằm trong cookie
+  hoặc token của client, nên router không cần nhớ gì.
+
+Đảm bảo được viết thành điều kiện trên LSN:
+
+```text
+read_your_writes:  replica.applied_lsn >= session.last_write
+monotonic:         replica.applied_lsn >= session.last_read
+session:           cả hai
+```
+
+Sau mỗi lần đọc, `session.last_read` được nâng lên `applied_lsn` **của node đã trả lời**, không phải LSN của khoá vừa đọc:
+client đã thấy trạng thái của node đó, và lần sau không được thấy trạng thái nào cũ hơn, kể cả ở khoá khác.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/12-replication-lag
+   make
+   ```
+
+   ```text
+   NotImplementedError: get
+   ...
+   FAILED (errors=11)
+   ```
+
+2. **`Replica.catch_up()` và `get()`.**
+
+   ```python
+   now = self.clock()
+   log = self.primary.log
+   while self.applied_lsn < len(log):
+       e = log[self.applied_lsn]          # LSN applied_lsn + 1
+       if e.at + self.lag > now:
+           break                          # theo thứ tự: không nhảy qua bản ghi nào
+       self.data[e.key] = (e.value, e.lsn)
+       self.applied_lsn += 1
+   ```
+
+   `get` gọi `catch_up()` rồi tra `data`. Replica không có timer: nó bắt kịp khi được hỏi, như token bucket ở Lab 4.1.
+
+3. **`Router.write`** gọi `primary.write`, rồi nâng `session.last_write` lên LSN trả về.
+
+4. **`Router._pick(min_lsn)`**: `catch_up()` mọi replica, chọn ngẫu nhiên trong số những replica có
+   `applied_lsn >= min_lsn`; không có thì `None`.
+
+5. **`Router.read(session, key, mode)`.** `primary`: luôn primary. `any`: `_pick(0)`. Ba chế độ còn lại tính `need` từ
+   `last_write` và/hoặc `last_read`, rồi `_pick(need) or self.primary`. Sau đó đọc, nâng `last_read`, đếm vào `self.reads`.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   mode               own write missing  went backwards  reads on primary
+   primary                       0.00 %          0.00 %           100.0 %
+   any                          11.72 %         27.50 %             0.0 %
+   read_your_writes              0.00 %          9.47 %             1.4 %
+   monotonic                     1.60 %          0.00 %             0.0 %
+   session                       0.00 %          0.00 %             1.4 %
+   ```
+
+   Ba replica, độ trễ 50 ms, 200 ms và **3 giây**. 300 người dùng, mỗi người đôi khi sửa hồ sơ, thường xuyên đọc hồ sơ và
+   một trang tin chung.
+
+   - `any`: 12 % lần đọc không thấy chính thay đổi của mình, 27 % thấy một phiên bản cũ hơn lần trước.
+   - `read_your_writes`: không bao giờ mất thay đổi của mình, nhưng trang tin chung vẫn "chạy lùi" 9,5 %: đảm bảo này chỉ
+     nói về **thay đổi của mình**.
+   - `monotonic`: không bao giờ chạy lùi, nhưng vẫn mất thay đổi của mình 1,6 %: replica có thể chưa tới lần ghi đó, dù
+     nó không cũ hơn những gì đã đọc. Chế độ này không bao giờ cần primary.
+   - `session`: cả hai đảm bảo, và chỉ 1,4 % lệnh đọc phải về primary (ngay sau một lần ghi, khi chưa replica nào bắt kịp).
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `catch_up` bỏ qua độ trễ (`e.at > now` thay vì `e.at + self.lag > now`) | 4 test hỏng: replica luôn mới, không đo được gì |
+   | `last_read` nâng lên LSN của khoá vừa đọc thay vì `applied_lsn` của node | `test_session_read_raises_last_read_to_the_node` hỏng |
+   | Không có replica đủ mới thì chọn một replica bất kỳ thay vì primary | 2 test hỏng: đảm bảo bị phá ngay khi nó cần nhất |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 11 test.
+- Bạn giải thích được vì sao `read_your_writes` vẫn có 9,47 % lần đọc chạy lùi.
+- Bạn nói được session của client cần lưu gì, và vì sao router không cần nhớ trạng thái của từng client.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `IndexError` trong `catch_up` | Dùng `log[applied_lsn + 1]` | LSN bắt đầu từ 1, chỉ số từ 0: bản ghi kế tiếp là `log[applied_lsn]` |
+| `test_applies_in_order...` hỏng | Áp dụng mọi bản ghi đủ cũ, nhảy qua bản ghi còn mới | `break` ở bản ghi đầu tiên còn quá mới |
+| `test_read_your_writes_uses_a_replica...` hỏng, mọi lệnh đọc về primary | `_pick` không gọi `catch_up` trước khi so sánh: `applied_lsn` của replica đứng yên | Gọi `catch_up()` cho mọi replica |
+| `test_monotonic_never_goes_back` hỏng | `need` không tính tới `last_read` | `need = max(need, session.last_read)` cho `monotonic` và `session` |
+
+## Bài tập mở rộng
+
+1. **Chờ thay vì về primary.** Khi không replica nào đủ mới, chờ tối đa 50 ms để một replica bắt kịp trước khi về primary
+   (Postgres: chờ `pg_last_wal_replay_lsn()`). Tỉ lệ lệnh đọc về primary giảm bao nhiêu? Độ trễ đọc tăng bao nhiêu?
+2. **Loại replica quá chậm.** Router đo độ trễ của từng replica (`primary.applied_lsn − replica.applied_lsn` theo thời
+   gian) và ngừng gửi lệnh đọc tới replica chậm hơn 1 giây. Kết quả với chế độ `any`?
+3. **Consistent prefix trên hai shard.** Hai primary, mỗi cái một log. Một người viết câu hỏi vào shard A, người khác trả
+   lời vào shard B. Viết một kịch bản đọc thấy câu trả lời mà không thấy câu hỏi. LSN của một shard có giúp được không?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Router chọn replica theo session.last_write = 1042. Replica X có applied_lsn = 1050. X có chắc chắn có lần ghi của client không?"
+  options={[
+    'Có: replica áp dụng log theo thứ tự, nên có mọi bản ghi tới 1050, trong đó có 1042',
+    'Không, phải kiểm tra từng khoá',
+    'Chỉ khi X là replica đồng bộ',
+  ]}
+  answer={0}
+>
+Đó là lý do LSN đủ để kiểm tra: áp dụng theo thứ tự biến "có lần ghi này không" thành một phép so sánh số nguyên.
+</Quiz>
+
+<Quiz
+  q="Người dùng đăng nhập trên điện thoại, sửa hồ sơ, rồi mở trang trên máy tính. Read-your-writes theo phiên có giúp không?"
+  options={[
+    'Có',
+    'Không, nếu phiên (LSN) nằm trong cookie của điện thoại: máy tính có phiên khác. Cần lưu last_write theo người dùng, phía server',
+    'Chỉ khi cùng mạng wifi',
+  ]}
+  answer={1}
+>
+"Read your writes xuyên thiết bị" cần một chỗ chung, ví dụ lưu LSN lần ghi cuối của mỗi người dùng trong cache, hoặc đọc
+từ primary trong một phút sau khi người đó ghi.
+</Quiz>

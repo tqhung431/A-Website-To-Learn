@@ -1,0 +1,174 @@
+---
+title: Dữ liệu — replication và sharding
+description: Vì sao database là phần khó scale nhất; replication đồng bộ và bất đồng bộ, độ trễ bản sao và các đảm bảo theo phiên (read-your-writes, monotonic reads); failover và mất dữ liệu; chia shard theo khoảng và theo hash, partition cố định, rebalance; hot key, index phụ, và truy vấn xuyên shard.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Phần khó nhất
+
+Server web không có trạng thái thì scale dễ: thêm máy sau load balancer (Module 1). Cache giảm tải đọc (Module 2). Còn lại
+là **database**: nơi trạng thái thật sự nằm, nơi mọi thứ phải đúng. Hai công cụ:
+
+- **Replication:** cùng dữ liệu trên nhiều máy. Để chịu lỗi (một máy chết, dữ liệu còn) và để **scale đọc**.
+- **Sharding (partitioning):** chia dữ liệu ra nhiều máy, mỗi máy một phần. Để **scale ghi** và dung lượng.
+
+Thường dùng cả hai: mỗi shard có một primary và vài replica.
+
+## Replication: primary và replica
+
+Mô hình phổ biến nhất (Postgres, MySQL, MongoDB, Redis): mọi lệnh ghi tới **primary**. Primary ghi vào **log** (WAL,
+binlog, oplog), mỗi bản ghi có một số thứ tự (**LSN**: log sequence number). Replica đọc log đó và áp dụng **theo đúng thứ
+tự**. Một replica đã áp dụng tới LSN 1042 có **mọi** thay đổi tới 1042 và không có cái nào sau đó.
+
+| | Đồng bộ | Bất đồng bộ |
+| --- | --- | --- |
+| Primary xác nhận ghi khi | Ít nhất một replica đã nhận | Chỉ primary đã ghi |
+| Độ trễ ghi | Cộng thêm một lượt mạng tới replica | Thấp |
+| Primary chết | Không mất ghi đã xác nhận | **Mất** những ghi chưa kịp tới replica |
+| Một replica chậm hoặc chết | Ghi bị chặn (nên thường chỉ một replica đồng bộ: "semi-sync") | Không ảnh hưởng |
+
+## Độ trễ bản sao
+
+Với replication bất đồng bộ, replica đi sau primary một khoảng: thường vài mili giây, nhưng có thể vài giây hay vài phút
+(một truy vấn nặng trên replica, một đợt ghi lớn, mạng chậm). Gửi lệnh đọc tới replica thì có thể đọc dữ liệu cũ. Điều đó
+thường ổn, trừ vài trường hợp người dùng **nhận ra**:
+
+- **Đọc lại thứ mình vừa ghi.** Sửa hồ sơ, bấm lưu, trang tải lại hiện hồ sơ cũ. Người dùng nghĩ lưu bị lỗi, sửa lại lần
+  nữa. Đảm bảo cần có: **read your writes**.
+- **Thời gian chạy lùi.** Tải trang lần một (replica nhanh) thấy 10 bình luận; tải lại (replica chậm) thấy 8. Đảm bảo cần
+  có: **monotonic reads**.
+- **Thứ tự nhân quả.** Thấy câu trả lời trước câu hỏi. Đảm bảo cần có: **consistent prefix** (có sẵn khi mọi thứ đi qua
+  một log, khó hơn khi dữ liệu nằm trên nhiều shard).
+
+Cách làm, như Lab 6.1: router (hoặc thư viện client) giữ trong **phiên** của người dùng LSN của lần ghi cuối và của lần
+đọc cuối. Lệnh đọc chỉ được gửi tới replica đã áp dụng tới LSN đó; không có replica nào như vậy thì đọc từ primary.
+
+```text
+mode               own write missing  went backwards  reads on primary
+primary                       0.00 %          0.00 %           100.0 %
+any                          11.72 %         27.50 %             0.0 %
+read_your_writes              0.00 %          9.47 %             1.4 %
+monotonic                     1.60 %          0.00 %             0.0 %
+session                       0.00 %          0.00 %             1.4 %
+```
+
+Hai đảm bảo **độc lập**: mỗi cái chỉ sửa một loại lỗi. Có cả hai mà chỉ 1,4 % lệnh đọc phải về primary. Postgres cho biết
+LSN qua `pg_current_wal_lsn()` (trên primary) và `pg_last_wal_replay_lsn()` (trên replica); MongoDB có "causal
+consistency sessions" làm đúng việc này.
+
+## Failover
+
+Primary chết. Phải chọn một replica làm primary mới, đổi cấu hình để mọi lệnh ghi đi tới nó. Những gì có thể sai:
+
+- **Mất ghi:** với replication bất đồng bộ, replica được chọn có thể thiếu vài giây ghi cuối cùng. Những ghi đó đã được
+  xác nhận với người dùng. GitHub năm 2012: một replica MySQL cũ được chọn làm primary, id tự tăng bị dùng lại, dữ liệu
+  riêng tư lộ sang người dùng khác qua cache Redis còn giữ id cũ.
+- **Split brain:** primary cũ chỉ bị **mất mạng**, không chết, vẫn nhận ghi. Giờ có hai primary. Cần một cơ chế để primary
+  cũ **biết** mình không còn là primary, và để storage từ chối nó: lease và fencing token (Module 7).
+- **Chọn quá nhanh hay quá chậm:** timeout ngắn thì failover vì một đợt GC; dài thì mất ghi lâu hơn khi primary chết thật.
+
+<Aside type="tip">
+Chọn primary mới là một bài toán **đồng thuận**. Đừng tự viết: dùng thứ đã được kiểm chứng (Patroni + etcd cho Postgres,
+Orchestrator cho MySQL, Raft có sẵn trong MongoDB và CockroachDB).
+</Aside>
+
+## Sharding: chia theo cái gì
+
+Một bảng 10 TB, 50 000 lệnh ghi/giây: không máy nào chịu nổi một mình. Chia theo một **khoá shard**:
+
+| | Theo khoảng (range) | Theo hash |
+| --- | --- | --- |
+| Ví dụ | `user_id` 1–1M → shard 1, 1M–2M → shard 2 | `crc32(user_id) % P` |
+| Truy vấn khoảng (`WHERE created BETWEEN ...`) | Hiệu quả: vài shard liền nhau | Phải hỏi **mọi** shard |
+| Phân bố | Dễ lệch: khoá tăng dần (thời gian) dồn mọi ghi vào shard cuối | Đều |
+| Dùng ở | Bigtable, HBase, CockroachDB, Spanner | Cassandra, DynamoDB, Redis Cluster |
+
+Chọn khoá shard là quyết định khó đổi nhất của cả hệ thống. Khoá tốt: phân bố đều, và **hầu hết truy vấn chỉ cần một
+shard** (mọi dữ liệu của một người dùng nằm cùng chỗ: `user_id`; của một tổ chức: `tenant_id`).
+
+## Rebalance: partition cố định
+
+`hash(key) % N` (với N là số máy) phân bố đều, nhưng thêm một máy thì gần như **mọi khoá đổi chỗ**: từ 10 lên 11 máy,
+90,9 % dữ liệu phải chuyển.
+
+Cách thường dùng: chia không gian khoá thành **P partition cố định** (256, 1024, Redis Cluster dùng 16 384 "slot"), nhiều
+hơn hẳn số máy. Khoá → partition bằng một hash **không bao giờ đổi**. Partition → máy là một **bảng nhỏ**, lưu trong một
+dịch vụ cấu hình. Thêm máy: chuyển một số partition sang máy mới, những cái còn lại đứng yên.
+
+```text
+adding an 11th node to 10:
+  hash mod N             90.9 % of keys move
+  256 fixed partitions    9.0 % of keys move  (23 partitions, all to node-10: True)
+  the least possible      9.1 %
+```
+
+Consistent hashing (Module 1, Lab 1.1) đạt cùng kết quả bằng một vòng băm; partition cố định đơn giản hơn để **vận hành**:
+bảng ánh xạ đọc được, chuyển từng partition một, đo được tiến độ.
+
+Chuyển một partition đang có lưu lượng: sao chép dữ liệu nền, rồi theo log để bắt kịp, rồi **chuyển quyền sở hữu** (một
+khoảnh khắc ngắn từ chối ghi, hoặc ghi kép), rồi xoá ở máy cũ. Client có bảng ánh xạ cũ thì bị máy sai trả lời "MOVED" (như
+Redis Cluster) và tải lại bảng.
+
+## Những thứ sharding không giải quyết
+
+- **Hot key:** một khoá nổi tiếng (tài khoản của một người nổi tiếng, một sản phẩm đang giảm giá) nằm ở **một** partition.
+  Lab 6.2 cho thấy với phân bố Zipf, partition nóng nhất nhận 13,5 % lưu lượng thay vì 0,39 %. Cách chữa: cache (Module 2),
+  hoặc **muối** khoá (`key#0..key#9`, ghi vào một trong mười, đọc gộp cả mười).
+- **Index phụ:** tìm theo `email` khi shard theo `user_id`. Index **cục bộ** (mỗi shard index dữ liệu của mình: ghi rẻ, đọc
+  phải hỏi mọi shard) hay **toàn cục** (một index riêng, cũng được shard theo email: đọc rẻ, ghi phải cập nhật hai nơi, thường
+  bất đồng bộ).
+- **Giao dịch xuyên shard:** chuyển tiền giữa hai người dùng ở hai shard. Two-phase commit (chậm, chặn khi coordinator chết),
+  hoặc thiết kế lại thành các bước có bù trừ (saga) qua outbox (Module 5).
+- **Join và tổng hợp:** `COUNT(*)` trên toàn bảng phải hỏi mọi shard và gộp lại. Thường đẩy sang một kho phân tích riêng.
+
+<Aside type="caution" title="Đừng shard sớm">
+Một server Postgres tốt chịu được hàng TB và hàng chục nghìn giao dịch mỗi giây. Thử trước, theo thứ tự: index đúng, cache,
+replica cho đọc, máy lớn hơn, tách bảng theo chức năng sang database riêng. Sharding là thay đổi kiến trúc lớn nhất và khó
+quay lại nhất.
+</Aside>
+
+## Tiếp theo
+
+- [Lab 6.1](../02-lab-replication-lag/): primary, replica có độ trễ, và một router đảm bảo read-your-writes và monotonic
+  reads bằng LSN.
+- [Lab 6.2](../03-lab-sharding/): partition cố định, rebalance di chuyển ít nhất, so với `hash mod N`, và hot partition.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Replication bất đồng bộ, primary chết, replica được chọn làm primary mới chậm 2 giây. Chuyện gì xảy ra với những lệnh ghi trong 2 giây cuối?"
+  options={[
+    'Được chuyển sang primary mới',
+    'Mất, dù đã được xác nhận với client',
+    'Được ghi lại từ log của client',
+  ]}
+  answer={1}
+>
+Đó là cái giá của replication bất đồng bộ. Replication đồng bộ (hoặc semi-sync: ít nhất một replica xác nhận) tránh được,
+đổi lại mỗi lệnh ghi chậm thêm một lượt mạng.
+</Quiz>
+
+<Quiz
+  q="Bảng events, khoá shard là timestamp, chia theo khoảng. Vấn đề là gì?"
+  options={[
+    'Không có vấn đề',
+    'Mọi lệnh ghi mới có timestamp gần nhau, nên dồn vào shard cuối cùng: một shard nóng, các shard khác rảnh',
+    'Không truy vấn theo khoảng được',
+  ]}
+  answer={1}
+>
+Khoá tăng dần với phân chia theo khoảng là một lỗi kinh điển. Thêm một tiền tố (id nguồn, hash) trước timestamp, hoặc dùng hash.
+</Quiz>
+
+<Quiz
+  q="Có 10 shard. Truy vấn 'tìm người dùng theo email' trong khi shard theo user_id, index email là cục bộ. Bao nhiêu shard phải trả lời?"
+  options={['1', '10', 'Tuỳ email']}
+  answer={1}
+>
+Index cục bộ chỉ biết dữ liệu của shard mình. Một truy vấn "scatter-gather" có độ trễ bằng shard **chậm nhất** (Module 0,
+đuôi độ trễ khi fan-out).
+</Quiz>

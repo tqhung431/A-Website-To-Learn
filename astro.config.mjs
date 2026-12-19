@@ -130,6 +130,8 @@ export default defineConfig({
             mod('Module 3 — Chịu lỗi', 'system-design/03-resilience'),
             mod('Module 4 — Giới hạn tải', 'system-design/04-rate-limiting'),
             mod('Module 5 — Hàng đợi', 'system-design/05-queues'),
+            mod('Module 6 — Dữ liệu', 'system-design/06-data'),
+            mod('Module 7 — Nhất quán', 'system-design/07-consensus'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

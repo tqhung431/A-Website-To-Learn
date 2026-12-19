@@ -1,0 +1,165 @@
+---
+title: "Lab 7.2: Bầu leader bằng lease và fencing token"
+description: Viết một kho lease với token tăng dần, gia hạn và giải phóng; lease cục bộ của leader có biên cho đồng hồ lệch; và một tài nguyên từ chối token cũ; rồi chạy sáu kịch bản — mất mạng, tạm dừng giữa kiểm tra và ghi, đồng hồ chậm — và đếm số lệnh ghi của một leader đã hết quyền.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Nâng cao
+  requires: [Lab 7.1, 'Bài "Nhất quán và đồng thuận" (phần đồng hồ, lease)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `LeaseStore.acquire`, `renew`, `release`: một người giữ, token **không bao giờ lặp lại**.
+- Viết `LocalLease.valid`: leader tự biết khi nào **chắc chắn** còn quyền, trên đồng hồ có thể chậm.
+- Viết `FencedResource.write`: từ chối token nhỏ hơn token lớn nhất đã thấy.
+- Chạy sáu kịch bản và thấy mỗi lớp bảo vệ chặn được loại lỗi nào, và **không** chặn được loại nào.
+
+## Lý thuyết cần biết
+
+Đọc bài "Nhất quán và đồng thuận", phần đồng hồ và lease. `LeaseStore` đóng vai etcd hay ZooKeeper: **một** chỗ
+linearizable, có đồng hồ riêng. Trong thực tế bạn không viết nó; bạn dùng lease của etcd hoặc một dòng trong database cập
+nhật bằng compare-and-set.
+
+`sim.py` (cho sẵn) chạy hai worker A và B trên đồng hồ mô phỏng, bước 0,1 giây, TTL 10 giây. Leader gia hạn mỗi 3,3
+giây và ghi mỗi 0,5 giây. Một lệnh ghi được **quyết định** ở một bước (sau khi kiểm tra lease) và **gửi** ở bước sau: một
+lần tạm dừng có thể rơi vào giữa.
+
+| Tham số | Ý nghĩa |
+| --- | --- |
+| `check_expiry` | Leader có kiểm tra `LocalLease.valid` trước mỗi lệnh ghi không |
+| `fencing` | Tài nguyên có kiểm tra token không |
+| `pause=(a, b)` | A bị đóng băng từ giây a tới b (GC, máy ảo bị di chuyển) |
+| `partition=(a, b)` | A không tới được kho lease, nhưng vẫn tới được tài nguyên |
+| `a_clock` | Tốc độ đồng hồ của A (0,75 = chậm 25 %) |
+| `max_drift` | Biên lệch đồng hồ mà `LocalLease` trừ đi |
+
+Một lệnh ghi là **stale** nếu khi tới tài nguyên, kho lease đã cấp một token mới hơn token của nó.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/15-leader-lease
+   make
+   ```
+
+   ```text
+   NotImplementedError: write
+   ...
+   FAILED (errors=13)
+   ```
+
+2. **`acquire(name, who, ttl)`.** Có người giữ (theo `holder`, cho sẵn) thì `None`. Không thì token mới là
+   `last_token + 1`, lưu vào `last_token`, và `leases[name] = Lease(who, token, now + ttl)`.
+
+   Token lấy từ `last_token`, **không** từ lease hiện tại: một worker lấy lại lease sau khi đã mất nó phải có token mới,
+   lớn hơn token của người giữ ở giữa.
+
+3. **`renew` và `release`.** Cả hai đòi đúng `who`, đúng `token`, và lease **chưa hết hạn**. Gia hạn một lease đã hết hạn
+   là sai, dù chưa ai khác lấy nó: leader đã có một khoảng thời gian không có quyền, và có thể đã có người khác lấy rồi trả.
+
+4. **`LocalLease.valid(local_now)`**: `local_now < sent_at_local + ttl * (1 − max_drift)`. Tính từ lúc **gửi** yêu cầu:
+   kho lease bắt đầu TTL ở đâu đó sau thời điểm đó.
+
+5. **`FencedResource.write(key, value, token)`.** Có fencing và `token < highest`: `rejected += 1`, trả `False`. Không thì
+   nâng `highest`, ghi, trả `True`. Cùng một token được ghi nhiều lần: leader hiện tại ghi liên tục.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+                                                    writes A  writes B  stale  rejected  tokens
+   A cut off from the store 20 s, no expiry check         55        92     27         0       2
+   same, A stops when its lease runs out                  27        92      0         0       2
+   A frozen 15 s between check and write                  11        92      1         0       2
+   same + fencing tokens                                  10        92      0         1       2
+   A's clock 25 % slow, cut off 20 s                      34        92      6         0       2
+   same, allowing for 25 % drift                          27        92      0         0       2
+   ```
+
+   - **Mất mạng tới kho lease, không kiểm tra hạn**: A không gia hạn được nhưng vẫn tin mình là leader và tiếp tục ghi
+     tới khi mạng trở lại. B đã là leader từ giây 13: 27 lệnh ghi stale, hai leader ghi đè nhau khoảng 13 giây.
+   - **Kiểm tra hạn**: A dừng khi lease hết hạn theo đồng hồ của nó; B lấy lease sau đó. Không có stale.
+   - **Đóng băng giữa kiểm tra và ghi**: A kiểm tra lúc 5,1 giây (còn hạn), bị đóng băng tới 20 giây, rồi gửi lệnh ghi đã
+     quyết định từ trước. Không kiểm tra nào ở phía A chặn được: 1 lệnh ghi stale.
+   - **Fencing**: cùng kịch bản, tài nguyên đã thấy token 2 của B, từ chối token 1 của A.
+   - **Đồng hồ chậm 25 %**: 10 giây lease của A kéo dài 13,3 giây thật; 6 lệnh ghi stale. Trừ biên 25 % thì hết.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Token lấy từ lease hiện tại (`1` cho người mới, giữ nguyên cho người cũ) thay vì `last_token + 1` | 5 test hỏng: token lặp lại, fencing vô nghĩa |
+   | `renew` không kiểm tra hết hạn | `test_cannot_renew_an_expired_lease` hỏng |
+   | Tài nguyên không so token | 2 test hỏng: `test_lower_tokens_are_refused` và kịch bản tạm dừng |
+   | `LocalLease` bỏ biên `max_drift` | 2 test hỏng: `test_valid_until_ttl_minus_drift` và kịch bản đồng hồ chậm |
+
+</Steps>
+
+<Aside type="caution" title="Fencing cần tài nguyên hợp tác">
+Mọi lớp bảo vệ ở phía leader (kiểm tra hạn, biên đồng hồ) đều thua một lần tạm dừng đủ dài đúng chỗ. Chỉ **tài nguyên** mới
+chặn được, vì nó là nơi duy nhất thấy cả hai leader. Một tài nguyên không kiểm tra token (một API bên ngoài, gửi email) thì
+không có cách nào đảm bảo; khi đó, làm cho hành động idempotent (Module 5).
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 13 test.
+- Bạn giải thích được vì sao kịch bản "đóng băng giữa kiểm tra và ghi" không chặn được bằng bất kỳ kiểm tra nào ở phía A.
+- Bạn giải thích được vì sao token phải lấy từ `last_token`, không từ lease hiện tại.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `test_renew_extends_only_for_the_holder` hỏng | `renew` chỉ so `who`, không so `token` | So cả hai: cùng tên có thể là một "đời" leader khác |
+| `test_release` hỏng, B không lấy được lease sau khi A trả | `release` xoá `last_token` | Chỉ đặt `expires_at = now`; token không bao giờ giảm |
+| `test_lower_tokens_are_refused` và kịch bản tạm dừng hỏng | `highest` không được nâng khi ghi thành công: tài nguyên không nhớ token nào | `self.highest = max(self.highest, token)` |
+| `test_valid_until_ttl_minus_drift` hỏng ở biên | `<=` thay vì `<` | Ở đúng thời điểm hết hạn là đã hết |
+
+## Bài tập mở rộng
+
+1. **etcd thật.** Cài etcd, viết lại `LeaseStore` bằng `etcdctl lease grant`, `put --lease` và giao dịch `txn` (so
+   `create_revision == 0`). Revision của etcd dùng làm fencing token được không?
+2. **Fencing trong database.** Tài nguyên là một bảng Postgres. Viết lệnh ghi có fencing bằng một câu SQL duy nhất:
+   `UPDATE ... SET value = ?, token = ? WHERE key = ? AND token <= ?`. Vì sao phải là một câu, không phải `SELECT` rồi `UPDATE`?
+3. **Tự kết thúc.** Thay vì chỉ ngừng ghi khi lease hết hạn, leader tự **thoát tiến trình** (như Kubernetes leader election
+   làm). Ưu và nhược điểm so với ngừng ghi?
+
+## Tự kiểm tra
+
+<Quiz
+  q="TTL = 10 s, đồng hồ của leader có thể chậm tới 5 %, leader gửi yêu cầu gia hạn lúc 100,0 s (giờ cục bộ). Tới giờ cục bộ nào leader còn chắc chắn có quyền?"
+  options={['110,0 s', '109,5 s', '110,5 s']}
+  answer={1}
+>
+`100 + 10 × (1 − 0,05) = 109,5`. Đồng hồ chậm nghĩa là 10 giây thật hiện ra ít hơn 10 giây cục bộ; trừ biên để an toàn.
+</Quiz>
+
+<Quiz
+  q="Leader cũ (token 7) ghi vào storage sau khi leader mới (token 8) đã được bầu nhưng CHƯA ghi gì. Fencing có chặn không?"
+  options={[
+    'Có',
+    'Không: storage chỉ biết token lớn nhất nó đã thấy (7); lệnh ghi được nhận. Nó vẫn an toàn vì mọi lệnh ghi sau của token 8 sẽ thắng và token 7 bị từ chối từ đó',
+    'Storage hỏi kho lease',
+  ]}
+  answer={1}
+>
+Fencing đảm bảo **thứ tự** giữa các leader trên tài nguyên, không đảm bảo leader cũ không bao giờ ghi được gì sau khi mất
+quyền. Nếu cần chặn cả trường hợp này, leader mới phải "ghi đánh dấu" lên tài nguyên ngay khi được bầu.
+</Quiz>

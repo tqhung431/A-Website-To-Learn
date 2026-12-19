@@ -1,0 +1,165 @@
+---
+title: Nhất quán và đồng thuận
+description: Linearizability và eventual consistency; CAP và PACELC nói gì thật; quorum N/R/W, phiên bản và xung đột; đồng hồ không đáng tin; đồng thuận và Raft ở mức đủ dùng; bầu leader bằng lease, và vì sao vẫn cần fencing token.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Hai lời hứa
+
+Có nhiều bản sao của cùng một dữ liệu (Module 6). Client đọc thì thấy gì?
+
+- **Linearizable (nhất quán mạnh):** hệ thống **trông như chỉ có một bản sao**. Một lệnh ghi đã xác nhận thì mọi lệnh đọc
+  bắt đầu sau đó đều thấy nó. Cần cho: khoá, bầu leader, số dư tài khoản, "username này đã có ai dùng chưa".
+- **Eventually consistent:** nếu không ai ghi nữa, các bản sao **cuối cùng** sẽ giống nhau. Trong lúc đó, đọc có thể cũ. Đủ
+  cho: số lượt thích, giỏ hàng, bảng tin, DNS.
+
+Ở giữa là các đảm bảo theo phiên của Lab 6.1 (read-your-writes, monotonic reads): yếu hơn linearizable, nhưng đủ để người
+dùng không nhận ra.
+
+## CAP, nói cho đúng
+
+Khi mạng bị **chia cắt** (partition: hai nhóm máy không liên lạc được với nhau), một hệ thống phải chọn:
+
+- **CP:** từ chối phục vụ ở phía không đủ đa số, để không trả lời sai.
+- **AP:** cả hai phía tiếp tục phục vụ, chấp nhận dữ liệu lệch nhau và hoà giải sau.
+
+CAP chỉ nói về lúc **có** partition, và partition không phải thứ bạn chọn có hay không. **PACELC** nói nốt phần còn lại:
+khi **không** có partition (Else), hệ thống vẫn phải chọn giữa **độ trễ** (Latency) và **nhất quán** (Consistency):
+chờ một đa số xác nhận thì chậm hơn trả lời từ bản sao gần nhất. Đó là đánh đổi bạn gặp **hằng ngày**.
+
+## Quorum
+
+N bản sao. Một lệnh ghi thành công khi **W** bản sao xác nhận; một lệnh đọc hỏi **R** bản sao và lấy phiên bản mới nhất.
+
+```text
+R + W > N   ⇒  mọi nhóm đọc giao mọi nhóm ghi ở ít nhất một bản sao
+               ⇒  lệnh đọc thấy lệnh ghi đã xác nhận gần nhất
+```
+
+Demo của Lab 7.1, N = 3, các bản sao chậm nhận lệnh ghi sau 0,5 giây:
+
+```text
+N=3   R W  R+W>N  stale reads  repairs   1 down: write read   2 down: write read
+      1 1  no          32.5 %        0            yes   yes           yes   yes
+      2 2  yes          0.0 %      663            yes   yes           no    no
+      1 3  yes          0.0 %        0            no    yes           no    yes
+      3 1  yes          0.0 %     1954            no    no            no    no
+```
+
+- `R = W = 2` (đa số) là lựa chọn cân bằng: chịu được một bản sao chết cho cả đọc lẫn ghi.
+- `W = N` cho đọc nhanh nhất nhưng **một** bản sao chết là không ghi được.
+- `R = W = 1` sẵn sàng nhất và nhanh nhất, nhưng 1/3 lệnh đọc ngay sau khi ghi là cũ.
+
+<Aside type="caution" title="Quorum chưa phải linearizable">
+`R + W > N` vẫn có góc khuất: một lệnh ghi **thất bại** (chỉ tới được ít hơn W bản sao) vẫn nằm lại trên những bản sao nó đã
+tới, và có thể được đọc thấy, rồi biến mất; hai lệnh đọc đồng thời với một lệnh ghi có thể thấy hai kết quả khác nhau. Thuật
+toán ABD sửa điều này bằng cách bắt lệnh đọc **ghi lại** giá trị nó trả về lên một quorum trước khi trả lời.
+</Aside>
+
+## Phiên bản và xung đột
+
+Hai client ghi cùng một khoá cùng lúc, tới hai nhóm bản sao khác nhau. Bản nào thắng?
+
+- **Last write wins (LWW)** theo timestamp: đơn giản, Cassandra dùng. Nhưng đồng hồ các máy lệch nhau: một lệnh ghi
+  **sau** có thể thua vì đồng hồ của máy đó chậm. Dữ liệu mất mà không ai báo lỗi.
+- **Bộ đếm phiên bản** như Lab 7.1: đọc phiên bản lớn nhất từ một quorum, ghi `phiên_bản + 1`, hoà thì so id của bên ghi.
+  Không phụ thuộc đồng hồ, nhưng hai lệnh ghi đồng thời vẫn có một bên **mất** (có quy tắc).
+- **Vector clock** (Dynamo, Riak): phát hiện được hai lệnh ghi **đồng thời** và giữ cả hai ("siblings"), để ứng dụng tự gộp.
+- **CRDT:** kiểu dữ liệu được thiết kế để mọi thứ tự gộp đều cho cùng kết quả (bộ đếm, tập hợp, văn bản cộng tác).
+
+## Đồng hồ không đáng tin
+
+- **Đồng hồ treo tường** (`time.time()`) có thể **nhảy lùi**: NTP chỉnh, giây nhuận, người dùng đổi giờ. Đừng dùng nó để đo
+  khoảng thời gian; dùng `time.monotonic()`.
+- Đồng hồ **đơn điệu** chỉ có nghĩa trên **một máy**: không so được giữa hai máy.
+- Đồng hồ thạch anh lệch cỡ 10–100 ppm; một máy ảo bị tạm dừng thì đồng hồ của nó "mất" vài giây.
+- Một tiến trình có thể bị **dừng** bất kỳ lúc nào, bao lâu cũng được: GC dừng cả thế giới, máy ảo bị di chuyển, swap,
+  `SIGSTOP`. Sau khi chạy lại, nó **không biết** mình đã bị dừng.
+
+Hai điểm cuối là lý do lease cần fencing token (Lab 7.2).
+
+## Đồng thuận
+
+Nhiều bài toán là cùng một bài toán: **để một nhóm máy đồng ý về một giá trị**, kể cả khi một số máy chết và mạng chậm.
+Ai là leader? Cấu hình hiện tại là gì? Lệnh nào là lệnh thứ 1042 trong log?
+
+**Raft** (Ongaro và Ousterhout, 2014), ở mức đủ để dùng nó:
+
+- Thời gian chia thành **term** đánh số tăng dần. Mỗi term có tối đa một leader.
+- Một node không nghe thấy leader trong một khoảng ngẫu nhiên (150–300 ms) thì tự ứng cử với term mới; được **đa số** phiếu
+  thì thành leader. Mỗi node chỉ bỏ một phiếu mỗi term, nên không thể có hai leader cùng term.
+- Leader nhận lệnh, nối vào log, gửi cho các node khác; một bản ghi được **commit** khi đa số đã lưu nó. Đã commit thì không
+  bao giờ mất, vì mọi leader sau phải được đa số bầu, và đa số đó giao với đa số đã lưu bản ghi.
+- 5 node chịu được 2 node chết; 3 node chịu được 1. Số chẵn không thêm gì: 4 node vẫn chỉ chịu được 1.
+
+Bạn hầu như không bao giờ **viết** Raft. Bạn **dùng** etcd, ZooKeeper, Consul, hoặc một database đã có nó bên trong
+(CockroachDB, TiKV, Kafka KRaft), qua các thao tác cấp cao: compare-and-set, lease, watch.
+
+## Bầu leader bằng lease
+
+Cách đơn giản để có **một** worker chạy cron job, hay **một** node sở hữu một shard:
+
+1. Mọi ứng viên cố tạo một **lease** trong etcd với TTL 10 giây (một compare-and-set: chỉ thành công nếu chưa ai giữ).
+2. Người thành công là leader, **gia hạn** mỗi khoảng 3 giây.
+3. Leader chết hoặc mất mạng: lease hết hạn, một ứng viên khác lấy được.
+
+Leader tự kiểm tra lease còn hạn theo đồng hồ của **chính nó**, tính từ lúc **gửi** yêu cầu (không phải lúc nhận trả lời),
+trừ đi một biên cho đồng hồ lệch. Vẫn chưa đủ: một tiến trình có thể kiểm tra "còn là leader", rồi bị dừng 15 giây, rồi ghi.
+
+**Fencing token:** mỗi lần cấp lease, kho lease cấp một số **tăng dần**. Leader gửi số đó kèm mọi lệnh ghi. Tài nguyên
+(storage, database) nhớ số lớn nhất đã thấy và **từ chối** số nhỏ hơn. Leader cũ bị dừng tỉnh dậy, ghi với token 1, trong
+khi leader mới đã ghi với token 2: bị từ chối.
+
+```text
+                                                 writes A  writes B  stale  rejected  tokens
+A frozen 15 s between check and write                  11        92      1         0       2
+same + fencing tokens                                  10        92      0         1       2
+```
+
+Fencing cần **tài nguyên hợp tác**: nó phải kiểm tra token. Với tài nguyên không kiểm tra được (gửi email, gọi API bên thứ
+ba), không có cách nào đảm bảo tuyệt đối chỉ một leader hành động; khi đó, làm cho hành động idempotent (Module 5).
+
+## Tiếp theo
+
+- [Lab 7.1](../02-lab-quorum/): đọc và ghi quorum trên N bản sao, phiên bản, read repair, và bảng R/W với node chết.
+- [Lab 7.2](../03-lab-leader-lease/): kho lease với token tăng dần, lease cục bộ có biên lệch đồng hồ, tài nguyên có
+  fencing, và sáu kịch bản sự cố.
+
+## Tự kiểm tra
+
+<Quiz
+  q="N = 5. Chọn R và W nhỏ nhất để đọc luôn thấy lệnh ghi đã xác nhận, và chịu được 2 node chết cho cả đọc và ghi."
+  options={['R = 1, W = 5', 'R = 3, W = 3', 'R = 2, W = 2']}
+  answer={1}
+>
+`R + W > 5` và mỗi cái `≤ 3` (để còn đủ khi 2 node chết): `R = W = 3`, đa số.
+</Quiz>
+
+<Quiz
+  q="Cụm etcd 3 node chia làm hai: 2 node một bên, 1 node một bên. Bên nào còn ghi được?"
+  options={[
+    'Cả hai',
+    'Bên 2 node: nó là đa số (2/3); node đơn lẻ không bầu được leader và không commit được gì',
+    'Bên 1 node nếu nó là leader cũ',
+  ]}
+  answer={1}
+>
+Leader cũ ở bên thiểu số vẫn có thể **tưởng** mình là leader, nhưng không commit được lệnh ghi nào, vì cần đa số xác nhận.
+Đó là CP: bên thiểu số ngừng phục vụ ghi.
+</Quiz>
+
+<Quiz
+  q="Vì sao leader tính hạn lease từ lúc gửi yêu cầu gia hạn chứ không phải lúc nhận trả lời?"
+  options={[
+    'Để nhanh hơn',
+    'Kho lease bắt đầu đếm TTL ở đâu đó giữa lúc gửi và lúc nhận; tính từ lúc gửi thì leader luôn nghĩ lease hết hạn sớm hơn (an toàn), không bao giờ muộn hơn',
+    'Không có khác biệt',
+  ]}
+  answer={1}
+>
+Tính từ lúc nhận trả lời, một trả lời bị chậm 5 giây trên mạng sẽ làm leader tin vào 5 giây lease không có thật.
+</Quiz>

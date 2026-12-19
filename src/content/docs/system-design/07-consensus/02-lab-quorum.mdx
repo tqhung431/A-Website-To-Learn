@@ -1,0 +1,169 @@
+---
+title: "Lab 7.1: Quorum đọc/ghi, phiên bản và read repair"
+description: Viết client quorum trên N bản sao — lệnh đọc lấy phiên bản mới nhất trong R câu trả lời và sửa các bản sao cũ, lệnh ghi đọc phiên bản trước rồi ghi phiên bản mới lên W bản sao — rồi đo tỉ lệ đọc cũ và khả năng phục vụ với mọi cặp R, W khi có node chết.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: ['Bài "Nhất quán và đồng thuận"', Lab 6.1]
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `QuorumClient.read`: hỏi R bản sao, lấy phiên bản mới nhất, **read repair** những bản sao cũ đã trả lời.
+- Viết `QuorumClient.write`: đọc phiên bản lớn nhất từ một quorum, ghi `(bộ_đếm + 1, id_bên_ghi)` lên W bản sao.
+- Kiểm chứng `R + W > N` bằng thí nghiệm, và đo cái giá của nó khi node chết.
+
+## Lý thuyết cần biết
+
+Đọc bài "Nhất quán và đồng thuận", phần quorum và phiên bản. Cho sẵn trong `quorum.py`:
+
+- `Node`: `get(key)` trả `(version, value)`, `(NO_VERSION, None)` nếu chưa có; `put(key, version, value)` chỉ giữ phiên
+  bản **mới hơn** cái đang có. `up = False` là node chết.
+- `Cluster`: `fastest(k)` trả `(k node trả lời nhanh nhất, các node còn lại đang sống)` theo thứ tự ngẫu nhiên, hoặc ném
+  `Unavailable` nếu ít hơn `k` node sống. `later(node, ...)` gửi một lệnh ghi tới node sau `lag` giây; `tick(now)` giao
+  những lệnh đã tới hạn.
+
+Phiên bản là cặp `(bộ_đếm, bên_ghi)`. Python so sánh tuple theo thứ tự từ điển: `(2, "a") > (1, "z")`, và khi bộ đếm bằng
+nhau thì so tên. Mọi node so cùng một cách, nên **cùng chọn** một bên thắng.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/14-quorum
+   make
+   ```
+
+   ```text
+   NotImplementedError: write
+   ...
+   FAILED (errors=11)
+   ```
+
+2. **`read(key, repair=True)`.**
+
+   ```python
+   nodes, _ = self.cluster.fastest(self.r)
+   replies = [(n, n.get(key)) for n in nodes]
+   newest = max((got for _, got in replies), key=lambda vv: vv[0])
+   if repair:
+       for n, (version, _) in replies:
+           if version < newest[0]:
+               n.put(key, *newest)
+               self.repairs += 1
+   return newest
+   ```
+
+   `max` so theo **phiên bản** (`key=lambda vv: vv[0]`), không theo giá trị. Chỉ sửa những node **đã trả lời**: những node
+   khác không được hỏi, nên client không biết chúng cũ hay mới.
+
+3. **`write(key, value)`.** Hai pha:
+
+   ```python
+   (counter, _), _ = self.read(key, repair=False)   # pha 1: phiên bản lớn nhất mà một quorum biết
+   version = (counter + 1, self.writer)
+   now, rest = self.cluster.fastest(self.w)          # pha 2: W bản sao ngay, các bản sao khác sau
+   ```
+
+   Ghi `now` ngay bằng `n.put(...)`, gửi `rest` bằng `self.cluster.later(...)`.
+
+   <Aside type="note" title="Lệnh ghi cũng cần R">
+   Pha 1 là một lệnh đọc quorum. Vì vậy trong demo, `R = 2, W = 1` với 2 node chết **không ghi được**, dù chỉ cần 1 bản sao
+   để ghi. Dynamo và Cassandra tránh pha 1 bằng timestamp hoặc vector clock, đổi lại là những vấn đề của chúng (bài lý
+   thuyết, phần phiên bản).
+   </Aside>
+
+4. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   N=3   R W  R+W>N  stale reads  repairs   1 down: write read   2 down: write read
+         1 1  no          32.5 %        0            yes   yes           yes   yes
+         1 2  no          17.1 %        0            yes   yes           no    yes
+         2 1  no          17.6 %      624            yes   yes           no    no
+         2 2  yes          0.0 %      663            yes   yes           no    no
+         1 3  yes          0.0 %        0            no    yes           no    yes
+         3 1  yes          0.0 %     1954            no    no            no    no
+   ```
+
+   Mỗi lần thử: một client ghi, một client khác đọc sau 0–1 giây; các bản sao ngoài W nhận lệnh ghi sau 0,5 giây.
+
+   - Mọi dòng có `R + W > N` đều có **0 %** lần đọc cũ. Các dòng còn lại có tới 1/3.
+   - `repairs` chỉ khác 0 khi `R ≥ 2`: với một câu trả lời, không có gì để so.
+   - Cột node chết: quorum lớn thì nhất quán, nhưng **một** node chết (`W = 3` hoặc `R = 3`) là đủ để dừng phục vụ.
+
+5. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Lấy câu trả lời đầu tiên thay vì câu mới nhất | 3 test hỏng, kể cả `test_overlapping_quorums_are_never_stale`: quorum giao nhau cũng vô ích nếu không chọn bản mới nhất |
+   | Ghi luôn `(1, writer)`, bỏ pha đọc | 4 test hỏng: lệnh ghi thứ hai không mới hơn lệnh ghi đầu |
+   | Bỏ read repair | `test_read_repair_fixes_the_replying_nodes` và `test_concurrent_writers_agree_on_a_winner` hỏng |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 12 test.
+- Bạn giải thích được vì sao mọi dòng `R + W > N` có 0 % lần đọc cũ, bằng lý lẽ về hai tập hợp giao nhau.
+- Bạn giải thích được vì sao `R = 2, W = 1` không ghi được khi 2 node chết.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `test_writer_learns_the_counter...` hỏng | Bộ đếm lấy từ `self` (bộ đếm cục bộ của client) | Lấy từ lệnh đọc quorum: client khác có thể đã ghi |
+| `test_write_reaches_w_now...` và `test_without_overlap...` hỏng | Ghi ngay lên mọi node: không còn bản sao chậm nào, nên không đo được gì | Chỉ `now`; `rest` đi qua `cluster.later` |
+| 5 test hỏng, kể cả `test_overlapping_quorums_are_never_stale` | `fastest(1)` thay vì `fastest(self.r)` trong `read` | Lệnh đọc hỏi đúng R node |
+| `Unavailable` không được ném | Bắt exception của `fastest` rồi trả giá trị mặc định | Để `Unavailable` đi ra ngoài: client cần biết thao tác không thành |
+
+## Bài tập mở rộng
+
+1. **Sloppy quorum và hinted handoff.** Khi một trong N bản sao "nhà" chết, ghi tạm vào một node khác kèm ghi chú "của
+   node X", và trả lại cho X khi nó sống lại. Viết nó và giải thích vì sao `R + W > N` không còn đảm bảo đọc thấy ghi.
+2. **ABD đầy đủ.** Thêm pha 2 cho lệnh đọc: trước khi trả về, ghi `newest` lên một quorum W (không chỉ những node đã trả
+   lời). Viết một kịch bản hai lệnh đọc đồng thời thấy "mới rồi cũ" khi không có pha 2.
+3. **Anti-entropy.** Read repair chỉ sửa khoá được đọc. Viết một tiến trình nền so sánh hai node bằng Merkle tree (hash
+   của từng nhóm khoá) và chỉ đồng bộ những nhóm khác nhau.
+
+## Tự kiểm tra
+
+<Quiz
+  q="N = 3, R = 1, W = 3. Hệ thống phù hợp với tải nào?"
+  options={[
+    'Ghi nhiều, đọc ít',
+    'Đọc rất nhiều, ghi hiếm, và chấp nhận không ghi được khi một bản sao chết',
+    'Mọi tải',
+  ]}
+  answer={1}
+>
+Đọc chỉ cần một bản sao (nhanh, chịu được 2 node chết), nhưng mỗi lệnh ghi phải chờ cả ba.
+</Quiz>
+
+<Quiz
+  q="Hai client cùng đọc bộ đếm 4 rồi cùng ghi: 'a' ghi (5, 'a'), 'b' ghi (5, 'b'). Kết quả sau cùng?"
+  options={[
+    'Cả hai được giữ',
+    "(5, 'b') thắng ở mọi node: phiên bản bằng nhau thì so tên bên ghi; lệnh ghi của 'a' mất mà không ai báo lỗi",
+    'Lỗi xung đột',
+  ]}
+  answer={1}
+>
+Có quy tắc thì mọi node đồng ý, nhưng vẫn mất một lệnh ghi. Muốn không mất: compare-and-set qua đồng thuận (Lab 7.2 dùng
+một kho như vậy), hoặc vector clock và gộp ở ứng dụng.
+</Quiz>

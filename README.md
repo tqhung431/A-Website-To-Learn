@@ -86,8 +86,12 @@ All ten RTOS modules (0–9) are written; the overview is on the
 | 1 | `system-design/01-load-balancing` | 1.1 round robin, least outstanding, power of two choices and a consistent hash ring, measured with one slow server · 1.2 an asyncio reverse proxy: retries for idempotent methods, timeouts, outlier ejection, health checks, draining |
 | 2 | `system-design/02-caching` | 2.1 an O(1) LRU cache with TTL, negative caching and jittered expiry, measured on a Zipf workload · 2.2 cache stampede: single flight, probabilistic early refresh (XFetch), stale-while-revalidate |
 | 3 | `system-design/03-resilience` | 3.1 backoff with jitter and a retry budget, measured in a metastable retry-storm simulation · 3.2 a sliding-window circuit breaker with half-open trials and an asyncio bulkhead |
+| 4 | `system-design/04-rate-limiting` | 4.1 a sliding window counter, a token bucket with Retry-After and per-client limits in bounded memory · 4.2 load shedding: a CoDel queue and an AIMD concurrency limit, goodput at 80–200 % load |
+| 5 | `system-design/05-queues` | 5.1 an SQS-style job queue: visibility timeout, receipts, heartbeats, dead-letter queue · 5.2 idempotency keys on sqlite3, a transactional outbox, a relay and a deduplicating consumer |
+| 6 | `system-design/06-data` | 6.1 replicas with lag and a router that keeps read-your-writes and monotonic reads with LSNs · 6.2 fixed partitions with a minimal-move rebalance, against hash mod N, and a hot partition |
+| 7 | `system-design/07-consensus` | 7.1 quorum reads and writes, versions and read repair, R/W against nodes down · 7.2 a leader lease with fencing tokens, against a partition, a pause and a slow clock |
 
-Modules 0–5 are written; the roadmap (data, consensus, operations, a case study) is on the
+Modules 0–7 are written; the roadmap (operations, a case study) is on the
 [System design overview page](https://tqhung431.github.io/A-Website-To-Learn/system-design/). See
 [`labs/system-design/README.md`](labs/system-design/README.md) for the lab workflow.
 

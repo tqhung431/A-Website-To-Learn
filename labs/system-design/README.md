@@ -22,6 +22,10 @@ The lessons themselves are on the website (in Vietnamese):
 | `09-load-shedding/` | 4.2 | CoDel queue, AIMD concurrency limit, goodput collapse under overload |
 | `10-job-queue/` | 5.1 | SQS-style queue: visibility timeout, receipts, heartbeats, dead-letter queue |
 | `11-idempotency/` | 5.2 | Idempotency keys on sqlite3, transactional outbox, deduplicating consumer |
+| `12-replication-lag/` | 6.1 | Replicas with lag, read-your-writes and monotonic reads by LSN |
+| `13-sharding/` | 6.2 | Fixed partitions, minimal-move rebalance, hash mod N, hot partitions |
+| `14-quorum/` | 7.1 | N/R/W quorums, versions, read repair, availability with nodes down |
+| `15-leader-lease/` | 7.2 | Lease store, fencing tokens, clock drift, GC pause and partition scenarios |
 
 ## Workflow
 

@@ -1,0 +1,160 @@
+---
+title: "Lab 6.2: Chia shard bằng partition cố định và rebalance"
+description: Viết thuật toán rebalance gán P partition cố định cho N node, cân bằng trong khoảng một partition và di chuyển ít nhất có thể khi thêm hoặc bớt node; rồi so số khoá phải chuyển với hash mod N, và đo một partition nóng dưới lưu lượng Zipf.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: [Lab 6.1, 'Lab 1.1 (vòng băm) giúp ích']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `rebalance(assignment, nodes)`: mỗi node có `P // N` hoặc `P // N + 1` partition, số partition di chuyển **ít
+  nhất**.
+- Kiểm chứng: thêm một node vào 10 chỉ chuyển khoảng 1/11 dữ liệu, và chỉ **tới** node mới; bớt một node chỉ chuyển dữ
+  liệu **của** node đó.
+- So với `hash mod N`, và thấy giới hạn của sharding với hot key.
+
+## Lý thuyết cần biết
+
+Đọc bài "Dữ liệu", phần rebalance. Cho sẵn trong `sharding.py`:
+
+- `partition_of(key, P)`: `crc32(key) % P`. Không dùng `hash()` của Python: nó được khởi tạo ngẫu nhiên mỗi lần chạy
+  (`PYTHONHASHSEED`), và hai máy phải tính ra cùng một partition.
+- `mod_n_node(key, nodes)`: cách ngây thơ, để so sánh.
+- `counts(assignment)`: số partition của mỗi node.
+
+`assignment` là một list: `assignment[p]` là tên node sở hữu partition `p`. Một partition **phải** di chuyển nếu chủ của nó
+là `None` (chưa gán) hoặc không còn trong `nodes` (node bị bỏ).
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/13-sharding
+   make
+   ```
+
+   ```text
+   NotImplementedError: moved_fraction
+   ...
+   FAILED (errors=9)
+   ```
+
+2. **Hạn mức (quota) của mỗi node.** Với `P` partition và `N` node, `base, extra = divmod(P, N)`: `extra` node được
+   `base + 1`, còn lại được `base`. **Node nào** được thêm một? Những node **đang có nhiều nhất**: chúng giữ được phần dư
+   mà không phải chuyển đi.
+
+   ```python
+   by_load = sorted(nodes, key=lambda n: (-len(owned[n]), n))
+   quota = {n: base + (1 if i < extra else 0) for i, n in enumerate(by_load)}
+   ```
+
+   Sắp xếp theo tên khi số bằng nhau làm kết quả **xác định**: mọi máy chạy rebalance trên cùng đầu vào đều ra cùng bảng.
+
+3. **Gom những partition phải di chuyển**: của node không còn trong `nodes`, cộng với phần vượt hạn mức của mỗi node (lấy
+   những partition số lớn nhất của nó).
+
+4. **Chia cho các node thiếu**, theo thứ tự trong `nodes`, partition số nhỏ nhất trước. Mỗi lần chia ghi
+   `(partition, chủ_cũ, chủ_mới)` vào `moves`.
+
+   Đây là cách ít di chuyển nhất: mỗi partition trong `moves` hoặc **phải** đi (chủ của nó bị bỏ), hoặc là phần **vượt**
+   hạn mức; không partition nào đi khỏi một node chưa vượt hạn mức.
+
+5. **`node_for` và `moved_fraction`**: một dòng mỗi hàm.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   adding an 11th node to 10:
+     hash mod N             90.9 % of keys move
+     256 fixed partitions    9.0 % of keys move  (23 partitions, all to node-10: True)
+     the least possible      9.1 %
+
+   removing node-3 from 11:
+     23 partitions move, all from node-3: True; 9.0 % of keys
+     partitions per node: 25..26
+     keys per node: 9717..10179
+
+   Zipf traffic (s = 1.1) over the same keys:
+     busiest partition 20 gets 13.5 % of requests (an even share is 0.39 %): partitioning spreads keys, not hot keys
+   ```
+
+   - `hash mod N`: một khoá ở lại chỗ cũ chỉ khi `h % 10 == h % 11`, khoảng 1/11 số khoá: **10/11 phải chuyển**.
+   - Partition cố định: đúng mức tối thiểu, và mọi partition di chuyển đều đi **tới** node mới.
+   - Số khoá mỗi node lệch khoảng ±2,5 %: vì 256 không chia hết cho 10, và vì các partition không bằng nhau tuyệt đối. Nhiều
+     partition hơn thì đều hơn, đổi lại bảng ánh xạ lớn hơn.
+   - Với lưu lượng Zipf, một partition nhận **35 lần** phần công bằng của nó. Không thuật toán gán partition nào chữa được
+     điều đó: khoá nóng nhất chỉ nằm ở một chỗ.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Phần `+1` của hạn mức cho các node đầu tiên theo **tên**, không theo số partition đang có | 2 test hỏng, trong đó `test_adding_a_node_moves_only_to_it`: node cũ trao đổi partition với nhau |
+   | Coi partition của node đã bị bỏ là của một node mới có tên đó (`owned.setdefault`) | 6 test lỗi: partition không bao giờ được gán |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 9 test.
+- Bạn chứng minh được bằng lời vì sao `rebalance` không di chuyển quá mức cần thiết.
+- Bạn giải thích được con số 90,9 % của `hash mod N`.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `KeyError` với `None` | Gọi `owned[n]` cho partition chưa gán | Partition có chủ không thuộc `nodes` (kể cả `None`) đi vào danh sách phải chuyển |
+| `test_nodes_already_holding_more_keep_the_extra` hỏng, có `moves` dù đã cân bằng | Hạn mức tính theo thứ tự `nodes`, không theo số đang có | Xem bước 2 |
+| `test_deterministic` hỏng | Duyệt một `set` hoặc dùng `random` | Chỉ dùng list và sắp xếp có quy tắc khi bằng nhau |
+| `pop(0)` trên list rỗng | Tổng hạn mức khác `P` | `sum(quota.values())` phải bằng `len(assignment)` |
+
+## Bài tập mở rộng
+
+1. **Trọng số.** Một số node có gấp đôi RAM. Thêm `weights` và chia hạn mức theo tỉ lệ. Thuật toán "phần dư lớn nhất"
+   (largest remainder) chia phần lẻ thế nào?
+2. **Chuyển từng đợt.** Viết `plan(moves, max_per_node)`: chia `moves` thành các đợt, mỗi đợt mỗi node gửi hoặc nhận tối
+   đa `max_per_node` partition. Vì sao không chuyển tất cả cùng lúc?
+3. **Tách partition nóng.** Thay vì gán lại, cho phép **tách** một partition nóng thành hai (theo một bit hash tiếp theo).
+   Kết hợp với partition theo khoảng: đây là cách Bigtable và CockroachDB tự tách "range" quá lớn hoặc quá nóng.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Có 16 384 slot (như Redis Cluster) và 3 node. Thêm node thứ 4. Bao nhiêu slot di chuyển?"
+  options={['16 384', '4096 (16 384 // 4), tất cả tới node mới', '5461']}
+  answer={1}
+>
+Mỗi node cũ có khoảng 5461 slot và giữ lại 4096; phần chênh, khoảng 1365 slot mỗi node, đi tới node mới: tổng 4096.
+</Quiz>
+
+<Quiz
+  q="Vì sao chọn P (số partition) lớn hơn hẳn số node, nhưng không quá lớn?"
+  options={[
+    'P lớn cho phép thêm nhiều node và cân bằng tốt; P quá lớn làm bảng ánh xạ, metadata và chi phí mỗi partition (file, kết nối, replication) tăng',
+    'P phải là số nguyên tố',
+    'Không quan trọng',
+  ]}
+  answer={0}
+>
+P cũng là **số node tối đa** có ý nghĩa: với 256 partition, node thứ 257 không có gì để làm. Chọn P bằng khoảng 10–100 lần
+số node dự kiến.
+</Quiz>
