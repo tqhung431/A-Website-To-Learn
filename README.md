@@ -122,6 +122,27 @@ npm run preview
 Every push to `main` builds the site and deploys it to GitHub Pages
 (`.github/workflows/deploy.yml`).
 
+## UI tests
+
+`.github/workflows/ui.yml` runs Playwright tests (`tests/ui/`) in Chromium against the built site
+on every change to the site:
+
+- **Accessibility:** axe, WCAG 2.1 A and AA, on one page of each kind in both themes, plus every
+  tab of the landing-page console.
+- **Lab progress:** marking a lab done shows a check mark in the sidebar and the counts on the
+  landing page; bad stored data breaks nothing.
+- **Landing page:** console tabs (mouse, arrow keys, auto-rotation), reveal on scroll, nothing
+  hidden with reduced motion or without JavaScript, the theme toggle.
+- **Layout and keyboard:** no sideways scrolling from 320 to 1440 px, a focus ring on every tab
+  stop, the skip link.
+
+```bash
+npx playwright install chromium   # once
+npm run test:ui                   # builds the site, then runs the tests
+```
+
+On a failure, CI uploads the HTML report as the `playwright-report` artifact.
+
 ## Writing content
 
 See the contributing page on the site (`src/content/docs/contributing.mdx`). In short:

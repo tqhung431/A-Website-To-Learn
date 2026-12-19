@@ -1,0 +1,42 @@
+name: UI
+
+# Accessibility (axe, WCAG 2.1 AA), lab progress, layout and keyboard tests for the site,
+# run with Playwright against the built site. Tests: tests/ui/. Locally: npm run test:ui
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'public/**', 'astro.config.mjs', 'package.json', 'package-lock.json', 'playwright.config.ts', 'tests/ui/**', '.github/workflows/ui.yml']
+  pull_request:
+    paths: ['src/**', 'public/**', 'astro.config.mjs', 'package.json', 'package-lock.json', 'playwright.config.ts', 'tests/ui/**', '.github/workflows/ui.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ui-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    name: UI tests (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npx playwright test
+      - name: Upload the report when a test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14

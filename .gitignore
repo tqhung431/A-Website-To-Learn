@@ -5,3 +5,5 @@ labs/**/build/
 labs/rtos/third_party/
 labs/dsa/target/
 __pycache__/
+test-results/
+playwright-report/

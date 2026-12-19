@@ -47,6 +47,23 @@ const lab = entry.data.lab;
     }
   };
   markSidebar();
+
+  // Every page: a code block that scrolls sideways must be reachable by keyboard (WCAG 2.1.1),
+  // so it can be focused and scrolled with the arrow keys. Only those that overflow, so the
+  // other blocks do not add tab stops.
+  const focusableScrollers = () => {
+    for (const pre of document.querySelectorAll<HTMLElement>('.expressive-code pre')) {
+      if (pre.scrollWidth > pre.clientWidth + 1) pre.tabIndex = 0;
+      else pre.removeAttribute('tabindex');
+    }
+  };
+  focusableScrollers();
+  let resizeTimer: number | undefined;
+  addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(focusableScrollers, 150);
+  });
+
   for (const btn of document.querySelectorAll<HTMLButtonElement>('.lab-done')) {
     const id = btn.dataset.labId!;
     const box = btn.querySelector<HTMLElement>('.lab-done__box')!;

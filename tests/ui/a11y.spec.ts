@@ -1,0 +1,52 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+import { LAB, THEMES, useTheme } from './helpers';
+
+// One page of each kind: landing, track overviews, lab pages of every track, plain pages, 404.
+const PAGES = [
+  '',
+  'introduction/',
+  'dsa/',
+  'rtos/',
+  LAB,
+  'dsa/00-getting-started/03-lab-test-harness/',
+  'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',
+  'bsp/06-device-tree/',
+  'contributing/',
+  '404',
+];
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+
+/** One line per failing element, so the CI log says what to fix. */
+const describe = (violations: Awaited<ReturnType<AxeBuilder['analyze']>>['violations']) =>
+  violations.flatMap((v) =>
+    v.nodes.map((n) => `${v.impact} ${v.id}: ${n.target.join(' ')} — ${n.failureSummary?.split('\n').slice(1).join(' ').trim()}`),
+  );
+
+for (const theme of THEMES) {
+  test.describe(`axe, ${theme} theme`, () => {
+    for (const path of PAGES) {
+      test(`/${path}`, async ({ page }) => {
+        await useTheme(page, theme);
+        await page.goto(path);
+        const { violations } = await new AxeBuilder({ page })
+          .withTags(WCAG)
+          // Starlight's search button: its name is "Tìm kiếm", and the visible text adds the
+          // "Ctrl K" shortcut hint, which axe reads as a label/name mismatch. Starlight's markup.
+          .exclude('button[data-open-modal]')
+          .analyze();
+        expect(describe(violations)).toEqual([]);
+      });
+    }
+
+    test('every tab of the landing console', async ({ page }) => {
+      await useTheme(page, theme);
+      await page.goto('');
+      for (const tab of ['bsp', 'dsa', 'rtos']) {
+        await page.click(`#tab-${tab}`);
+        const { violations } = await new AxeBuilder({ page }).include('.term').withTags(WCAG).analyze();
+        expect(describe(violations), `console tab ${tab}`).toEqual([]);
+      }
+    });
+  });
+}

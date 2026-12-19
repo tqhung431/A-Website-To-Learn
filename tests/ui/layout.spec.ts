@@ -1,0 +1,49 @@
+import { expect, test } from '@playwright/test';
+import { LAB } from './helpers';
+
+const WIDTHS = [320, 375, 768, 1024, 1440];
+const PAGES = ['', LAB, 'dsa/', 'rtos/01-tasks-scheduler/02-lab-scheduler-trace/'];
+
+for (const width of WIDTHS) {
+  test(`no sideways scrolling at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of PAGES) {
+      await page.goto(path);
+      const { scroll, view } = await page.evaluate(() => ({
+        scroll: document.documentElement.scrollWidth,
+        view: document.documentElement.clientWidth,
+      }));
+      expect(scroll, `/${path} is ${scroll}px wide in a ${view}px window`).toBeLessThanOrEqual(view);
+    }
+  });
+}
+
+test('keyboard: every tab stop on the landing page shows a focus ring', async ({ page }) => {
+  await page.goto('');
+  const stops: { name: string; ring: boolean }[] = [];
+  // Walk the whole page once: stop when focus leaves the document (past the last link).
+  for (let i = 0; i < 200; i++) {
+    await page.keyboard.press('Tab');
+    const stop = await page.evaluate(() => {
+      const e = document.activeElement as HTMLElement | null;
+      if (!e || e === document.body) return null;
+      const s = getComputedStyle(e);
+      return {
+        name: (e.getAttribute('aria-label') || e.textContent || e.tagName).replace(/\s+/g, ' ').trim().slice(0, 40),
+        ring: s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0,
+      };
+    });
+    if (!stop) break;
+    stops.push(stop);
+  }
+  expect(stops.length).toBeGreaterThan(30);
+  expect(stops[0].name).toBe('Bỏ qua tới nội dung'); // the skip link comes first
+  expect(stops.filter((s) => !s.ring).map((s) => s.name)).toEqual([]);
+});
+
+test('the skip link moves focus past the navigation', async ({ page }) => {
+  await page.goto('');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/#main$/);
+});
