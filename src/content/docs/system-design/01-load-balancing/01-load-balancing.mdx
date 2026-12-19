@@ -1,0 +1,197 @@
+---
+title: Cân bằng tải
+description: Load balancer nằm ở đâu (DNS, L4, L7, phía client); vì sao backend phải không trạng thái; round robin, least-request, power of two choices và consistent hashing; health check chủ động và bị động; retry an toàn, timeout, mã 502/503/504; draining; giữ chính load balancer không thành điểm chết; và đủ asyncio cho Lab 1.2.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Load balancer làm gì?
+
+Một **load balancer** (LB) đứng giữa client và một nhóm **backend** giống nhau, và với mỗi kết nối hoặc request, chọn một
+backend. Nó cho ba thứ cùng lúc:
+
+- **Mở rộng:** thêm backend là thêm sức chứa, client không cần biết.
+- **Chịu lỗi:** backend chết thì LB ngừng gửi tới nó; người dùng không thấy (hoặc chỉ thấy vài request lỗi).
+- **Vận hành:** deploy từng máy một, rút máy ra bảo trì, thử phiên bản mới cho 1 % lưu lượng (canary).
+
+## Các tầng cân bằng tải
+
+```text
+người dùng → DNS / GeoDNS / anycast   chọn vùng (datacenter) gần nhất còn sống
+           → LB tầng 4 (TCP/UDP)      chọn máy theo kết nối, không đọc nội dung
+           → LB tầng 7 (HTTP)         đọc request: định tuyến theo path/header, retry, TLS
+           → backend
+```
+
+| | Tầng 4 (L4) | Tầng 7 (L7) |
+| --- | --- | --- |
+| Thấy gì | IP, cổng, kết nối TCP | Method, URL, header, mã trả về |
+| Chọn backend | Mỗi **kết nối** một lần | Mỗi **request** (một kết nối giữ lâu có thể đi tới nhiều backend) |
+| Làm được | Rất nhanh, hàng triệu kết nối, không cần giải mã TLS | Định tuyến theo URL, retry, timeout theo request, nén, cache, xác thực |
+| Ví dụ | Linux IPVS, Google Maglev, AWS NLB | NGINX, HAProxy, Envoy, AWS ALB |
+
+Còn một kiểu nữa: **cân bằng tải phía client**. Client (thư viện gRPC, một sidecar trong service mesh) tự biết danh sách
+backend và tự chọn, không cần một hộp LB ở giữa. Bớt một bước mạng, nhưng mỗi client chỉ thấy phần tải **của chính nó**.
+
+<Aside type="note" title="Backend phải không trạng thái">
+LB chỉ chọn tự do được khi **backend nào cũng trả lời được request nào**. Session đăng nhập, giỏ hàng, file tải lên
+phải nằm ở nơi chung (Redis, database, object storage), không nằm trong RAM hay đĩa của một backend. "Sticky session"
+(luôn gửi một người dùng tới cùng một máy) là cách vá khi không làm được điều đó: tải lệch, và máy chết thì người dùng
+mất phiên.
+</Aside>
+
+## Chọn backend nào?
+
+**Round robin:** lần lượt từng máy. Đơn giản, công bằng **khi mọi máy giống nhau và mọi request tốn như nhau**. Thực tế
+không như vậy: một máy bị "hàng xóm ồn" trên cùng host vật lý, một request tốn gấp trăm request khác. Round robin vẫn đều
+đặn gửi 1/n tải tới máy chậm, và hàng đợi của nó dài ra không giới hạn.
+
+**Least outstanding requests (least-request):** gửi tới máy có **ít request đang xử lý nhất**. Máy chậm giữ request lâu
+hơn, nên số đang xử lý của nó cao hơn, nên nó nhận ít hơn: thuật toán tự thích nghi mà không cần đo độ trễ. Nhược điểm:
+phải xem **mọi** máy mỗi lần chọn, và khi nhiều LB cùng thấy một máy rảnh, **tất cả cùng dồn vào nó** (bầy đàn).
+
+**Power of two choices (P2C):** chọn ngẫu nhiên **hai** máy khác nhau, gửi tới máy ít request hơn trong hai. Kết quả lý
+thuyết nổi tiếng (Mitzenmacher, 1996): với n máy, tải lớn nhất giảm từ cỡ `log n / log log n` (chọn một máy ngẫu nhiên)
+xuống cỡ `log log n` — gần như cân bằng hoàn toàn, chỉ với hai phép so sánh và không có bầy đàn. Envoy, Finagle, Linkerd
+và NGINX (`random two least_conn`) đều có nó.
+
+**Consistent hashing:** khi **cùng một khoá** (người dùng, khoá cache, shard) phải luôn tới **cùng một máy**. Dùng
+`hash(key) % n` thì khi n đổi từ 5 thành 6, khoảng 83 % khoá đổi máy — cả cụm cache gần như mất trắng. Consistent
+hashing đặt các máy lên một **vòng băm**; khoá thuộc về máy đầu tiên theo chiều kim đồng hồ. Thêm một máy chỉ lấy khoá
+của **vùng nó chen vào**: khoảng 1/n khoá di chuyển. Mỗi máy được đặt lên vòng nhiều lần (**virtual node**) để các vùng
+đều nhau:
+
+| Số virtual node mỗi máy | Phần khoá của 5 máy (lý tưởng 20 %) |
+| --- | --- |
+| 1 | 5,8 % … 31,7 % |
+| 10 | 10,1 % … 33,7 % |
+| 100 | 17,1 % … 24,2 % |
+| 200 | 17,7 % … 22,2 % |
+
+Biến thể dùng trong thực tế: rendezvous hashing (Highest Random Weight), bảng Maglev của Google, và **bounded load**
+(không cho máy nào vượt quá, ví dụ, 125 % tải trung bình — khoá thừa sang máy kế tiếp).
+
+Lab 1.1 cho thấy sự khác biệt bằng số: 8 máy, một máy chậm gấp mười, tải 60 %:
+
+```text
+                 p99
+round robin   27 608 ms   (hàng đợi của máy chậm dài mãi)
+least            6,8 ms
+p2c             27,0 ms
+```
+
+## Biết backend nào còn khoẻ
+
+- **Health check chủ động:** LB định kỳ gọi `GET /healthz` (vài giây một lần). Phát hiện máy chết **trước khi người dùng
+  gặp**, kể cả khi không có lưu lượng. Nhưng `/healthz` trả 200 không có nghĩa request thật chạy được (database phía
+  sau có thể đã chết).
+- **Health check bị động (outlier detection):** LB đếm lỗi của **request thật**. N lỗi liên tiếp (hoặc tỉ lệ lỗi cao) →
+  **loại (eject)** máy đó trong một khoảng thời gian, rồi cho thử lại. Phát hiện cả những lỗi mà `/healthz` không thấy,
+  nhưng chỉ khi đã có người dùng gặp lỗi.
+
+Dùng **cả hai**. Và một chốt an toàn: nếu health check báo phần lớn cụm chết cùng lúc, nhiều khả năng **health check
+sai** (một thay đổi cấu hình, một dependency chung); Envoy có "panic threshold": dưới 50 % máy khoẻ thì bỏ qua health
+check và gửi cho tất cả, vì gửi tới máy có thể lỗi vẫn tốt hơn chắc chắn trả lỗi.
+
+## Khi request thất bại
+
+| Mã | Nghĩa (khi LB tự trả) |
+| --- | --- |
+| `502 Bad Gateway` | Backend từ chối kết nối, đóng giữa chừng, hoặc trả về thứ không phải HTTP |
+| `503 Service Unavailable` | Không còn backend nào để gửi (tất cả bị loại, đang drain, hoặc quá tải) |
+| `504 Gateway Timeout` | Backend không trả lời kịp trong thời hạn |
+
+**Retry** trên một máy khác giúp người dùng không thấy lỗi của một máy, nhưng chỉ an toàn với method **idempotent**
+(gửi hai lần cũng như một lần: `GET`, `HEAD`, `PUT`, `DELETE`, `OPTIONS`). Retry một `POST /payments` có thể trừ tiền hai
+lần. Và retry **nhân lưu lượng đúng lúc hệ thống yếu nhất**: Module 3 sẽ thêm retry budget và backoff.
+
+**Timeout** là bắt buộc: không có timeout, một backend treo giữ kết nối của LB mãi mãi, và (định luật Little) số request
+dở dang tăng tới khi cạn tài nguyên.
+
+## Rút máy ra một cách êm
+
+**Draining:** trước khi tắt một máy (deploy, scale down), LB ngừng gửi request **mới** tới nó, chờ request **đang chạy**
+xong, rồi mới tắt. Kubernetes làm việc này bằng cách bỏ pod khỏi endpoint rồi gửi `SIGTERM` sau một khoảng
+(`terminationGracePeriodSeconds`); ứng dụng phải xử lý `SIGTERM` bằng cách hoàn thành request đang dở.
+
+**Slow start:** máy vừa khởi động có cache lạnh, JIT chưa chạy. Least-request sẽ dồn ngay rất nhiều request vào nó (nó
+có 0 request đang chạy). Slow start tăng dần phần tải của máy mới trong vài chục giây.
+
+## Ai cân bằng tải cho load balancer?
+
+Một LB duy nhất là điểm chết duy nhất. Các cách thường gặp:
+
+- **Cặp LB với IP ảo (VRRP, keepalived):** một máy giữ IP, máy kia theo dõi và lấy IP khi máy đầu chết.
+- **Anycast + ECMP:** nhiều LB quảng bá cùng một IP; router chia luồng theo hash. Một LB chết thì router ngừng gửi tới
+  nó. Cách của Google Maglev, Cloudflare.
+- **LB của cloud** (ALB, NLB, Cloud Load Balancing): nhà cung cấp lo phần này, nhưng bạn vẫn phải cấu hình health check,
+  timeout và draining cho đúng.
+
+## Đủ asyncio cho Lab 1.2
+
+Proxy trong Lab 1.2 phục vụ nhiều kết nối cùng lúc trong **một thread** bằng `asyncio`:
+
+```python
+async def handle(reader, writer):                # một coroutine cho mỗi kết nối
+    req = await read_request(reader)             # await: nhường CPU khi chờ mạng
+    resp = await asyncio.wait_for(forward(req), timeout=1.0)   # TimeoutError nếu quá hạn
+    ...
+
+await asyncio.gather(probe(a), probe(b), probe(c))   # chạy ba việc chờ mạng cùng lúc
+```
+
+- `await` là chỗ coroutine **nhường** event loop trong lúc chờ I/O; loop chạy coroutine khác. Không có `await` thì không
+  có gì chạy song song.
+- `asyncio.wait_for(coro, t)` huỷ `coro` và ném `TimeoutError` sau `t` giây. Từ Python 3.11 đó là `TimeoutError` có sẵn
+  của Python — **lớp con của `OSError`**, nên phải bắt nó **trước** `OSError`.
+- Không gọi hàm chặn (`time.sleep`, `requests.get`) trong coroutine: nó dừng **cả** event loop. Dùng `asyncio.sleep` và
+  các hàm `async`.
+
+## Tiếp theo
+
+- [Lab 1.1](../02-lab-balancing-algorithms/): viết round robin, least-request, P2C và vòng băm có virtual node; đo p99
+  với một máy chậm.
+- [Lab 1.2](../03-lab-reverse-proxy/): viết pool backend và phần xử lý request của một reverse proxy thật trên
+  `127.0.0.1`, với retry, timeout, loại máy lỗi, health check và draining.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn có 4 server cache Memcached và chọn server bằng hash(key) % 4. Thêm server thứ năm. Khoảng bao nhiêu khoá đổi server?"
+  options={['Khoảng 20 %', 'Khoảng 25 %', 'Khoảng 80 %', 'Không khoá nào']}
+  answer={2}
+>
+Khoá giữ nguyên server chỉ khi `h % 4 == h % 5`, tức là khoảng 1/5 số khoá. 80 % đổi chỗ: gần như toàn bộ cache trở thành
+miss cùng lúc, và database phía sau nhận tải gấp nhiều lần. Với consistent hashing, chỉ khoảng 1/5 khoá di chuyển — đúng
+phần của server mới.
+</Quiz>
+
+<Quiz
+  q="Vì sao P2C (hai lựa chọn ngẫu nhiên) thường được dùng thay cho least-request khi có nhiều load balancer?"
+  options={[
+    'P2C luôn cho p99 thấp hơn',
+    'Least-request với nhiều LB dễ bị bầy đàn: mọi LB cùng thấy một máy rảnh và cùng dồn vào nó; P2C ngẫu nhiên nên các LB chọn khác nhau, mà vẫn gần cân bằng',
+    'P2C không cần biết số request đang chạy',
+  ]}
+  answer={1}
+>
+Với một LB thấy toàn bộ tải, least-request thường tốt hơn (Lab 1.1 cho thấy điều đó). Nhưng khi mỗi LB chỉ thấy phần
+của nó, hoặc thông tin tải bị trễ, sự ngẫu nhiên của P2C chống lại hiện tượng tất cả cùng chọn một máy.
+</Quiz>
+
+<Quiz
+  q="LB nhận POST /orders, gửi tới backend A, và kết nối bị đóng trước khi có phản hồi. LB nên làm gì?"
+  options={[
+    'Gửi lại tới backend B',
+    'Trả 502 cho client và ghi nhận lỗi của A; không tự gửi lại vì A có thể đã tạo đơn hàng',
+    'Trả 200 vì có thể A đã xử lý xong',
+    'Chờ A khởi động lại',
+  ]}
+  answer={1}
+>
+POST không idempotent: LB không biết A đã xử lý tới đâu. Client (biết ngữ cảnh) có thể thử lại an toàn nếu request mang
+**idempotency key** — chủ đề của Module 5.
+</Quiz>

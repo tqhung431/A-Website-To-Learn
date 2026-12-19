@@ -8,9 +8,11 @@ const PAGES = [
   'introduction/',
   'dsa/',
   'rtos/',
+  'system-design/',
   LAB,
   'dsa/00-getting-started/03-lab-test-harness/',
   'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',
+  'system-design/01-load-balancing/03-lab-reverse-proxy/',
   'bsp/06-device-tree/',
   'contributing/',
   '404',
@@ -42,7 +44,7 @@ for (const theme of THEMES) {
     test('every tab of the landing console', async ({ page }) => {
       await useTheme(page, theme);
       await page.goto('');
-      for (const tab of ['bsp', 'dsa', 'rtos']) {
+      for (const tab of ['bsp', 'dsa', 'rtos', 'sysd']) {
         await page.click(`#tab-${tab}`);
         const { violations } = await new AxeBuilder({ page }).include('.term').withTags(WCAG).analyze();
         expect(describe(violations), `console tab ${tab}`).toEqual([]);

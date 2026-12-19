@@ -1,0 +1,223 @@
+---
+title: "Lab 0.1: Histogram độ trễ — percentile với bộ nhớ cố định"
+description: Viết histogram kiểu HdrHistogram — ô nhỏ cho giá trị nhỏ, ô rộng dần theo luỹ thừa của 2 — để tính p50, p99, p99,9 của hàng triệu request với dưới 1 000 bộ đếm, sai số tương đối có chặn và gộp được giữa nhiều server.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Cơ bản
+  requires: ['Bài "Đo trước khi thiết kế"', 'Python 3.11+']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Hiểu vì sao không thể lưu mọi độ trễ để tính percentile trong một dịch vụ chạy thật.
+- Viết **bucket log-tuyến tính**: chính xác với giá trị nhỏ, sai số tương đối ≤ 1/32 với mọi giá trị.
+- Tính percentile theo **hạng gần nhất** (nearest rank) mà không bị lỗi làm tròn số thực.
+- **Gộp** histogram của nhiều server và hiểu vì sao kết quả đúng, còn lấy trung bình các p99 thì sai.
+
+## Lý thuyết cần biết
+
+Đọc bài "Đo trước khi thiết kế". Cách đơn giản nhất để tính p99 là lưu mọi giá trị rồi sắp xếp. Một dịch vụ 5 000
+request/s tạo ra 432 triệu giá trị mỗi ngày: quá nhiều để giữ trong RAM, và không gửi được về hệ thống giám sát. Ta cần
+một cấu trúc có **kích thước cố định** mà vẫn trả lời được "p99 là bao nhiêu" với sai số biết trước.
+
+Ý tưởng (của HdrHistogram, mà wrk2, Gatling và nhiều thư viện metric dùng): với `sub_bits = 5`, có `2⁵ = 32` ô cho mỗi
+khoảng luỹ thừa của 2.
+
+| Khoảng giá trị | Độ rộng mỗi ô | Số ô |
+| --- | --- | --- |
+| 0 … 31 | 1 (chính xác) | 32 |
+| 32 … 63 | 1 | 32 |
+| 64 … 127 | 2 | 32 |
+| 128 … 255 | 4 | 32 |
+| 2ᵏ … 2ᵏ⁺¹ − 1 | 2ᵏ⁻⁵ | 32 |
+
+Độ rộng một ô không bao giờ vượt quá `giá trị / 32`, nên sai số tương đối luôn **dưới khoảng 3 %**, dù giá trị là 10 µs
+hay 10 phút. Và số ô chỉ tăng theo **logarit** của giá trị lớn nhất: từ 0 tới một giờ tính bằng micro giây (3,6·10⁹)
+chỉ cần 886 ô.
+
+Công thức chỉ số ô, với `m = sub_bits`:
+
+```text
+v < 2ᵐ:   index = v
+v ≥ 2ᵐ:   shift = bit_length(v) − 1 − m        (số bit thấp bị bỏ qua)
+          index = (shift + 1) · 2ᵐ + (v >> shift) − 2ᵐ
+```
+
+Ví dụ `v = 1000` (nhị phân `1111101000`, 10 bit): `shift = 10 − 1 − 5 = 4`, `v >> 4 = 62`, `index = 5·32 + 62 − 32 =
+190`. Ô 190 chứa các giá trị 992 … 1007.
+
+Giao diện bạn viết (`histogram.py`):
+
+```python
+bucket_index(value, sub_bits) -> int
+bucket_range(index, sub_bits) -> (lowest, highest)   # cả hai đều thuộc ô
+
+class Histogram:
+    def __init__(self, highest, sub_bits=5)   # cho sẵn: self.counts = [0] * số ô
+    def record(self, value, count=1)
+    def percentile(self, p) -> int            # 0 < p <= 100
+    def merge(self, other)
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/00-latency-histogram
+   make
+   ```
+
+   ```text
+   NotImplementedError: bucket_index
+   ...
+   Ran 12 tests in 0.017s
+
+   FAILED (errors=12)
+   ```
+
+2. **Chỉ số ô và khoảng của ô.** Viết đúng theo công thức ở trên. `bucket_range` là hàm ngược: với `index ≥ 2ᵐ`,
+   `shift = index // 2ᵐ − 1` và giá trị thấp nhất là `(2ᵐ + index % 2ᵐ) << shift`.
+
+   ```python
+   def bucket_index(value, sub_bits):
+       sub = 1 << sub_bits
+       if value < sub:
+           return value
+       shift = value.bit_length() - 1 - sub_bits
+       return (shift + 1) * sub + (value >> shift) - sub
+   ```
+
+   Test `test_buckets_tile_the_number_line` kiểm tra hai hàm khớp nhau: mọi giá trị nằm trong khoảng của ô của nó, và các
+   ô nối tiếp nhau không hở, không chồng.
+
+3. **Ghi một giá trị.** Kiểm tra khoảng (`ValueError` nếu ngoài `0 … highest`, hoặc `count < 1`), rồi tăng ô, `total`,
+   `sum`, cập nhật `min` và `max`. Giữ `sum` chính xác thì `mean()` (cho sẵn) cũng chính xác.
+
+4. **Percentile theo hạng gần nhất.** Mẫu có hạng `⌈p/100 · total⌉` (đếm từ 1) là câu trả lời; đi qua các ô, cộng dồn số
+   đếm tới khi đạt hạng đó, và trả về **giá trị cao nhất của ô** — nhưng không quá `max`, để p100 luôn chính xác.
+
+   ```python
+   rank = max(1, -(-round(p * 1000) * self.total // 100_000))
+   seen = 0
+   for i, c in enumerate(self.counts):
+       seen += c
+       if seen >= rank:
+           return min(bucket_range(i, self.sub_bits)[1], self.max)
+   ```
+
+   Vì sao không viết `math.ceil(p / 100 * total)`? Vì số thực: `99.9 / 100 * 1000` bằng `999.0000000000001`, làm tròn lên
+   thành **1000**, và p99,9 của 1 000 mẫu trả về mẫu lớn nhất. Nhân `p` với 1 000 (đủ cho p99,999) rồi chia nguyên thì
+   không có lỗi đó.
+
+   Trả về **đỉnh** của ô nghĩa là kết quả không bao giờ nhỏ hơn giá trị thật: khi báo "p99 ≤ 200 ms" bạn không bao giờ
+   nói dối theo hướng có lợi cho mình.
+
+5. **Gộp.** Hai histogram cùng `highest` và `sub_bits` gộp được bằng cách **cộng từng ô**. Nhớ cả trường hợp một bên rỗng
+   (`min` và `max` là `None`).
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   ............
+   ----------------------------------------------------------------------
+   Ran 12 tests in 0.051s
+
+   OK
+   ```
+
+   ```bash
+   make demo
+   ```
+
+   ```text
+     requests 100000
+         mean     12.5 ms
+          p50     10.0 ms
+          p90     15.6 ms
+          p99     23.6 ms
+        p99.9    753.7 ms
+       p99.99    884.7 ms
+         p100    899.7 ms
+      buckets 698 counters for 0..60 s
+   ```
+
+   698 bộ đếm cho 100 000 request — và vẫn 698 bộ đếm cho một tỉ request.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `percentile` trả về giá trị **thấp nhất** của ô | `test_relative_error_on_skewed_latencies` hỏng: kết quả nhỏ hơn giá trị thật |
+   | Bỏ `min(..., self.max)` | p100 thành đỉnh của ô, lớn hơn giá trị lớn nhất từng ghi |
+   | `rank = int(p / 100 * total)` (làm tròn xuống) | `test_count_records_many_samples` hỏng: p99,5 của 100 mẫu ra 5 thay vì 9000 |
+   | `Histogram(..., sub_bits=3)` trong demo | 191 ô thay vì 698, nhưng sai số lên tới 1/8: p99,9 thành 786 ms thay vì 754 ms |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 12 test.
+- Bạn tính tay được chỉ số ô của `v = 100` với `sub_bits = 5` (đáp án: 82, ô 100 … 101).
+- Bạn giải thích được vì sao gộp histogram cho đúng p99 của cả cụm, còn lấy trung bình các p99 thì không.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `IndexError` khi ghi `highest` | Danh sách ô thiếu một phần tử, hoặc `bucket_index` lệch một | `__init__` (cho sẵn) cần `bucket_index(highest) + 1` ô; kiểm tra lại công thức `shift` |
+| `test_buckets_tile_the_number_line` báo ô hở hoặc chồng | `bucket_range` không phải hàm ngược của `bucket_index` | Thử tay với `index = 64` (phải ra 64 … 65) và `190` (992 … 1007) |
+| p99,9 của 1 000 mẫu bằng giá trị lớn nhất | Tính hạng bằng số thực rồi làm tròn lên | Dùng phép chia nguyên như ở bước 4 |
+| `merge` làm `min` thành `None` | Lấy `min(self.min, other.min)` khi một bên là `None` | Bỏ qua bên rỗng |
+
+## Bài tập mở rộng
+
+1. **Theo thời gian.** Giữ một histogram cho mỗi 10 giây trong 5 phút gần nhất (vòng 30 histogram). p99 của "1 phút
+   gần nhất" là gộp 6 histogram — vì sao làm được với histogram mà không làm được với các con số p99?
+2. **Prometheus.** Histogram của Prometheus dùng các ô do bạn chọn trước (`le="0.1"`, `le="0.25"`...). So sánh sai số của
+   nó với histogram này khi độ trễ nằm giữa hai ô. Native histogram của Prometheus (từ 2.40) dùng ý tưởng nào?
+3. **Nén.** Phần lớn ô bằng 0. Viết `to_bytes()` chỉ ghi các cặp (chỉ số, số đếm) khác 0 bằng varint, và đo kích thước
+   cho histogram của demo.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Histogram tính bằng micro giây, sub_bits = 5, báo p99 = 2 064 383 µs (khoảng 2 064 ms). Giá trị thật của p99 nằm trong khoảng nào?"
+  options={[
+    'Đúng 2 064 383 µs',
+    'Từ 2 031 616 µs tới 2 064 383 µs: histogram trả về đỉnh của ô, và ô này rộng 2¹⁵ µs (khoảng 33 ms)',
+    'Từ 2 064 383 µs tới 2 097 151 µs',
+    'Không biết được',
+  ]}
+  answer={1}
+>
+Giá trị từ 2²⁰ tới 2²¹ − 1 µs có `shift = 20 − 5 = 15`, nên mỗi ô rộng 32 768 µs. Kết quả không bao giờ nhỏ hơn giá trị
+thật, và lớn hơn tối đa 1/32 (khoảng 3 %).
+</Quiz>
+
+<Quiz
+  q="Vì sao histogram này dùng ít bộ nhớ dù ghi một tỉ giá trị?"
+  options={[
+    'Vì nó nén dữ liệu',
+    'Vì nó chỉ lưu một bộ đếm cho mỗi ô, và số ô chỉ phụ thuộc vào giá trị lớn nhất (theo logarit) và sub_bits, không phụ thuộc số mẫu',
+    'Vì nó bỏ bớt các mẫu cũ',
+  ]}
+  answer={1}
+>
+Bộ nhớ là `O(2^sub_bits · log(highest))`, không phụ thuộc số mẫu. Cái giá phải trả: bạn mất giá trị chính xác của từng
+mẫu, chỉ còn biết nó nằm trong ô nào.
+</Quiz>

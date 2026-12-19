@@ -62,6 +62,13 @@ const rtos: Mod[] = [
   { n: '08', dir: 'rtos/08-real-time-analysis', title: 'Thời gian thực đo được', note: 'RTA so với đo thật, tickless idle' },
   { n: '09', dir: 'rtos/09-zephyr', title: 'Zephyr', note: 'Devicetree, Kconfig, thread' },
 ];
+const sysd: Mod[] = [
+  { n: '00', dir: 'system-design/00-foundations', title: 'Đo trước khi thiết kế', note: 'Histogram p99, coordinated omission' },
+  { n: '01', dir: 'system-design/01-load-balancing', title: 'Cân bằng tải', note: 'P2C, vòng băm, reverse proxy' },
+  { n: '02', dir: 'system-design/02-caching', title: 'Cache', note: 'LRU + TTL, chống stampede' },
+  { n: '03', dir: 'system-design/03-resilience', title: 'Chịu lỗi', note: 'Retry budget, circuit breaker' },
+  { n: '04', dir: 'system-design/04-rate-limiting', title: 'Giới hạn tải', note: 'Token bucket, load shedding' },
+];
 const withLinks = (mods: Mod[]) =>
   mods
     .map((m) => {
@@ -74,8 +81,9 @@ const tracks = [
   { key: 'bsp', mods: withLinks(bsp) },
   { key: 'dsa', mods: withLinks(dsa) },
   { key: 'rtos', mods: withLinks(rtos) },
+  { key: 'sysd', mods: withLinks(sysd) },
 ].map((t) => ({ ...t, labIds: t.mods.flatMap((m) => m.labIds), pages: t.mods.reduce((s, m) => s + m.count, 0) }));
-const [bspT, dsaT, rtosT] = tracks;
+const [bspT, dsaT, rtosT, sysdT] = tracks;
 const totalLabs = tracks.reduce((s, t) => s + t.labIds.length, 0);
 const totalPages = docs.length;
 const firstPage = (dir: string) => url(pagesIn(dir)[0]?.id ?? dir);
@@ -128,7 +136,28 @@ const sessions: { key: string; label: string; title: string; lines: Line[]; capt
       { t: 'switches recorded: 31, dropped: 0', tag: 'FreeRTOS', href: 'rtos' },
     ],
   },
+  {
+    key: 'sysd',
+    label: 'System',
+    title: 'labs/system-design/02-balancing-algorithms',
+    caption: 'Tự viết load balancer, rồi đo p99 khi một server chậm gấp mười.',
+    lines: [
+      { t: '$ make demo', cls: 'cmd', tag: 'M1 · Load balancing', href: 'system-design/01-load-balancing' },
+      { t: 'p99 latency in ms (server 7 is 10x slower)', cls: 'dim' },
+      { t: '  load   round robin     least       p2c', cls: 'dim' },
+      { t: '   60%       27608.0       6.8      27.0' },
+      { t: '   90%       29751.3      13.7      45.5', tag: 'Python · asyncio', href: 'system-design' },
+      { t: 'hash ring moves 16% of keys, hash % n moves 83%', cls: 'ok' },
+    ],
+  },
 ];
+
+/* System design card: requests per server in the Lab 1.1 simulation (server 7 is 10x slower). */
+const lbRows = [
+  { name: 'round robin', p99: '27 608 ms', sent: [3750, 3750, 3750, 3750, 3750, 3750, 3750, 3750], bad: true },
+  { name: 'p2c', p99: '27 ms', sent: [4174, 4106, 4128, 4282, 4188, 4259, 4154, 709], bad: false },
+];
+const lbMax = Math.max(...lbRows.flatMap((r) => r.sent));
 
 /* RTOS card: the same trace, as a chart. One string per task, '#' = running in that tick. */
 const gantt = [
@@ -177,8 +206,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Embedded Lab — Học BSP, Yocto, DSA và RTOS theo dạng lab</title>
-    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, và RTOS trên vi điều khiển, viết bằng tiếng Việt. Mỗi bài là một lab chạy được trên QEMU." />
+    <title>Embedded Lab — Học BSP, Yocto, DSA, RTOS và system design theo dạng lab</title>
+    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, và system design cho hệ thống web, viết bằng tiếng Việt. Mỗi bài là một lab chạy được, có test tự chấm." />
     <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <script is:inline>
       (() => {
@@ -201,6 +230,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
           <a href={url('introduction')}>BSP</a>
           <a href={url('dsa')}>DSA</a>
           <a href={url('rtos')}>RTOS</a>
+          <a href={url('system-design')}>System design</a>
           <a href="#lo-trinh">Lộ trình</a>
           <a href="https://github.com/tqhung431/A-Website-To-Learn" rel="noopener">GitHub</a>
           <button class="theme" type="button" aria-label="Đổi giao diện sáng/tối">
@@ -254,25 +284,25 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 
         <div class="wrap hero__grid">
           <div class="hero__copy" data-reveal>
-            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS — viết bằng tiếng Việt</p>
+            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design — viết bằng tiếng Việt</p>
             <h1>Hiểu hệ thống bằng cách <em>tự tay dựng</em> nó.</h1>
             <p class="lead">
-              Ba lộ trình lab: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn ngôn ngữ, và RTOS trên
-              Cortex-M. Mọi thứ chạy trên QEMU, mọi bài có test tự chấm.
+              Bốn lộ trình lab: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn ngôn ngữ, RTOS trên
+              Cortex-M, và system design cho hệ thống web. Mọi thứ chạy trên máy của bạn, mọi bài có test tự chấm.
             </p>
             <div class="cta">
               <a class="btn btn--primary" href={firstLab}>Bắt đầu Lab 0 <span aria-hidden="true">→</span></a>
               <a class="btn btn--ghost" href="#ba-lo-trinh">Chọn lộ trình</a>
             </div>
             <dl class="stats">
-              <div><dt>Lộ trình</dt><dd data-count="3">3</dd></div>
+              <div><dt>Lộ trình</dt><dd data-count={tracks.length}>{tracks.length}</dd></div>
               <div><dt>Bài lab</dt><dd data-count={totalLabs}>{totalLabs}</dd></div>
               <div><dt>Ngôn ngữ</dt><dd data-count="4">4</dd></div>
               <div><dt>Board cần mua</dt><dd>0</dd></div>
             </dl>
           </div>
 
-          <figure class="term" data-reveal aria-label="Output thật của ba lab mẫu">
+          <figure class="term" data-reveal aria-label="Output thật của bốn lab mẫu">
             <div class="term__bar">
               <span class="term__dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <div class="term__tabs" role="tablist" aria-label="Phiên mẫu">
@@ -302,13 +332,13 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
         </div>
       </section>
 
-      <!-- TRACKS: three cards, each with a picture of what you build -->
+      <!-- TRACKS: four cards, each with a picture of what you build -->
       <section class="tracks" id="ba-lo-trinh">
         <div class="wrap">
           <header class="sec-head" data-reveal>
-            <p class="eyebrow">Ba lộ trình</p>
-            <h2>Embedded Linux, nền tảng phần mềm, và vi điều khiển.</h2>
-            <p class="muted">Học riêng từng lộ trình, hoặc đi cả ba: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA.</p>
+            <p class="eyebrow">Bốn lộ trình</p>
+            <h2>Embedded Linux, nền tảng phần mềm, vi điều khiển, và hệ thống web.</h2>
+            <p class="muted">Học riêng từng lộ trình, hoặc đi nhiều lộ trình: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA, system design dùng lại hàng đợi và bảng băm.</p>
           </header>
 
           <div class="bento">
@@ -381,6 +411,32 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
                 <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
               </div>
             </a>
+
+            <a class="card card--sysd" href={url('system-design')} data-reveal data-labs={JSON.stringify(sysdT.labIds)}>
+              <div class="card__head">
+                <span class="card__k">Track 04 · {sysdT.mods.length} module · đang viết</span>
+                <h3>System design cho hệ thống web</h3>
+                <p>
+                  Ổn định, mở rộng được, dễ vận hành: tự viết histogram độ trễ, load generator, load balancer và reverse proxy có health check bằng Python và <code>asyncio</code>, rồi đo p99 của chúng.
+                </p>
+              </div>
+              <div class="lb" role="img" aria-label="Số request mỗi server trong mô phỏng Lab 1.1: round robin gửi đều cho cả server chậm và p99 lên 27 giây; power of two choices gửi rất ít cho server chậm và p99 còn 27 ms">
+                {lbRows.map((r) => (
+                  <div class:list={['lb__row', { 'is-bad': r.bad }]}>
+                    <span class="lb__name">{r.name}</span>
+                    <span class="lb__bars">
+                      {r.sent.map((n, i) => <b class:list={{ 'is-slow': i === r.sent.length - 1 }} style={`--h:${n / lbMax}`}></b>)}
+                    </span>
+                    <span class="lb__p99">p99 <strong>{r.p99}</strong></span>
+                  </div>
+                ))}
+                <p class="lb__cap">8 server, server cuối chậm gấp 10 lần, tải 60 %</p>
+              </div>
+              <div class="card__foot">
+                <span class="progress" aria-live="polite"><span class="progress__bar"><i></i></span><span class="progress__txt">{sysdT.labIds.length} lab</span></span>
+                <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
           </div>
         </div>
       </section>
@@ -420,6 +476,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
               { t: 'BSP & Firmware', track: bspT },
               { t: 'DSA', track: dsaT },
               { t: 'RTOS', track: rtosT },
+              { t: 'System design', track: sysdT },
             ].map(({ t, track }) => (
               <div class="curr__col">
                 <h3 class="list-title">{t}</h3>
@@ -752,7 +809,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--el-space-4); }
   .card--bsp { grid-column: span 3; grid-row: span 2; }
   .card--dsa, .card--rtos { grid-column: span 3; }
-  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos { grid-column: auto; grid-row: auto; } }
+  .card--sysd { grid-column: 1 / -1; }
+  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos, .card--sysd { grid-column: auto; grid-row: auto; } }
   .card {
     --mx: 50%; --my: 0%;
     position: relative; isolation: isolate; overflow: hidden;
@@ -841,6 +899,27 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   @keyframes playhead { to { left: calc(100% - 0.9rem); } }
   @media (prefers-reduced-motion: reduce) { .gantt__head { display: none; } }
 
+  /* System design: text and chart side by side on wide screens */
+  @media (min-width: 901px) {
+    .card.card--sysd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+    .card--sysd .card__foot { grid-column: 1 / -1; }
+  }
+  /* System design: requests per server under two pickers */
+  .lb { display: grid; gap: 0.9rem; padding: 1rem 1.1rem; border: 1px solid var(--el-border); border-radius: var(--el-radius-md); background: var(--el-code-bg); }
+  .lb__row { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) 6.8rem; align-items: end; gap: 0.8rem; }
+  .lb__p99 { text-align: right; }
+  .lb__name, .lb__p99 { font: 500 var(--el-text-xs) / 1.2 var(--el-font-mono); color: var(--el-text-muted); white-space: nowrap; }
+  .lb__p99 strong { color: var(--el-ok); font-weight: 700; }
+  .lb__row.is-bad .lb__p99 strong { color: var(--el-bad); }
+  .lb__bars { display: grid; grid-template-columns: repeat(8, 1fr); align-items: end; gap: 4px; height: 3rem; }
+  .lb__bars b { height: calc(var(--h) * 100%); min-height: 3px; border-radius: 2px 2px 0 0; background: var(--el-accent); transform-origin: bottom; transition: transform var(--el-dur-slow) var(--el-ease-out); }
+  .lb__bars b.is-slow { background: var(--el-border-strong); }
+  .lb__row.is-bad .lb__bars b.is-slow { background: var(--el-bad); animation: queue 2.4s var(--el-ease-ui) infinite; }
+  @keyframes queue { 50% { transform: scaleY(1.12); } }
+  @media (prefers-reduced-motion: reduce) { .lb__row.is-bad .lb__bars b.is-slow { animation: none; } }
+  .card--sysd:hover .lb__bars b { transform: scaleY(1.04); }
+  .lb__cap { margin: 0; font-size: var(--el-text-xs); color: var(--el-text-faint) !important; }
+
   /* How + quote */
   .how { padding-block: var(--el-section); }
   .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 2px solid var(--el-accent); }
@@ -869,7 +948,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .overall.has-progress { display: block; }
   .overall__n { font-size: var(--el-text-2xl); letter-spacing: -0.03em; }
   @media (max-width: 760px) { .sec-head--side { grid-template-columns: 1fr; } .overall { grid-column: 1; grid-row: auto; margin-top: var(--el-space-6); justify-self: start; } }
-  .curr__lists { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(1.25rem, 2.5vw, 2rem); }
+  .curr__lists { display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(1.25rem, 2.5vw, 2rem); }
+  @media (max-width: 1100px) { .curr__lists { grid-template-columns: repeat(2, 1fr); } }
   @media (max-width: 760px) { .curr__lists { grid-template-columns: 1fr; } }
   .list-title { font: 600 var(--el-text-xs) / 1 var(--el-font-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--el-text-faint); padding-bottom: 0.9rem; border-bottom: 1px solid var(--el-border-strong); }
   .mods { list-style: none; margin: 0; padding: 0; }

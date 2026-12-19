@@ -82,3 +82,13 @@ jobs:
       - run: labs/ci.sh zephyr
         env:
           PYTHON: ${{ runner.temp }}/zephyr-venv/bin/python3
+
+  system-design:
+    name: System design (Python)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: labs/ci.sh system-design

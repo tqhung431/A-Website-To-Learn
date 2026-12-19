@@ -1,0 +1,62 @@
+---
+title: System design — tổng quan & lộ trình
+description: Thiết kế hệ thống web ổn định, mở rộng được và dễ vận hành, học bằng cách tự viết từng cơ chế (histogram độ trễ, load generator, load balancer, cache, rate limiter...) rồi đo nó; lab bằng Python, chạy trên một máy.
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Track này dạy cách xây một **hệ thống web chịu được tải**: nhanh khi đông người dùng, vẫn chạy khi một máy chết, và
+không làm đội vận hành kiệt sức. Thay vì vẽ sơ đồ hộp và mũi tên, mỗi lab bắt bạn **tự viết một cơ chế thật** —
+histogram độ trễ, load generator, thuật toán cân bằng tải, reverse proxy có health check — rồi **đo** nó.
+
+Lab viết bằng **Python 3.11+**, chỉ dùng thư viện chuẩn (`asyncio`, `heapq`, `bisect`...). Mô phỏng dùng thời gian số
+nguyên và seed cố định, nên chạy lại luôn ra cùng con số; lab mạng chỉ dùng `127.0.0.1`. Không cần cloud, Docker hay
+Kubernetes để bắt đầu.
+
+## Vì sao học system design?
+
+- **Hầu hết sự cố không do một dòng code sai**, mà do tải: một server chậm kéo cả cụm, retry nhân đôi lưu lượng đúng
+  lúc hệ thống yếu nhất, cache hết hạn cùng lúc và đè sập database.
+- **Các con số quyết định thiết kế**: p99 chứ không phải trung bình, tải 90 % chứ không phải 50 %, một backend chết chứ
+  không phải tất cả đều khoẻ. Biết đo đúng là kỹ năng đầu tiên.
+- **Cùng ý tưởng ở mọi tầng**: ring buffer ở DSA Lab 2.2 và queue ở RTOS Module 2 chính là hàng đợi ở đây; consistent
+  hashing là bảng băm (DSA Module 3) trải trên nhiều máy; timeout và backpressure là chuyện của cả driver lẫn service.
+
+## Lộ trình
+
+| Module | Nội dung | Lab | Trạng thái |
+| --- | --- | --- | --- |
+| 0 | Đo trước khi thiết kế: độ trễ, percentile, đuôi độ trễ khi fan-out, định luật Little, tải và hàng đợi, ước lượng nhanh | Lab 0.1 histogram độ trễ · Lab 0.2 load generator và coordinated omission | Có bài |
+| 1 | Cân bằng tải: L4 và L7, round robin, least-request, power of two choices, consistent hashing, health check, draining | Lab 1.1 so sánh thuật toán chọn backend · Lab 1.2 reverse proxy có health check | Có bài |
+| 2 | Cache: cache-aside, LRU và TTL, cache stampede, TTL ngẫu nhiên, cache nhiều tầng | Lab 2.1 cache LRU + TTL · Lab 2.2 chống cache stampede (single flight) | Sắp có |
+| 3 | Chịu lỗi: timeout, retry với backoff và jitter, retry budget, circuit breaker, bulkhead | Lab 3.1 retry không gây bão · Lab 3.2 circuit breaker | Sắp có |
+| 4 | Giới hạn tải: token bucket, sliding window, load shedding, giới hạn đồng thời thích nghi | Lab 4.1 rate limiter · Lab 4.2 load shedding trước khi sập | Sắp có |
+| 5 | Hàng đợi và xử lý bất đồng bộ: at-least-once, idempotency key, outbox, dead-letter queue | Lab 5.1 job queue có visibility timeout · Lab 5.2 idempotency key | Sắp có |
+| 6 | Dữ liệu: replication, độ trễ bản sao, read-your-writes, partition và rebalance | Lab 6.1 read replica và lag · Lab 6.2 chia shard và di chuyển dữ liệu | Sắp có |
+| 7 | Nhất quán và đồng thuận: quorum, lease, bầu leader | Lab 7.1 quorum đọc/ghi · Lab 7.2 bầu leader bằng lease | Sắp có |
+| 8 | Vận hành: metric, log, trace, SLO và error budget, cảnh báo theo burn rate | Lab 8.1 SLO và burn-rate alert | Sắp có |
+| 9 | Ghép lại: thiết kế một dịch vụ rút gọn link từ con số tới kiến trúc | Lab 9.1 dựng và chịu tải | Sắp có |
+
+## Bạn cần gì?
+
+- **Python cơ bản**: hàm, class, list/dict, `with`. Module 1 dùng `async`/`await`; bài lý thuyết giải thích đủ phần cần
+  dùng.
+- Python **3.11 trở lên** và `make` trên Linux, macOS hoặc WSL2. Lấy code lab:
+
+  ```bash
+  git clone https://github.com/tqhung431/A-Website-To-Learn.git ~/elab
+  cd ~/elab/labs/system-design/00-latency-histogram
+  make SOL=1
+  ```
+
+- Không bắt buộc, nhưng giúp ích: track DSA Module 2 (hàng đợi, ring buffer) và Module 3 (bảng băm).
+
+<Aside type="tip" title="Học cùng các track khác">
+Module 0 và 1 của track này đi rất gần **RTOS Module 8** (thời gian xấu nhất, độ trễ khi tải cao): một server web cũng là
+một hàng đợi trước một bộ xử lý, chỉ là ở thang mili giây thay vì micro giây.
+</Aside>
+
+<CardGrid>
+  <LinkCard title="Bắt đầu: đo trước khi thiết kế" href="00-foundations/01-measure-first/" />
+  <LinkCard title="Vào thẳng Lab 0.1" href="00-foundations/02-lab-latency-histogram/" />
+</CardGrid>

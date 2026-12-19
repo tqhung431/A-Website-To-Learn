@@ -9,6 +9,7 @@
 #   labs/ci.sh dsa-python DSA labs, Python version (3.11 or later)
 #   labs/ci.sh rtos       RTOS labs on FreeRTOS / bare metal (QEMU mps2-an385)
 #   labs/ci.sh zephyr     RTOS labs on Zephyr (needs PYTHON with Zephyr's packages)
+#   labs/ci.sh system-design  System design labs (Python 3.11 or later)
 #
 # Each lab's output goes to a log; it is printed only when the lab is wrong.
 set -u
@@ -35,18 +36,18 @@ check() {
 	else
 		starter="fails, as it should"
 	fi
-	printf '%-36s solution %s  starter %s\n' "$dir" "$sol" "$starter"
+	printf '%-38s solution %s  starter %s\n' "$dir" "$sol" "$starter"
 	make -s -C "$dir" clean >/dev/null 2>&1
 }
 
 # tsan DIR : the two-thread ring buffer test under ThreadSanitizer, with the solution.
 tsan() {
 	if make -s -C "$1" tsan SOL=1 >"$LOG" 2>&1; then
-		printf '%-36s solution ok  (ThreadSanitizer)\n' "$1"
+		printf '%-38s solution ok  (ThreadSanitizer)\n' "$1"
 	else
 		fails=$((fails + 1))
 		cat "$LOG"
-		printf '%-36s solution FAIL (ThreadSanitizer)\n' "$1"
+		printf '%-38s solution FAIL (ThreadSanitizer)\n' "$1"
 	fi
 	make -s -C "$1" clean >/dev/null 2>&1
 }
@@ -63,11 +64,11 @@ dsa-cpp)
 dsa-rust)
 	# One Cargo workspace: lint every solution and test first, then check each lab.
 	if (cd dsa && cargo clippy --quiet --workspace --all-targets --features sol -- -D warnings) >"$LOG" 2>&1; then
-		printf '%-36s ok\n' "dsa (cargo clippy -D warnings)"
+		printf '%-38s ok\n' "dsa (cargo clippy -D warnings)"
 	else
 		fails=$((fails + 1))
 		cat "$LOG"
-		printf '%-36s FAIL\n' "dsa (cargo clippy -D warnings)"
+		printf '%-38s FAIL\n' "dsa (cargo clippy -D warnings)"
 	fi
 	for d in dsa/[0-9][0-9]-*/rust/; do check "${d%/rust/}" rust; done
 	;;
@@ -83,8 +84,11 @@ rtos)
 zephyr)
 	for d in rtos/[0-9][0-9]-zephyr-*/; do check "${d%/}"; done
 	;;
+system-design)
+	for d in system-design/[0-9][0-9]-*/; do check "${d%/}"; done
+	;;
 *)
-	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | dsa-python | rtos | zephyr" >&2
+	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | dsa-python | rtos | zephyr | system-design" >&2
 	exit 2
 	;;
 esac

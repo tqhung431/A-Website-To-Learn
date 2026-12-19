@@ -2,7 +2,13 @@ import { expect, test } from '@playwright/test';
 import { LAB } from './helpers';
 
 const WIDTHS = [320, 375, 768, 1024, 1440];
-const PAGES = ['', LAB, 'dsa/', 'rtos/01-tasks-scheduler/02-lab-scheduler-trace/'];
+const PAGES = [
+  '',
+  LAB,
+  'dsa/',
+  'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',
+  'system-design/01-load-balancing/02-lab-balancing-algorithms/',
+];
 
 for (const width of WIDTHS) {
   test(`no sideways scrolling at ${width}px`, async ({ page }) => {

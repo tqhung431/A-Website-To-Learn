@@ -10,8 +10,8 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 - Bạn biết **C cơ bản** và dùng được **dòng lệnh Linux** (cd, ls, grep, sửa file bằng vim/nano).
 - Bạn muốn trở thành **BSP / firmware / embedded Linux developer**, hoặc đang làm mà muốn hiểu
   "phía dưới" Yocto thực sự xảy ra chuyện gì.
-- Bạn làm **phần mềm** nói chung và muốn nền DSA chắc tay (track DSA), hoặc muốn bước sang **vi điều khiển và RTOS**
-  (track RTOS).
+- Bạn làm **phần mềm** nói chung và muốn nền DSA chắc tay (track DSA), muốn bước sang **vi điều khiển và RTOS**
+  (track RTOS), hoặc muốn thiết kế **hệ thống web chịu tải** (track System design).
 - Bạn **chưa cần có board**. Ta sẽ dùng QEMU (máy ảo giả lập ARM) cho đến khi bắt buộc phải có phần cứng.
 
 ## Triết lý: lab trước, thuộc lòng sau
@@ -54,7 +54,14 @@ Track thứ ba dạy hệ điều hành thời gian thực trên vi điều khi�
 ngắt và bên trong scheduler, với **FreeRTOS** chạy trên một **Cortex-M3 giả lập** bằng QEMU. Mỗi lab là một firmware
 thật mà `make` build, chạy và so output tự động. Xem [tổng quan & lộ trình RTOS](../rtos/).
 
-Ba track độc lập — bạn có thể học song song.
+## Track System design
+
+Track thứ tư dạy cách xây **hệ thống web ổn định và mở rộng được**: đo độ trễ cho đúng (percentile, coordinated
+omission, định luật Little), cân bằng tải, cache, chịu lỗi, giới hạn tải, hàng đợi và dữ liệu phân tán. Mỗi lab tự viết
+một cơ chế thật bằng Python và `asyncio` — histogram, load generator, load balancer, reverse proxy có health check — rồi
+đo nó, tất cả chạy trên một máy. Xem [tổng quan & lộ trình System design](../system-design/).
+
+Bốn track độc lập — bạn có thể học song song.
 
 ## Lộ trình track BSP & Firmware
 

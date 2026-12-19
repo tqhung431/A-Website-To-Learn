@@ -1,0 +1,196 @@
+---
+title: Đo trước khi thiết kế
+description: Ba mục tiêu của một hệ thống (tin cậy, mở rộng, dễ vận hành); những con số độ trễ cần thuộc; vì sao trung bình nói dối và percentile thì không; đuôi độ trễ khi fan-out; tải và hàng đợi; định luật Little; ước lượng nhanh bằng giấy và bút.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Thiết kế để đạt điều gì?
+
+Ba mục tiêu, theo thứ tự mà người dùng cảm nhận:
+
+- **Tin cậy (reliability):** hệ thống làm đúng việc, kể cả khi một phần hỏng — một máy chết, một ổ đĩa đầy, một dịch vụ
+  phía sau chậm. Không phải "không bao giờ lỗi", mà là **lỗi của một phần không thành lỗi của cả hệ thống**.
+- **Mở rộng (scalability):** khi tải tăng gấp mười, bạn có cách trả lời — thêm máy, thêm cache, chia dữ liệu — mà không
+  phải viết lại. Câu hỏi đúng không phải "hệ thống có scale không" mà là "**tải tăng theo trục nào** (số request, lượng
+  dữ liệu, số người ghi cùng lúc), và trục đó nghẽn ở đâu trước".
+- **Dễ vận hành (maintainability):** người trực đêm hiểu được chuyện gì đang xảy ra, deploy và rollback không sợ, người
+  mới đọc được kiến trúc. Một hệ thống quá phức tạp để ai cũng hiểu sẽ không còn tin cậy lâu.
+
+Cả ba đều cần **con số**. Track này bắt đầu bằng việc đo, vì mọi quyết định sau đó — bao nhiêu máy, timeout bao lâu,
+cache cái gì — đều dựa trên con số đo được.
+
+## Những con số cần thuộc (theo bậc độ lớn)
+
+| Thao tác | Khoảng thời gian |
+| --- | --- |
+| Đọc RAM | ~100 ns |
+| Nén 1 KB bằng một thuật toán nhanh | ~2 µs |
+| Đọc ngẫu nhiên 4 KB từ SSD NVMe | ~20–100 µs |
+| Round trip trong cùng một datacenter | ~0,2–0,5 ms |
+| Truy vấn database có index, dữ liệu đã nằm trong RAM | ~0,5–2 ms |
+| Đọc tuần tự 1 MB từ SSD | ~0,1–0,5 ms |
+| Round trip giữa hai vùng cùng châu lục | ~10–40 ms |
+| Round trip Việt Nam ↔ Mỹ | ~150–250 ms |
+
+Bạn không cần nhớ chính xác, chỉ cần nhớ **khoảng cách giữa các bậc**: RAM nhanh hơn mạng nội bộ cỡ nghìn lần, mạng nội
+bộ nhanh hơn mạng xuyên lục địa cỡ trăm lần. Một trang web gọi tuần tự mười dịch vụ, mỗi dịch vụ một truy vấn, đã tốn
+vài chục mili giây trước khi làm bất cứ việc gì hữu ích.
+
+## Trung bình nói dối
+
+Demo của Lab 0.1 mô phỏng 100 000 request của một dịch vụ: phần lớn mất khoảng 10 ms, nhưng 0,3 % gặp một lần dừng
+400–900 ms (garbage collector, một khoá database, một lần đọc đĩa lạnh):
+
+```text
+      mean     12.5 ms
+       p50     10.0 ms
+       p90     15.6 ms
+       p99     23.6 ms
+     p99.9    753.7 ms
+      p100    899.7 ms
+```
+
+- **Trung bình 12,5 ms** không mô tả request nào: không ai thấy 12,5 ms, người dùng hoặc thấy khoảng 10 ms, hoặc thấy gần
+  một giây.
+- **p99 = 23,6 ms** nghĩa là 99 % request nhanh hơn hoặc bằng 23,6 ms. **p99,9 = 754 ms**: một request trong một nghìn
+  chậm gần 32 lần p99.
+- Một người dùng mở một trang tạo ra hàng chục request, và mở nhiều trang mỗi ngày: **người dùng nào cũng gặp đuôi**.
+
+Vì vậy mục tiêu hiệu năng luôn viết bằng percentile: "99 % request dưới 200 ms", không phải "trung bình 50 ms".
+
+<Aside type="caution" title="Không lấy trung bình của percentile">
+Mười server, mỗi server báo p99 của riêng nó. **Trung bình mười con số p99 không phải p99 của cả cụm** — không có phép
+toán nào trên các percentile cho ra percentile của dữ liệu gộp. Phải gộp **dữ liệu gốc**, hoặc gộp **histogram**
+(cộng từng ô đếm). Đó là lý do Lab 0.1 có hàm `merge`, và lý do Prometheus lưu histogram chứ không lưu sẵn p99.
+</Aside>
+
+## Đuôi độ trễ khi fan-out
+
+Một request của người dùng thường gọi song song nhiều dịch vụ (hay nhiều shard) và phải **chờ cái chậm nhất**. Nếu mỗi
+lời gọi có 1 % khả năng chậm (vượt p99 của nó), xác suất request của người dùng chậm là:
+
+```text
+P(chậm) = 1 − 0,99ⁿ
+```
+
+| Số lời gọi song song `n` | Xác suất ít nhất một lời gọi chậm |
+| --- | --- |
+| 1 | 1 % |
+| 10 | 9,6 % |
+| 100 | 63 % |
+
+Với fan-out 100, **p99 của từng dịch vụ trở thành p37 của người dùng**. Hệ thống càng lớn, đuôi độ trễ của từng thành
+phần càng quan trọng — đây là ý chính của bài báo "The Tail at Scale" (Dean và Barroso, 2013). Module 1 sẽ thấy cách
+load balancer làm đuôi ngắn lại hoặc dài ra.
+
+## Tải và hàng đợi
+
+Một server là **một hàng đợi trước một (hoặc vài) bộ xử lý**. Gọi `S` là thời gian xử lý trung bình một request và `ρ`
+(rho) là **độ bận** (utilisation): tỉ lệ thời gian bộ xử lý đang làm việc. Khi request đến ngẫu nhiên, thời gian chờ
+trong hàng tăng **rất nhanh** khi `ρ` gần 1. Với mô hình đơn giản nhất (M/M/1):
+
+```text
+W = S / (1 − ρ)
+```
+
+Ở 50 % tải, một request mất trung bình gấp đôi thời gian xử lý; ở 90 %, gấp mười; ở 99 %, gấp trăm. Demo của Lab 0.2 cho
+một server một worker, mỗi request trung bình 8 ms (request đến đều đặn, nên số còn tốt hơn công thức):
+
+```text
+ utilisation     mean      p99  in flight
+        50%     10.1     47.1       0.63
+        80%     21.9     98.8       2.18
+        90%     42.1    178.3       4.73
+        95%     83.1    347.8       9.86
+```
+
+Bài học thực tế: **không chạy hệ thống ở gần 100 % tải**. Để dư khoảng trống (thường nhắm 50–70 % lúc cao điểm), vì đó là
+chỗ đệm cho một máy chết, một đợt tải tăng đột ngột, hay một lần deploy.
+
+## Định luật Little
+
+Với một hệ thống ổn định (vào bao nhiêu thì ra bấy nhiêu), trong một khoảng thời gian đủ dài:
+
+```text
+L = λ · W
+```
+
+- `L`: số request **đang ở trong hệ thống** (đang chờ + đang xử lý), tính trung bình theo thời gian.
+- `λ` (lambda): **throughput**, số request mỗi giây.
+- `W`: thời gian trung bình một request ở trong hệ thống (độ trễ).
+
+Định luật không cần biết phân phối, thứ tự phục vụ hay số worker, nên dùng được ở khắp nơi:
+
+- Một dịch vụ nhận **2 000 request/s**, mỗi request giữ một kết nối database **25 ms** → trung bình
+  `2000 × 0,025 = 50` kết nối bận. Pool 20 kết nối là quá ít; 200 thì phí.
+- Một hàng đợi có trung bình **3 000 job** và xử lý **500 job/s** → mỗi job chờ trung bình **6 giây**.
+- Độ trễ tăng gấp đôi mà throughput giữ nguyên → số request đang dở dang (bộ nhớ, kết nối, thread) cũng **gấp đôi**. Đây là
+  cách một dịch vụ phía sau chậm đi làm cạn tài nguyên của dịch vụ phía trước.
+
+## Đo cho đúng: hệ đóng và hệ mở
+
+Cách đo cũng có thể nói dối. Một benchmark viết kiểu "gửi request, chờ trả lời, gửi request tiếp" là một **hệ đóng**:
+khi server dừng 2 giây, benchmark cũng dừng theo, và chỉ ghi nhận **một** request chậm. Người dùng thật là một **hệ
+mở**: họ vẫn tiếp tục đến trong 2 giây đó, và tất cả đều phải chờ. Hiện tượng benchmark vô tình "hẹn" với server để
+không đo những lúc tệ nhất gọi là **coordinated omission**; Lab 0.2 cho bạn thấy p99 sai lệch từ 10 ms tới 1 800 ms chỉ
+vì cách gửi request.
+
+## Ước lượng nhanh
+
+Trước khi chọn công nghệ, tính bằng giấy và bút để biết **bậc độ lớn**. Mẹo: một ngày có 86 400 giây, làm tròn thành
+**10⁵**.
+
+| Câu hỏi | Tính | Kết quả |
+| --- | --- | --- |
+| 10 triệu người dùng/ngày, mỗi người 20 request | 2·10⁸ / 10⁵ | ~2 000 request/s trung bình |
+| Giờ cao điểm thường gấp 3–5 lần trung bình | 2 000 × 5 | ~10 000 request/s cần chịu được |
+| Mỗi phản hồi 20 KB | 10⁴ × 20 KB | ~200 MB/s ≈ 1,6 Gbit/s ra ngoài |
+| 1 triệu bản ghi mới/ngày, 1 KB mỗi bản, giữ 5 năm | 10⁶ × 1 KB × 365 × 5 | ~1,8 TB (×3 nếu có 3 bản sao) |
+| Một server xử lý 1 000 request/s, giữ tải ≤ 60 % | 10 000 / (1 000 × 0,6) | ~17 server, cộng dự phòng khi một vùng sập |
+
+Những con số này chưa chính xác, nhưng đủ để biết một database có chịu được không, có cần cache không, và dữ liệu có cần
+chia nhỏ ra nhiều máy không.
+
+## Tiếp theo
+
+- [Lab 0.1](../02-lab-latency-histogram/): viết histogram cho percentile với bộ nhớ cố định và sai số có chặn.
+- [Lab 0.2](../03-lab-load-generator/): mô phỏng hàng đợi, so sánh hệ đóng và hệ mở, kiểm chứng định luật Little.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Dịch vụ A gọi song song 50 dịch vụ con và chờ tất cả. Mỗi dịch vụ con có 1 % request chậm hơn 200 ms. Khoảng bao nhiêu request của A chậm hơn 200 ms?"
+  options={['1 %', 'Khoảng 40 %', '50 %', 'Không tính được nếu không biết trung bình']}
+  answer={1}
+>
+`1 − 0,99⁵⁰ ≈ 0,395`. A phải chờ dịch vụ con chậm nhất, nên chỉ cần một trong 50 chậm là A chậm. Đây là lý do các hệ
+fan-out lớn dùng hedged request (gửi thêm bản sao khi bản đầu chậm) và chăm chút p99,9 của từng dịch vụ con.
+</Quiz>
+
+<Quiz
+  q="Một dịch vụ đang chạy 400 request/s với độ trễ trung bình 50 ms. Database phía sau chậm đi, độ trễ lên 500 ms, throughput giữ nguyên. Số request đang dở dang trong dịch vụ thay đổi thế nào?"
+  options={['Không đổi, vẫn 20', 'Từ 20 lên 200', 'Từ 400 lên 4 000', 'Giảm, vì request chậm hơn']}
+  answer={1}
+>
+Định luật Little: `L = λW = 400 × 0,05 = 20`, rồi `400 × 0,5 = 200`. Gấp mười lần thread, kết nối và bộ nhớ đang bị giữ —
+thường là đủ để cạn pool và làm chính dịch vụ này sập theo. Module 3 (timeout, circuit breaker) xử lý chuyện này.
+</Quiz>
+
+<Quiz
+  q="Mười server báo p99 lần lượt là 20, 22, 21, 19, 20, 23, 20, 21, 22 và 400 ms. p99 của cả cụm là bao nhiêu?"
+  options={[
+    'Trung bình: khoảng 59 ms',
+    'Số lớn nhất: 400 ms',
+    'Không suy ra được từ mười con số này; phải gộp dữ liệu gốc hoặc histogram',
+    'Trung vị: 21 ms',
+  ]}
+  answer={2}
+>
+p99 của cả cụm phụ thuộc vào **bao nhiêu request** mỗi server phục vụ và **phân phối đầy đủ** của từng server. Nếu server
+chậm phục vụ rất ít request, p99 cả cụm gần 22 ms; nếu nó phục vụ nhiều, gần 400 ms. Gộp histogram (Lab 0.1) cho câu
+trả lời đúng.
+</Quiz>

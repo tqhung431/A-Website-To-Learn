@@ -1,0 +1,36 @@
+# System design labs (Python 3.11+, standard library only)
+
+Starter code, tests and reference solutions for the **System design** track: how to build web
+services that stay fast and available under load. Each lab builds one real mechanism (a latency
+histogram, a load generator, load balancing algorithms, a reverse proxy with health checks) and
+measures it. Everything runs on one machine: simulations use integer time and fixed seeds, and the
+network labs only use `127.0.0.1`. Nothing to install beyond Python 3.11 or later.
+The lessons themselves are on the website (in Vietnamese):
+<https://tqhung431.github.io/A-Website-To-Learn/system-design/>
+
+| Folder | Lab | Topic |
+| --- | --- | --- |
+| `00-latency-histogram/` | 0.1 | Log-linear (HdrHistogram-style) buckets: percentiles in bounded memory, mergeable |
+| `01-load-generator/` | 0.2 | Queue simulation, closed vs open loop, coordinated omission, Little's law |
+| `02-balancing-algorithms/` | 1.1 | Round robin, least outstanding, power of two choices, consistent hashing |
+| `03-reverse-proxy/` | 1.2 | asyncio HTTP reverse proxy: retries, timeouts, outlier ejection, health checks, draining |
+
+## Workflow
+
+```
+NN-name/
+├── *.py               # starter code (raise NotImplementedError: fill in the TODOs) and given modules
+├── tests/test_*.py    # the tests your code must pass (unittest)
+├── solution/          # reference solution: only the files you edit
+├── demo.py            # prints something worth looking at once your code works
+└── Makefile
+```
+
+```bash
+cd labs/system-design/00-latency-histogram
+make            # run the tests on YOUR code
+make SOL=1      # the same tests against the reference solution
+make demo       # the demo on your code (make demo SOL=1: on the solution)
+```
+
+`labs/ci.sh system-design` checks every lab: the solution must pass and the starter must fail.

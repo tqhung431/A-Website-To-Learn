@@ -1,0 +1,208 @@
+---
+title: "Lab 0.2: Load generator — hệ đóng, hệ mở và coordinated omission"
+description: Mô phỏng một server là hàng đợi FIFO trước vài worker, viết hai kiểu load generator (vòng lặp chờ trả lời và lịch gửi cố định), thấy cùng một lần dừng 2 giây cho p99 là 10 ms hay 1 800 ms tuỳ cách đo, rồi kiểm chứng định luật Little bằng một phép quét theo thời gian.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Cơ bản
+  requires: [Lab 0.1, 'DSA Lab 4.1 (heap) giúp ích']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Mô phỏng một server bằng **hàng đợi FIFO và min-heap** "khi nào worker rảnh".
+- Viết load generator **hệ đóng** (closed loop: gửi, chờ, gửi tiếp) và **hệ mở** (open loop: gửi theo lịch).
+- Thấy tận mắt **coordinated omission**: benchmark kiểu vòng lặp che mất gần như toàn bộ một lần dừng.
+- Kiểm chứng **định luật Little** `L = λW` và thấy độ trễ tăng vọt khi tải gần 100 %.
+
+## Lý thuyết cần biết
+
+Đọc bài "Đo trước khi thiết kế". Thời gian trong lab là **số nguyên micro giây**, không có `sleep` thật: mô phỏng chạy
+trong vài mili giây và luôn ra cùng một kết quả.
+
+Server là một hàng đợi FIFO trước `workers` worker giống nhau. Request `i` đến lúc `arrivals[i]`, cần `service[i]` µs
+xử lý. Nó bắt đầu khi **đã đến và có worker rảnh**, tuỳ cái nào muộn hơn, và lấy worker rảnh sớm nhất:
+
+```text
+start = max(arrival, worker rảnh sớm nhất)
+done  = start + service
+```
+
+Hai cách tạo tải:
+
+| | Hệ đóng (closed loop) | Hệ mở (open loop) |
+| --- | --- | --- |
+| Request tiếp theo gửi khi | Request trước **đã trả lời** (cộng thời gian "suy nghĩ") | Đến **giờ đã định**, bất kể request trước |
+| Giống với | Một vòng `for` gọi API; `ab`, `wrk` không giới hạn tốc độ | Người dùng thật; `wrk2`, k6 với `constant-arrival-rate` |
+| Khi server dừng 2 giây | Client cũng dừng, chỉ **một** request chậm | Request vẫn đến, **tất cả** phải chờ |
+| Độ trễ đo từ | Lúc thật sự gửi | Lúc **lẽ ra** được gửi |
+
+Giao diện bạn viết (`loadgen.py`); `stats.py` cho sẵn `percentile` và `latencies`:
+
+```python
+simulate(arrivals, service, workers=1) -> [done, ...]
+closed_loop(service, clients=1, workers=1, think=0) -> [(sent, done), ...]
+open_loop(service, interval, workers=1) -> [(intended, done), ...]
+mean_in_flight(pairs) -> float     # số request trung bình trong hệ thống
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/01-load-generator
+   make
+   ```
+
+   ```text
+   NotImplementedError: closed_loop
+   ...
+   FAILED (errors=9)
+   ```
+
+2. **Mô phỏng server.** Một min-heap giữ "lúc rảnh" của từng worker (ban đầu đều là 0). Với mỗi request: lấy worker
+   rảnh sớm nhất, tính `start`, trả nó vào heap với thời điểm rảnh mới.
+
+   ```python
+   free = [0] * workers
+   done = []
+   for at, work in zip(arrivals, service):
+       start = max(at, heapq.heappop(free))
+       heapq.heappush(free, start + work)
+       done.append(start + work)
+   ```
+
+   Mỗi request tốn `O(log workers)`: mô phỏng một triệu request với 64 worker vẫn chạy trong vài giây.
+
+3. **Hệ đóng.** Thêm một heap thứ hai: `(lúc client gửi tiếp, client)`. Với mỗi request, lấy client gửi sớm nhất, chạy
+   request như bước 2, rồi đẩy client trở lại heap ở `done + think`. Vì luôn lấy client sớm nhất, các lần gửi đi ra **theo
+   thứ tự thời gian**, nên FIFO vẫn đúng.
+
+4. **Hệ mở.** Request `i` đến lúc `i · interval`; đây chỉ là `simulate` với các thời điểm cố định. Trả về cặp
+   `(intended, done)`.
+
+5. **Coordinated omission.** Chạy test, rồi demo:
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   one 2 s stall in 2000 requests of 10 ms
+                         p50      p99    p99.9      max  (ms)
+   closed loop            10       10       10     2000
+   open, 20 ms            10     1800     1980     2000
+   ```
+
+   **Cùng một server, cùng một lần dừng 2 giây.** Benchmark vòng lặp báo p99,9 = 10 ms: nó dừng chờ cùng server, nên
+   chỉ một request trong 2 000 bị tính là chậm. Người dùng đến mỗi 20 ms thì khác: khoảng 100 người đến trong lúc dừng,
+   và thêm nhiều người nữa trong khi hàng đợi dồn lại được giải phóng (server chỉ nhanh gấp đôi tốc độ đến). p99 thật là
+   **1,8 giây**.
+
+   <Aside type="caution" title="Benchmark của bạn có bị không?">
+   Một script gọi API trong vòng lặp, `ab`, hay `wrk` không giới hạn tốc độ đều là hệ đóng. Khi báo cáo p99 của chúng
+   tốt hơn hẳn thứ người dùng thấy, coordinated omission thường là lý do. Dùng công cụ gửi theo tốc độ cố định (`wrk2
+   -R`, k6 `constant-arrival-rate`, Gatling open model) và đo từ thời điểm **lẽ ra** gửi.
+   </Aside>
+
+6. **Định luật Little.** `mean_in_flight` quét các sự kiện theo thời gian: `+1` ở mỗi lần bắt đầu, `−1` ở mỗi lần kết
+   thúc. Giữa hai sự kiện liên tiếp, số request trong hệ thống không đổi, nên diện tích là `count · (t − prev)`. Cộng
+   diện tích **trước** khi áp dụng `+1/−1` của sự kiện hiện tại:
+
+   ```python
+   events = sorted([(s, 1) for s, _ in pairs] + [(e, -1) for _, e in pairs])
+   area, count, prev = 0, 0, events[0][0]
+   for t, delta in events:
+       area += count * (t - prev)
+       count += delta
+       prev = t
+   return area / (events[-1][0] - events[0][0])
+   ```
+
+   `test_l_equals_lambda_times_w` kiểm tra kết quả bằng throughput × độ trễ trung bình tới 6 chữ số thập phân. Và bảng
+   cuối của demo cho thấy độ trễ tăng thế nào theo tải:
+
+   ```text
+   load vs latency: 1 worker, random work averaging 8 ms
+    utilisation     mean      p99  in flight
+           50%     10.1     47.1       0.63
+           70%     15.3     71.7       1.34
+           80%     21.9     98.8       2.18
+           90%     42.1    178.3       4.73
+           95%     83.1    347.8       9.86
+   ```
+
+   Từ 50 % lên 95 % tải, throughput chỉ tăng chưa tới gấp đôi, nhưng p99 tăng **gấp bảy**. Cột cuối là định luật Little:
+   ở 95 %, trung bình gần 10 request đang chờ.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `free = [0]` thay vì `[0] * workers` | `test_several_workers` hỏng: chỉ còn một worker, request xếp hàng nối đuôi |
+   | Hệ đóng đẩy client lại ở `sent + work` thay vì `done` | `test_closed_loop_with_clients_and_workers` hỏng: client gửi trước khi nhận trả lời (thời gian chờ trong hàng bị quên) |
+   | Trong `mean_in_flight`, áp dụng `delta` **trước** khi cộng diện tích | Cả hai test Little hỏng: mỗi khoảng bị tính với số đếm của khoảng sau |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 9 test.
+- Bạn giải thích được vì sao hệ đóng báo p99 = 10 ms còn hệ mở báo 1 800 ms cho cùng một server.
+- Từ bảng cuối của demo, bạn dùng định luật Little kiểm tra một dòng: ở 80 % tải, throughput là 1/10 request mỗi ms, độ
+  trễ trung bình 21,9 ms, vậy trung bình khoảng 2,2 request trong hệ thống.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Hệ đóng với nhiều client cho thời gian giảm dần | Các lần gửi không đi theo thứ tự thời gian | Luôn lấy client có thời điểm gửi **nhỏ nhất** (heap), không duyệt client theo vòng |
+| `mean_in_flight` ra 0 với một request | Áp dụng `delta` trước khi cộng diện tích | Cộng `count · (t − prev)` trước, rồi mới `count += delta` |
+| `ZeroDivisionError` trong `mean_in_flight` | Mọi request bắt đầu và kết thúc cùng một thời điểm | Không xảy ra với các test; trong code thật, kiểm tra khoảng thời gian bằng 0 |
+| Test Little lệch ở chữ số thứ 6 | Dùng thời gian số thực | Giữ mọi thời gian là số nguyên micro giây |
+
+## Bài tập mở rộng
+
+1. **Sửa hệ đóng.** wrk2 sửa coordinated omission bằng cách gửi theo lịch và tính độ trễ từ thời điểm lẽ ra gửi.
+   HdrHistogram có `recordValueWithExpectedInterval`: khi một giá trị lớn hơn khoảng thời gian dự kiến, nó ghi thêm các giá
+   trị "lẽ ra đã đo được". Viết hàm đó cho histogram của Lab 0.1 và kiểm tra nó gần với kết quả hệ mở.
+2. **Nhiều worker.** Lặp lại bảng tải và độ trễ với 8 worker (giữ cùng tải trên mỗi worker). Vì sao đuôi độ trễ ngắn hơn
+   hẳn ở cùng độ bận? (Gợi ý: một hàng đợi chung cho nhiều worker.)
+3. **Áp lực ngược.** Giới hạn hàng đợi 50 request: request đến khi hàng đầy bị từ chối ngay. So sánh p99 của các request
+   được phục vụ và tỉ lệ bị từ chối ở 95 % và 110 % tải. Đây là ý chính của Module 4.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một benchmark vòng lặp với 1 client báo p99 = 12 ms. Production cùng phiên bản, cùng tải trung bình, lại báo p99 = 900 ms. Lý do nào hợp lý nhất?"
+  options={[
+    'Mạng production chậm hơn',
+    'Benchmark là hệ đóng: khi server dừng, benchmark cũng dừng và không đo được những request lẽ ra phải chờ; người dùng thật là hệ mở',
+    'Histogram ở production sai',
+  ]}
+  answer={1}
+>
+Đây là coordinated omission. Với một client, một lần dừng dài chỉ được tính một lần. Người dùng thật không chờ nhau: mọi
+người đến trong lúc dừng đều phải chờ.
+</Quiz>
+
+<Quiz
+  q="Server một worker, mỗi request mất đúng 10 ms, request đến đều mỗi 20 ms. Sau một lần dừng 2 giây, mất khoảng bao lâu để hàng đợi về 0?"
+  options={['Ngay lập tức', 'Khoảng 2 giây nữa', '10 ms', 'Không bao giờ']}
+  answer={1}
+>
+Trong lúc dừng, khoảng 100 request dồn lại. Sau đó server xử lý 100 request/s nhưng vẫn có 50 request/s mới đến: hàng
+đợi chỉ giảm 50 request mỗi giây, nên mất khoảng 2 giây. Ở 90 % tải sẽ mất khoảng 18 giây: tải càng gần 100 %, hệ thống
+càng lâu hồi phục sau mỗi sự cố.
+</Quiz>

@@ -23,7 +23,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Embedded Lab',
-      description: 'Học BSP, Yocto, firmware và DSA theo dạng lab — bằng tiếng Việt.',
+      description: 'Học BSP, Yocto, firmware, DSA, RTOS và system design theo dạng lab — bằng tiếng Việt.',
       // The site content is Vietnamese; the repository (folders, code, docs) is English.
       defaultLocale: 'root',
       locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },
@@ -118,6 +118,14 @@ export default defineConfig({
             mod('Module 7 — Bên trong kernel', 'rtos/07-kernel-internals'),
             mod('Module 8 — Thời gian thực đo được', 'rtos/08-real-time-analysis'),
             mod('Module 9 — Zephyr', 'rtos/09-zephyr'),
+          ],
+        },
+        {
+          label: 'System design (hệ thống web)',
+          items: [
+            { label: 'Tổng quan & lộ trình', slug: 'system-design' },
+            mod('Module 0 — Đo trước khi thiết kế', 'system-design/00-foundations'),
+            mod('Module 1 — Cân bằng tải', 'system-design/01-load-balancing'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

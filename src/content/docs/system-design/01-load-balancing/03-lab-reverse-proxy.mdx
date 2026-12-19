@@ -1,0 +1,257 @@
+---
+title: "Lab 1.2: Reverse proxy có health check, retry và draining"
+description: Viết phần lõi của một load balancer tầng 7 thật bằng asyncio — pool backend chọn bằng power of two choices, loại backend sau nhiều lỗi liên tiếp, health check chủ động chạy song song, draining không cắt request — và phần xử lý request với timeout, retry chỉ cho method idempotent, và mã 502/503/504 đúng nghĩa.
+sidebar:
+  order: 3
+lab:
+  duration: 2–3 giờ
+  level: Trung bình
+  requires: [Lab 1.1, 'Bài "Cân bằng tải" (phần asyncio)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết **pool backend**: ai còn nhận request, chọn ai bằng P2C theo số request đang chạy.
+- Kết hợp hai cơ chế sức khoẻ: **outlier detection** (bị động, theo lỗi thật) và **health check** (chủ động, chạy song
+  song bằng `asyncio.gather`).
+- **Drain** một backend: không request mới, chờ request cũ xong.
+- Viết hàm xử lý request của proxy: **timeout**, **retry trên backend khác** chỉ khi an toàn, và mã lỗi đúng nghĩa.
+
+## Lý thuyết cần biết
+
+Đọc bài "Cân bằng tải", nhất là phần asyncio. Các file cho sẵn:
+
+| File | Nội dung |
+| --- | --- |
+| `httpmini.py` | HTTP/1.1 tối thiểu: `read_request`, `read_response`, `error(status, text)`, `fetch` (một client nhỏ) |
+| `backends.py` | `FakeBackend(name, mode, delay)`: `"ok"`, `"slow"`, `"error"` (trả 500), `"drop"` (đóng kết nối không trả lời); đổi `.mode` khi đang chạy |
+| `proxy.py` | `forward(b, req)` gửi request tới backend trên một kết nối mới; `http_probe(b)` gọi `/healthz`; `serve(pool, ...)` mở proxy và chạy health check định kỳ |
+
+Bạn viết phần còn lại của `pool.py` và hàm `handle` trong `proxy.py`:
+
+```python
+class Pool:                       # cho sẵn: __init__, by_name, track(b)
+    def available(self, b) -> bool
+    def pick(self, exclude=()) -> Backend | None
+    def report(self, b, ok)
+    async def check_all(self, probe)
+    async def drain(self, b)
+
+async def handle(pool, req, timeout=1.0, attempts=2) -> Response
+```
+
+`track(b)` (cho sẵn) là một context manager: trong khối `with`, `b.outstanding` tăng một, và `b.idle` (một
+`asyncio.Event`) được xoá; khi số request về 0, `b.idle` được bật lại.
+
+Mỗi backend có bốn trạng thái độc lập:
+
+| Thuộc tính | Ai đặt | Nghĩa |
+| --- | --- | --- |
+| `failures` | `report` | Số lỗi **liên tiếp** của request thật |
+| `ejected_until` | `report`, `check_all` | Bị loại (bị động) tới thời điểm này theo `self.clock()` |
+| `down` | `check_all` | Health check gần nhất thất bại |
+| `draining` | `drain` | Đang được rút ra: không nhận request mới |
+
+Mọi phép đọc thời gian đi qua `self.clock()`: test truyền vào một đồng hồ giả để kiểm tra "10 giây sau" mà không phải
+chờ 10 giây.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/03-reverse-proxy
+   make
+   ```
+
+   ```text
+   NotImplementedError: drain
+   ...
+   FAILED (failures=3, errors=17)
+   ```
+
+2. **`available` và `pick`.** Một backend nhận request mới khi nó không `down`, không `draining`, và
+   `self.clock() >= b.ejected_until`. `pick` lọc các backend như vậy (bỏ những cái trong `exclude`), rồi dùng P2C như Lab
+   1.1, nhưng trên **đối tượng** backend:
+
+   ```python
+   candidates = [b for b in self.backends if self.available(b) and b not in exclude]
+   if len(candidates) < 2:
+       return candidates[0] if candidates else None
+   a, b = self.rng.sample(candidates, 2)
+   return b if b.outstanding < a.outstanding else a
+   ```
+
+3. **Outlier detection.** `report(b, ok)`: thành công đặt `failures` về 0; thất bại tăng nó, và lần thứ `eject_after`
+   liên tiếp thì loại `b` tới `clock() + eject_for` và đặt `failures` về 0. Hết thời gian loại, `b` tự quay lại — nếu nó
+   vẫn hỏng, thêm `eject_after` lỗi nữa sẽ loại nó lần nữa.
+
+4. **Health check chủ động.** Gọi `probe(b)` cho **mọi** backend **cùng lúc**:
+
+   ```python
+   results = await asyncio.gather(*(probe(b) for b in self.backends), return_exceptions=True)
+   for b, ok in zip(self.backends, results):
+       ...
+   ```
+
+   Chạy tuần tự thì 50 backend với timeout 0,5 giây có thể mất 25 giây cho một vòng kiểm tra. `return_exceptions=True` trả
+   exception về như một giá trị thay vì ném exception đầu tiên — một probe hỏng không được làm hỏng cả vòng. `ok is True`
+   thì đặt `down = False` và **gỡ luôn lệnh loại** (health check vừa chứng minh backend chạy được); còn lại đặt
+   `down = True`.
+
+5. **Drain.** Hai dòng: đặt `b.draining = True`, rồi `await b.idle.wait()`. Vì `pick` không chọn backend đang drain, số
+   request của `b` chỉ có thể giảm, và `track()` bật `idle` khi nó về 0.
+
+6. **Xử lý một request.** Với tối đa `attempts` lần thử, mỗi lần một backend **khác**:
+
+   ```python
+   tried, last = [], None
+   for _ in range(attempts):
+       b = pool.pick(exclude=tried)
+       if b is None:
+           break
+       tried.append(b)
+       try:
+           with pool.track(b):
+               resp = await asyncio.wait_for(forward(b, req), timeout)
+       except TimeoutError:
+           pool.report(b, False)
+           last = 504
+       except (OSError, HttpError):
+           pool.report(b, False)
+           last = 502
+       else:
+           pool.report(b, resp.status < 500)
+           resp.headers["via"] = "lab-proxy"
+           return resp
+       if req.method not in IDEMPOTENT:
+           break
+   ```
+
+   Sau vòng lặp: chưa thử được backend nào thì `503`, còn lại trả `last` (`504` hoặc `502`) bằng `error(...)`.
+
+   Ba chi tiết đáng để ý:
+
+   - `TimeoutError` phải bắt **trước** `OSError`, vì nó là lớp con của `OSError`.
+   - Phản hồi 5xx của backend được **trả nguyên** cho client (đó là câu trả lời của ứng dụng), nhưng vẫn được **tính là
+     lỗi** để loại backend.
+   - Chỉ thử lại với method idempotent. `POST` gặp lỗi kết nối thì trả `502` ngay.
+
+7. **Chạy test và demo:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+   ....................
+   ----------------------------------------------------------------------
+   Ran 20 tests in 2.118s
+
+   OK
+   ```
+
+   ```bash
+   make demo
+   ```
+
+   ```text
+   b is slow (50 ms); 300 requests, 20 at a time
+     status: {200: 300} {'a': 140, 'b': 18, 'c': 142}
+   c now answers 500: the first failures eject it, then it gets nothing
+     status: {200: 293, 500: 7} {'a': 263, 'b': 30, 'c': 7}
+   c is fixed; the next health check brings it back
+     status: {200: 300} {'a': 143, 'b': 18, 'c': 139}
+   ```
+
+   Con số của bạn có thể khác một chút (thứ tự request đồng thời thay đổi giữa các lần chạy), nhưng hình dạng thì giống:
+
+   - Backend chậm `b` nhận ít hơn hẳn: nó giữ request lâu hơn, nên P2C thường chọn bên kia.
+   - Khi `c` hỏng, người dùng thấy **7** lỗi 500 chứ không phải 3: với 20 request đồng thời, vài request đã ở trên đường tới
+     `c` trước khi lỗi thứ ba loại nó. Health check (mỗi 0,5 giây) cũng sẽ đánh dấu nó `down`.
+   - Khi `c` được sửa, health check kế tiếp đưa nó trở lại ngay, không phải chờ hết thời gian loại.
+
+   Để thử bằng `curl`, chạy proxy ở cổng 8080:
+
+   ```bash
+   make demo ARGS=--serve
+   ```
+
+   rồi ở một terminal khác:
+
+   ```bash
+   curl -i http://127.0.0.1:8080/
+   ```
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bắt `(OSError, HttpError)` trước `TimeoutError` | `test_timeout_gives_504` hỏng: timeout bị báo là 502 |
+   | Bỏ `if req.method not in IDEMPOTENT: break` | `test_post_is_not_retried` hỏng: POST được gửi tới hai backend |
+   | `pool.report(b, True)` cho mọi phản hồi | `test_5xx_is_passed_through_then_ejected` hỏng: backend trả 500 không bao giờ bị loại |
+   | `return_exceptions=False` trong `check_all` | `test_check_all_marks_down_and_up` hỏng: một probe ném exception làm hỏng cả vòng kiểm tra |
+   | `available` bỏ qua `draining` | Ba test drain hỏng: backend đang rút vẫn nhận request mới |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 20 test.
+- Bạn giải thích được vì sao demo cho 7 lỗi 500 dù `eject_after = 3`.
+- Bạn giải thích được ba mã 502, 503 và 504 mà proxy trả về, mỗi mã trong tình huống nào.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Test treo rồi hết thời gian | `drain` chờ `idle` nhưng `pick` vẫn chọn backend đó, hoặc quên `with pool.track(b)` | `available` phải trả `False` khi `draining`; luôn bọc `forward` trong `track` |
+| `outstanding` không về 0 sau test | Tăng/giảm bằng tay và quên giảm khi có exception | Dùng `track()`: khối `finally` của nó luôn chạy |
+| Health check chậm khi nhiều backend | Gọi `await probe(b)` trong vòng `for` | `asyncio.gather` để chạy các probe cùng lúc |
+| `RuntimeError: ... attached to a different loop` | Tạo `Pool` hoặc `Backend` ở một event loop, dùng ở loop khác | Tạo chúng bên trong coroutine (như các test) |
+| `ConnectionRefusedError` lọt ra ngoài `handle` | Chỉ bắt `HttpError` | Bắt `OSError` (lớp cha của mọi lỗi kết nối) |
+
+## Bài tập mở rộng
+
+1. **Keep-alive.** Mỗi request mở một kết nối TCP mới tới backend. Viết một pool kết nối cho mỗi backend (giới hạn số kết
+   nối rảnh, đóng kết nối hỏng) và đo throughput của demo trước và sau.
+2. **Thời gian loại tăng dần.** Envoy nhân thời gian loại với số lần đã bị loại (`base_ejection_time × n`, có trần). Làm
+   tương tự, và giảm `n` khi backend chạy tốt một thời gian.
+3. **Panic threshold.** Khi dưới 50 % backend còn `available`, bỏ qua sức khoẻ và chọn trong tất cả. Viết test cho thấy vì
+   sao điều này tốt hơn trả 503 khi health check bị cấu hình sai.
+4. **Slow start.** Backend vừa quay lại nhận một phần tải tăng dần trong 10 giây (ví dụ, P2C nhân `outstanding` của nó với
+   một hệ số giảm dần từ 10 về 1).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Backend A trả lời GET /healthz bằng 200, nhưng mọi request thật đều 500 vì database của nó mất kết nối. Cơ chế nào trong lab loại A?"
+  options={[
+    'Health check chủ động',
+    'Outlier detection: eject_after lỗi 5xx liên tiếp của request thật loại A trong eject_for giây',
+    'Draining',
+    'Không cơ chế nào',
+  ]}
+  answer={1}
+>
+Health check chỉ thấy những gì `/healthz` kiểm tra. Outlier detection nhìn vào request thật nên bắt được lỗi này. Nhưng
+lưu ý: health check kế tiếp sẽ gỡ lệnh loại vì `/healthz` trả 200, và A lại nhận request. Một `/healthz` tốt nên kiểm tra
+cả các dependency mà mọi request đều cần.
+</Quiz>
+
+<Quiz
+  q="Proxy có timeout 1 giây, attempts = 2, và cả hai backend đều treo. Một GET mất bao lâu để client nhận 504?"
+  options={['1 giây', 'Khoảng 2 giây', 'Không bao giờ', '0,5 giây']}
+  answer={1}
+>
+Mỗi lần thử chờ đủ 1 giây. Với retry, thời gian xấu nhất là `attempts × timeout`. Proxy thật thường có thêm một **deadline
+tổng** cho cả request để retry không làm vượt quá thời gian client chịu chờ.
+</Quiz>

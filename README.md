@@ -1,8 +1,9 @@
 # Embedded Lab
 
 A lab-first website for learning **BSP / embedded Linux with Yocto**, **data structures &
-algorithms** (for any software engineer, with many embedded examples) and **RTOS on
-microcontrollers** (FreeRTOS on Cortex-M). The lessons are written in **Vietnamese**; the repository
+algorithms** (for any software engineer, with many embedded examples), **RTOS on
+microcontrollers** (FreeRTOS on Cortex-M) and **system design** for web services that stay fast
+and available under load. The lessons are written in **Vietnamese**; the repository
 (folder names, code, comments and docs) is in English.
 
 **Live site:** <https://tqhung431.github.io/A-Website-To-Learn/>
@@ -13,7 +14,8 @@ microcontrollers** (FreeRTOS on Cortex-M). The lessons are written in **Vietname
 Every lesson follows the same rhythm: just enough theory, numbered steps with real commands,
 a *checkpoint* with the expected output, a troubleshooting table, and self-check questions.
 No board is needed to start: the BSP labs run on QEMU (`qemuarm64`), the DSA labs run on any
-Linux host, and the RTOS labs run on an emulated Cortex-M3 (QEMU `mps2-an385`).
+Linux host, the RTOS labs run on an emulated Cortex-M3 (QEMU `mps2-an385`), and the system design
+labs run on one machine with Python 3.11+.
 
 ## Tracks
 
@@ -76,6 +78,18 @@ All ten RTOS modules (0–9) are written; the overview is on the
 [RTOS overview page](https://tqhung431.github.io/A-Website-To-Learn/rtos/). See
 [`labs/rtos/README.md`](labs/rtos/README.md) for how the RTOS labs are built and tested.
 
+### System design — web services under load (new)
+
+| Module | Folder | Labs (code in `labs/system-design/`, Python 3.11+, standard library only) |
+| --- | --- | --- |
+| 0 | `system-design/00-foundations` | 0.1 a latency histogram: HdrHistogram-style buckets, percentiles in bounded memory, merging · 0.2 a load generator: queue simulation, closed vs. open loop, coordinated omission, Little's law |
+| 1 | `system-design/01-load-balancing` | 1.1 round robin, least outstanding, power of two choices and a consistent hash ring, measured with one slow server · 1.2 an asyncio reverse proxy: retries for idempotent methods, timeouts, outlier ejection, health checks, draining |
+
+Modules 0 and 1 are written; the roadmap (caching, resilience, rate limiting, queues, data,
+consensus, operations, a case study) is on the
+[System design overview page](https://tqhung431.github.io/A-Website-To-Learn/system-design/). See
+[`labs/system-design/README.md`](labs/system-design/README.md) for the lab workflow.
+
 ## Project layout
 
 ```
@@ -85,13 +99,15 @@ src/
 │   ├── introduction.mdx
 │   ├── bsp/NN-topic/NN-lesson.mdx
 │   ├── dsa/NN-topic/NN-lesson.mdx
-│   └── rtos/NN-topic/NN-lesson.mdx
+│   ├── rtos/NN-topic/NN-lesson.mdx
+│   └── system-design/NN-topic/NN-lesson.mdx
 ├── components/              # Quiz, Checkpoint, LabPageTitle (lab info strip)
 ├── styles/                  # tokens.css (design tokens), docs.css (Starlight theme)
 ├── langs/                   # syntax highlighting for BitBake and device tree
 └── redirects.mjs            # old page paths → current paths
 labs/dsa/                    # starter code, tests and solutions for the DSA labs
 labs/rtos/                   # Cortex-M firmware, expected output and solutions for the RTOS labs
+labs/system-design/          # Python starter code, tests and solutions for the system design labs
 labs/ci.sh                   # CI check: every solution passes, every starter fails (see below)
 astro.config.mjs             # site config and sidebar
 ```
@@ -100,12 +116,12 @@ astro.config.mjs             # site config and sidebar
 
 `.github/workflows/labs.yml` runs on every change under `labs/`. For each lab it checks that the
 reference solution passes its tests **and** that the untouched starter code fails them (a starter
-that passes would mean the tests check nothing). Seven jobs: DSA in C, DSA in C++ (C++17, built
+that passes would mean the tests check nothing). Eight jobs: DSA in C, DSA in C++ (C++17, built
 with g++ and again with clang++; both languages with ASan/UBSan, plus ThreadSanitizer for the ring buffer), DSA in Rust (plus clippy), DSA in Python, the FreeRTOS labs and the Zephyr labs under
-QEMU. The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
+QEMU, and the system design labs. The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
 
 ```bash
-labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr
+labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr, system-design
 ```
 
 ## Development

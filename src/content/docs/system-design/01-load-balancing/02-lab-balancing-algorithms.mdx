@@ -1,0 +1,196 @@
+---
+title: "Lab 1.1: Chọn backend — round robin, least-request, P2C và vòng băm"
+description: Viết bốn cách chọn backend, chạy chúng trong một mô phỏng 8 server có một server chậm gấp mười, đo p99 của từng cách; rồi viết vòng consistent hashing có virtual node và kiểm tra chỉ khoảng 1/n khoá di chuyển khi thêm hay bớt một server.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: ['Bài "Cân bằng tải"', Lab 0.2, 'DSA Lab 6.2 (tìm kiếm nhị phân)']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết **round robin**, **least outstanding requests** và **power of two choices** với cùng một giao diện.
+- Đo trong mô phỏng vì sao một server chậm làm round robin sụp đổ, còn hai thuật toán kia thì không.
+- Viết **vòng consistent hashing** bằng danh sách đã sắp xếp và tìm kiếm nhị phân, có **virtual node**.
+- Kiểm chứng: thêm một server chỉ di chuyển khoảng 1/n khoá, và tất cả đều đi tới server mới.
+
+## Lý thuyết cần biết
+
+Đọc bài "Cân bằng tải". `sim.py` (cho sẵn) mô phỏng một cụm server, mỗi server là một hàng đợi FIFO một worker như ở Lab
+0.2, server `i` chậm hơn bình thường `slowdown[i]` lần. Mỗi khi một request đến, mô phỏng gọi:
+
+```python
+picker.pick(outstanding)   # outstanding[i]: số request server i đang giữ (chờ + đang xử lý)
+```
+
+và gửi request tới server được chọn. Đây đúng là thông tin một LB thật có: nó đếm request **của chính nó** đang chờ
+trả lời ở mỗi backend.
+
+Giao diện bạn viết (`balancers.py`):
+
+```python
+RoundRobin(n).pick(outstanding) -> int
+LeastOutstanding(n).pick(outstanding) -> int       # hoà: chỉ số nhỏ nhất
+PowerOfTwo(n, rng).pick(outstanding) -> int        # rng: random.Random có seed
+
+ring = HashRing(nodes=(), vnodes=100)
+ring.add(node); ring.remove(node)
+ring.node_for(key) -> node
+```
+
+Vòng băm là một danh sách **đã sắp xếp** `points` các giá trị băm 64 bit, và một dict `owner` từ điểm tới server. Server
+`node` được đặt ở `vnodes` điểm `h64(f"{node}#{i}")`. Khoá `key` thuộc về điểm **đầu tiên lớn hơn** `h64(key)`; nếu
+không có (khoá băm lớn hơn mọi điểm), vòng **quay về** điểm đầu tiên.
+
+```text
+   0 ───── a#3 ───── b#0 ─── key ──── a#1 ───── b#2 ───── 2⁶⁴
+                              └────────►  thuộc về a
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/system-design/02-balancing-algorithms
+   make
+   ```
+
+   ```text
+   NotImplementedError: HashRing.add
+   ...
+   FAILED (errors=11)
+   ```
+
+2. **Ba bộ chọn.** Round robin trả về `self.next` rồi tăng nó theo modulo `n`. Least-request là
+   `min(range(self.n), key=outstanding.__getitem__)` (với `min`, hoà thì phần tử đầu thắng). P2C:
+
+   ```python
+   if self.n == 1:
+       return 0
+   a, b = self.rng.sample(range(self.n), 2)    # hai chỉ số KHÁC nhau
+   return b if outstanding[b] < outstanding[a] else a
+   ```
+
+   `sample` quan trọng: lấy hai lần `randrange` có thể ra cùng một server, và khi đó P2C chọn nó **dù nó bận nhất**.
+   `test_power_of_two_never_picks_the_busiest` bắt đúng lỗi đó.
+
+3. **Thêm và bớt server trên vòng.** `bisect.insort(self.points, point)` chèn mà vẫn giữ thứ tự; `bisect_left` tìm lại
+   vị trí để xoá. `ValueError` khi thêm server đã có, `KeyError` khi bớt server không có.
+
+4. **Tìm server của một khoá:**
+
+   ```python
+   if not self.points:
+       raise LookupError("empty ring")
+   i = bisect.bisect_right(self.points, h64(key))
+   return self.owner[self.points[i % len(self.points)]]
+   ```
+
+   `% len(self.points)` là chỗ vòng **khép lại**: khoá băm lớn hơn điểm cuối cùng thuộc về điểm đầu tiên. Mỗi lần tìm
+   tốn `O(log(n · vnodes))`.
+
+5. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   p99 latency in ms (8 servers, server 7 is 10x slower)
+     load   round robin     least       p2c
+      30%       21178.1       4.8      21.2
+      60%       27608.0       6.8      27.0
+      80%       29215.5       9.5      34.2
+      90%       29751.3      13.7      45.5
+
+   adding a 6th cache: hash ring moves 16% of keys, hash % n moves 83%
+   ```
+
+6. **Đọc kết quả.**
+
+   - **Round robin**: server 7 xử lý được 0,1 request mỗi ms, nhưng nhận 1/8 tải — ngay cả ở 30 % tải (khoảng 0,27
+     request/ms tới nó) đã vượt sức của nó. Hàng đợi của nó dài **suốt** mô phỏng: p99 là 21 **giây**. Nhiều server còn
+     rảnh không giúp được gì.
+   - **Least-request**: server chậm giữ request lâu nên luôn có số đang chạy cao hơn; nó chỉ nhận request khi các server
+     khác đều bận. p99 dưới 14 ms ở cả 90 % tải.
+   - **P2C**: tốt hơn round robin gần nghìn lần, nhưng kém least-request. Khi server chậm nằm trong cặp được rút và
+     không bận hơn server kia (thường xảy ra lúc tải thấp: cả hai đều 0), nó vẫn nhận request, và request đó mất trung
+     bình 10 ms. P2C chỉ so **số lượng** request, không biết **mỗi request tốn bao lâu** ở mỗi server (xem bài tập mở rộng
+     1).
+   - **Vòng băm**: 16 % khoá di chuyển (lý tưởng 1/6 ≈ 16,7 %), so với 83 % của `hash % n`.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | P2C dùng hai lần `self.rng.randrange(self.n)` | `test_power_of_two_never_picks_the_busiest` hỏng: server bận nhất bị chọn khi rút trùng |
+   | `node_for` bỏ `% len(self.points)` | `IndexError` ở ba test vòng băm: khoá băm lớn hơn điểm cuối không có server |
+   | `HashRing(..., vnodes=1)` trong demo | Năm server nhận từ 5,8 % tới 31,7 % số khoá thay vì khoảng 20 % mỗi server |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 11 test.
+- Bạn giải thích được vì sao round robin có p99 hàng chục giây dù tải chỉ 30 %.
+- Bạn giải thích được vì sao khi thêm `cache-5`, **mọi** khoá di chuyển đều đi tới `cache-5` mà không có khoá nào đổi giữa
+  các server cũ.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `test_virtual_nodes_spread_keys` lệch nhiều | Mỗi server chỉ có một điểm, hoặc tên virtual node không theo `f"{node}#{i}"` | Đặt đủ `vnodes` điểm cho mỗi server |
+| `remove` xoá nhầm điểm của server khác | Tìm vị trí bằng `index()` trên giá trị sai, hoặc xoá theo chỉ số trước khi tìm | `del self.points[bisect_left(self.points, point)]` cho đúng giá trị băm của server đó |
+| P2C trả về cùng một chuỗi với mọi seed | Dùng module `random` toàn cục thay vì `self.rng` | Gọi `self.rng.sample`, để test và mô phỏng lặp lại được |
+| Test mô phỏng chạy rất lâu | Least-request duyệt danh sách lớn, hoặc vòng in debug | Mô phỏng 30 000 request phải xong trong khoảng một giây |
+
+## Bài tập mở rộng
+
+1. **P2C theo độ trễ (peak EWMA).** Finagle và Linkerd dùng P2C nhưng so sánh `độ trễ trung bình trượt × (số đang chạy +
+   1)` thay vì chỉ số đang chạy. Thêm vào `sim.py` một callback báo độ trễ của mỗi request khi xong, viết bộ chọn đó, và
+   so sánh p99 với least-request.
+2. **Bounded load.** Sửa `node_for` thành `node_for(key, load)`: nếu server tìm được đã giữ hơn 125 % tải trung bình, đi
+   tiếp tới server kế tiếp trên vòng. Đo tải lớn nhất khi một khoá "nóng" chiếm 10 % lưu lượng.
+3. **Rendezvous hashing.** Mỗi khoá chọn server có `h64(f"{server}:{key}")` lớn nhất. Viết nó (không cần vòng, không cần
+   virtual node) và kiểm tra cùng các test di chuyển khoá. Nó tốn bao nhiêu phép băm mỗi lần tìm?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Ở tải 30 %, round robin cho p99 hơn 21 giây. Thêm 8 server bình thường (16 server, vẫn một server chậm) có sửa được không?"
+  options={[
+    'Có, vì tải mỗi server giảm một nửa',
+    'Chưa chắc: server chậm vẫn nhận 1/16 tải; nó chỉ ổn nếu phần đó dưới sức chứa 0,1 request/ms của nó',
+    'Không bao giờ',
+  ]}
+  answer={1}
+>
+Round robin không nhìn tải: server chậm luôn nhận đúng 1/n. Thêm server chỉ giúp nếu 1/n tải nhỏ hơn sức chứa của server
+chậm nhất. Giải pháp đúng là dùng bộ chọn biết tải, hoặc loại server chậm ra (outlier detection, Lab 1.2).
+</Quiz>
+
+<Quiz
+  q="Vòng băm có 5 server × 200 virtual node. Bỏ server cache-2. Các khoá của cache-2 đi đâu?"
+  options={[
+    'Tất cả tới server kế tiếp trên vòng của cache-2',
+    'Mỗi khoá tới server sở hữu điểm kế tiếp sau điểm của cache-2 mà nó thuộc về; với 200 virtual node, chúng chia khá đều cho bốn server còn lại',
+    'Mọi khoá trong vòng được chia lại',
+  ]}
+  answer={1}
+>
+Mỗi virtual node của cache-2 có một "hàng xóm" kế tiếp khác nhau, thuộc các server khác nhau. Đây là lợi ích thứ hai
+của virtual node: khi một server mất, tải của nó **rải đều** cho cả cụm thay vì dồn vào một server.
+</Quiz>

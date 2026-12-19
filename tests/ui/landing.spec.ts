@@ -3,7 +3,7 @@ import { collectErrors, LAB } from './helpers';
 
 test('no script errors on the main pages', async ({ page }) => {
   const errors = collectErrors(page);
-  for (const path of ['', 'introduction/', 'dsa/', 'rtos/', LAB]) await page.goto(path);
+  for (const path of ['', 'introduction/', 'dsa/', 'rtos/', 'system-design/', LAB]) await page.goto(path);
   expect(errors).toEqual([]);
 });
 
@@ -13,16 +13,16 @@ test('console tabs: click, arrow keys, one panel at a time', async ({ page }) =>
   await expect(panel('bsp')).toBeVisible();
   await expect(panel('dsa')).toBeHidden();
 
-  await page.click('#tab-rtos');
-  await expect(page.locator('#tab-rtos')).toHaveAttribute('aria-selected', 'true');
-  await expect(panel('rtos')).toBeVisible();
+  await page.click('#tab-sysd');
+  await expect(page.locator('#tab-sysd')).toHaveAttribute('aria-selected', 'true');
+  await expect(panel('sysd')).toBeVisible();
   await expect(panel('bsp')).toBeHidden();
 
   await page.keyboard.press('ArrowRight'); // wraps around to the first tab
   await expect(page.locator('#tab-bsp')).toBeFocused();
   await expect(panel('bsp')).toBeVisible();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.locator('#tab-rtos')).toBeFocused();
+  await expect(page.locator('#tab-sysd')).toBeFocused();
   await expect(page.locator('[role=tab][tabindex="0"]')).toHaveCount(1); // roving tabindex
 });
 
@@ -65,7 +65,7 @@ test('without JavaScript all content is visible', async ({ browser }) => {
   const page = await ctx.newPage();
   await page.goto('');
   await expect(page.locator('h1')).toBeVisible();
-  await expect(page.locator('.card')).toHaveCount(3);
+  await expect(page.locator('.card')).toHaveCount(4);
   for (const card of await page.locator('.card').all()) await expect(card).toBeVisible();
   await expect(page.locator('#sess-bsp li').first()).toHaveCSS('opacity', '1');
   await ctx.close();
