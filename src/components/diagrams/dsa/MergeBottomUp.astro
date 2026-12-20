@@ -1,0 +1,39 @@
+---
+// DSA Module 6: bottom-up merge sort of 8 elements; width 1, 2, 4, done in log2 8 = 3 passes. Equal keys keep their order.
+import Figure from '../Figure.astro';
+
+// value, tag for the two equal keys
+type C = [number, string];
+const rows: [C[], number, string][] = [
+  [[[5, ''], [2, 'a'], [4, ''], [7, ''], [1, ''], [3, ''], [2, 'b'], [6, '']], 1, 'độ rộng 1'],
+  [[[2, 'a'], [5, ''], [4, ''], [7, ''], [1, ''], [3, ''], [2, 'b'], [6, '']], 2, 'độ rộng 2'],
+  [[[2, 'a'], [4, ''], [5, ''], [7, ''], [1, ''], [2, 'b'], [3, ''], [6, '']], 4, 'độ rộng 4'],
+  [[[1, ''], [2, 'a'], [2, 'b'], [3, ''], [4, ''], [5, ''], [6, ''], [7, '']], 8, 'xong'],
+];
+const CW = 48, GAP = 14, X0 = 150, RH = 64;
+// x of cell i in a row whose runs have width w: a gap after every run
+const x = (i: number, w: number) => X0 + i * CW + Math.floor(i / w) * GAP;
+---
+<Figure id="dsa-merge" w={720} h={262}
+  title="Merge sort bottom-up"
+  desc="Mảng 5, 2, 4, 7, 1, 3, 2, 6. Lượt 1 trộn các đoạn dài 1 thành đoạn dài 2: 2 5, 4 7, 1 3, 2 6. Lượt 2 trộn thành đoạn dài 4: 2 4 5 7 và 1 2 3 6. Lượt 3 trộn thành 1 2 2 3 4 5 6 7. Ba lượt, bằng log₂ 8. Hai số 2 được đánh dấu a và b; vì khi bằng nhau luôn lấy từ đoạn bên trái, 2a vẫn đứng trước 2b."
+  caption="Mỗi lượt đi qua cả mảng một lần (O(n)), và có log₂ n lượt. Không đệ quy, stack dùng cố định; cái giá là một bộ đệm n phần tử để trộn sang. Hai số 2 giữ thứ tự a trước b: ổn định.">
+  {rows.map(([cells, w, label], r) => (
+    <>
+      <text class="t-sm t-muted t-end" x={X0 - 14} y={18 + r * RH + 22}>{label}</text>
+      {cells.map(([v, tag], i) => (
+        <>
+          <rect class={tag ? 'bx-acc' : r === 3 ? 'bx-ok' : 'bx'} x={x(i, w)} y={18 + r * RH} width={CW - 4} height="34" rx="3" />
+          <text class="t-mid t-b" x={x(i, w) + CW / 2 - 2} y={18 + r * RH + 22}>{v}<tspan class="t-sm t-acc" dy="4">{tag}</tspan></text>
+        </>
+      ))}
+      {r < 3 && Array.from({ length: 8 / (2 * w) }, (_, k) => {
+        const a = x(2 * w * k, w), b = x(2 * w * (k + 1) - 1, w) + CW - 4;
+        return <path class="ln dash" d={`M${a + 4} ${18 + r * RH + 38} L${a + 4} ${18 + r * RH + 46} L${b - 4} ${18 + r * RH + 46} L${b - 4} ${18 + r * RH + 38}`} />;
+      })}
+    </>
+  ))}
+  <text class="t-sm t-acc" x={X0 + 8 * CW + 4 * GAP} y="108">2a luôn trước 2b:</text>
+  <text class="t-sm t-acc" x={X0 + 8 * CW + 4 * GAP} y="126">bằng nhau thì lấy</text>
+  <text class="t-sm t-acc" x={X0 + 8 * CW + 4 * GAP} y="144">từ đoạn bên trái</text>
+</Figure>

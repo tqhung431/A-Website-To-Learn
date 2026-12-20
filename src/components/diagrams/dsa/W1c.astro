@@ -1,0 +1,38 @@
+---
+// DSA Module 8: write-1-to-clear status registers: writing back what you read clears unhandled flags too.
+import Figure from '../Figure.astro';
+
+const CW = 44, X0 = 220;
+const cells = (v: number) => [3, 2, 1, 0].map((b) => (v >> b) & 1);
+const bx = (k: number) => X0 + k * CW;
+type R = [string, number, number, string];
+const left: R[] = [
+  ['đọc STATUS', 0b1011, 34, ''],
+];
+const wrong: R[] = [['writel(st)', 0b1011, 112, 'bad'], ['STATUS sau', 0b0000, 160, 'bad']];
+const right: R[] = [['writel(BIT(0))', 0b0001, 222, 'ok'], ['STATUS sau', 0b1010, 270, 'ok']];
+---
+<Figure id="dsa-w1c" w={720} h={318}
+  title="Thanh ghi W1C: ghi 1 là xoá"
+  desc="Thanh ghi trạng thái ngắt kiểu write-1-to-clear có bit 3, 1 và 0 đang bật. Driver xử lý xong bit 0. Nếu ghi lại nguyên giá trị đã đọc, mọi bit 1 đều bị xoá, nên cờ ngắt bit 1 và bit 3 chưa xử lý bị mất. Nếu chỉ ghi BIT(0), chỉ bit 0 bị xoá, bit 1 và bit 3 vẫn còn để xử lý tiếp."
+  caption="Với W1C, bit 1 khi ghi nghĩa là “xoá cờ này”, bit 0 nghĩa là “không đụng tới”. Chỉ ghi những bit đã xử lý. Cặp GPSET0/GPCLR0 của BCM2711 dùng cùng ý tưởng để bỏ hẳn read-modify-write.">
+  {[3, 2, 1, 0].map((b, k) => <text class="t-sm t-muted t-mid t-mono" x={bx(k) + CW / 2 - 2} y="22">bit {b}</text>)}
+  {[...left, ...wrong, ...right].map(([name, v, y, tone]) => (
+    <>
+      <text class={`t-sm t-b t-mono t-end ${tone ? `t-${tone}` : ''}`} x={X0 - 14} y={y + 21}>{name}</text>
+      {cells(v).map((b, k) => (
+        <>
+          <rect class={b ? 'bx-acc' : 'bx'} x={bx(k)} y={y} width={CW - 4} height="32" rx="3" />
+          <text class={`t-mid t-mono ${b ? 't-b' : 't-muted'}`} x={bx(k) + CW / 2 - 2} y={y + 21}>{b}</text>
+        </>
+      ))}
+    </>
+  ))}
+  <text class="t-sm t-muted" x={bx(4) + 12} y="55">3 cờ ngắt đang chờ; driver xử lý xong bit 0</text>
+  <line class="grid" x1="20" y1="90" x2="700" y2="90" />
+  <text class="t-sm t-bad" x={bx(4) + 12} y="133">ghi lại nguyên giá trị đã đọc</text>
+  <text class="t-sm t-bad" x={bx(4) + 12} y="181">bit 3 và bit 1 bị xoá khi chưa xử lý: mất ngắt</text>
+  <line class="grid" x1="20" y1="204" x2="700" y2="204" />
+  <text class="t-sm t-ok" x={bx(4) + 12} y="243">chỉ ghi bit đã xử lý</text>
+  <text class="t-sm t-ok" x={bx(4) + 12} y="291">bit 3 và bit 1 vẫn chờ được xử lý</text>
+</Figure>

@@ -1,0 +1,55 @@
+---
+// DSA Module 7: the Levenshtein table for kitten → sitting, with one optimal path traced back.
+import Figure from '../Figure.astro';
+
+const a = 'kitten', b = 'sitting';
+const D: number[][] = Array.from({ length: a.length + 1 }, (_, i) =>
+  Array.from({ length: b.length + 1 }, (_, j) => (i === 0 ? j : j === 0 ? i : 0)));
+for (let i = 1; i <= a.length; i++)
+  for (let j = 1; j <= b.length; j++)
+    D[i][j] = Math.min(D[i - 1][j] + 1, D[i][j - 1] + 1, D[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+// Trace back one optimal path, preferring the diagonal.
+const path = new Set<string>();
+const ops: string[] = [];
+for (let i = a.length, j = b.length; i > 0 || j > 0;) {
+  path.add(`${i},${j}`);
+  if (i > 0 && j > 0 && D[i][j] === D[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) {
+    if (a[i - 1] !== b[j - 1]) ops.unshift(`thay ${a[i - 1]} → ${b[j - 1]}`);
+    i--; j--;
+  } else if (j > 0 && D[i][j] === D[i][j - 1] + 1) { ops.unshift(`chèn ${b[j - 1]}`); j--; }
+  else { ops.unshift(`xoá ${a[i - 1]}`); i--; }
+}
+path.add('0,0');
+const C = 34, X0 = 70, Y0 = 40;
+const dist = D[a.length][b.length];
+---
+<Figure id="dsa-edit" w={720} h={300}
+  title="Bảng edit distance: kitten → sitting"
+  desc={`Bảng D có hàng là các tiền tố của kitten, cột là các tiền tố của sitting. Hàng 0 là 0 tới 7, cột 0 là 0 tới 6. Ô cuối là ${dist}. Một đường tối ưu đi ngược từ ô cuối về ô đầu, gồm ba thao tác: ${ops.join(', ')}; các bước chéo còn lại giữ nguyên ký tự.`}
+  caption="Mỗi ô lấy min của ba ô: trên (xoá), trái (chèn), chéo trên-trái (giữ hoặc thay). Đi ngược từ ô cuối theo ô đã cho giá trị min là ra chuỗi thao tác. Mỗi hàng chỉ cần hàng ngay trên: hai hàng là đủ.">
+  {['', ...b].map((ch, j) => <text class="t-sm t-mono t-mid t-b" x={X0 + j * C + C / 2} y={Y0 - 10}>{ch === '' ? '""' : ch}</text>)}
+  {['', ...a].map((ch, i) => <text class="t-sm t-mono t-mid t-b" x={X0 - 16} y={Y0 + i * C + C / 2 + 4}>{ch === '' ? '""' : ch}</text>)}
+  {D.map((row, i) => row.map((v, j) => {
+    const on = path.has(`${i},${j}`);
+    return (
+      <>
+        <rect class={on ? 'bx-acc' : 'bx'} x={X0 + j * C} y={Y0 + i * C} width={C - 3} height={C - 3} rx="2" />
+        <text class={`t-sm t-mid t-mono ${on ? 't-b' : 't-muted'}`} x={X0 + j * C + C / 2 - 1} y={Y0 + i * C + C / 2 + 3}>{v}</text>
+      </>
+    );
+  }))}
+  <text class="t-sm t-b" x="400" y="44">mỗi ô tính từ ba ô</text>
+  <rect class="bx" x="400" y="60" width="40" height="34" rx="2" />
+  <rect class="bx" x="444" y="60" width="40" height="34" rx="2" />
+  <rect class="bx" x="400" y="98" width="40" height="34" rx="2" />
+  <rect class="bx-acc" x="444" y="98" width="40" height="34" rx="2" />
+  <text class="t-sm t-mid t-mono" x="464" y="120">D</text>
+  <line class="ln" x1="440" y1="94" x2="450" y2="104" marker-end="url(#dsa-edit-arr)" />
+  <line class="ln" x1="464" y1="94" x2="464" y2="98" marker-end="url(#dsa-edit-arr)" />
+  <line class="ln" x1="440" y1="115" x2="444" y2="115" marker-end="url(#dsa-edit-arr)" />
+  <text class="t-sm" x="500" y="82"><tspan class="t-muted">chéo:</tspan> giữ (+0) / thay (+1)</text>
+  <text class="t-sm" x="500" y="102"><tspan class="t-muted">trên:</tspan> xoá (+1)</text>
+  <text class="t-sm" x="500" y="122"><tspan class="t-muted">trái:</tspan> chèn (+1)</text>
+  <text class="t-sm t-b" x="400" y="170">kitten → sitting = <tspan class="t-acc">{dist}</tspan></text>
+  {ops.map((o, k) => <text class="t-sm t-mono" x="400" y={194 + k * 20}>{k + 1}. {o}</text>)}
+</Figure>

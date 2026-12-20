@@ -1,0 +1,62 @@
+---
+// DSA Module 2: an 8-slot ring buffer (tail 2, head 6), and free-running indices that wrap past 2^32.
+import Figure from '../Figure.astro';
+
+const SIZE = 8, CX = 170, CY = 166, R1 = 70, R2 = 112;
+const OFF = -180; // rotate so the tail edge (2) is at the top and the head edge (6) at the bottom
+const data: Record<number, string> = { 2: 'C', 3: 'D', 4: 'E', 5: 'F' };
+const slot = (i: number) => {
+  const a0 = ((i / SIZE) * 360 + OFF) * (Math.PI / 180), a1 = (((i + 1) / SIZE) * 360 + OFF) * (Math.PI / 180);
+  const p = (r: number, a: number) => `${(CX + r * Math.cos(a)).toFixed(1)} ${(CY + r * Math.sin(a)).toFixed(1)}`;
+  return `M${p(R1, a0)} L${p(R2, a0)} A ${R2} ${R2} 0 0 1 ${p(R2, a1)} L${p(R1, a1)} A ${R1} ${R1} 0 0 0 ${p(R1, a0)} Z`;
+};
+const mid = (i: number, r: number): [number, number] => {
+  const a = (((i + 0.5) / SIZE) * 360 + OFF) * (Math.PI / 180);
+  return [CX + r * Math.cos(a), CY + r * Math.sin(a)];
+};
+const edge = (i: number, r: number): [number, number] => {
+  const a = ((i / SIZE) * 360 + OFF) * (Math.PI / 180);
+  return [CX + r * Math.cos(a), CY + r * Math.sin(a)];
+};
+const [tx, ty] = edge(2, R2 + 30), [hx, hy] = edge(6, R2 + 30);
+const [tx0, ty0] = edge(2, R2 + 2), [hx0, hy0] = edge(6, R2 + 2);
+---
+<Figure id="dsa-ring" w={720} h={330}
+  title="Ring buffer 8 ô và chỉ số chạy tự do"
+  desc="Trái: vòng 8 ô, đã ghi 6 byte và đọc 2, nên ô 2 đến 5 chứa C, D, E, F. tail bằng 2 là ô đọc tiếp, head bằng 6 là ô ghi tiếp, số byte đang chứa là head trừ tail bằng 4. Phải: với chỉ số uint32_t chạy tự do, tail bằng 0xFFFFFFFE và head đã tràn về 0x00000002. Ô thật là chỉ số AND 7: tail ở ô 6, head ở ô 2. head trừ tail theo modulo 2 mũ 32 vẫn bằng 4."
+  caption="head chỉ do producer tăng, tail chỉ do consumer tăng. Với size là lũy thừa của 2, ô thật là i & (size − 1), và head − tail (không dấu) luôn là số byte đang chứa, kể cả khi head đã tràn qua 2³².">
+  {Array.from({ length: SIZE }, (_, i) => {
+    const [mx, my] = mid(i, (R1 + R2) / 2), [ix, iy] = mid(i, R1 - 14);
+    return (
+      <>
+        <path class={data[i] ? 'bx-acc' : 'bx'} d={slot(i)} />
+        <text class="t-lg t-mid" x={mx} y={my + 5}>{data[i] ?? ''}</text>
+        <text class="t-sm t-muted t-mid t-mono" x={ix} y={iy + 4}>{i}</text>
+      </>
+    );
+  })}
+  <line class="ln-ok" x1={tx} y1={ty} x2={tx0} y2={ty0} marker-end="url(#dsa-ring-arr-ok)" />
+  <text class="t-sm t-ok t-b" x={tx + 8} y={ty + 4}>tail = 2 (đọc tiếp)</text>
+  <line class="ln-acc" x1={hx} y1={hy} x2={hx0} y2={hy0} marker-end="url(#dsa-ring-arr-acc)" />
+  <text class="t-sm t-acc t-b" x={hx + 8} y={hy + 4}>head = 6 (ghi tiếp)</text>
+  <text class="t-mono t-mid" x={CX} y={CY + 5}>count = 4</text>
+
+  <line class="grid" x1="340" y1="10" x2="340" y2="320" />
+  <text class="t-b" x="364" y="28">Chỉ số chạy tự do (uint32_t)</text>
+  {[
+    ['tail', '0xFFFFFFFE', 6, 't-ok'],
+    ['head', '0x00000002', 2, 't-acc'],
+  ].map(([n, v, s, cls], i) => (
+    <>
+      <text class={`t-b ${cls}`} x="364" y={64 + i * 30}>{n}</text>
+      <text class="t-mono" x="410" y={64 + i * 30}>{v}</text>
+      <text class="t-sm t-muted" x="510" y={64 + i * 30}>&amp; 7 → ô {s}</text>
+    </>
+  ))}
+  <text class="t-sm" x="364" y="132">head đã tràn từ 0xFFFFFFFF về 0, tail chưa.</text>
+  <text class="t-mono t-ok" x="364" y="160">head − tail = 0x2 − 0xFFFFFFFE</text>
+  <text class="t-mono t-ok" x="364" y="180">            = 4  (mod 2³²)</text>
+  <text class="t-sm" x="364" y="216">rỗng: head − tail == 0</text>
+  <text class="t-sm" x="364" y="236">đầy:  head − tail == size</text>
+  <text class="t-sm t-muted" x="364" y="262">dùng được cả 8 ô, không cần bỏ trống ô nào</text>
+</Figure>

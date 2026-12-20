@@ -7,6 +7,12 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import MergeBottomUp from '../../../../components/diagrams/dsa/MergeBottomUp.astro';
+import Stability from '../../../../components/diagrams/dsa/Stability.astro';
+import InsertionStep from '../../../../components/diagrams/dsa/InsertionStep.astro';
+import CmpOverflow from '../../../../components/diagrams/dsa/CmpOverflow.astro';
+import PartitionPoint from '../../../../components/diagrams/dsa/PartitionPoint.astro';
+import Kallsyms from '../../../../components/diagrams/dsa/Kallsyms.astro';
 
 ## Bốn câu hỏi trước khi chọn thuật toán sắp xếp
 
@@ -19,6 +25,8 @@ khác biệt thật nằm ở những câu hỏi khác:
 3. **Trường hợp xấu nhất?** Trung bình O(n log n) mà xấu nhất O(n²) có chấp nhận được không, khi dữ liệu do người khác
    (hoặc kẻ tấn công) cung cấp?
 4. **Dữ liệu thật trông thế nào?** Gần như đã sắp xếp? Rất nhỏ? Nhiều khoá trùng?
+
+<Stability />
 
 | Thuật toán | Ổn định | Bộ nhớ thêm | Trung bình | Xấu nhất | Ghi chú |
 | --- | --- | --- | --- | --- | --- |
@@ -34,18 +42,15 @@ số thao tác tỉ lệ với **số cặp ngược thứ tự**. Với dữ li
 hai lần sắp — nó chạy gần O(n) và thắng mọi thuật toán khác. Nhiều bản cài quicksort và merge sort chuyển sang insertion
 sort khi đoạn còn dưới khoảng 16 phần tử.
 
+<InsertionStep />
+
 ## Merge sort
 
 Trộn hai đoạn đã sắp xếp thành một là O(n): so hai phần tử đầu, lấy cái nhỏ hơn. Khi bằng nhau, lấy từ đoạn **bên trái**
 — đó là toàn bộ bí mật của tính ổn định. Bản **bottom-up** trộn các đoạn dài 1, rồi 2, 4, 8... giữa hai mảng, không đệ
 quy, nên stack dùng cố định:
 
-```text
- [5][2][4][7][1][3][2][6]        độ rộng 1
- [2 5][4 7][1 3][2 6]            độ rộng 2
- [2 4 5 7][1 2 3 6]              độ rộng 4
- [1 2 2 3 4 5 6 7]               xong: log₂ 8 = 3 lượt
-```
+<MergeBottomUp />
 
 Cái giá: một bộ đệm n phần tử. `list_sort()` trong `lib/list_sort.c` của kernel là merge sort trên **danh sách liên kết**
 — trộn danh sách chỉ cần đổi con trỏ, nên không cần bộ đệm, và nó ổn định.
@@ -92,6 +97,8 @@ int good(const void *pa, const void *pb)
 Comparator cũng phải **nhất quán**: nếu a &lt; b và b &lt; c thì a &lt; c. Comparator vi phạm điều này (ví dụ so float có NaN)
 có thể làm một số bản cài sort đọc ra ngoài mảng.
 
+<CmpOverflow />
+
 ## Tìm kiếm nhị phân
 
 Trên mảng đã sắp xếp, mỗi bước loại một nửa: 1 triệu phần tử cần tối đa 20 phép so sánh. Dạng tổng quát và khó sai nhất
@@ -113,6 +120,8 @@ return lo;
 - `upper_bound(x)` = partition point của "a[i] ≤ x": vị trí đầu tiên > x.
 - Số phần tử bằng x = `upper_bound − lower_bound`.
 
+<PartitionPoint />
+
 `mid = (lo + hi) / 2` **tràn** khi `lo + hi` vượt kiểu dữ liệu. Lỗi này nằm trong `Arrays.binarySearch` của Java gần mười
 năm, cho tới khi được công bố năm 2006. Lab 6.2 kiểm tra bằng một "mảng ảo" gần `SIZE_MAX` phần tử — chỉ có hàm điều kiện,
 không có bộ nhớ.
@@ -123,6 +132,8 @@ Khi kernel in `mydrv_probe+0x54/0x200`, nó đã tìm trong bảng địa chỉ 
 không vượt quá** địa chỉ cần tra — một `upper_bound` trừ 1 — rồi tính offset và kích thước (tới symbol kế tiếp). Đó là
 `kallsyms_lookup()`. Không có `CONFIG_KALLSYMS`, oops chỉ in địa chỉ thô, và bạn tự làm việc đó với `System.map`:
 chính là công cụ của Lab 6.2.
+
+<Kallsyms />
 
 ## Khi không cần so sánh
 

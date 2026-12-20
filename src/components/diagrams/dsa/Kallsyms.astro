@@ -1,0 +1,31 @@
+---
+// DSA Module 6: kallsyms lookup: the largest symbol address not above the target, then offset and size.
+import Figure from '../Figure.astro';
+
+const syms: [number, string][] = [[0x1000, 'mydrv_init'], [0x1180, 'mydrv_probe'], [0x1380, 'mydrv_remove'], [0x1500, 'mydrv_exit'], [0x1600, '']];
+const L = 40, R = 680, Y = 70;
+const x = (a: number) => L + ((a - 0x1000) / 0x600) * (R - L);
+const T = 0x11d4;
+const hex = (a: number) => '0x' + a.toString(16);
+---
+<Figure id="dsa-ksym" w={720} h={240}
+  title="Tra địa chỉ trong bảng symbol đã sắp xếp"
+  desc="Bảng symbol theo địa chỉ: mydrv_init ở 0x1000, mydrv_probe ở 0x1180, mydrv_remove ở 0x1380, mydrv_exit ở 0x1500. Địa chỉ cần tra là 0x11d4. upper_bound trả về vị trí của mydrv_remove, symbol đầu tiên lớn hơn 0x11d4; trừ 1 được mydrv_probe. Offset là 0x11d4 − 0x1180 = 0x54, kích thước là 0x1380 − 0x1180 = 0x200, nên in ra mydrv_probe+0x54/0x200."
+  caption="Đó là kallsyms_lookup(): upper_bound trừ 1 cho symbol bắt đầu ở hoặc trước địa chỉ; symbol kế tiếp cho kích thước. Không có CONFIG_KALLSYMS thì bạn tự làm việc này với System.map.">
+  {syms.slice(0, 4).map(([a, n], i) => (
+    <>
+      <rect class={i === 1 ? 'bx-acc' : 'bx'} x={x(a)} y={Y} width={x(syms[i + 1][0]) - x(a) - 3} height="40" rx="3" />
+      <text class="t-sm t-mono t-mid" x={(x(a) + x(syms[i + 1][0])) / 2} y={Y + 25}>{n}</text>
+      <text class="t-sm t-muted t-mono" x={x(a)} y={Y + 58}>{hex(a)}</text>
+    </>
+  ))}
+  <line class="ln-bad" x1={x(T)} y1={Y - 30} x2={x(T)} y2={Y + 46} style="stroke-width:2" />
+  <text class="t-sm t-bad t-b t-mono" x={x(T) + 6} y={Y - 30}>0x11d4</text>
+  <path class="ln-ok" d={`M${x(0x1380) + 20} ${Y + 66} Q ${x(0x1380) - 40} ${Y + 90} ${x(0x1180) + 46} ${Y + 68}`} marker-end="url(#dsa-ksym-arr-ok)" />
+  <text class="t-sm t-ok" x={x(0x1380) + 10} y={Y + 92}>upper_bound(0x11d4) → mydrv_remove; trừ 1</text>
+  <line class="ln-acc" x1={x(0x1180)} y1={Y + 108} x2={x(T)} y2={Y + 108} />
+  <text class="t-sm t-acc t-mid" x={(x(0x1180) + x(T)) / 2} y={Y + 126}>+0x54</text>
+  <line class="ln dash" x1={x(0x1180)} y1={Y + 138} x2={x(0x1380) - 3} y2={Y + 138} />
+  <text class="t-sm t-muted t-mid" x={(x(0x1180) + x(0x1380)) / 2} y={Y + 156}>/0x200</text>
+  <text class="t-mono t-b" x={R} y={Y + 156} text-anchor="end">mydrv_probe+0x54/0x200</text>
+</Figure>

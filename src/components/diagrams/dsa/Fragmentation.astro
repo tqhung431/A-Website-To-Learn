@@ -1,0 +1,20 @@
+---
+// DSA Module 8: external fragmentation: half of a 256 MiB region free, but only in 4 MiB pieces.
+import Figure from '../Figure.astro';
+
+const BLK = 64; // 4 MiB blocks
+const used = (i: number) => i % 2 === 0;
+const L = 20, W = 680, bw = W / BLK;
+---
+<Figure id="dsa-frag" w={720} h={150}
+  title="Phân mảnh ngoài trên bitmap"
+  desc="Vùng 256 MiB chia thành 64 khối 4 MiB. Sau nhiều lần cấp và trả buffer nhỏ, khối bận và khối trống xen kẽ nhau: tổng cộng 128 MiB trống, nhưng vùng trống liên tục lớn nhất chỉ 4 MiB. Yêu cầu 8 MiB liên tục thất bại."
+  caption="Tổng trống không nói lên điều gì; vùng trống liên tục lớn nhất mới quyết định. Vì vậy driver cần buffer lớn nên cấp sớm, lúc probe, và CMA thường được dành riêng cho vài driver.">
+  <text class="t-sm t-b" x={L} y="14">256 MiB, mỗi ô 4 MiB</text>
+  {Array.from({ length: BLK }, (_, i) => (
+    <rect class={used(i) ? 'bx-acc' : 'bx-ok'} x={L + i * bw} y="26" width={bw - 1.5} height="34" rx="1.5" />
+  ))}
+  <text class="t-sm" x={L} y="86"><tspan class="t-acc t-b">■</tspan> bận 128 MiB   <tspan class="t-ok t-b">■</tspan> trống 128 MiB</text>
+  <text class="t-sm t-end" x={L + W} y="86">vùng trống liên tục lớn nhất: <tspan class="t-b">4 MiB</tspan></text>
+  <text class="t-sm t-bad t-end" x={L + W} y="110">cấp 8 MiB liên tục: thất bại</text>
+</Figure>

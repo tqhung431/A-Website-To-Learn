@@ -14,6 +14,7 @@ const PAGES = [
   'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',
   'system-design/01-load-balancing/03-lab-reverse-proxy/',
   'system-design/02-caching/01-caching/', // diagrams
+  'dsa/05-graphs/01-graphs/', // diagrams with fixed DFS colours
   'bsp/06-device-tree/',
   'contributing/',
   '404',

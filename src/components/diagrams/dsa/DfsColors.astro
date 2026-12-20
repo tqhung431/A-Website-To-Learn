@@ -1,0 +1,45 @@
+---
+// DSA Module 5: three-colour DFS; a black neighbour (diamond) is not a cycle, a grey one is.
+import Figure from '../Figure.astro';
+import { trim } from './geo';
+
+const R = 18;
+const COL = { w: '#f6f6f4', g: '#9b9b98', b: '#2a2a2a' } as const;
+type V = [string, number, number, keyof typeof COL];
+const left: V[] = [['a', 150, 40, 'g'], ['b', 80, 120, 'b'], ['c', 220, 120, 'g'], ['d', 150, 200, 'b']];
+const right: V[] = [['x', 520, 40, 'g'], ['y', 600, 160, 'g'], ['z', 440, 160, 'g']];
+const le: [number, number][] = [[0, 1], [0, 2], [1, 3], [2, 3]];
+const re: [number, number][] = [[0, 1], [1, 2], [2, 0]];
+---
+<Figure id="dsa-dfs" w={720} h={300}
+  title="DFS ba màu: đỉnh đen không phải chu trình, đỉnh xám mới là"
+  desc="Bên trái, hình thoi a→b, a→c, b→d, c→d. DFS đã đi a, b, d rồi xong b và d nên b, d đen; giờ đang ở c, đường hiện tại là a → c nên a và c xám. Cạnh c → d gặp d đen: chỉ là nhánh đã xét xong, không phải chu trình. Bên phải, x→y, y→z, z→x; DFS đang ở z, đường hiện tại x → y → z đều xám. Cạnh z → x gặp x xám: chu trình x → y → z → x."
+  caption="Xám là đang nằm trên đường DFS hiện tại, đen là đã xong. Chỉ dùng “đã thăm/chưa thăm” thì hình thoi bên trái bị báo chu trình giả, mà đồ thị build nào cũng đầy hình thoi.">
+  {[[left, le], [right, re]].map(([vs, es]) => (es as [number, number][]).map(([a, b]) => {
+    const V = vs as V[];
+    const hot = (V === left && a === 2 && b === 3) || (V === right && a === 2 && b === 0);
+    const t = trim(V[a][1], V[a][2], V[b][1], V[b][2], R, R + 3);
+    const c = !hot ? 'ln' : V === left ? 'ln-ok' : 'ln-bad';
+    const m = !hot ? 'arr' : V === left ? 'arr-ok' : 'arr-bad';
+    return <line class={c} {...t} style={hot ? 'stroke-width:2.4' : ''} marker-end={`url(#dsa-dfs-${m})`} />;
+  }))}
+  {[...left, ...right].map(([n, x, y, c]) => (
+    <>
+      <circle cx={x} cy={y} r={R} style={`fill:${COL[c]};stroke:#6b6b68;stroke-width:1.2`} />
+      <text class="t-mid t-b" x={x} y={y + 5} style={`fill:${c === 'b' ? '#fff' : '#1a1a1a'}`}>{n}</text>
+    </>
+  ))}
+  <text class="t-sm t-ok" x="232" y="176">c → d: d đen</text>
+  <text class="t-sm t-ok" x="232" y="194">không phải chu trình</text>
+  <text class="t-sm t-bad t-end" x="466" y="88">z → x: x xám</text>
+  <text class="t-sm t-bad t-end" x="472" y="106">chu trình x → y → z → x</text>
+  <text class="t-sm t-muted t-mid" x="150" y="240">đường hiện tại: a → c</text>
+  <text class="t-sm t-muted t-mid" x="520" y="200">đường hiện tại: x → y → z</text>
+  <line class="grid" x1="20" y1="256" x2="700" y2="256" />
+  {([['w', 'trắng: chưa thăm'], ['g', 'xám: đang trên đường DFS'], ['b', 'đen: đã xong']] as const).map(([c, s], i) => (
+    <>
+      <circle cx={40 + i * 230} cy="280" r="8" style={`fill:${COL[c]};stroke:#6b6b68;stroke-width:1.2`} />
+      <text class="t-sm" x={56 + i * 230} y="285">{s}</text>
+    </>
+  ))}
+</Figure>

@@ -1,0 +1,39 @@
+---
+// DSA Module 6: one insertion-sort step; the number of shifts equals the number of inversions with the key.
+import Figure from '../Figure.astro';
+
+const CW = 58, X0 = 160;
+const cx = (i: number) => X0 + i * CW + CW / 2 - 2;
+type Row = [string, (number | null)[], number, number[]];
+// label, cells, y, highlighted indices
+const rows: Row[] = [
+  ['lấy khoá 3', [1, 2, 4, 5, 3, 7], 30, [4]],
+  ['dời 5, rồi 4 sang phải', [1, 2, null, 4, 5, 7], 110, [3, 4]],
+  ['đặt 3 vào chỗ trống', [1, 2, 3, 4, 5, 7], 190, [2]],
+];
+---
+<Figure id="dsa-insert" w={720} h={256}
+  title="Một bước của insertion sort"
+  desc="Mảng 1, 2, 4, 5 đã sắp, phần tử kế tiếp là 3. Lấy 3 ra, dời 5 sang phải một ô, rồi dời 4 sang phải một ô, dừng khi gặp 2 không lớn hơn 3, rồi đặt 3 vào chỗ trống ở index 2. Hai lần dời, đúng bằng số cặp ngược thứ tự có 3: (4, 3) và (5, 3)."
+  caption="Số lần dời bằng số cặp ngược thứ tự. Dữ liệu gần như đã sắp có rất ít cặp như vậy, nên insertion sort chạy gần O(n). Dừng khi gặp phần tử bằng khoá (không dời qua nó) là điều giữ cho nó ổn định.">
+  {rows.map(([name, cells, y, hot], r) => (
+    <>
+      <text class="t-sm t-b t-end" x={X0 - 14} y={y + 22}>{name}</text>
+      {cells.map((v, i) => (
+        <>
+          <rect class={v === null ? 'bx-ghost' : hot.includes(i) ? (r === 0 || r === 2 ? 'bx-acc' : 'bx-ok') : i < 4 && r === 0 ? 'bx-ok' : 'bx'}
+            style={r === 0 && i < 4 ? 'fill-opacity:.35' : ''} x={X0 + i * CW} y={y} width={CW - 4} height="34" rx="3" />
+          <text class="t-mid t-b" x={cx(i)} y={y + 22}>{v ?? ''}</text>
+        </>
+      ))}
+    </>
+  ))}
+  <text class="t-sm t-ok" x={X0} y="80">đã sắp</text>
+  {[[3, 4], [2, 3]].map(([a, b], k) => (
+    <path class="ln-ok" d={`M${cx(a)} ${108 - k * 0} Q ${(cx(a) + cx(b)) / 2} ${88 - k * 10} ${cx(b)} 106`} marker-end="url(#dsa-insert-arr-ok)" />
+  ))}
+  <path class="ln-acc dash" d={`M${cx(4)} 66 Q ${cx(3)} 160 ${cx(2)} 186`} marker-end="url(#dsa-insert-arr-acc)" />
+  <text class="t-sm" x={X0 + 6 * CW + 20} y="122">2 lần dời</text>
+  <text class="t-sm t-muted" x={X0 + 6 * CW + 20} y="140">= 2 cặp ngược thứ tự</text>
+  <text class="t-sm t-muted" x={X0 + 6 * CW + 20} y="158">(4, 3) và (5, 3)</text>
+</Figure>

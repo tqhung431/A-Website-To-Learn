@@ -1,0 +1,44 @@
+---
+// DSA Module 5: union by size (smaller root hangs under larger) and path halving in find().
+import Figure from '../Figure.astro';
+import { trim } from './geo';
+
+const R = 16;
+type V = [string, number, number, number | null, string?];
+// label, x, y, parent index; edges point child → parent
+const before: V[] = [['1', 80, 40, null, 'acc'], ['2', 40, 110, 0], ['3', 120, 110, 0], ['4', 220, 40, null, 'acc'], ['5', 220, 110, 3]];
+const after: V[] = [['1', 450, 40, null, 'acc'], ['2', 390, 110, 0], ['3', 450, 110, 0], ['4', 510, 110, 0, 'ok'], ['5', 510, 180, 3]];
+const h1: V[] = [['9', 80, 220, null], ['8', 80, 270, 0], ['7', 80, 320, 1], ['6', 80, 370, 2]];
+const h2: V[] = [['9', 450, 220, null], ['8', 420, 280, 0], ['7', 380, 340, 1], ['6', 470, 340, 1]];
+const groups = [before, after, h1, h2];
+---
+<Figure id="dsa-uf" w={720} h={390}
+  title="Union-find: union by size và path halving"
+  desc="Hàng trên: tập gốc 1 gồm 1, 2, 3 (cỡ 3) và tập gốc 4 gồm 4, 5 (cỡ 2). union(3, 5) tìm được hai gốc 1 và 4; tập của 4 nhỏ hơn nên gốc 4 được treo dưới gốc 1. Hàng dưới: chuỗi 6 → 7 → 8 → 9 với 9 là gốc. find(6) với path halving cho 6 trỏ tới ông của nó là 8, rồi đi tiếp từ 8 lên 9. Sau đó 6 và 7 đều trỏ thẳng tới 8, cây thấp đi."
+  caption="Mũi tên đi từ con lên parent. Treo cây nhỏ dưới cây lớn giữ độ sâu ≤ log₂ n; path halving làm cây phẳng dần sau mỗi lần find. Hai mảng n phần tử (parent, size), không cấp phát gì thêm.">
+  {groups.map((g) => g.map(([, x, y, p]) => {
+    if (p === null) return null;
+    const t = trim(x, y, g[p][1], g[p][2], R, R + 3);
+    const changed = (g === after && p === 0 && x === 510) || (g === h2 && y === 340 && x === 470);
+    return <line class={changed ? 'ln-ok' : 'ln'} {...t} style={changed ? 'stroke-width:2.2' : ''} marker-end={`url(#dsa-uf-${changed ? 'arr-ok' : 'arr'})`} />;
+  }))}
+  {groups.map((g) => g.map(([n, x, y, , c]) => (
+    <>
+      <circle class={c ? `bx-${c}` : 'bx'} cx={x} cy={y} r={R} />
+      <text class="t-mid t-b" x={x} y={y + 5}>{n}</text>
+    </>
+  )))}
+  <text class="t-sm t-muted" x="110" y="44">cỡ 3</text>
+  <text class="t-sm t-muted" x="250" y="44">cỡ 2</text>
+  <line class="ln" x1="290" y1="80" x2="350" y2="80" marker-end="url(#dsa-uf-arr)" />
+  <text class="t-sm t-mono t-mid" x="320" y="66">union(3, 5)</text>
+  <text class="t-sm t-muted" x="480" y="44">cỡ 5</text>
+  <text class="t-sm t-ok" x="540" y="114">gốc nhỏ hơn treo</text>
+  <text class="t-sm t-ok" x="540" y="132">dưới gốc lớn hơn</text>
+  <line class="grid" x1="20" y1="200" x2="700" y2="200" />
+  <text class="t-sm t-muted" x="112" y="374">trước find(6)</text>
+  <line class="ln" x1="200" y1="300" x2="330" y2="300" marker-end="url(#dsa-uf-arr)" />
+  <text class="t-sm t-mono t-mid" x="265" y="286">find(6)</text>
+  <text class="t-sm t-ok" x="500" y="330">6.parent = 8 (ông của 6)</text>
+  <text class="t-sm t-ok" x="500" y="348">rồi đi tiếp từ 8</text>
+</Figure>

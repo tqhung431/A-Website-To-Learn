@@ -1,0 +1,42 @@
+---
+// DSA Module 3: 512 keys 64 apart into 1024 buckets: identity (key & 1023) vs golden ratio (hash_32).
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const N = 512, SIZE = 1024, BITS = 10;
+const keys = Array.from({ length: N }, (_, i) => (0x40000000 + 64 * i) >>> 0);
+const identity = new Array(SIZE).fill(0);
+const golden = new Array(SIZE).fill(0);
+for (const k of keys) {
+  identity[k & (SIZE - 1)]++;
+  golden[Math.imul(k, 0x61c88647) >>> (32 - BITS)]++;
+}
+const used = (a: number[]) => a.filter((c) => c > 0).length;
+const max = (a: number[]) => Math.max(...a);
+const L = 150, R = 700;
+const x = lin(0, SIZE, L, R);
+const rows: [string, number[], number, string][] = [
+  ['key & 1023', identity, 24, 'f1'],
+  ['hash_32(key, 10)', golden, 146, 'f3'],
+];
+const RH = 80, TOP = 32;
+const h = lin(0, TOP, 0, RH);
+---
+<Figure id="dsa-spread" w={720} h={268}
+  title="Khoá căn lề 64 byte: lấy bit thấp và băm nhân golden ratio"
+  desc={`512 khoá 0x40000000, 0x40000040, ... cách nhau 64, vào bảng 1024 bucket. Lấy bit thấp: chỉ ${used(identity)} bucket được dùng, mỗi bucket ${max(identity)} khoá. hash_32 với hằng số golden ratio: ${used(golden)} bucket được dùng, bucket đông nhất ${max(golden)} khoá.`}
+  caption={`Mỗi vạch là một bucket, chiều cao là số khoá rơi vào nó. Lab 3.1 đo cùng loại khoá với linear probing: trung bình 16,5 lần đọc slot cho mỗi lần tìm với key & 1023, và 1,00 với hash_32.`}>
+  {rows.map(([name, counts, y0, cls]) => (
+    <>
+      <text class="t-sm t-b t-end" x={L - 12} y={y0 + RH / 2}>{name}</text>
+      <line class="axis" x1={L} y1={y0 + RH} x2={R} y2={y0 + RH} />
+      {counts.map((c, b) => c > 0 && (
+        <rect class={cls} x={x(b)} y={y0 + RH - h(c)} width={Math.max(1.2, x(1) - x(0))} height={h(c)} />
+      ))}
+      <text class="t-sm t-muted t-end" x={L - 12} y={y0 + RH / 2 + 16}>{used(counts)} bucket dùng</text>
+      <text class="t-sm t-muted t-end" x={L - 12} y={y0 + RH / 2 + 31}>đông nhất {max(counts)} khoá</text>
+    </>
+  ))}
+  {[0, 256, 512, 768, 1024].map((b) => <text class="t-sm t-muted t-mid" x={x(b)} y={146 + RH + 18}>{b}</text>)}
+  <text class="t-sm t-muted t-mid" x={(L + R) / 2} y={146 + RH + 36}>chỉ số bucket (trục dọc chung: 0 tới {TOP} khoá)</text>
+</Figure>

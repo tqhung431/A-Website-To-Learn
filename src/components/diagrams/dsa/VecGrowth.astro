@@ -1,0 +1,31 @@
+---
+// DSA Module 1: a dynamic array doubling its capacity: len vs cap, and the copies at each growth.
+import Figure from '../Figure.astro';
+
+const steps: [number, number, string][] = [
+  [4, 4, 'đầy: len = cap = 4'],
+  [8, 5, 'cấp phát 8, chép 4, thêm 1'],
+  [16, 9, 'cấp phát 16, chép 8, thêm 1'],
+];
+const X0 = 120, CW = 30;
+---
+<Figure id="dsa-vec" w={720} h={236}
+  title="Mảng động nhân đôi dung lượng"
+  desc="Dung lượng 4 đang đầy. Lần push tiếp theo cấp phát 8 ô, chép 4 phần tử cũ sang rồi thêm phần tử mới. Khi 8 ô đầy, cấp phát 16, chép 8. Tổng số lần chép 4 cộng 8 cộng 16 và tiếp tục luôn nhỏ hơn số phần tử, nên trung bình O(1) mỗi lần push. Lab 1.1: 100 001 phần tử chỉ cần 16 lần cấp phát lại."
+  caption="Ô đặc: phần tử đang dùng (len). Ô viền nét đứt: đã cấp phát nhưng chưa dùng (cap − len). Mỗi lần nhân đôi chép toàn bộ, nhưng các lần đó thưa dần: n/2 + n/4 + … < n.">
+  {steps.map(([cap, len, note], r) => {
+    const y = 20 + r * 58;
+    return (
+      <>
+        <text class="t-sm t-b t-end" x={X0 - 12} y={y + 20}>cap = {cap}</text>
+        {Array.from({ length: cap }, (_, i) => (
+          <rect class={i < len ? (r && i < steps[r - 1][1] ? 'bx' : 'bx-acc') : 'bx-ghost'} x={X0 + i * CW} y={y} width={CW - 4} height="28" rx="3" />
+        ))}
+        <text class="t-sm t-muted" x={X0} y={y + 44}>{note}</text>
+      </>
+    );
+  })}
+  <text class="t-sm" x="300" y="26"><tspan class="t-b">Lab 1.1</tspan>, 100 001 lần push:</text>
+  <text class="t-sm t-ok" x="300" y="44">× 2 mỗi lần đầy: 16 lần cấp phát</text>
+  <text class="t-sm t-bad" x="300" y="62">+ 1 mỗi lần đầy: 100 001 lần</text>
+</Figure>

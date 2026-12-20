@@ -1,0 +1,44 @@
+---
+// DSA Module 0: byte layout of struct bad (12 bytes) and struct good (8 bytes).
+import Figure from '../Figure.astro';
+
+type Cell = [string, number, string]; // field name, size in bytes, class ('' = padding)
+const rows: [string, string, Cell[]][] = [
+  ['struct bad', 'sizeof = 12', [['flag', 1, 'f1'], ['', 3, ''], ['value', 4, 'f2'], ['id', 1, 'f3'], ['', 3, '']]],
+  ['struct good', 'sizeof = 8', [['value', 4, 'f2'], ['flag', 1, 'f1'], ['id', 1, 'f3'], ['', 2, '']]],
+];
+const X0 = 150, BW = 40;
+---
+<Figure id="dsa-pad" w={720} h={168}
+  title="Padding: thứ tự trường quyết định kích thước struct"
+  desc="struct bad: flag ở byte 0, ba byte trống, value ở byte 4 đến 7, id ở byte 8, ba byte trống, tổng 12 byte. struct good: value ở byte 0 đến 3, flag ở byte 4, id ở byte 5, hai byte trống, tổng 8 byte."
+  caption="Mỗi ô là một byte. value (uint32_t) phải bắt đầu ở địa chỉ chia hết cho 4, nên trình biên dịch chèn byte trống (ô gạch). Byte trống cuối struct giữ cho phần tử kế tiếp trong mảng cũng căn lề đúng.">
+  <defs>
+    <pattern id="dsa-pad-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="6" class="ln" style="stroke-width:1.5" />
+    </pattern>
+  </defs>
+  {Array.from({ length: 12 }, (_, i) => <text class="t-sm t-muted t-mid t-mono" x={X0 + i * BW + BW / 2} y="16">{i}</text>)}
+  {rows.map(([name, size, cells], r) => {
+    const y = 28 + r * 64;
+    let off = 0;
+    return (
+      <>
+        <text class="t-b t-end" x={X0 - 14} y={y + 22}>{name}</text>
+        {cells.map(([f, n, cls]) => {
+          const x = X0 + off * BW;
+          off += n;
+          return (
+            <>
+              {cls ? <rect class={cls} style="opacity:.85" x={x + 1} y={y} width={n * BW - 2} height="34" rx="3" />
+                : <rect class="bx-ghost" style="fill:url(#dsa-pad-hatch)" x={x + 1} y={y} width={n * BW - 2} height="34" rx="3" />}
+              {cls && <text class="t-sm t-b t-mid t-inv" x={x + (n * BW) / 2} y={y + 22}>{f}</text>}
+            </>
+          );
+        })}
+        <text class={`t-mono t-b ${r ? 't-ok' : 't-bad'}`} x={X0 + off * BW + 12} y={y + 22}>{size}</text>
+      </>
+    );
+  })}
+  <text class="t-sm t-muted" x={X0} y="160">ô gạch: padding, byte bị bỏ phí</text>
+</Figure>

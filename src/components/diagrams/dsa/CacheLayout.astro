@@ -1,0 +1,50 @@
+---
+// DSA Module 0: why an array beats a list with the same O(n): contiguous cache lines vs scattered nodes.
+import Figure from '../Figure.astro';
+import { log, vi } from '../chart';
+
+const rows: [string, number, string][] = [
+  ['mảng', 0.42, 'f3'],
+  ['danh sách, node theo thứ tự', 6.83, 'f2'],
+  ['danh sách, node rải rác', 186.89, 'f1'],
+];
+const bx = log(0.1, 300, 230, 600);
+// Scattered node positions (memory cells 0..31), in list order.
+const scattered = [3, 21, 9, 28, 14, 0, 25, 7];
+const CW = 17, MX = 120;
+---
+<Figure id="dsa-cache" w={720} h={300}
+  title="Cùng O(n), chênh nhau 400 lần vì cache"
+  desc="Trên: mảng nằm liền nhau, mỗi dòng cache 64 byte chứa 16 số, CPU đọc tuần tự. Dưới: các node danh sách rải rác trong bộ nhớ, mỗi bước phải đọc next mới biết đi đâu. Số đo của Lab 0.1: mảng 0,42 ns mỗi phần tử, danh sách node theo thứ tự 6,83 ns, danh sách node rải rác 186,89 ns."
+  caption="Thang ngang của các thanh là logarit. Mảng: CPU nạp cả dòng cache 64 byte một lần và đoán trước dòng kế tiếp. Danh sách rải rác: gần như mỗi bước là một lần đọc RAM.">
+  <text class="t-sm t-b t-end" x={MX - 12} y="34">mảng</text>
+  {Array.from({ length: 32 }, (_, i) => (
+    <rect class={i < 16 ? 'bx-ok' : 'bx'} x={MX + i * CW} y="20" width={CW - 2} height="20" rx="2" />
+  ))}
+  <path class="ln-ok" d={`M${MX + 4} 48 H ${MX + 32 * CW - 6}`} marker-end="url(#dsa-cache-arr-ok)" />
+  <text class="t-sm t-ok" x={MX} y="64">một dòng cache = 16 số int, đọc tuần tự</text>
+
+  <text class="t-sm t-b t-end" x={MX - 12} y="104">danh sách</text>
+  {Array.from({ length: 32 }, (_, i) => (
+    <rect class={scattered.includes(i) ? 'bx-acc' : 'bx'} x={MX + i * CW} y="90" width={CW - 2} height="20" rx="2" />
+  ))}
+  {scattered.slice(1).map((c, i) => {
+    const a = MX + scattered[i] * CW + CW / 2 - 1, b = MX + c * CW + CW / 2 - 1;
+    const up = i % 2 === 0;
+    return <path class="ln-acc" style="stroke-width:1.3" d={`M${a} ${up ? 88 : 112} Q ${(a + b) / 2} ${up ? 62 : 138} ${b} ${up ? 86 : 114}`}
+      marker-end="url(#dsa-cache-arr-acc)" />;
+  })}
+  <text class="t-sm t-acc" x={MX} y="160">đọc next xong mới biết đi đâu: mỗi bước một lần đọc RAM</text>
+
+  <line class="grid" x1="10" y1="178" x2="710" y2="178" />
+  {rows.map(([name, ns, cls], i) => {
+    const yy = 196 + i * 30;
+    return (
+      <>
+        <text class="t-sm t-end" x="220" y={yy + 14}>{name}</text>
+        <rect class={cls} x="230" y={yy} width={bx(ns) - 230} height="20" rx="3" />
+        <text class="t-sm t-mono t-b" x={bx(ns) + 8} y={yy + 14}>{vi(ns, 2)} ns/phần tử</text>
+      </>
+    );
+  })}
+</Figure>

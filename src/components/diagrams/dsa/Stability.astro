@@ -1,0 +1,38 @@
+---
+// DSA Module 6: sorting time-ordered log lines by level, stable vs unstable.
+import Figure from '../Figure.astro';
+
+type L = [string, string];
+const input: L[] = [['t1', 'WARN'], ['t2', 'ERR'], ['t3', 'WARN'], ['t4', 'INFO'], ['t5', 'ERR']];
+const stable: L[] = [['t2', 'ERR'], ['t5', 'ERR'], ['t1', 'WARN'], ['t3', 'WARN'], ['t4', 'INFO']];
+const unstable: L[] = [['t5', 'ERR'], ['t2', 'ERR'], ['t3', 'WARN'], ['t1', 'WARN'], ['t4', 'INFO']];
+const cls: Record<string, string> = { ERR: 'bx-bad', WARN: 'bx-acc', INFO: 'bx' };
+const cols: [string, L[], number, string][] = [
+  ['đầu vào (theo thời gian)', input, 40, ''],
+  ['ổn định', stable, 290, 'ok'],
+  ['không ổn định', unstable, 520, 'bad'],
+];
+const BW = 150, BH = 30, Y0 = 40, DY = 38;
+const bad = (c: L[], i: number) => c === unstable && i < 4;
+---
+<Figure id="dsa-stable" w={720} h={254}
+  title="Sắp xếp ổn định và không ổn định"
+  desc="Năm dòng log theo thời gian: t1 WARN, t2 ERR, t3 WARN, t4 INFO, t5 ERR. Sắp theo mức độ bằng thuật toán ổn định cho ERR t2, ERR t5, WARN t1, WARN t3, INFO t4: trong cùng mức vẫn đúng thứ tự thời gian. Một thuật toán không ổn định có thể cho ERR t5, ERR t2, WARN t3, WARN t1, INFO t4: các dòng cùng mức bị đảo thời gian."
+  caption="Cả hai cột phải đều đã sắp theo mức độ, nhưng chỉ cột giữa giữ được thứ tự thời gian bên trong mỗi mức. Heapsort và quicksort không ổn định; merge sort và insertion sort thì có.">
+  {cols.map(([h, c, x, tone]) => (
+    <>
+      <text class={`t-sm t-b ${tone ? `t-${tone}` : ''}`} x={x} y="20">{h}</text>
+      {c.map(([t, lv], i) => (
+        <>
+          <rect class={cls[lv]} x={x} y={Y0 + i * DY} width={BW} height={BH} rx="4" />
+          <text class="t-sm t-mono" x={x + 12} y={Y0 + i * DY + 20}>{t}</text>
+          <text class="t-sm t-mono t-b" x={x + 48} y={Y0 + i * DY + 20}>{lv}</text>
+          {bad(c, i) && <text class="t-sm t-bad t-b" x={x + BW - 14} y={Y0 + i * DY + 20}>✗</text>}
+        </>
+      ))}
+    </>
+  ))}
+  <line class="ln" x1={40 + BW + 20} y1="120" x2="270" y2="120" marker-end="url(#dsa-stable-arr)" />
+  <text class="t-sm t-muted t-mid" x="230" y="108">sắp theo</text>
+  <text class="t-sm t-muted t-mid" x="230" y="142">mức độ</text>
+</Figure>

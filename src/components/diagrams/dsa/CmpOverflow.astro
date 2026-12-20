@@ -1,0 +1,32 @@
+---
+// DSA Module 6: why `return a - b;` is a broken comparator: INT_MIN - 1 falls off the int range.
+import Figure from '../Figure.astro';
+
+const L = 70, R = 650, Y = 92;
+const mid = (L + R) / 2;
+---
+<Figure id="dsa-cmp" w={720} h={236}
+  title="Comparator a − b tràn số"
+  desc="Trục int từ INT_MIN = −2 147 483 648 tới INT_MAX = 2 147 483 647. Với a = INT_MIN và b = 1, kết quả đúng của a − b là −2 147 483 649, nằm ngoài trục bên trái. Phép trừ int tràn là hành vi không xác định; trên máy thật nó thường quay vòng sang INT_MAX, một số dương, nên comparator báo a lớn hơn b. Cách viết (a > b) − (a < b) chỉ so sánh, không trừ, nên luôn cho −1, 0 hoặc 1."
+  caption="Phép trừ cần một bit nhiều hơn kiểu của nó. (a > b) − (a < b) chỉ so sánh, không bao giờ tràn, với mọi kiểu: int, uint64_t hay địa chỉ.">
+  <line class="axis" x1={L} y1={Y} x2={R} y2={Y} />
+  {[[L, 'a = INT_MIN'], [mid, '0'], [R, 'INT_MAX']].map(([x, s]) => (
+    <>
+      <line class="axis" x1={x} y1={Y - 6} x2={x} y2={Y + 6} />
+      <text class="t-sm t-muted t-mid t-mono" x={x} y={Y + 24}>{s}</text>
+    </>
+  ))}
+  <circle class="dot f2" cx={L} cy={Y} r="6" />
+  <circle class="dot f2" cx={mid + 6} cy={Y} r="6" />
+  <text class="t-sm t-mid" x={mid + 6} y={Y - 16}>b = 1</text>
+  <circle cx={L - 22} cy={Y} r="6" class="bx-ghost" style="stroke:var(--el-bad)" />
+  <text class="t-sm t-bad t-mid" x={L - 4} y={Y + 44}>a − b thật</text>
+  <path class="ln-bad dash" d={`M${L - 22} ${Y - 10} Q ${mid} ${Y - 90} ${R} ${Y - 10}`} marker-end="url(#dsa-cmp-arr-bad)" />
+  <text class="t-sm t-bad t-mid" x={mid} y="20">tràn: thường quay vòng thành INT_MAX</text>
+  <text class="t-sm t-bad t-end" x={R} y={Y + 44}>&gt; 0: “a lớn hơn b”, sai</text>
+  <line class="grid" x1="20" y1="160" x2="700" y2="160" />
+  <text class="t-sm t-mono" x="20" y="192">return a - b;</text>
+  <text class="t-sm t-bad" x="250" y="192">tràn với int; với địa chỉ 64 bit ép xuống int thì sai dấu</text>
+  <text class="t-sm t-mono" x="20" y="216">return (a &gt; b) - (a &lt; b);</text>
+  <text class="t-sm t-ok" x="250" y="216">chỉ so sánh, luôn ra −1, 0 hoặc 1</text>
+</Figure>

@@ -1,0 +1,42 @@
+---
+// DSA Module 1: Linux-style circular doubly linked list with a dummy head: empty, and with two entries.
+import Figure from '../Figure.astro';
+
+const nodes = [['head', 380, true], ['A', 510, false], ['B', 630, false]] as const;
+const Y = 70, W = 70, H = 40;
+---
+<Figure id="dsa-clist" w={720} h={190}
+  title="Danh sách đôi, vòng, có head giả"
+  desc="Bên trái: danh sách rỗng là head có next và prev trỏ vào chính nó. Bên phải: head, A, B nối thành vòng. next đi head sang A sang B rồi về head; prev đi ngược lại."
+  caption="Vì có vòng và head giả, danh sách không bao giờ có NULL: thêm vào đầu, vào cuối, xoá đầu hay cuối đều cùng một đoạn code sửa bốn con trỏ.">
+  <text class="t-b" x="20" y="24">rỗng</text>
+  <rect class="bx-acc" x="60" y={Y} width={W} height={H} rx="4" />
+  <text class="t-b t-mid" x={60 + W / 2} y={Y + 25}>head</text>
+  <path class="ln" d={`M${60 + W} ${Y + 12} C ${60 + W + 60} ${Y - 30}, 60 ${Y - 40}, 78 ${Y - 4}`} marker-end="url(#dsa-clist-arr)" />
+  <text class="t-sm t-muted" x={60 + W + 26} y={Y - 14}>next</text>
+  <path class="ln dash" d={`M${60} ${Y + H - 12} C ${0} ${Y + H + 40}, ${60 + W} ${Y + H + 50}, ${60 + W - 18} ${Y + H + 4}`} marker-end="url(#dsa-clist-arr)" />
+  <text class="t-sm t-muted" x="20" y={Y + H + 34}>prev</text>
+
+  <line class="grid" x1="270" y1="10" x2="270" y2="178" />
+  <text class="t-b" x="300" y="24">hai phần tử</text>
+  {nodes.map(([n, x, head]) => (
+    <>
+      <rect class={head ? 'bx-acc' : 'bx'} x={x} y={Y} width={W} height={H} rx="4" />
+      <text class="t-b t-mid" x={x + W / 2} y={Y + 25}>{n}</text>
+    </>
+  ))}
+  {[0, 1].map((i) => {
+    const a = nodes[i][1] + W, b = nodes[i + 1][1];
+    return (
+      <>
+        <line class="ln" x1={a + 2} y1={Y + 12} x2={b - 6} y2={Y + 12} marker-end="url(#dsa-clist-arr)" />
+        <line class="ln dash" x1={b - 2} y1={Y + 28} x2={a + 6} y2={Y + 28} marker-end="url(#dsa-clist-arr)" />
+      </>
+    );
+  })}
+  <path class="ln" d={`M${630 + W / 2} ${Y + H} V ${Y + H + 34} H ${380 + W / 2 + 8} V ${Y + H + 6}`} marker-end="url(#dsa-clist-arr)" />
+  <path class="ln dash" d={`M${380 + W / 2 - 8} ${Y} V ${Y - 30} H ${630 + W / 2} V ${Y - 6}`} marker-end="url(#dsa-clist-arr)" />
+  <text class="t-sm t-muted" x="500" y={Y + H + 52}>next của B về head</text>
+  <text class="t-sm t-muted" x="500" y={Y - 38}>prev của head là B</text>
+  <text class="t-sm t-muted" x="300" y="182">nét liền: next · nét đứt: prev</text>
+</Figure>

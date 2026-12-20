@@ -1,0 +1,38 @@
+---
+// DSA Module 8: x & (x - 1) clears the lowest set bit, x & -x keeps only it. x = 0x58, 8 bits shown.
+import Figure from '../Figure.astro';
+
+const x = 0x58;
+const bits = (v: number) => Array.from({ length: 8 }, (_, k) => (v >> (7 - k)) & 1);
+const hex = (v: number) => '0x' + (v & 0xff).toString(16).padStart(2, '0');
+const CW = 36, X0 = 170;
+const bx = (k: number) => X0 + k * CW;
+const low = 7 - Math.log2(x & -x); // column of the lowest set bit
+type R = [string, number, number, string];
+const A: R[] = [['x', x, 34, ''], ['x − 1', x - 1, 74, ''], ['x & (x − 1)', x & (x - 1), 114, 'bad']];
+const B: R[] = [['x', x, 172, ''], ['−x', -x, 212, ''], ['x & −x', x & -x, 252, 'ok']];
+---
+<Figure id="dsa-bits" w={720} h={298}
+  title="Hai mẹo với bit bật thấp nhất"
+  desc="x = 0x58 = 0101 1000, bit bật thấp nhất là bit 3. x − 1 = 0101 0111: bit 3 thành 0, các bit thấp hơn thành 1. x AND (x − 1) = 0101 0000 = 0x50: bit thấp nhất bị xoá. −x theo bù hai là 1010 1000. x AND −x = 0000 1000 = 0x08: chỉ còn bit thấp nhất."
+  caption="Trừ 1 mượn từ bit bật thấp nhất: bit đó tắt, mọi bit dưới nó bật, phần trên giữ nguyên. −x = ~x + 1 đảo phần trên và giữ nguyên bit thấp nhất. x là lũy thừa của 2 khi x ≠ 0 và x & (x − 1) == 0.">
+  {Array.from({ length: 8 }, (_, k) => <text class="t-sm t-muted t-mid t-mono" x={bx(k) + CW / 2 - 2} y="22">{7 - k}</text>)}
+  <rect class="zone" x={bx(low) - 4} y="28" width={CW + 4} height="260" rx="6" />
+  {[...A, ...B].map(([name, v, y, tone]) => (
+    <>
+      <text class={`t-sm t-b t-mono t-end ${tone ? `t-${tone}` : ''}`} x={X0 - 14} y={y + 20}>{name}</text>
+      {bits(v).map((b, k) => (
+        <>
+          <rect class={tone && b ? `bx-${tone}` : b ? 'bx-acc' : 'bx'} style={!tone && b ? 'fill-opacity:.5' : ''} x={bx(k)} y={y} width={CW - 4} height="30" rx="3" />
+          <text class={`t-mid t-mono ${b ? 't-b' : 't-muted'}`} x={bx(k) + CW / 2 - 2} y={y + 20}>{b}</text>
+        </>
+      ))}
+      <text class="t-sm t-mono" x={bx(8) + 10} y={y + 20}>{hex(v)}</text>
+    </>
+  ))}
+  <text class="t-sm t-bad" x={bx(8) + 70} y="134">xoá bit bật thấp nhất</text>
+  <text class="t-sm t-muted" x={bx(8) + 70} y="94">bit 3 tắt, bit 2..0 bật</text>
+  <text class="t-sm t-ok" x={bx(8) + 70} y="272">chỉ giữ bit bật thấp nhất</text>
+  <text class="t-sm t-muted" x={bx(8) + 70} y="232">−x = ~x + 1</text>
+  <line class="grid" x1="20" y1="156" x2="700" y2="156" />
+</Figure>

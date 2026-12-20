@@ -148,6 +148,11 @@ import Figure from '../Figure.astro';
 "minh hoạ" trong chú thích. `tests/ui/diagrams.spec.ts` kiểm tra mỗi hình có tên, mô tả, mũi tên không gãy và chữ
 không tràn ra ngoài khung.
 
+`chart.ts` có thang đo (`lin`, `log`) và `vi()` để in số kiểu Việt Nam (dấu phẩy thập phân) cho biểu đồ;
+`dsa/geo.ts` có `trim()` để cạnh của đồ thị dừng đúng ở viền node. Hình có mảng, cây hay bảng DP nên tính số liệu
+trong phần frontmatter (như `EditDistance.astro` tự điền bảng và đi ngược tìm đường), để hình không lệch khỏi lời giải.
+Đừng dùng `transform` trên nhóm chứa chữ: test đo chữ theo toạ độ của chính nó và sẽ báo tràn sai.
+
 Lưu ý khi viết MDX: trong đoạn văn thường, ký tự `{`, `}` và `<` có ý nghĩa đặc biệt. Hãy để
 `${VAR}` và các đoạn code trong dấu backtick (`` `...` ``) hoặc khối code.
 

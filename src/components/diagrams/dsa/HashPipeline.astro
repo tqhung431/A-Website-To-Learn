@@ -1,0 +1,30 @@
+---
+// DSA Module 3: key → hash → mask → bucket, with one worked example.
+import Figure from '../Figure.astro';
+
+const key = 0x40000040;
+const h = Math.imul(key, 0x61c88647) >>> 0;
+const bucket = h >>> 22;
+const hex = (v: number) => '0x' + v.toString(16).toUpperCase().padStart(8, '0');
+const stages = [
+  { x: 20, w: 140, name: 'khoá', ex: hex(key) },
+  { x: 230, w: 160, name: 'h = hash(khoá)', ex: hex(h) },
+  { x: 470, w: 230, name: 'bucket (10 bit cao)', ex: `${bucket}  trong 0 … 1023` },
+];
+---
+<Figure id="dsa-hpipe" w={720} h={140}
+  title="Từ khoá tới bucket"
+  desc={`Khoá đi qua hàm băm thành một số 32 bit, rồi lấy 10 bit để ra chỉ số bucket từ 0 đến 1023. Ví dụ: khoá ${hex(key)}, hash_32 cho ${hex(h)}, bucket ${bucket}.`}
+  caption="Hàm băm biến khoá thành một số 32 bit trông ngẫu nhiên; bước cuối thu nó về [0, size). Với hash nhân của kernel, bước cuối lấy các bit cao (h >> 22); với key & (size − 1), nó lấy các bit thấp.">
+  {stages.map((s, i) => (
+    <>
+      <rect class={i === 2 ? 'bx-ok' : 'bx'} x={s.x} y="30" width={s.w} height="56" rx="6" />
+      <text class="t-b t-mid" x={s.x + s.w / 2} y="52">{s.name}</text>
+      <text class="t-mono t-mid t-acc" x={s.x + s.w / 2} y="74">{s.ex}</text>
+      {i < 2 && <line class="ln" x1={s.x + s.w + 4} y1="58" x2={stages[i + 1].x - 6} y2="58" marker-end="url(#dsa-hpipe-arr)" />}
+    </>
+  ))}
+  <text class="t-sm t-muted t-mid" x="195" y="22">× 0x61C88647</text>
+  <text class="t-sm t-muted t-mid" x="430" y="22">&gt;&gt; 22</text>
+  <text class="t-sm t-muted" x="20" y="116">Hai khoá khác nhau có thể vào cùng bucket (va chạm): lần tìm luôn phải so lại khoá.</text>
+</Figure>

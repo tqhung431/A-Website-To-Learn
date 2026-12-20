@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import HashPipeline from '../../../../components/diagrams/dsa/HashPipeline.astro';
+import Hlist from '../../../../components/diagrams/dsa/Hlist.astro';
+import LinearProbe from '../../../../components/diagrams/dsa/LinearProbe.astro';
+import HashSpread from '../../../../components/diagrams/dsa/HashSpread.astro';
 
 ## Vì sao cần hash table
 
@@ -17,9 +21,7 @@ mảng là O(n); mảng đã sắp xếp với tìm nhị phân là O(log n) nh�
 Hash table biến khoá thành chỉ số bằng một **hàm băm**, rồi dùng mảng. Trung bình tra, chèn, xoá đều O(1) — với điều
 kiện hàm băm rải khoá đều và bảng không quá đầy. Hai điều kiện đó là toàn bộ nội dung bài này.
 
-```text
- khoá  ──hash()──►  h (32 bit)  ──& (size-1)──►  bucket 0 … size-1
-```
+<HashPipeline />
 
 Kernel dùng hash table ở khắp nơi: dentry cache, inode cache, bảng kết nối TCP, bảng symbol của `kconfig`. Bạn
 đã gặp nó ở BSP Module 5 mà không thấy: `merge_config.sh` và `make olddefconfig` đều phải tra hàng nghìn tên `CONFIG_*`.
@@ -61,6 +63,8 @@ static inline u32 hash_32(u32 val, unsigned int bits)
 
 `0x61C88647` ≈ 2³² × (1 − 1/φ), với φ là tỉ lệ vàng. Đây là **hash nhân** (multiplicative hashing) của Knuth: một
 phép nhân và một phép dịch, rất rẻ trên Cortex-M lẫn Cortex-A.
+
+<HashSpread />
 
 ### FNV-1a cho chuỗi
 
@@ -115,14 +119,7 @@ struct hlist_node { struct hlist_node *next, **pprev; };
 không có con trỏ `prev` thường, nên node lưu `pprev` — **địa chỉ của con trỏ đang trỏ tới nó**, có thể là `head->first`
 hoặc `next` của node đứng trước:
 
-```text
- head            node A                 node B
-┌───────┐       ┌──────┬───────┐       ┌──────┬───────┐
-│ first ├──────►│ next ├──────────────►│ next │ NULL  │
-└───▲───┘       │pprev │       │       │pprev │       │
-    │           └──┬───┴───▲───┘       └──┬───┴───────┘
-    └──────────────┘       └──────────────┘
-```
+<Hlist />
 
 Xoá node `n` không cần biết nó có đứng đầu bucket hay không: `*n->pprev = n->next`. Không có `if (n == head->first)`.
 
@@ -145,16 +142,7 @@ hash_del(&dev->hnode);
 Không có danh sách: mọi phần tử nằm ngay trong mảng slot. Va chạm thì thử slot kế tiếp, `i = (i + 1) & (cap - 1)`, cho
 tới khi gặp khoá cần tìm hoặc một slot trống.
 
-```text
- cap = 8, hash(k) = k & 7, chèn 3, 11, 19 (đều băm về 3):
-
- slot   0   1   2   3    4    5    6   7
-      ┌───┬───┬───┬────┬────┬────┬───┬───┐
-      │   │   │   │ 3  │ 11 │ 19 │   │   │
-      └───┴───┴───┴────┴────┴────┴───┴───┘
-                    └─ tìm 19: thử 3, 4, 5 → thấy (3 probe)
-                       tìm 27: thử 3, 4, 5, 6 → trống, không có
-```
+<LinearProbe />
 
 Ưu điểm lớn: **liền bộ nhớ**. Một lần tìm đọc vài slot nằm cạnh nhau, thường cùng một cache line; không có con trỏ nào
 để đuổi theo, không `malloc` cho từng phần tử. Bộ nhớ dùng biết trước: `cap × sizeof(slot)`. Rất hợp với firmware.

@@ -1,0 +1,43 @@
+---
+// DSA Module 4: comparing tick deadlines across the 32-bit wrap: plain < vs signed difference.
+import Figure from '../Figure.astro';
+
+const L = 40, R = 680;
+// Row 1: the full unsigned range.
+const ux = (v: number) => L + (v / 0xffffffff) * (R - L);
+// Row 2: a window around "now", offsets -4 .. +24 ticks from 0xFFFFFFF0.
+const wx = (d: number) => L + ((d + 4) / 28) * (R - L);
+---
+<Figure id="dsa-tick" w={720} h={262}
+  title="So sánh deadline qua điểm quay vòng của bộ đếm tick"
+  desc="Bộ đếm 32 bit đang là 0xFFFFFFF0. Timer A hết hạn ở 0xFFFFFFF8, sau 8 tick; timer B ở 0x00000004, sau 20 tick, đã qua điểm quay vòng. Trên trục không dấu từ 0 tới 0xFFFFFFFF, B nằm sát đầu trái nên phép so sánh nhỏ hơn thông thường coi B sớm hơn: sai. Tính theo hiệu có dấu, A trừ B ép sang int32_t là −12, âm, nên A sớm hơn B 12 tick: đúng."
+  caption="Phép trừ không dấu luôn đúng theo modulo 2³²; ép sang có dấu cho biết hướng. Điều kiện: hai thời điểm cách nhau dưới 2³¹ tick (khoảng 24,8 ngày ở 1 kHz).">
+  <text class="t-b" x={L} y="18">so sánh thường: a &lt; b</text>
+  <line class="axis" x1={L} y1="62" x2={R} y2="62" />
+  <text class="t-sm t-muted t-mono" x={L} y="84">0</text>
+  <text class="t-sm t-muted t-mono t-end" x={R} y="84">0xFFFFFFFF</text>
+  <circle class="dot-acc" cx={ux(4) + 6} cy="62" r="6" />
+  <text class="t-sm t-acc" x={ux(4) + 16} y="50">B = 0x00000004</text>
+  <circle class="dot-muted" cx={ux(0xfffffff0) - 16} cy="62" r="5" />
+  <circle class="dot f2" cx={ux(0xfffffff8) - 6} cy="62" r="6" />
+  <text class="t-sm t-end" x={ux(0xfffffff8) - 18} y="50"><tspan class="t-muted">bây giờ,</tspan> A = 0xFFFFFFF8</text>
+  <text class="t-sm t-bad" x={L + 260} y="94">B &lt; A nên B “sớm hơn”: sai</text>
+
+  <text class="t-b" x={L} y="140">hiệu có dấu: (int32_t)(a − b) &lt; 0</text>
+  <line class="axis" x1={L} y1="186" x2={R} y2="186" />
+  {[-4, 0, 4, 8, 12, 16, 20, 24].map((d) => (
+    <>
+      <line class="axis" x1={wx(d)} y1="181" x2={wx(d)} y2="191" />
+      <text class="t-sm t-muted t-mid" x={wx(d)} y="208">{d > 0 ? `+${d}` : d}</text>
+    </>
+  ))}
+  <line class="ln-bad dash" x1={wx(16)} y1="160" x2={wx(16)} y2="196" />
+  <text class="t-sm t-bad t-mid" x={wx(16)} y="154">quay về 0</text>
+  <circle class="dot-muted" cx={wx(0)} cy="186" r="5" />
+  <text class="t-sm t-muted t-mid" x={wx(0)} y="168">bây giờ</text>
+  <circle class="dot f2" cx={wx(8)} cy="186" r="6" />
+  <text class="t-sm t-mid" x={wx(8)} y="168">A</text>
+  <circle class="dot-acc" cx={wx(20)} cy="186" r="6" />
+  <text class="t-sm t-acc t-mid" x={wx(20)} y="168">B</text>
+  <text class="t-sm t-ok" x={L} y="240">A − B = 0xFFFFFFF4 → int32_t = −12 &lt; 0: A sớm hơn B 12 tick, đúng</text>
+</Figure>

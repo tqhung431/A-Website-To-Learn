@@ -1,0 +1,32 @@
+---
+// DSA Module 8: 0x11223344 in memory, little-endian vs big-endian.
+import Figure from '../Figure.astro';
+
+const CW = 70, X0 = 200;
+const bx = (k: number) => X0 + k * CW;
+const le = ['44', '33', '22', '11'], be = ['11', '22', '33', '44'];
+const tone: Record<string, string> = { '11': 'f1', '22': 'f2', '33': 'f3', '44': 'f4' };
+---
+<Figure id="dsa-endian" w={720} h={214}
+  title="Little-endian và big-endian"
+  desc="Giá trị 32 bit 0x11223344. Little-endian, như arm64 và x86, lưu byte thấp nhất 44 ở địa chỉ thấp nhất: 44 33 22 11. Big-endian, như device tree blob và thứ tự byte mạng, lưu byte cao nhất 11 ở địa chỉ thấp nhất: 11 22 33 44."
+  caption="Cùng bốn byte, khác thứ tự trong bộ nhớ. Đọc DTB hay gói tin mạng trên CPU little-endian phải đổi: be32_to_cpu(), ntohl(). Magic DTB 0xd00dfeed nên byte đầu tiên của file là d0.">
+  <text class="t-lg t-mono t-b" x="20" y="24">0x11223344</text>
+  {['+0', '+1', '+2', '+3'].map((a, k) => <text class="t-sm t-muted t-mid t-mono" x={bx(k) + CW / 2 - 2} y="56">{a}</text>)}
+  <text class="t-sm t-muted" x={bx(4) + 8} y="56">địa chỉ</text>
+  {([['little-endian', le, 66, 'arm64, x86'], ['big-endian', be, 126, 'DTB, mạng']] as const).map(([n, bs, y, who]) => (
+    <>
+      <text class="t-sm t-b t-end" x={X0 - 14} y={y + 20}>{n}</text>
+      <text class="t-sm t-muted t-end" x={X0 - 14} y={y + 38}>{who}</text>
+      {bs.map((b, k) => (
+        <>
+          <rect class="bx" x={bx(k)} y={y} width={CW - 4} height="40" rx="3" />
+          <rect class={tone[b]} style="fill-opacity:.3" x={bx(k)} y={y} width={CW - 4} height="40" rx="3" />
+          <text class="t-lg t-mid t-mono t-b" x={bx(k) + CW / 2 - 2} y={y + 26}>{b}</text>
+        </>
+      ))}
+    </>
+  ))}
+  <text class="t-sm" x={bx(4) + 8} y="90">byte thấp ở địa chỉ thấp</text>
+  <text class="t-sm" x={bx(4) + 8} y="150">byte cao ở địa chỉ thấp</text>
+</Figure>

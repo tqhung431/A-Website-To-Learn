@@ -1,0 +1,40 @@
+---
+// DSA Module 3: linear probing with 3, 11, 19 all hashing to slot 3; then deleting 11 with a tombstone.
+import Figure from '../Figure.astro';
+
+const X0 = 120, CW = 66;
+const rows: [string, (string | null)[], number][] = [
+  ['chèn 3, 11, 19', [null, null, null, '3', '11', '19', null, null], 30],
+  ['xoá 11', [null, null, null, '3', '✝', '19', null, null], 150],
+];
+const cx = (i: number) => X0 + i * CW + CW / 2 - 2;
+---
+<Figure id="dsa-probe" w={720} h={262}
+  title="Linear probing và tombstone"
+  desc="Bảng 8 slot, hash bằng k AND 7, nên 3, 11 và 19 đều băm về slot 3 và nằm ở slot 3, 4, 5. Tìm 19 thử slot 3, 4, 5 rồi thấy. Tìm 27 thử 3, 4, 5 và dừng ở slot 6 trống. Sau khi xoá 11, slot 4 thành tombstone chứ không thành trống, nên tìm 19 vẫn đi qua slot 4 và thấy 19 ở slot 5."
+  caption="Va chạm thì thử slot kế tiếp, cho tới khi gặp khoá cần tìm hoặc một slot trống. Xoá mà để slot trống thì cắt đứt chuỗi: tìm 19 sẽ dừng ở slot 4. Tombstone (✝) nghĩa là “đi tiếp”.">
+  {rows.map(([name, slots, y], r) => (
+    <>
+      <text class="t-sm t-b t-end" x={X0 - 12} y={y + 46}>{name}</text>
+      {slots.map((v, i) => (
+        <>
+          {r === 0 && <text class="t-sm t-muted t-mid t-mono" x={cx(i)} y={y - 6}>{i}</text>}
+          <rect class={v === '✝' ? 'bx-ghost' : v ? 'bx-acc' : 'bx'} x={X0 + i * CW} y={y + 24} width={CW - 4} height="36" rx="3" />
+          <text class={`t-lg t-mid ${v === '✝' ? 't-muted' : ''}`} x={cx(i)} y={y + 48}>{v ?? ''}</text>
+        </>
+      ))}
+    </>
+  ))}
+  {[3, 4].map((i) => (
+    <path class="ln-ok" d={`M${cx(i) + 8} 92 Q ${cx(i) + CW / 2} 108 ${cx(i + 1) - 8} 92`} marker-end="url(#dsa-probe-arr-ok)" />
+  ))}
+  <text class="t-sm t-ok" x={cx(3) - 10} y="124">tìm 19: 3 → 4 → 5, thấy</text>
+  {[3, 4, 5].map((i) => (
+    <path class="ln-bad dash" d={`M${cx(i) + 8} 54 Q ${cx(i) + CW / 2} 38 ${cx(i + 1) - 8} 54`} marker-end="url(#dsa-probe-arr-bad)" />
+  ))}
+  <text class="t-sm t-bad t-end" x="720" y="142">tìm 27: tới 6 (trống) thì dừng, không có</text>
+  {[3, 4].map((i) => (
+    <path class="ln-ok" d={`M${cx(i) + 8} 212 Q ${cx(i) + CW / 2} 228 ${cx(i + 1) - 8} 212`} marker-end="url(#dsa-probe-arr-ok)" />
+  ))}
+  <text class="t-sm t-ok" x={cx(3) - 10} y="246">tìm 19: đi qua tombstone ở 4, thấy ở 5</text>
+</Figure>

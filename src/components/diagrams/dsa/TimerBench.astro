@@ -1,0 +1,40 @@
+---
+// DSA Module 4: sorted list vs binary heap as a timer queue, measured by the Lab 4.1 bench (log-log).
+import Figure from '../Figure.astro';
+import { log, path } from '../chart';
+
+const data: [number, number, number][] = [
+  [100, 4, 4], [1000, 328, 52], [10000, 74131, 863], [50000, 3116409, 6220],
+];
+const L = 90, R = 560, T = 16, B = 220;
+const x = log(100, 50000, L, R);
+const y = log(1, 1e7, B, T);
+const yt: [number, string][] = [[1, '1 µs'], [100, '100 µs'], [1e4, '10 ms'], [1e6, '1 s']];
+const xt: [number, string][] = [[100, '100'], [1000, '1 000'], [10000, '10 000'], [50000, '50 000']];
+---
+<Figure id="dsa-timer" w={720} h={264}
+  title="Hàng đợi timer: danh sách sắp xếp và binary heap"
+  desc="Thêm n timer với deadline ngẫu nhiên rồi lấy hết, cả hai trục thang logarit. Với 100 timer cả hai mất 4 micro giây. Với 1 000 timer, danh sách 328 và heap 52 micro giây. Với 10 000, danh sách 74 mili giây, heap 863 micro giây. Với 50 000, danh sách 3,1 giây, heap 6,2 mili giây."
+  caption="Cả hai trục logarit. Danh sách là O(n) mỗi lần thêm nên tổng O(n²): dốc gấp đôi đường heap (O(n log n)). Ở 100 timer hai đường trùng nhau; chọn theo n thật của hệ thống. Số đo của Lab 4.1.">
+  {yt.map(([v, s]) => (
+    <>
+      <line class="grid" x1={L} y1={y(v)} x2={R} y2={y(v)} />
+      <text class="t-sm t-muted t-end" x={L - 8} y={y(v) + 4}>{s}</text>
+    </>
+  ))}
+  {xt.map(([v, s]) => <text class="t-sm t-muted t-mid" x={x(v)} y={B + 18}>{s}</text>)}
+  <text class="t-sm t-muted t-mid" x={(L + R) / 2} y={B + 40}>số timer n</text>
+  <path class="series s1" d={path(data.map(([n, l]) => [x(n), y(l)]))} />
+  <path class="series s2" d={path(data.map(([n, , h]) => [x(n), y(h)]))} />
+  {data.map(([n, l, h]) => (
+    <>
+      <circle class="dot f1" cx={x(n)} cy={y(l)} r="4.5" />
+      <circle class="dot f2" cx={x(n)} cy={y(h)} r="4.5" />
+    </>
+  ))}
+  <text class="t-sm" x={R + 12} y={y(3116409) + 4}><tspan class="t-b">danh sách</tspan> 3,1 s</text>
+  <text class="t-sm" x={R + 12} y={y(6220) + 4}><tspan class="t-b">heap</tspan> 6,2 ms</text>
+  <text class="t-sm t-acc" x={R + 12} y={(y(3116409) + y(6220)) / 2 + 4}>≈ 500 lần</text>
+  <line class="ln dash" x1={R + 6} y1={y(3116409) + 10} x2={R + 6} y2={y(6220) - 10} />
+  <text class="t-sm t-muted" x={x(100) + 14} y={y(4) + 16}>4 µs, như nhau</text>
+</Figure>

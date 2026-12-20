@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import KnapsackOrder from '../../../../components/diagrams/dsa/KnapsackOrder.astro';
+import EditDistance from '../../../../components/diagrams/dsa/EditDistance.astro';
+import FibOverlap from '../../../../components/diagrams/dsa/FibOverlap.astro';
+import LcsDiff from '../../../../components/diagrams/dsa/LcsDiff.astro';
 
 ## Ý tưởng
 
@@ -16,6 +20,8 @@ vào bảng, và ghép lại. Nó áp dụng được khi có hai tính chất:
 1. **Cấu trúc con tối ưu:** lời giải tốt nhất của bài lớn được ghép từ lời giải tốt nhất của các bài con.
 2. **Bài toán con chồng lặp:** cùng một bài con xuất hiện nhiều lần. Đệ quy ngây thơ giải lại nó mỗi lần và mất thời gian
    mũ; bảng chỉ giải mỗi bài con một lần.
+
+<FibOverlap />
 
 Công thức làm bài DP gần như luôn giống nhau:
 
@@ -41,12 +47,7 @@ Thời gian O(n × C), với C là ngân sách. Hàng `i` chỉ cần hàng `i �
 từ lớn xuống nhỏ**. Duyệt từ nhỏ lên, `dp[c − kib]` đã bị cập nhật bởi chính tính năng `i`, và một tính năng được lấy
 nhiều lần (đó là bài **knapsack không giới hạn**, một bài khác).
 
-```text
- kib = 10, value = 10, budget 30, duyệt TĂNG c:
-   c=10: dp[10] = dp[0]  + 10 = 10
-   c=20: dp[20] = dp[10] + 10 = 20   ← dp[10] đã chứa chính tính năng này: lấy 2 lần
-   c=30: dp[30] = dp[20] + 10 = 30   ← 3 lần
-```
+<KnapsackOrder />
 
 Để biết **chọn những gì**, ghi lại một bit "tính năng `i` cải thiện `dp[c]`" cho mỗi `(i, c)` — n × (C + 1) **bit**, rồi
 đi ngược từ tính năng cuối: nếu bit `(i, w)` bật thì `i` được chọn và `w −= kib[i]`.
@@ -72,16 +73,7 @@ Khoảng cách Levenshtein là số thao tác chèn, xoá, thay một ký tự �
   `D[i−1][j−1] + (a[i−1] ≠ b[j−1]))` (giữ hoặc thay).
 - **Cơ sở:** `D[0][j] = j`, `D[i][0] = i`.
 
-```text
-        ""  s  i  t  t  i  n  g
-   ""    0  1  2  3  4  5  6  7
-   k     1  1  2  3  4  5  6  7
-   i     2  2  1  2  3  4  5  6
-   t     3  3  2  1  2  3  4  5
-   t     4  4  3  2  1  2  3  4
-   e     5  5  4  3  2  2  3  4
-   n     6  6  5  4  3  3  2  3     kitten → sitting: 3
-```
+<EditDistance />
 
 Mỗi hàng chỉ cần hàng trên: **hai hàng** là đủ, O(|b|) bộ nhớ thay vì O(|a| × |b|).
 
@@ -99,6 +91,8 @@ lại là `-` hoặc `+`. Diff tối thiểu = LCS dài nhất.
 
 Điền từ cuối lên đầu, rồi đi **xuôi** từ `(0, 0)`: dòng bằng nhau thì in ` `; không thì đi theo hướng giữ LCS lớn hơn.
 Định nghĩa theo phần đuôi cho phép in diff theo đúng thứ tự mà không cần đảo ngược.
+
+<LcsDiff />
 
 Bảng đầy đủ cần (n + 1)(m + 1) ô — với hai file 10 000 dòng là 400 MB `uint32_t`. GNU `diff` và `git diff` dùng thuật toán
 của Myers, O((n + m)·D) với D là số dòng khác nhau, nhanh hơn nhiều khi hai file gần giống nhau.

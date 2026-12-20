@@ -1,0 +1,42 @@
+---
+// DSA Module 8: FIELD_GET on PL011 UARTLCR_H: mask GENMASK(6, 5), AND, then shift right by the mask's lowest bit.
+import Figure from '../Figure.astro';
+
+const lcrh = 0x70;
+const mask = 0x60;
+const bits = (v: number) => Array.from({ length: 8 }, (_, k) => (v >> (7 - k)) & 1);
+const CW = 40, X0 = 210;
+const bx = (k: number) => X0 + k * CW;
+const rows: [string, number, string, number][] = [
+  ['lcrh', lcrh, '0x70', 40],
+  ['GENMASK(6, 5)', mask, '0x60', 96],
+  ['lcrh & mask', lcrh & mask, '0x60', 152],
+  ['>> 5', (lcrh & mask) >> 5, '3', 208],
+];
+const inField = (k: number) => k === 1 || k === 2;
+---
+<Figure id="dsa-field" w={720} h={268}
+  title="Đọc một trường thanh ghi với FIELD_GET"
+  desc="Byte thấp của UARTLCR_H là 0x70, tức 0111 0000: bit 4 (FEN) bật, bit 6:5 (WLEN) là 11. GENMASK(6, 5) là 0110 0000 = 0x60. lcrh AND mask giữ đúng hai bit đó: 0x60. Dịch phải 5, bằng vị trí bit thấp nhất của mask, ra 3, nghĩa là 8 bit dữ liệu."
+  caption="FIELD_GET lấy độ dịch từ chính mask (bit bật thấp nhất), nên code chỉ có một hằng số là định nghĩa mask. Ghi trường thì ngược lại: xoá bằng & ~mask rồi OR với FIELD_PREP(mask, val).">
+  {Array.from({ length: 8 }, (_, k) => (
+    <text class="t-sm t-muted t-mid t-mono" x={bx(k) + CW / 2 - 2} y="26">{7 - k}</text>
+  ))}
+  <rect class="zone" x={bx(1) - 4} y="32" width={2 * CW + 4} height="214" rx="6" />
+  {rows.map(([name, v, hex, y], r) => (
+    <>
+      <text class="t-sm t-b t-mono t-end" x={X0 - 14} y={y + 21}>{name}</text>
+      {bits(v).map((b, k) => (
+        <>
+          <rect class={r === 3 ? (k >= 6 ? 'bx-ok' : 'bx') : inField(k) ? (b ? 'bx-acc' : 'bx') : b ? 'bx-ok' : 'bx'}
+            style={!inField(k) && r < 3 && b ? 'fill-opacity:.4' : ''} x={bx(k)} y={y} width={CW - 4} height="32" rx="3" />
+          <text class={`t-mid t-mono ${b ? 't-b' : 't-muted'}`} x={bx(k) + CW / 2 - 2} y={y + 21}>{b}</text>
+        </>
+      ))}
+      <text class="t-sm t-mono" x={bx(8) + 10} y={y + 21}>= {hex}</text>
+    </>
+  ))}
+  <text class="t-sm t-acc t-mid" x={bx(1) + CW - 2} y="262">WLEN</text>
+  <text class="t-sm t-muted t-mid" x={bx(3) + CW / 2 - 2} y="262">FEN</text>
+  <text class="t-sm t-ok" x={bx(8) + 60} y="229">WLEN = 3: 8 bit dữ liệu</text>
+</Figure>

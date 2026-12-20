@@ -7,6 +7,12 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import RegField from '../../../../components/diagrams/dsa/RegField.astro';
+import W1c from '../../../../components/diagrams/dsa/W1c.astro';
+import BitTricks from '../../../../components/diagrams/dsa/BitTricks.astro';
+import Endianness from '../../../../components/diagrams/dsa/Endianness.astro';
+import ZeroArea from '../../../../components/diagrams/dsa/ZeroArea.astro';
+import Fragmentation from '../../../../components/diagrams/dsa/Fragmentation.astro';
 
 ## Vì sao bit quan trọng với BSP
 
@@ -61,6 +67,8 @@ wlen = FIELD_GET(PL011_LCRH_WLEN, lcrh);           /* (lcrh & 0x60) >> 5 */
 lcrh = (lcrh & ~PL011_LCRH_WLEN) | FIELD_PREP(PL011_LCRH_WLEN, 3);
 ```
 
+<RegField />
+
 Bản kernel còn kiểm tra lúc biên dịch: mask phải là hằng số, và giá trị hằng không được rộng hơn trường.
 
 ## Read-modify-write và thanh ghi set/clear
@@ -73,6 +81,8 @@ Bản kernel còn kiểm tra lúc biên dịch: mask phải là hằng số, và
 2. **Không phải thanh ghi nào cũng đọc lại được giá trị đã ghi.** Thanh ghi trạng thái kiểu **W1C** (write-1-to-clear):
    đọc ra cờ ngắt đang bật, ghi lại nguyên giá trị đó là **xoá tất cả** các cờ, kể cả cờ bạn chưa xử lý. Với W1C, chỉ ghi
    bit muốn xoá.
+
+<W1c />
 
 Nhiều SoC tránh RMW bằng cặp thanh ghi **set/clear**: BCM2711 có `GPSET0` và `GPCLR0` — ghi 1 vào bit `n` của `GPSET0`
 bật GPIO `n`, bit 0 không ảnh hưởng gì. Một lần ghi, không cần đọc, không cần khoá.
@@ -95,6 +105,8 @@ Ba mẹo đáng thuộc:
 - `roundup_pow2`: lấy `x - 1`, "tràn" bit cao nhất xuống mọi bit thấp hơn (`x |= x >> 1; x |= x >> 2; … >> 16`), rồi cộng 1.
   Bước `- 1` là để `x` vốn đã là lũy thừa của 2 giữ nguyên.
 
+<BitTricks />
+
 `ffs`/`fls` viết tay bằng **tìm kiếm nhị phân** trên các nửa (16, 8, 4, 2, 1 bit): 5 bước thay vì 32. Trên phần cứng
 thật compiler dùng lệnh riêng — arm64 có `CLZ`, và đếm số 0 ở cuối bằng `RBIT` (đảo bit) rồi `CLZ`. Viết tay một lần để
 hiểu; trong code thật dùng hàm kernel hoặc `__builtin_ctz`/`__builtin_clz`/`__builtin_popcount`.
@@ -103,6 +115,8 @@ hiểu; trong code thật dùng hàm kernel hoặc `__builtin_ctz`/`__builtin_cl
 
 `0x11223344` lưu trong bộ nhớ little-endian là `44 33 22 11`, big-endian là `11 22 33 44`. arm64 và x86 chạy little-endian,
 nhưng nhiều định dạng là big-endian:
+
+<Endianness />
 
 - **Device tree blob**: mọi số trong DTB là big-endian, bắt đầu bằng magic `0xd00dfeed` — byte đầu file là `d0`. libfdt
   dùng `fdt32_to_cpu()`.
@@ -137,6 +151,8 @@ again:
 
 Bước nhảy tới `busy + 1` an toàn: mọi vị trí căn lề từ `index` đến `busy` đều chứa `busy` trong vùng `nr` bit của nó.
 
+<ZeroArea />
+
 <Aside type="note" title="Bitmap trong kernel">
 CMA (`mm/cma.c`) quản lý vùng nhớ liên tục cho camera, GPU, display bằng một bitmap, mỗi bit là `2^order_per_bit` trang,
 và gọi `bitmap_find_next_zero_area_off()`. `lib/genalloc.c` (`gen_pool`, thường dùng cho SRAM trên chip) cũng dựa trên
@@ -149,6 +165,8 @@ Allocator first-fit trên bitmap đơn giản và không tốn metadata, nhưng 
 những buffer nhỏ, bộ nhớ trống nằm rải rác. Ở Lab 8.2, vùng 256 MiB còn trống 128 MiB, nhưng vùng trống liên tục lớn nhất
 chỉ 4 MiB — yêu cầu 8 MiB thất bại. Đó là lý do CMA thường được đặt riêng cho vài driver cần buffer lớn, và driver nên cấp
 buffer lớn **sớm** (lúc probe) thay vì mỗi lần mở thiết bị.
+
+<Fragmentation />
 
 ## Tự kiểm tra
 

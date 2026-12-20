@@ -7,6 +7,12 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import BstSearch from '../../../../components/diagrams/dsa/BstSearch.astro';
+import BstDegenerate from '../../../../components/diagrams/dsa/BstDegenerate.astro';
+import HeapArray from '../../../../components/diagrams/dsa/HeapArray.astro';
+import BstDelete from '../../../../components/diagrams/dsa/BstDelete.astro';
+import TimerBench from '../../../../components/diagrams/dsa/TimerBench.astro';
+import TickWrap from '../../../../components/diagrams/dsa/TickWrap.astro';
 
 ## Hai bài toán, hai loại cây
 
@@ -25,15 +31,7 @@ hay "vùng nào chứa địa chỉ X" — vì nó đã cố tình xoá thứ t�
 Mỗi node có tối đa hai con. **Quy tắc BST:** mọi khoá trong cây con trái nhỏ hơn khoá của node, mọi khoá trong cây con
 phải lớn hơn. Tìm kiếm đi một đường từ gốc xuống:
 
-```text
-              0x5000                    tìm 0x6400:
-           /          \                   0x5000 → phải (lớn hơn)
-      0x3000          0x7000              0x7000 → trái (nhỏ hơn)
-      /    \          /    \              0x6000 → phải
-  0x2000 0x4000   0x6000  0x8000          0x6500 → trái → NULL: không có
-                       \
-                      0x6500
-```
+<BstSearch />
 
 Chi phí là **chiều cao** h của cây. Nếu cây cân bằng, h ≈ log₂ n: 1 triệu phần tử chỉ cần khoảng 20 bước.
 
@@ -50,17 +48,7 @@ không cần stack hay đệ quy:
 BST không tự cân bằng thì hình dạng phụ thuộc **thứ tự chèn**. Chèn khoá đã sắp xếp — và dữ liệu thật thường đã sắp
 xếp: địa chỉ thanh ghi đọc từ device tree, số hiệu IRQ, timestamp — mỗi node mới đều thành con phải của node trước:
 
-```text
- chèn 1, 2, 3, 4, 5:     1
-                          \
-                           2
-                            \
-                             3        chiều cao = n: tìm kiếm O(n), như danh sách
-                              \
-                               4
-                                \
-                                 5
-```
+<BstDegenerate />
 
 Test `sorted_input_degenerates` của Lab 4.2 đo đúng điều này: 512 vùng chèn theo thứ tự tăng cho cây cao **512**; cùng
 512 vùng chèn ngẫu nhiên cho cây cao khoảng 20.
@@ -73,6 +61,8 @@ Xoá lá hay node một con thì dễ: nối con (nếu có) lên chỗ của n�
 Sách giáo khoa thường "chép khoá của node kế tiếp vào node cần xoá, rồi xoá node kế tiếp". Với cây **intrusive** kiểu
 kernel, điều đó sai: node nằm bên trong một struct mà code khác đang giữ con trỏ tới. Phải **di chuyển chính node** — đổi
 các con trỏ `left`, `right`, `parent` — chứ không chép dữ liệu.
+
+<BstDelete />
 
 ## Cây đỏ-đen và rbtree của kernel
 
@@ -130,16 +120,7 @@ gốc. Khác với BST, heap không sắp xếp anh em với nhau, và chính v�
 
 Vì cây đầy đủ, heap nằm gọn trong **mảng**, không cần con trỏ:
 
-```text
- mảng:  [ 10 | 20 | 15 | 40 | 30 | 50 | 18 ]
- index:    0    1    2    3    4    5    6
-
-              10            parent(i) = (i - 1) / 2
-            /    \          left(i)   = 2i + 1
-          20      15        right(i)  = 2i + 2
-         /  \    /  \
-       40   30  50   18
-```
+<HeapArray />
 
 Hai thao tác nền tảng, mỗi cái O(log n):
 
@@ -175,6 +156,8 @@ Số đo thật từ `make bench` của Lab 4.1 (thêm n timer với deadline ng
    50000         3116409            6220
 ```
 
+<TimerBench />
+
 Với 100 timer, hai cách như nhau — danh sách còn đơn giản hơn, nên FreeRTOS chọn nó là hợp lý. Ở 50 000 timer, danh sách
 mất **3 giây**, heap mất 6 ms. Chọn cấu trúc theo **n thật sự** của hệ thống bạn.
 
@@ -189,6 +172,8 @@ vòng) bị coi là **sớm hơn** `0xfffffff0`. Kernel so sánh `jiffies` bằn
                           ((long)((b) - (a)) < 0))
 #define time_before(a,b) time_after(b,a)
 ```
+
+<TickWrap />
 
 Phép trừ không dấu luôn đúng theo modulo 2³², và ép sang có dấu cho biết hướng — miễn là hai thời điểm cách nhau dưới
 2³¹ tick. Lab 4.1 đặt bộ đếm ngay trước điểm quay vòng để kiểm tra bạn.

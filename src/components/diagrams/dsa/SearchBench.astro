@@ -1,0 +1,40 @@
+---
+// DSA Module 0: linear vs binary search, worst case, measured by the Lab 0.1 bench (log scale).
+import Figure from '../Figure.astro';
+import { lin, log, path, vi } from '../chart';
+
+const data: [number, number, number][] = [
+  [16, 18.83, 0.022], [17, 33.21, 0.024], [18, 74.04, 0.025],
+  [19, 168.73, 0.027], [20, 352.27, 0.027], [21, 716.12, 0.027],
+];
+const L = 80, R = 600, T = 16, B = 220;
+const x = lin(16, 21, L, R);
+const y = log(0.01, 1000, B, T);
+const ticks = [0.01, 0.1, 1, 10, 100, 1000];
+const label = (v: number) => (v < 1 ? vi(v, v < 0.1 ? 2 : 1) : String(v));
+---
+<Figure id="dsa-bench" w={720} h={264}
+  title="Tìm tuyến tính và tìm nhị phân, trường hợp xấu nhất"
+  desc="Trục ngang là số phần tử từ 65 536 đến 2 097 152, mỗi bước gấp đôi. Trục dọc là micro giây, thang logarit. Tìm tuyến tính tăng từ 18,8 lên 716 micro giây, gấp đôi mỗi bước. Tìm nhị phân gần như đứng yên quanh 0,022 đến 0,027 micro giây."
+  caption="Thang dọc logarit: mỗi vạch gấp 10 lần. Đường tuyến tính dốc đều (gấp đôi mỗi bước, O(n)); đường nhị phân gần như phẳng (thêm một bước so sánh mỗi lần n gấp đôi, O(log n)). Số đo của Lab 0.1.">
+  {ticks.map((v) => (
+    <>
+      <line class="grid" x1={L} y1={y(v)} x2={R} y2={y(v)} />
+      <text class="t-sm t-muted t-end" x={L - 8} y={y(v) + 4}>{label(v)} µs</text>
+    </>
+  ))}
+  {data.map(([p]) => <text class="t-sm t-muted t-mid" x={x(p)} y={B + 18}>2<tspan dy="-5" font-size="9">{p}</tspan></text>)}
+  <text class="t-sm t-muted t-mid" x={(L + R) / 2} y={B + 40}>số phần tử n (mỗi vạch gấp đôi)</text>
+  <path class="series s1" d={path(data.map(([p, l]) => [x(p), y(l)]))} />
+  <path class="series s2" d={path(data.map(([p, , b]) => [x(p), y(b)]))} />
+  {data.map(([p, l, b]) => (
+    <>
+      <circle class="dot f1" cx={x(p)} cy={y(l)} r="4.5" />
+      <circle class="dot f2" cx={x(p)} cy={y(b)} r="4.5" />
+    </>
+  ))}
+  <text class="t-sm" x={R + 12} y={y(716.12) + 4}><tspan class="t-b">tuyến tính</tspan> 716 µs</text>
+  <text class="t-sm" x={R + 12} y={y(0.027) + 4}><tspan class="t-b">nhị phân</tspan> 0,027 µs</text>
+  <text class="t-sm t-acc" x={R + 12} y={(y(716.12) + y(0.027)) / 2 + 4}>≈ 26 000 lần</text>
+  <line class="ln dash" x1={R + 6} y1={y(716.12) + 10} x2={R + 6} y2={y(0.027) - 10} />
+</Figure>

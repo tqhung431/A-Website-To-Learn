@@ -1,0 +1,59 @@
+---
+// DSA Module 5: BFS from S visits the graph layer by layer; the FIFO queue holds the layers in order.
+import Figure from '../Figure.astro';
+
+const R = 17;
+type V = [string, number, number, number];
+// name, x, y, layer
+const v: V[] = [
+  ['S', 60, 110, 0],
+  ['A', 190, 50, 1], ['B', 190, 170, 1],
+  ['C', 320, 30, 2], ['D', 320, 110, 2], ['E', 320, 190, 2],
+  ['F', 450, 110, 3],
+];
+const ix = (n: string) => v.findIndex((t) => t[0] === n);
+// [a, b, is BFS tree edge]
+const edges: [string, string, boolean][] = [
+  ['S', 'A', true], ['S', 'B', true], ['A', 'C', true], ['A', 'D', true], ['B', 'D', false],
+  ['B', 'E', true], ['C', 'D', false], ['D', 'F', true], ['E', 'F', false],
+];
+const fill = ['f1', 'f2', 'f3', 'f4'];
+const CW = 50, QX = 130, QY = 262;
+---
+<Figure id="dsa-bfs" w={720} h={330}
+  title="BFS đi theo từng lớp"
+  desc="Đồ thị vô hướng 7 đỉnh. Từ S, lớp 1 gồm A và B; lớp 2 gồm C, D và E; lớp 3 là F. Cạnh đậm là cạnh BFS dùng để tới mỗi đỉnh lần đầu, cũng là con trỏ parent; các cạnh B–D, C–D, E–F nối tới đỉnh đã đánh dấu nên bị bỏ qua. Hàng đợi lần lượt nhận S, A, B, C, D, E, F: các lớp nằm liền nhau theo thứ tự."
+  caption="Hàng đợi FIFO giữ các lớp theo đúng thứ tự, nên lần đầu gặp một đỉnh là theo đường ít cạnh nhất. Mỗi đỉnh vào hàng đợi đúng một lần (đánh dấu lúc đẩy vào): n chỗ là đủ.">
+  {[0, 1, 2, 3].map((l) => (
+    <>
+      <rect class={`zone ${fill[l]}`} style="fill-opacity:.08" x={v.find((t) => t[3] === l)![1] - 44} y="0" width="88" height="214" rx="8" />
+      <text class="t-sm t-muted t-mid" x={v.find((t) => t[3] === l)![1]} y="230">dist = {l}</text>
+    </>
+  ))}
+  {edges.map(([a, b, tree]) => (
+    <line class={tree ? 'ln-acc' : 'ln dash'} x1={v[ix(a)][1]} y1={v[ix(a)][2]} x2={v[ix(b)][1]} y2={v[ix(b)][2]} />
+  ))}
+  {v.map(([n, x, y, l]) => (
+    <>
+      <circle class="bx" cx={x} cy={y} r={R} />
+      <circle class={fill[l]} style="fill-opacity:.3" cx={x} cy={y} r={R} />
+      <text class="t-mid t-b" x={x} y={y + 5}>{n}</text>
+    </>
+  ))}
+  <text class="t-sm" x="520" y="60"><tspan class="t-acc t-b">——</tspan> cạnh BFS (parent)</text>
+  <text class="t-sm" x="520" y="84"><tspan class="t-muted">- - -</tspan> tới đỉnh đã đánh dấu,</text>
+  <text class="t-sm" x="548" y="102">bỏ qua</text>
+  <text class="t-sm t-muted" x="520" y="140">đường S → F ít cạnh nhất:</text>
+  <text class="t-sm t-mono" x="520" y="158">F ← D ← A ← S (3 bước)</text>
+
+  <text class="t-sm t-b t-end" x={QX - 12} y={QY + 22}>hàng đợi</text>
+  {v.map(([n, , , l], i) => (
+    <>
+      <rect class="bx" x={QX + i * CW} y={QY} width={CW - 4} height="34" rx="3" />
+      <rect class={fill[l]} style="fill-opacity:.3" x={QX + i * CW} y={QY} width={CW - 4} height="34" rx="3" />
+      <text class="t-mid t-b" x={QX + i * CW + CW / 2 - 2} y={QY + 22}>{n}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={QX + 7 * CW + 10} y={QY + 14}>lấy ra từ trái,</text>
+  <text class="t-sm t-muted" x={QX + 7 * CW + 10} y={QY + 30}>đẩy vào bên phải</text>
+</Figure>

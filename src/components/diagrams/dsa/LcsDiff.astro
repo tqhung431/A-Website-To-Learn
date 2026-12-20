@@ -1,0 +1,47 @@
+---
+// DSA Module 7: LCS of two line lists is the unchanged lines; the rest become - and + in the diff.
+import Figure from '../Figure.astro';
+
+const A = ['#include <a.h>', 'int x;', 'int y;', 'void f(void);', 'int z;'];
+const B = ['#include <a.h>', 'int y;', 'void f(void);', 'int w;', 'int z;'];
+// LCS on line lists (suffix table, as in the lesson), then walk forward to build the diff.
+const L = Array.from({ length: A.length + 1 }, () => Array(B.length + 1).fill(0));
+for (let i = A.length - 1; i >= 0; i--)
+  for (let j = B.length - 1; j >= 0; j--)
+    L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+const diff: [string, string, number, number][] = [];
+const pairs: [number, number][] = [];
+for (let i = 0, j = 0; i < A.length || j < B.length;) {
+  if (i < A.length && j < B.length && A[i] === B[j]) { diff.push([' ', A[i], i, j]); pairs.push([i, j]); i++; j++; }
+  else if (j >= B.length || (i < A.length && L[i + 1][j] >= L[i][j + 1])) { diff.push(['-', A[i], i, -1]); i++; }
+  else { diff.push(['+', B[j], -1, j]); j++; }
+}
+const inLcsA = new Set(pairs.map(([i]) => i)), inLcsB = new Set(pairs.map(([, j]) => j));
+const BW = 150, BH = 26, DY = 34, Y0 = 34, XA = 20, XB = 250, XD = 500;
+---
+<Figure id="dsa-lcs" w={720} h={268}
+  title="LCS của hai danh sách dòng cho ra diff"
+  desc={`File cũ có ${A.length} dòng, file mới có ${B.length} dòng. Dãy con chung dài nhất có ${L[0][0]} dòng: ${pairs.map(([i]) => A[i]).join(', ')}; chúng giữ nguyên. Dòng int x; chỉ có ở file cũ nên in với dấu trừ; dòng int w; chỉ có ở file mới nên in với dấu cộng.`}
+  caption="Các đường nối là LCS: những dòng giữ nguyên, theo đúng thứ tự, không cắt nhau. Mọi dòng còn lại là − (chỉ có ở file cũ) hoặc + (chỉ có ở file mới). LCS dài nhất cho diff ngắn nhất.">
+  <text class="t-sm t-b" x={XA} y="18">file cũ</text>
+  <text class="t-sm t-b" x={XB} y="18">file mới</text>
+  <text class="t-sm t-b" x={XD} y="18">diff</text>
+  {pairs.map(([i, j]) => (
+    <line class="ln-ok" x1={XA + BW} y1={Y0 + i * DY + BH / 2} x2={XB} y2={Y0 + j * DY + BH / 2} />
+  ))}
+  {A.map((s, i) => (
+    <>
+      <rect class={inLcsA.has(i) ? 'bx' : 'bx-bad'} x={XA} y={Y0 + i * DY} width={BW} height={BH} rx="3" />
+      <text class="t-sm t-mono" x={XA + 10} y={Y0 + i * DY + 17}>{s}</text>
+    </>
+  ))}
+  {B.map((s, j) => (
+    <>
+      <rect class={inLcsB.has(j) ? 'bx' : 'bx-ok'} x={XB} y={Y0 + j * DY} width={BW} height={BH} rx="3" />
+      <text class="t-sm t-mono" x={XB + 10} y={Y0 + j * DY + 17}>{s}</text>
+    </>
+  ))}
+  {diff.map(([op, s], k) => (
+    <text class={`t-sm t-mono ${op === '-' ? 't-bad' : op === '+' ? 't-ok' : 't-muted'}`} x={XD} y={Y0 + 17 + k * 28}>{op} {s}</text>
+  ))}
+</Figure>

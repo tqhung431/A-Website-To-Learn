@@ -7,18 +7,18 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import ArrayMemory from '../../../../components/diagrams/dsa/ArrayMemory.astro';
+import LinkedList from '../../../../components/diagrams/dsa/LinkedList.astro';
+import CircularList from '../../../../components/diagrams/dsa/CircularList.astro';
+import ContainerOf from '../../../../components/diagrams/dsa/ContainerOf.astro';
+import VecGrowth from '../../../../components/diagrams/dsa/VecGrowth.astro';
 
 ## Mảng: liền nhau trong bộ nhớ
 
 Mảng `int32_t a[6]` là 24 byte liền nhau. Phần tử `i` nằm ở địa chỉ `a + 4·i`, nên truy cập theo chỉ số là
 **O(1)**: một phép nhân, một phép cộng, một lần đọc.
 
-```text
-địa chỉ   0x100 0x104 0x108 0x10c 0x110 0x114
-          ┌─────┬─────┬─────┬─────┬─────┬─────┐
-a[]       │  7  │  3  │  9  │  1  │  4  │  6  │
-          └─────┴─────┴─────┴─────┴─────┴─────┘
-```
+<ArrayMemory />
 
 Cái giá của "liền nhau": **chèn hoặc xoá ở giữa** phải dời mọi phần tử phía sau, tức **O(n)**. Chèn vào đầu
 mảng `n` lần liên tiếp tốn O(n²).
@@ -45,6 +45,8 @@ Câu hỏi quan trọng: **lớn hơn bao nhiêu?**
 Lab 1.1 đếm số lần cấp phát lại: đẩy 100 001 phần tử, bắt đầu từ dung lượng 4 và nhân đôi, chỉ cấp phát
 **16 lần**. Cộng thêm 1 mỗi lần thì cần 100 001 lần.
 
+<VecGrowth />
+
 ### Hai cái bẫy của `realloc`
 
 ```c
@@ -62,12 +64,7 @@ v->data = realloc(v->data, new_cap * sizeof(*v->data));   /* SAI hai chỗ */
 
 Mỗi phần tử (node) nằm ở một chỗ bất kỳ trong bộ nhớ và giữ con trỏ tới node kế tiếp.
 
-```text
- head
-  │    ┌───┬───┐    ┌───┬───┐    ┌───┬───┐
-  └──► │ 7 │ ●─┼──► │ 3 │ ●─┼──► │ 9 │ ╳ │        danh sách đơn
-       └───┴───┘    └───┴───┘    └───┴───┘
-```
+<LinkedList />
 
 | Thao tác | Danh sách liên kết đôi |
 | --- | --- |
@@ -83,13 +80,7 @@ tác vụ, danh sách thiết bị đang mở, các request đang chờ. Đó đ
 Linux dùng biến thể gọn nhất: **đôi** (`next` và `prev`), **vòng** (node cuối trỏ về đầu) và có **head giả** — một
 node không chứa dữ liệu, chỉ làm mốc. Danh sách rỗng là head trỏ vào chính nó:
 
-```text
- rỗng:      ┌────────┐            có 2 phần tử:
-            │  head  │◄──┐         ┌──────┐   ┌─────┐   ┌─────┐
-        ┌──►│ next ●─┼───┘    ┌──►│ head │──►│  A  │──►│  B  │──┐
-        └───┼─● prev │        │   └──────┘◄──└─────┘◄──└─────┘  │
-            └────────┘        └─────────────────────────────────┘
-```
+<CircularList />
 
 Nhờ vòng + head giả, **không có trường hợp đặc biệt** nào: thêm vào đầu, vào cuối, xoá phần tử đầu hay cuối đều là
 cùng một đoạn code sửa bốn con trỏ, không có `if (head == NULL)`.
@@ -127,17 +118,7 @@ struct list_head *p = /* ... */;
 struct task *t = container_of(p, struct task, run);
 ```
 
-```text
- struct task t              địa chỉ
- ┌──────────────┐ ◄──────── &t            = 0x1000
- │ prio         │
- │ name[8]      │
- │ run.next     │ ◄──────── &t.run        = 0x1010   offsetof(struct task, run) = 0x10
- │ run.prev     │
- │ all.next     │ ◄──────── &t.all        = 0x1020
- │ all.prev     │
- └──────────────┘
-```
+<ContainerOf />
 
 `container_of(&t.run, struct task, run)` = 0x1010 − 0x10 = 0x1000 = `&t`. Đây chính là macro trong
 `include/linux/container_of.h`, chỉ thiếu phần kiểm tra kiểu lúc biên dịch.

@@ -1,0 +1,51 @@
+---
+// DSA Module 7: naive recursion for fib(5) recomputes the same subproblems; a table computes each once.
+import Figure from '../Figure.astro';
+
+type N = { n: number; x: number; y: number; p: number | null };
+const nodes: N[] = [];
+// Lay out the call tree of fib(5): leaves get consecutive slots, parents sit over their children.
+let slot = 0;
+function build(n: number, depth: number, p: number | null): number {
+  const i = nodes.length;
+  nodes.push({ n, x: 0, y: 26 + depth * 50, p });
+  if (n < 2) { nodes[i].x = 30 + slot++ * 46; return nodes[i].x; }
+  const a = build(n - 1, depth + 1, i), b = build(n - 2, depth + 1, i);
+  nodes[i].x = (a + b) / 2;
+  return nodes[i].x;
+}
+build(5, 0, null);
+const calls = (n: number) => nodes.filter((t) => t.n === n).length;
+const R = 15;
+const fib = [0, 1, 1, 2, 3, 5];
+const TX = 480, CW = 36;
+---
+<Figure id="dsa-fib" w={720} h={300}
+  title="Bài toán con chồng lặp: fib(5)"
+  desc={`Cây gọi đệ quy ngây thơ của fib(5) có ${nodes.length} lần gọi: fib(3) được tính ${calls(3)} lần, fib(2) ${calls(2)} lần, fib(1) ${calls(1)} lần. Bảng DP điền f0 tới f5 là 0, 1, 1, 2, 3, 5, mỗi ô một lần, mỗi ô tính từ hai ô ngay trước.`}
+  caption="Đệ quy ngây thơ giải lại cùng một bài con nhiều lần: số lần gọi tăng theo hàm mũ. Bảng giải mỗi bài con đúng một lần, theo thứ tự sao cho ô cần dùng luôn đã có.">
+  {nodes.map((t) => t.p !== null && <line class="ln" x1={nodes[t.p].x} y1={nodes[t.p].y} x2={t.x} y2={t.y} />)}
+  {nodes.map((t) => (
+    <>
+      <circle class={t.n === 3 ? 'bx-acc' : t.n === 2 ? 'bx-bad' : 'bx'} cx={t.x} cy={t.y} r={R} />
+      <text class="t-sm t-mid t-b" x={t.x} y={t.y + 4}>{t.n}</text>
+    </>
+  ))}
+  <text class="t-sm" x="20" y="270"><tspan class="t-b">{nodes.length}</tspan> lần gọi: <tspan class="t-acc">fib(3) × {calls(3)}</tspan>, <tspan class="t-bad">fib(2) × {calls(2)}</tspan></text>
+  <text class="t-sm t-muted" x="20" y="290">fib(n) ngây thơ: khoảng 1,6ⁿ lần gọi</text>
+
+  <text class="t-sm t-b" x={TX} y="26">bảng: mỗi ô một lần</text>
+  {fib.map((v, i) => (
+    <>
+      <text class="t-sm t-muted t-mid t-mono" x={TX + i * CW + 16} y="56">f{i}</text>
+      <rect class={i === 5 ? 'bx-ok' : 'bx'} x={TX + i * CW} y="64" width={CW - 4} height="32" rx="3" />
+      <text class="t-mid t-b" x={TX + i * CW + 16} y="85">{v}</text>
+    </>
+  ))}
+  {[3, 4].map((d) => (
+    <path class="ln-ok" d={`M${TX + d * CW + 16} 100 Q ${TX + (d + 0.5) * CW + 16} ${118 + (4 - d) * 14} ${TX + 5 * CW + 16} 100`} marker-end="url(#dsa-fib-arr-ok)" />
+  ))}
+  <text class="t-sm t-ok" x={TX} y="160">f5 = f4 + f3</text>
+  <text class="t-sm t-muted" x={TX} y="180">6 ô, O(n); chỉ cần giữ</text>
+  <text class="t-sm t-muted" x={TX} y="198">hai ô cuối: O(1) bộ nhớ</text>
+</Figure>

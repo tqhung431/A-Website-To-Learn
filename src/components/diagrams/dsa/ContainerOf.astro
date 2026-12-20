@@ -1,0 +1,41 @@
+---
+// DSA Module 1: container_of: from a pointer to an embedded list_head back to its struct task.
+import Figure from '../Figure.astro';
+
+const fields: [string, number, string, string][] = [
+  ['prio', 0x00, 'int', 'bx'],
+  ['name[8]', 0x04, 'char[8]', 'bx'],
+  ['run.next', 0x10, '', 'bx-acc'],
+  ['run.prev', 0x18, '', 'bx-acc'],
+  ['all.next', 0x20, '', 'bx'],
+  ['all.prev', 0x28, '', 'bx'],
+];
+const X = 260, RH = 30, Y0 = 30;
+const yOf = (off: number) => Y0 + fields.findIndex(([, o]) => o === off) * RH;
+---
+<Figure id="dsa-cof" w={720} h={258}
+  title="container_of: từ con trỏ tới list_head về lại struct task"
+  desc="struct task bắt đầu ở 0x1000. Trường run nằm ở offset 0x10, tức địa chỉ 0x1010. Danh sách chỉ đưa cho ta con trỏ 0x1010. container_of trừ offset 0x10 và được 0x1000, chính là địa chỉ của struct task."
+  caption="Danh sách chỉ nối các list_head với nhau và không biết gì về struct task. container_of(p, struct task, run) = (char *)p − offsetof(struct task, run).">
+  <text class="t-b t-mid" x={X + 90} y="20">struct task t</text>
+  {fields.map(([name, off, type, cls], i) => (
+    <>
+      <rect class={cls} x={X} y={Y0 + i * RH} width="180" height={RH - 2} rx="2" />
+      <text class="t-sm t-mono" x={X + 10} y={Y0 + i * RH + 19}>{name}</text>
+      <text class="t-sm t-muted t-mono t-end" x={X + 170} y={Y0 + i * RH + 19}>+0x{off.toString(16).padStart(2, '0')}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={X} y={Y0 + 6 * RH + 18}>run và all: hai struct list_head nhúng bên trong,</text>
+  <text class="t-sm t-muted" x={X} y={Y0 + 6 * RH + 33}>nên một task nằm trên hai danh sách cùng lúc</text>
+
+  <text class="t-mono t-end" x={X - 60} y={yOf(0) + 18}>&amp;t = 0x1000</text>
+  <line class="ln-ok" x1={X - 54} y1={yOf(0) + 14} x2={X - 6} y2={yOf(0) + 14} marker-end="url(#dsa-cof-arr-ok)" />
+  <text class="t-mono t-acc t-end" x={X - 60} y={yOf(0x10) + 18}>p = 0x1010</text>
+  <line class="ln-acc" x1={X - 54} y1={yOf(0x10) + 14} x2={X - 6} y2={yOf(0x10) + 14} marker-end="url(#dsa-cof-arr-acc)" />
+  <path class="ln-ok" d={`M${X + 186} ${yOf(0x10) + 14} C ${X + 240} ${yOf(0x10) + 10}, ${X + 240} ${yOf(0) + 18}, ${X + 186} ${yOf(0) + 14}`}
+    marker-end="url(#dsa-cof-arr-ok)" />
+  <text class="t-sm t-ok" x={X + 236} y={yOf(0) + 30}>− offsetof(struct task, run)</text>
+  <text class="t-sm t-ok" x={X + 236} y={yOf(0) + 46}>= 0x1010 − 0x10 = 0x1000</text>
+  <text class="t-sm t-muted" x={X + 236} y={yOf(0x10) + 40}>p do danh sách đưa cho,</text>
+  <text class="t-sm t-muted" x={X + 236} y={yOf(0x10) + 55}>trỏ vào giữa struct</text>
+</Figure>

@@ -1,0 +1,31 @@
+---
+// DSA Module 3: hlist_head with one pointer; each node's pprev holds the address of the pointer that points at it.
+import Figure from '../Figure.astro';
+
+const HX = 30, AX = 250, BX = 500, Y = 50;
+---
+<Figure id="dsa-hlist" w={720} h={226}
+  title="hlist: đầu bucket một con trỏ, node giữ pprev"
+  desc="head có một con trỏ first trỏ tới node A. A.next trỏ tới B, B.next là NULL. A.pprev chứa địa chỉ của head.first; B.pprev chứa địa chỉ của A.next. Xoá node n chỉ cần *n->pprev = n->next, dù n đứng đầu hay giữa bucket."
+  caption="pprev không trỏ tới node trước mà tới con trỏ đang trỏ vào mình (head.first hoặc next của node trước). Nhờ vậy *n->pprev = n->next xoá được mọi node, không cần trường hợp đặc biệt cho node đầu.">
+  <rect class="bx-acc" x={HX} y={Y} width="120" height="34" rx="4" />
+  <text class="t-mono t-mid" x={HX + 60} y={Y + 22}>first</text>
+  <text class="t-b t-mid" x={HX + 60} y={Y - 10}>hlist_head</text>
+  {[[AX, 'node A'], [BX, 'node B']].map(([x, n]) => (
+    <>
+      <text class="t-b t-mid" x={Number(x) + 70} y={Y - 10}>{n}</text>
+      <rect class="bx" x={x} y={Y} width="140" height="34" rx="4" />
+      <text class="t-mono" x={Number(x) + 12} y={Y + 22}>next</text>
+      <rect class="bx" x={x} y={Y + 34} width="140" height="34" rx="4" />
+      <text class="t-mono" x={Number(x) + 12} y={Y + 56}>pprev</text>
+    </>
+  ))}
+  <text class="t-sm t-muted t-mono" x={BX + 96} y={Y + 22}>NULL</text>
+  <line class="ln" x1={HX + 120} y1={Y + 17} x2={AX - 6} y2={Y + 17} marker-end="url(#dsa-hlist-arr)" />
+  <line class="ln" x1={AX + 70} y1={Y + 17} x2={BX - 6} y2={Y + 17} marker-end="url(#dsa-hlist-arr)" />
+  <path class="ln-acc dash" d={`M${AX + 70} ${Y + 62} C ${AX + 40} ${Y + 130}, ${HX + 60} ${Y + 120}, ${HX + 60} ${Y + 40}`} marker-end="url(#dsa-hlist-arr-acc)" />
+  <text class="t-sm t-acc" x={HX + 70} y={Y + 136}>A.pprev = &amp;head.first</text>
+  <path class="ln-acc dash" d={`M${BX + 70} ${Y + 62} C ${BX + 40} ${Y + 130}, ${AX + 40} ${Y + 120}, ${AX + 36} ${Y + 6}`} marker-end="url(#dsa-hlist-arr-acc)" />
+  <text class="t-sm t-acc" x={AX + 150} y={Y + 136}>B.pprev = &amp;A.next</text>
+  <text class="t-mono t-ok" x="30" y={Y + 166}>xoá n:  *n-&gt;pprev = n-&gt;next;</text>
+</Figure>

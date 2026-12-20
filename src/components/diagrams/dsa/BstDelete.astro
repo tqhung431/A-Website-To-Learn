@@ -1,0 +1,48 @@
+---
+// DSA Module 4: deleting a node with two children: its successor (leftmost of the right subtree) moves into its place.
+import Figure from '../Figure.astro';
+
+type N = [string, number, number, number | null, string];
+const R = 18;
+const before: N[] = [
+  ['20', 170, 44, null, 'bad'],
+  ['10', 90, 110, 0, ''],
+  ['30', 250, 110, 0, ''],
+  ['25', 210, 176, 2, 'ok'],
+  ['35', 290, 176, 2, ''],
+  ['27', 245, 242, 3, 'acc'],
+];
+const after: N[] = [
+  ['25', 550, 44, null, 'ok'],
+  ['10', 470, 110, 0, ''],
+  ['30', 630, 110, 0, ''],
+  ['27', 590, 176, 2, 'acc'],
+  ['35', 670, 176, 2, ''],
+];
+const cls = (c: string) => (c ? `bx-${c}` : 'bx');
+---
+<Figure id="dsa-bstdel" w={720} h={300}
+  title="Xoá node có hai con"
+  desc="Trước: node 20 cần xoá, con trái 10, con phải 30; 30 có con trái 25 và con phải 35; 25 có con phải 27. Phần tử kế tiếp của 20 là 25, node trái nhất của cây con phải. Sau: node 25 được dời lên chỗ của 20, có con 10 và 30, còn 27 lên chỗ cũ của 25 làm con trái của 30."
+  caption="Phần tử kế tiếp lớn hơn mọi node bên trái và nhỏ hơn mọi node còn lại bên phải, nên đứng vào chỗ cũ mà không vi phạm quy tắc BST. Với cây intrusive kiểu kernel, dời chính node 25 (đổi left, right, parent), không chép khoá.">
+  {[before, after].map((ns) => ns.map(([, x, y, p]) => p !== null && (
+    <line class="ln" x1={ns[p][1]} y1={ns[p][2]} x2={x} y2={y} />
+  )))}
+  {[before, after].map((ns) => ns.map(([k, x, y, , c]) => (
+    <>
+      <circle class={cls(c)} cx={x} cy={y} r={R} />
+      <text class="t-mid t-b" x={x} y={y + 5}>{k}</text>
+    </>
+  )))}
+  <text class="t-sm t-bad" x="196" y="40">xoá 20</text>
+  <text class="t-sm t-ok t-end" x="186" y="182">kế tiếp</text>
+  <text class="t-sm t-muted" x="44" y="210">trái nhất của</text>
+  <text class="t-sm t-muted" x="44" y="226">cây con phải</text>
+  <path class="ln-ok dash" d="M196 164 Q 150 60 188 50" marker-end="url(#dsa-bstdel-arr-ok)" />
+  <path class="ln-acc dash" d="M264 236 Q 290 214 228 184" marker-end="url(#dsa-bstdel-arr-acc)" />
+  <text class="t-sm t-acc" x="270" y="250">27 lên chỗ của 25</text>
+  <line class="ln" x1="350" y1="140" x2="420" y2="140" marker-end="url(#dsa-bstdel-arr)" />
+  <text class="t-b t-mid" x="170" y="290">trước</text>
+  <text class="t-b t-mid" x="560" y="290">sau</text>
+  <text class="t-sm t-muted t-mid" x="570" y="242">in-order vẫn là 10, 25, 27, 30, 35</text>
+</Figure>

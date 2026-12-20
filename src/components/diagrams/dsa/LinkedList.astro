@@ -1,0 +1,38 @@
+---
+// DSA Module 1: a singly linked list, and inserting after a node you already hold: two pointer writes.
+import Figure from '../Figure.astro';
+
+const vals = [7, 3, 9];
+const X0 = 110, GAP = 170;
+---
+<Figure id="dsa-list" w={720} h={230}
+  title="Danh sách liên kết đơn và chèn sau một node đã có con trỏ"
+  desc="head trỏ tới node 7, node 7 trỏ tới 3, 3 trỏ tới 9, 9 trỏ NULL. Chèn 5 sau node 3: cho next của 5 trỏ tới 9, rồi cho next của 3 trỏ tới 5. Hai lần ghi con trỏ, không dời dữ liệu nào: O(1)."
+  caption="Các node nằm ở đâu cũng được trong bộ nhớ; chỉ con trỏ next nối chúng. Có sẵn con trỏ tới node thì chèn hay xoá là O(1). Tìm phần tử thứ i thì phải đi từ đầu: O(n).">
+  <text class="t-b" x="20" y="54">head</text>
+  <line class="ln" x1="62" y1="50" x2={X0 - 6} y2="50" marker-end="url(#dsa-list-arr)" />
+  {vals.map((v, i) => {
+    const x = X0 + i * GAP;
+    return (
+      <>
+        <rect class="bx" x={x} y="30" width="96" height="40" rx="4" />
+        <line class="grid" x1={x + 56} y1="30" x2={x + 56} y2="70" style="stroke:var(--el-border-strong)" />
+        <text class="t-lg t-mid" x={x + 28} y="56">{v}</text>
+        {i < 2 ? (
+          <>
+            <circle class="dot-muted" cx={x + 76} cy="50" r="4" />
+            <line class={i === 1 ? 'ln-bad dash' : 'ln'} x1={x + 80} y1="50" x2={x + GAP - 6} y2="50" marker-end={`url(#dsa-list-arr${i === 1 ? '-bad' : ''})`} />
+          </>
+        ) : <text class="t-sm t-mid t-muted" x={x + 76} y="55">NULL</text>}
+      </>
+    );
+  })}
+  <rect class="bx-ok" x={X0 + 1.5 * GAP} y="140" width="96" height="40" rx="4" />
+  <line class="grid" x1={X0 + 1.5 * GAP + 56} y1="140" x2={X0 + 1.5 * GAP + 56} y2="180" style="stroke:var(--el-border-strong)" />
+  <text class="t-lg t-mid" x={X0 + 1.5 * GAP + 28} y="166">5</text>
+  <path class="ln-ok" d={`M${X0 + GAP + 76} 74 Q ${X0 + GAP + 90} 150 ${X0 + 1.5 * GAP - 6} 156`} marker-end="url(#dsa-list-arr-ok)" />
+  <text class="t-sm t-ok" x={X0 + GAP - 8} y="132">② 3.next = 5</text>
+  <path class="ln-ok" d={`M${X0 + 1.5 * GAP + 80} 160 Q ${X0 + 2 * GAP + 40} 160 ${X0 + 2 * GAP + 30} 76`} marker-end="url(#dsa-list-arr-ok)" />
+  <text class="t-sm t-ok" x={X0 + 2 * GAP + 44} y="132">① 5.next = 9</text>
+  <text class="t-sm t-muted" x="20" y="214">Thứ tự quan trọng: làm ② trước thì mất con trỏ duy nhất tới 9.</text>
+</Figure>

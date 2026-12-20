@@ -1,0 +1,40 @@
+---
+// DSA Module 1: an int32_t array in memory, and what inserting in the middle costs.
+import Figure from '../Figure.astro';
+
+const vals = [7, 3, 9, 1, 4, 6];
+const after = [7, 3, 5, 9, 1, 4, 6];
+const X0 = 110, CW = 64;
+---
+<Figure id="dsa-array" w={720} h={250}
+  title="Mảng trong bộ nhớ và cái giá của chèn vào giữa"
+  desc="Mảng int32_t a gồm 6 phần tử 7, 3, 9, 1, 4, 6 nằm liền nhau từ địa chỉ 0x100, mỗi phần tử 4 byte, nên a[i] nằm ở 0x100 cộng 4 nhân i. Chèn 5 vào vị trí 2 phải dời 9, 1, 4, 6 sang phải một ô: O(n)."
+  caption="Địa chỉ của a[i] là a + 4·i: một phép nhân và một phép cộng, nên đọc theo chỉ số là O(1). Cái giá của liền nhau: chèn vào giữa phải dời cả phần đuôi.">
+  {vals.map((v, i) => (
+    <>
+      <text class="t-sm t-muted t-mid t-mono" x={X0 + i * CW + CW / 2} y="18">0x{(0x100 + 4 * i).toString(16)}</text>
+      <rect class={i === 3 ? 'bx-acc' : 'bx'} x={X0 + i * CW} y="26" width={CW - 4} height="40" rx="3" />
+      <text class="t-lg t-mid" x={X0 + i * CW + CW / 2 - 2} y="52">{v}</text>
+      <text class="t-sm t-muted t-mid" x={X0 + i * CW + CW / 2 - 2} y="84">a[{i}]</text>
+    </>
+  ))}
+  <text class="t-b t-end" x={X0 - 14} y="52">a[]</text>
+  <text class="t-sm t-acc" x={X0 + 6 * CW + 10} y="44">&amp;a[3] = 0x100 + 4·3</text>
+  <text class="t-sm t-acc" x={X0 + 6 * CW + 10} y="60">= 0x10c → O(1)</text>
+
+  <line class="grid" x1="10" y1="104" x2="710" y2="104" />
+  <text class="t-b t-end" x={X0 - 14} y="156">chèn 5</text>
+  <text class="t-b t-end" x={X0 - 14} y="172">vào a[2]</text>
+  {after.map((v, i) => (
+    <>
+      <rect class={i === 2 ? 'bx-ok' : i > 2 ? 'bx-acc' : 'bx'} x={X0 + i * CW} y="146" width={CW - 4} height="40" rx="3" />
+      <text class="t-lg t-mid" x={X0 + i * CW + CW / 2 - 2} y="172">{v}</text>
+    </>
+  ))}
+  {[3, 4, 5, 6].map((i) => (
+    <path class="ln-acc" d={`M${X0 + (i - 1) * CW + CW / 2} 140 Q ${X0 + (i - 0.5) * CW} 118 ${X0 + i * CW + CW / 2 - 6} 140`}
+      marker-end="url(#dsa-array-arr-acc)" />
+  ))}
+  <text class="t-sm t-acc" x={X0 + 3 * CW} y="210">4 phần tử phải dời sang phải (memmove phần đuôi): O(n)</text>
+  <text class="t-sm t-muted" x={X0 + 3 * CW} y="228">chèn vào đầu n lần liên tiếp: O(n²)</text>
+</Figure>

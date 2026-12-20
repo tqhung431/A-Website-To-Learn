@@ -1,0 +1,50 @@
+---
+// DSA Module 8: bitmap_find_next_zero_area for nr = 4 zero bits aligned to 4, traced step by step.
+import Figure from '../Figure.astro';
+
+const N = 20, NR = 4, AL = 4;
+const map = [1, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1];
+// Trace the algorithm from the lesson.
+type Step = { zero: number; index: number; busy: number | null };
+const steps: Step[] = [];
+let start = 0, result = -1;
+for (;;) {
+  let zero = start; while (zero < N && map[zero]) zero++;
+  const index = Math.ceil(zero / AL) * AL;
+  if (index + NR > N) break;
+  let busy = index; while (busy < index + NR && !map[busy]) busy++;
+  if (busy < index + NR) { steps.push({ zero, index, busy }); start = busy + 1; continue; }
+  steps.push({ zero, index, busy: null }); result = index; break;
+}
+const CW = 30, X0 = 90;
+const bx = (i: number) => X0 + i * CW;
+const MY = 30;
+---
+<Figure id="dsa-zarea" w={720} h={250}
+  title="Tìm vùng bit 0 liên tiếp có căn lề"
+  desc={`Bitmap ${N} bit, cần ${NR} bit 0 liên tiếp bắt đầu ở chỉ số chia hết cho ${AL}. ${steps.map((s, k) => `Lượt ${k + 1}: bit 0 đầu tiên ở ${s.zero}, làm tròn lên ${s.index}, ${s.busy === null ? `đoạn [${s.index}, ${s.index + NR}) trống nên trả về ${s.index}` : `đoạn [${s.index}, ${s.index + NR}) có bit bật ở ${s.busy} nên tìm lại từ ${s.busy + 1}`}.`).join(' ')}`}
+  caption="Mỗi lượt nhảy qua bit bận tới busy + 1, không thử từng vị trí. Trên bitmap thật, find_next_zero_bit và find_next_bit xét từng từ 64 bit, nên các từ toàn 1 hay toàn 0 được bỏ qua bằng một phép so sánh.">
+  {map.map((b, i) => (
+    <>
+      {i % AL === 0 && <line class="grid" x1={bx(i) - 2} y1={MY - 8} x2={bx(i) - 2} y2={MY + 36} style="stroke-width:1.5" />}
+      <text class="t-sm t-muted t-mid t-mono" x={bx(i) + CW / 2 - 2} y={MY - 12}>{i}</text>
+      <rect class={b ? 'bx-acc' : 'bx'} x={bx(i)} y={MY} width={CW - 4} height="28" rx="3" />
+      <text class={`t-sm t-mid t-mono ${b ? 't-b' : 't-muted'}`} x={bx(i) + CW / 2 - 2} y={MY + 19}>{b}</text>
+    </>
+  ))}
+  {steps.map((s, k) => {
+    const y = 96 + k * 44;
+    const ok = s.busy === null;
+    return (
+      <>
+        <text class="t-sm t-b t-end" x={X0 - 14} y={y + 15}>lượt {k + 1}</text>
+        <rect class={ok ? 'bx-ok' : 'bx-bad'} x={bx(s.index)} y={y} width={NR * CW - 4} height="22" rx="3" />
+        <text class={`t-sm t-mid ${ok ? 't-ok' : 't-bad'}`} x={bx(s.index) + (NR * CW) / 2 - 2} y={y + 15}>[{s.index}, {s.index + NR})</text>
+        <text class="t-sm t-muted" x={bx(s.index) + NR * CW + 8} y={y + 15}>
+          {ok ? '' : `bận ở ${s.busy} → tìm lại từ ${s.busy! + 1}`}
+        </text>
+        {ok && <text class="t-sm t-ok t-b" x={bx(s.index) + NR * CW + 8} y={y + 15}>trống: trả về {s.index}</text>}
+      </>
+    );
+  })}
+</Figure>

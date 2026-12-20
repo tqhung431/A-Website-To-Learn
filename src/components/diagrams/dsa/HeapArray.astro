@@ -1,0 +1,42 @@
+---
+// DSA Module 4: a binary min-heap drawn as a tree and as the array it lives in; index arithmetic for node 1.
+import Figure from '../Figure.astro';
+
+const vals = [10, 20, 15, 40, 30, 50, 18];
+const pos: [number, number][] = [[400, 30], [270, 90], [530, 90], [205, 150], [335, 150], [465, 150], [595, 150]];
+const R = 18, CW = 60, AX = 400 - (7 * CW) / 2, AY = 206;
+const cls = (i: number) => (i === 1 ? 'bx-acc' : i === 3 || i === 4 ? 'bx-ok' : 'bx');
+const ccx = (i: number) => AX + i * CW + CW / 2;
+---
+<Figure id="dsa-heap" w={720} h={320}
+  title="Binary heap: cây đầy đủ nằm trong mảng"
+  desc="Heap nhỏ nhất với các phần tử 10, 20, 15, 40, 30, 50, 18. Gốc 10 ở index 0; con của nó là 20 ở index 1 và 15 ở index 2; con của 20 là 40 và 30 ở index 3 và 4; con của 15 là 50 và 18 ở index 5 và 6. Với node index 1: cha ở (1 − 1) / 2 = 0, con trái ở 2·1 + 1 = 3, con phải ở 2·1 + 2 = 4."
+  caption="Cây lấp từng tầng từ trái sang nên không có lỗ: đọc các tầng từ trên xuống, trái sang phải, là được mảng. Không cần con trỏ; cha và con tính bằng số học trên index. Quy tắc chỉ là cha ≤ con, anh em không cần theo thứ tự.">
+  {pos.map(([x, y], i) => i > 0 && (
+    <line class={i === 1 || i === 3 || i === 4 ? 'ln-acc' : 'ln'} x1={pos[(i - 1) >> 1][0]} y1={pos[(i - 1) >> 1][1]} x2={x} y2={y} />
+  ))}
+  {pos.map(([x, y], i) => (
+    <>
+      <circle class={cls(i)} cx={x} cy={y} r={R} />
+      <text class="t-mid t-b" x={x} y={y + 5}>{vals[i]}</text>
+      <text class="t-sm t-muted t-mono" x={x + R + 4} y={y - 10}>{i}</text>
+    </>
+  ))}
+  {vals.map((v, i) => (
+    <>
+      <rect class={cls(i)} x={AX + i * CW} y={AY} width={CW - 4} height="34" rx="3" />
+      <text class="t-mid t-b" x={ccx(i) - 2} y={AY + 22}>{v}</text>
+      <text class="t-sm t-muted t-mid t-mono" x={ccx(i) - 2} y={AY + 52}>{i}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted t-end" x={AX - 10} y={AY + 22}>mảng</text>
+  <text class="t-sm t-muted t-end" x={AX - 10} y={AY + 52}>index</text>
+  {[3, 4].map((j) => (
+    <path class="ln-ok" d={`M${ccx(1) - 2} ${AY + 60} Q ${(ccx(1) + ccx(j)) / 2} ${AY + 96 + (j - 3) * 14} ${ccx(j) - 2} ${AY + 62}`} marker-end="url(#dsa-heap-arr-ok)" />
+  ))}
+  <path class="ln dash" d={`M${ccx(1) - 2} ${AY + 60} Q ${(ccx(0) + ccx(1)) / 2} ${AY + 88} ${ccx(0) - 2} ${AY + 62}`} marker-end="url(#dsa-heap-arr)" />
+  <text class="t-sm t-mono" x="0" y="30">parent(i) = (i − 1) / 2</text>
+  <text class="t-sm t-mono t-ok" x="0" y="50">left(i)   = 2i + 1</text>
+  <text class="t-sm t-mono t-ok" x="0" y="70">right(i)  = 2i + 2</text>
+  <text class="t-sm t-acc" x={ccx(4) + 40} y={AY + 92}>i = 1: cha 0, con 3 và 4</text>
+</Figure>

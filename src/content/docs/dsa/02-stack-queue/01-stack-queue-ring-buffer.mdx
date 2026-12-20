@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import RingBuffer from '../../../../components/diagrams/dsa/RingBuffer.astro';
+import StackBrackets from '../../../../components/diagrams/dsa/StackBrackets.astro';
+import AcquireRelease from '../../../../components/diagrams/dsa/AcquireRelease.astro';
 
 ## Stack: vào sau, ra trước (LIFO)
 
@@ -34,6 +37,8 @@ bool push(struct stack *s, struct opener o)
 Với dữ liệu lồng nhau, **giới hạn độ sâu** cũng là một tính năng: file device tree lồng 65 cấp gần như chắc chắn là
 file hỏng, và một parser đệ quy không giới hạn là cách dễ nhất để làm tràn call stack. Lab 2.1 dùng giới hạn 64.
 
+<StackBrackets />
+
 ## Queue: vào trước, ra trước (FIFO)
 
 Queue thêm ở cuối, lấy ở đầu: hàng đợi gói tin, hàng đợi lệnh gửi xuống thiết bị, dữ liệu nhận từ UART. Cài bằng
@@ -45,16 +50,7 @@ Queue thêm ở cuối, lấy ở đầu: hàng đợi gói tin, hàng đợi l�
 Ring buffer là một mảng `size` ô cộng hai chỉ số: `head` (ô sẽ ghi tiếp) và `tail` (ô sẽ đọc tiếp). Khi chạm cuối
 mảng, chỉ số quay về 0.
 
-```text
- size = 8, đã ghi 6 byte, đã đọc 2:
-
-  index    0   1   2   3   4   5   6   7
-         ┌───┬───┬───┬───┬───┬───┬───┬───┐
-  buf    │   │   │ C │ D │ E │ F │   │   │
-         └───┴───┴───┴───┴───┴───┴───┴───┘
-                   ▲               ▲
-                 tail = 2        head = 6        count = head - tail = 4
-```
+<RingBuffer />
 
 ### Chỉ số chạy tự do và kích thước lũy thừa 2
 
@@ -109,6 +105,8 @@ uint32_t head = atomic_load_explicit(&r->head, memory_order_acquire);
 /* acquire: mọi lần đọc PHÍA SAU thấy được những gì producer đã ghi trước lần release đó */
 uint8_t b = r->buf[tail & r->mask];
 ```
+
+<AcquireRelease />
 
 Quy tắc dễ nhớ cho ring buffer SPSC:
 

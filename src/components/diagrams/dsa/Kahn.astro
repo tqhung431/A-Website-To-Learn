@@ -1,0 +1,42 @@
+---
+// DSA Module 5: Kahn's algorithm; vertices grouped by the round in which their in-degree reaches 0.
+import Figure from '../Figure.astro';
+import { trim } from './geo';
+
+const R = 20;
+type V = [string, number, number, number];
+// name, x, y, initial in-degree
+const v: V[] = [
+  ['a', 110, 70, 0], ['e', 110, 180, 0],
+  ['b', 340, 50, 1], ['c', 340, 160, 2],
+  ['d', 570, 105, 2],
+];
+const ix = (n: string) => v.findIndex((t) => t[0] === n);
+const edges: [string, string][] = [['a', 'b'], ['a', 'c'], ['e', 'c'], ['b', 'd'], ['c', 'd']];
+const waves: [number, string, string][] = [[110, 'đợt 1', 'bậc vào 0 ngay từ đầu'], [340, 'đợt 2', 'sau khi xong a, e'], [570, 'đợt 3', 'sau khi xong b, c']];
+---
+<Figure id="dsa-kahn" w={720} h={290}
+  title="Sắp xếp topo bằng thuật toán Kahn"
+  desc="Đồ thị a→b, a→c, e→c, b→d, c→d. Bậc vào ban đầu: a 0, e 0, b 1, c 2, d 2. Đợt 1 lấy a và e. Giảm bậc vào làm b và c về 0, thành đợt 2. Xong b và c thì d về 0, thành đợt 3. Một thứ tự topo là a, e, b, c, d. Các đỉnh cùng đợt không phụ thuộc nhau nên chạy song song được."
+  caption="Con số cạnh mỗi đỉnh là bậc vào ban đầu. Đỉnh cùng một đợt đều sẵn sàng cùng lúc: đó là chỗ make -j và BitBake chạy song song. Nếu có chu trình, các đỉnh trên vòng không bao giờ về 0 và kết quả thiếu đỉnh.">
+  {waves.map(([x, h, s]) => (
+    <>
+      <rect class="zone" x={x - 90} y="0" width="180" height="222" rx="8" />
+      <text class="t-sm t-b t-mid" x={x} y="244">{h}</text>
+      <text class="t-sm t-muted t-mid" x={x} y="262">{s}</text>
+    </>
+  ))}
+  {edges.map(([a, b]) => {
+    const t = trim(v[ix(a)][1], v[ix(a)][2], v[ix(b)][1], v[ix(b)][2], R, R + 3);
+    return <line class="ln" {...t} marker-end="url(#dsa-kahn-arr)" />;
+  })}
+  {v.map(([n, x, y, d]) => (
+    <>
+      <circle class={d === 0 ? 'bx-ok' : 'bx'} cx={x} cy={y} r={R} />
+      <text class="t-mid t-b" x={x} y={y + 5}>{n}</text>
+      <circle class="bx-acc" cx={x + 20} cy={y - 18} r="10" />
+      <text class="t-sm t-mid t-mono t-b" x={x + 20} y={y - 14}>{d}</text>
+    </>
+  ))}
+  <text class="t-sm t-mono t-mid" x="340" y="212">kết quả: a, e, b, c, d</text>
+</Figure>

@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import SearchBench from '../../../../components/diagrams/dsa/SearchBench.astro';
+import Padding from '../../../../components/diagrams/dsa/Padding.astro';
+import CacheLayout from '../../../../components/diagrams/dsa/CacheLayout.astro';
 
 ## Big-O trả lời câu hỏi gì?
 
@@ -35,6 +38,8 @@ kích thước 2000 lần. Đây là kết quả trên máy dựng bài (x86-64,
    1048576         352.27          0.027
    2097152         716.12          0.027
 ```
+
+<SearchBench />
 
 - Cột **linear** gần như **gấp đôi** mỗi dòng: đúng O(n).
 - Cột **binary** gần như **đứng yên**: từ 65 nghìn lên 2 triệu phần tử (gấp 32 lần) chỉ thêm 5 bước so sánh,
@@ -68,6 +73,8 @@ struct bad  { uint8_t flag; uint32_t value; uint8_t id; };  /* sizeof = 12 */
 struct good { uint32_t value; uint8_t flag; uint8_t id; };  /* sizeof = 8  */
 ```
 
+<Padding />
+
 Trong `struct bad`, `value` phải nằm ở offset 4, nên có 3 byte trống sau `flag`. Sau `id` lại có 3 byte trống để
 mảng `struct bad[2]` vẫn căn lề đúng. Kết quả giống nhau trên x86-64 và ARM64 (đã kiểm tra bằng `qemu-aarch64`).
 Với hàng nghìn phần tử, sắp xếp lại các trường là cách tiết kiệm RAM rẻ nhất. Công cụ `pahole` in ra các lỗ này
@@ -99,6 +106,8 @@ array                     0.42 ns/element
 list, nodes in order      6.83 ns/element
 list, nodes scattered   186.89 ns/element
 ```
+
+<CacheLayout />
 
 Cả ba đều O(n). Mảng nhanh vì dữ liệu liền nhau: CPU nạp cả dòng cache 64 byte (16 số `int`) một lần và tự đoán
 trước dòng tiếp theo. Danh sách phải đọc xong `next` mới biết đi đâu tiếp. Khi các node nằm rải rác, gần như mỗi

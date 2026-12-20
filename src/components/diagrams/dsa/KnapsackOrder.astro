@@ -1,0 +1,41 @@
+---
+// DSA Module 7: 1-D knapsack: iterating c upward reuses the item; downward reads values from before the item.
+import Figure from '../Figure.astro';
+
+const CW = 70, X0 = 150;
+const cx = (i: number) => X0 + i * CW + CW / 2 - 2;
+const caps = [0, 10, 20, 30];
+const rows: [string, number[], number, string, string][] = [
+  ['duyệt tăng c', [0, 10, 20, 30], 40, 'bad', 'dp[30] = 30: lấy 3 lần'],
+  ['duyệt giảm c', [0, 10, 10, 10], 160, 'ok', 'dp[30] = 10: lấy 1 lần'],
+];
+---
+<Figure id="dsa-knap" w={720} h={268}
+  title="Knapsack một mảng: thứ tự duyệt c"
+  desc="Một tính năng kib = 10, value = 10, ngân sách 30, mảng dp ban đầu toàn 0. Duyệt tăng c: dp[10] = dp[0] + 10 = 10, rồi dp[20] đọc dp[10] vừa được cập nhật bởi chính tính năng này nên thành 20, rồi dp[30] thành 30: tính năng bị lấy ba lần. Duyệt giảm c: dp[30] đọc dp[20] còn là 0 nên thành 10, dp[20] đọc dp[10] còn 0 nên thành 10, dp[10] thành 10: lấy đúng một lần."
+  caption="dp[c − kib] phải là giá trị trước khi xét tính năng hiện tại. Duyệt giảm thì ô bên trái chưa bị ghi đè; duyệt tăng thì nó đã chứa chính tính năng này, thành knapsack không giới hạn.">
+  {rows.map(([name, vals, y, tone, res], r) => (
+    <>
+      <text class={`t-sm t-b t-end t-${tone}`} x={X0 - 14} y={y + 46}>{name}</text>
+      {caps.map((c, i) => (
+        <>
+          {r === 0 && <text class="t-sm t-muted t-mid t-mono" x={cx(i)} y={y - 22}>dp[{c}]</text>}
+          <rect class={i === 0 ? 'bx' : `bx-${tone}`} x={X0 + i * CW} y={y + 24} width={CW - 4} height="34" rx="3" />
+          <text class="t-mid t-b" x={cx(i)} y={y + 46}>{vals[i]}</text>
+        </>
+      ))}
+      {[1, 2, 3].map((i) => {
+        const order = r === 0 ? i : 4 - i;
+        return (
+          <>
+            <path class={r === 0 && i > 1 ? 'ln-bad' : 'ln'} d={`M${cx(i - 1) + 6} ${y + 20} Q ${(cx(i - 1) + cx(i)) / 2} ${y - 2} ${cx(i) - 6} ${y + 20}`} marker-end={`url(#dsa-knap-arr${r === 0 && i > 1 ? '-bad' : ''})`} />
+            <text class="t-sm t-muted t-mid" x={(cx(i - 1) + cx(i)) / 2} y={y + 4}>{order === 1 ? '①' : order === 2 ? '②' : '③'}</text>
+          </>
+        );
+      })}
+      <text class={`t-sm t-${tone}`} x={X0 + 4 * CW + 16} y={y + 46}>{res}</text>
+    </>
+  ))}
+  <text class="t-sm t-bad" x={X0} y="122">② đọc dp[10] đã chứa chính tính năng này</text>
+  <text class="t-sm t-ok" x={X0} y="242">③ đọc dp[0], ② đọc dp[10] khi nó còn là 0</text>
+</Figure>

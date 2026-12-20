@@ -7,6 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import Csr from '../../../../components/diagrams/dsa/Csr.astro';
+import BfsLayers from '../../../../components/diagrams/dsa/BfsLayers.astro';
+import DfsColors from '../../../../components/diagrams/dsa/DfsColors.astro';
+import Kahn from '../../../../components/diagrams/dsa/Kahn.astro';
+import UnionFind from '../../../../components/diagrams/dsa/UnionFind.astro';
 
 ## Đồ thị ở khắp nơi trong một bản build
 
@@ -35,11 +40,7 @@ Với n đỉnh và m cạnh:
 `adj[off[v] .. off[v + 1])`. Không con trỏ, không cấp phát cho từng cạnh, duyệt rất thân thiện với cache. Dựng nó bằng
 **counting sort** các cạnh theo nguồn, O(n + m) — `graph_finish()` của Lab 5.1 làm việc đó.
 
-```text
- cạnh: 0→1, 0→2, 1→3, 2→3              off: [0, 2, 3, 4, 4]
-                                        adj: [1, 2, 3, 3]
- hàng xóm của 0: adj[0..2) = {1, 2}     hàng xóm của 3: adj[4..4) = {}
-```
+<Csr />
 
 ## BFS: đi theo từng lớp
 
@@ -58,6 +59,8 @@ while (queue not empty) {
 		}
 }
 ```
+
+<BfsLayers />
 
 O(n + m). Mỗi đỉnh vào hàng đợi **đúng một lần**, nên hàng đợi n phần tử là đủ — kích thước biết trước, hợp với firmware.
 Đánh dấu lúc lấy ra thay vì lúc đẩy vào sẽ cho một đỉnh vào hàng đợi nhiều lần và tràn mảng: UBSan bắt đúng lỗi đó trong
@@ -82,6 +85,8 @@ Gặp một cạnh `v → w` với `w` **xám** nghĩa là `w` đang ở phía t
 chu trình. Gặp `w` **đen** thì không: `w` chỉ là một nhánh đã xét xong (ví dụ đỉnh dưới cùng của hình thoi). Hai màu
 "đã thăm/chưa thăm" không đủ để phân biệt hai trường hợp này — Lab 5.1 có test hình thoi để bắt lỗi đó.
 
+<DfsColors />
+
 <Aside type="caution" title="Đệ quy và stack">
 DFS đệ quy dùng một khung stack cho mỗi đỉnh trên đường đi. Một chuỗi 100 000 task là 100 000 khung — đủ để tràn stack
 8 MiB của user space, và chắc chắn tràn stack vài KiB của một task RTOS. Lab 5.1 giới hạn 2048 đỉnh nên đệ quy chấp nhận
@@ -97,6 +102,8 @@ thị **không có chu trình** (DAG). Thuật toán Kahn:
 2. Mọi đỉnh bậc vào 0 — không phụ thuộc gì — vào hàng đợi.
 3. Lấy ra đỉnh `v`, ghi vào kết quả; với mỗi cạnh `v → w`, giảm bậc vào của `w`; về 0 thì `w` vào hàng đợi.
 4. Nếu kết quả có ít hơn n đỉnh, phần còn lại nằm trên (hoặc phía sau) một chu trình.
+
+<Kahn />
 
 Kahn còn cho thấy **tính song song**: mọi đỉnh trong hàng đợi cùng lúc có thể chạy đồng thời. Đó là cách BitBake với
 `BB_NUMBER_THREADS` và `make -j` lấp đầy các core. Khi có chu trình, chúng báo lỗi kèm danh sách task trên vòng — thứ
@@ -122,6 +129,8 @@ và hỏi nhiều lần, **disjoint-set union** (union-find) rẻ hơn nhiều. 
 Union by size một mình đã đảm bảo độ sâu ≤ log₂ n: một node chỉ sâu thêm khi tập của nó bị nhập vào một tập ít nhất lớn
 bằng, tức kích thước tập chứa nó ít nhất gấp đôi. Kết hợp với path halving, chi phí trung bình mỗi thao tác gần như hằng số.
 Bộ nhớ: hai mảng n phần tử, không cấp phát gì thêm.
+
+<UnionFind />
 
 Đếm thành phần liên thông: bắt đầu với n, mỗi lần `union` thành công thì trừ 1.
 

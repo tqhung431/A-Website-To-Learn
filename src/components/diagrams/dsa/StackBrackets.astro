@@ -1,0 +1,39 @@
+---
+// DSA Module 2: a stack checking nested brackets, one column per character read.
+import Figure from '../Figure.astro';
+
+const input = ['{', '(', '[', ']', ')', '}'];
+// Stack contents after each character.
+const states: string[][] = [];
+let st: string[] = [];
+for (const c of input) {
+  st = '{(['.includes(c) ? [...st, c] : st.slice(0, -1);
+  states.push(st);
+}
+const X0 = 90, CW = 100, BASE = 180, BH = 30;
+---
+<Figure id="dsa-stack" w={720} h={250}
+  title="Stack kiểm tra ngoặc lồng nhau"
+  desc="Đọc lần lượt { ( [ ] ) }. Ba ký tự mở được push: stack thành {, rồi { (, rồi { ( [. Mỗi ký tự đóng pop đỉnh và phải khớp với nó: ] khớp [, ) khớp (, } khớp {. Cuối cùng stack rỗng: ngoặc hợp lệ."
+  caption="Ký tự mở: push. Ký tự đóng: pop và so với đỉnh; không khớp, hoặc stack rỗng khi cần pop, là lỗi. Đọc hết mà stack chưa rỗng cũng là lỗi. Lab 2.1 làm đúng việc này cho file device tree, với giới hạn 64 cấp.">
+  {input.map((c, i) => {
+    const x = X0 + i * CW;
+    const open = '{(['.includes(c);
+    return (
+      <>
+        <text class={`t-lg t-mid t-mono ${open ? 't-acc' : 't-ok'}`} x={x + 30} y="22">{c}</text>
+        <text class="t-sm t-muted t-mid" x={x + 30} y="40">{open ? 'push' : 'pop, khớp ✓'}</text>
+        {states[i].map((s, j) => (
+          <>
+            <rect class={j === states[i].length - 1 && open ? 'bx-acc' : 'bx'} x={x} y={BASE - (j + 1) * BH} width="60" height={BH - 3} rx="3" />
+            <text class="t-mid t-mono" x={x + 30} y={BASE - (j + 1) * BH + 19}>{s}</text>
+          </>
+        ))}
+        {states[i].length === 0 && <text class="t-sm t-ok t-mid" x={x + 30} y={BASE - 12}>rỗng ✓</text>}
+        <line class="axis" x1={x - 6} y1={BASE + 2} x2={x + 66} y2={BASE + 2} />
+      </>
+    );
+  })}
+  <text class="t-sm t-muted t-end" x={X0 - 14} y={BASE - 12}>đáy</text>
+  <text class="t-sm t-muted" x={X0} y={BASE + 30}>đỉnh stack là ô trên cùng; push và pop đều O(1), chỉ chạm vào đỉnh</text>
+</Figure>

@@ -1,0 +1,37 @@
+---
+// DSA Module 4: the same five keys inserted sorted (a chain) and in another order (balanced).
+import Figure from '../Figure.astro';
+
+type N = [number, number, number, number | null];
+const R = 17;
+const chain: N[] = [1, 2, 3, 4, 5].map((k, i) => [k, 50 + i * 46, 50 + i * 46, i === 0 ? null : i - 1]);
+const bal: N[] = [
+  [3, 540, 50, null],
+  [1, 470, 110, 0],
+  [4, 610, 110, 0],
+  [2, 505, 170, 1],
+  [5, 645, 170, 2],
+];
+const draw = (ns: N[]) => ns;
+---
+<Figure id="dsa-degen" w={720} h={300}
+  title="Thứ tự chèn quyết định hình dạng BST"
+  desc="Bên trái: chèn 1, 2, 3, 4, 5 theo thứ tự tăng, mỗi node là con phải của node trước, cây thành một đường thẳng cao 5. Bên phải: cùng năm khoá chèn theo thứ tự 3, 1, 4, 2, 5, cây cao 3. Lab 4.2 đo 512 vùng: chèn tăng dần cao 512, chèn ngẫu nhiên cao khoảng 20."
+  caption="BST không tự cân bằng chỉ tốt khi thứ tự chèn may mắn. Dữ liệu thật thường đã sắp xếp (địa chỉ từ device tree, số IRQ, timestamp), nên cây trần dễ rơi vào trường hợp bên trái.">
+  {[chain, bal].map((ns, j) => draw(ns).map(([, x, y, p]) => p !== null && (
+    <line class={j === 0 ? 'ln-bad' : 'ln-ok'} x1={ns[p][1]} y1={ns[p][2]} x2={x} y2={y} />
+  )))}
+  {[chain, bal].map((ns, j) => ns.map(([k, x, y]) => (
+    <>
+      <circle class={j === 0 ? 'bx-bad' : 'bx-ok'} cx={x} cy={y} r={R} />
+      <text class="t-mid t-b" x={x} y={y + 5}>{k}</text>
+    </>
+  )))}
+  <text class="t-b" x="20" y="18">chèn 1, 2, 3, 4, 5</text>
+  <text class="t-sm t-bad" x="290" y="200">chiều cao 5 = n</text>
+  <text class="t-sm t-bad" x="290" y="218">tìm 5: 5 bước, như danh sách</text>
+  <text class="t-b t-mid" x="560" y="18">chèn 3, 1, 4, 2, 5</text>
+  <text class="t-sm t-ok t-mid" x="560" y="214">chiều cao 3</text>
+  <line class="grid" x1="20" y1="252" x2="700" y2="252" />
+  <text class="t-sm" x="20" y="280"><tspan class="t-b">Lab 4.2, 512 vùng:</tspan> chèn tăng dần → cao <tspan class="t-bad t-b">512</tspan>; chèn ngẫu nhiên → cao khoảng <tspan class="t-ok t-b">20</tspan>; rbtree → không quá 18.</text>
+</Figure>

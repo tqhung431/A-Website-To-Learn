@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors } from './helpers';
 
-// Every System design theory page carries diagrams (src/components/diagrams).
+// Every System design and DSA theory page carries diagrams (src/components/diagrams).
 const THEORY = [
   '00-foundations/01-measure-first/',
   '01-load-balancing/01-load-balancing/',
@@ -13,7 +13,17 @@ const THEORY = [
   '07-consensus/01-consensus/',
   '08-operations/01-operations/',
   '09-case-study/01-url-shortener-design/',
-].map((p) => `system-design/${p}`);
+].map((p) => `system-design/${p}`).concat([
+  '00-getting-started/02-complexity-and-memory/',
+  '01-arrays-lists/01-arrays-and-lists/',
+  '02-stack-queue/01-stack-queue-ring-buffer/',
+  '03-hash-tables/01-hash-tables/',
+  '04-trees-heaps/01-trees-and-heaps/',
+  '05-graphs/01-graphs/',
+  '06-sorting-searching/01-sorting-and-searching/',
+  '07-dynamic-programming/01-dynamic-programming/',
+  '08-bit-manipulation/01-bit-manipulation/',
+].map((p) => `dsa/${p}`));
 
 test('diagrams: named, described, unique ids, markers resolve, drawn inside the frame', async ({ page }) => {
   const errors = collectErrors(page);
