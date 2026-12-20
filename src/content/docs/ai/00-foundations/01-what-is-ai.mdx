@@ -105,12 +105,14 @@ Mọi lab dùng **numpy**: một mảng số nhiều chiều với phép tính t
 <Quiz
   q="Chương trình nào dưới đây là học máy?"
   options={[
-    'Một bộ lọc chặn mọi tin nhắn chứa chữ "trúng thưởng", do một kỹ sư viết',
-    'Một mô hình đếm trong 10 000 tin nhắn đã gắn nhãn xem chữ nào hay xuất hiện ở tin rác, rồi dùng các con số đó để chấm tin mới',
-    'Một chương trình tìm đường ngắn nhất giữa hai cửa hàng bằng thuật toán Dijkstra',
+    'Bộ lọc do kỹ sư viết, chặn mọi tin có chữ "trúng thưởng" hay "quà tặng"',
+    'Bộ lọc đếm chữ trong 10 000 tin đã gắn nhãn rác/không rác, rồi chấm tin mới',
+    'Chương trình tìm đường ngắn nhất giữa hai cửa hàng bằng Dijkstra',
   ]}
   answer={1}
 >
+Một mô hình đếm trong 10 000 tin nhắn đã gắn nhãn xem chữ nào hay xuất hiện ở tin rác, rồi dùng các con số đó để chấm tin mới.
+
 Học máy là khi **quy luật đến từ dữ liệu**. Bộ lọc từ khoá có luật do người viết; Dijkstra là thuật toán tìm kiếm chính
 xác. Cả hai vẫn có thể gọi là AI theo nghĩa rộng, nhưng không học gì từ ví dụ.
 </Quiz>
@@ -127,12 +129,14 @@ phân loại hai lớp.
 <Quiz
   q="Một mô hình đạt 99 % trên tập huấn luyện và 71 % trên tập kiểm tra. Điều đáng lo nhất là gì?"
   options={[
-    'Tập kiểm tra quá nhỏ nên con số 71 % chắc chắn sai',
-    'Mô hình đã học thuộc dữ liệu huấn luyện thay vì học quy luật: nó sẽ đúng khoảng 71 % với dữ liệu thật',
-    'Cần huấn luyện thêm nhiều vòng để tập huấn luyện lên 100 %',
+    'Tập kiểm tra quá nhỏ và quá khó, nên con số 71 % gần như chắc chắn sai',
+    'Mô hình học thuộc dữ liệu huấn luyện; với dữ liệu mới nó đúng khoảng 71 %',
+    'Huấn luyện chưa đủ lâu; thêm vòng để tập huấn luyện lên 100 % là ổn',
   ]}
   answer={1}
 >
+Mô hình đã học thuộc dữ liệu huấn luyện thay vì học quy luật: nó sẽ đúng khoảng 71 % với dữ liệu thật.
+
 Khoảng cách lớn giữa hai con số là dấu hiệu **quá khớp** (overfitting), Module 2 học cách phát hiện và chữa. Huấn luyện
 thêm thường làm khoảng cách rộng hơn. Con số đáng tin để báo cáo là con số trên dữ liệu chưa thấy.
 </Quiz>
@@ -140,9 +144,9 @@ thêm thường làm khoảng cách rộng hơn. Con số đáng tin để báo 
 <Quiz
   q="Khi bạn gõ một câu hỏi cho chatbot và nhận câu trả lời, mô hình đang làm gì?"
   options={[
-    'Huấn luyện: nó học từ câu hỏi của bạn và sửa trọng số',
-    'Suy luận: trọng số cố định, mô hình chỉ tính dự đoán cho đầu vào mới',
-    'Cả hai cùng lúc',
+    'Huấn luyện: nó học từ câu hỏi của bạn và sửa trọng số ngay lúc đó',
+    'Suy luận: trọng số cố định, nó chỉ tính đầu ra cho đầu vào mới',
+    'Cả hai: trả lời xong thì cập nhật trọng số cho lần hỏi sau',
   ]}
   answer={1}
 >

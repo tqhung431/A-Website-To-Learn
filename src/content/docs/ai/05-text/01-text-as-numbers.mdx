@@ -108,24 +108,28 @@ tin vào một con số trung bình.
 <Quiz
   q="Vì sao LLM dùng token kiểu mảnh từ (BPE) thay vì mỗi từ một token?"
   options={[
-    'Vì mảnh từ có nghĩa rõ hơn từ',
-    'Vì từ điển theo từ phải rất lớn mà vẫn gặp từ mới; mảnh từ giữ từ hay gặp thành một token và cắt được mọi từ hiếm thành vài mảnh',
-    'Vì mảnh từ làm chuỗi ngắn hơn cắt theo từ',
+    'Vì mảnh từ mang nghĩa rõ ràng hơn cả từ',
+    'Vì từ điển vừa phải mà không có từ nào "không biết"',
+    'Vì cắt theo mảnh từ luôn cho chuỗi token ngắn hơn cắt theo từ',
   ]}
   answer={1}
 >
+Vì từ điển theo từ phải rất lớn mà vẫn gặp từ mới; mảnh từ giữ từ hay gặp thành một token và cắt được mọi từ hiếm thành vài mảnh.
+
 Cắt theo mảnh từ là thoả hiệp giữa hai đầu: từ điển vừa phải, chuỗi không quá dài, và không có token "không biết".
 </Quiz>
 
 <Quiz
   q="Khách gõ 'đồ uống thanh mát' nhưng mô tả menu của trà sen viết 'vị nhẹ, giải nhiệt'. Tìm kiếm nào có khả năng tìm ra trà sen?"
   options={[
-    'TF-IDF, vì nó đặt trọng số cho từ hiếm',
-    'Tìm bằng embedding, vì "thanh mát" và "nhẹ, giải nhiệt" xuất hiện trong ngữ cảnh giống nhau nên vector gần nhau; TF-IDF chỉ khớp được khi có chung từ',
-    'Không cách nào, phải viết lại mô tả',
+    'TF-IDF, vì nó đặt trọng số cao cho từ hiếm như "thanh mát" và "giải nhiệt"',
+    'Embedding, vì hai cách diễn đạt dùng trong ngữ cảnh giống nhau',
+    'Không cách nào, phải viết lại mô tả menu',
   ]}
   answer={1}
 >
+Tìm bằng embedding, vì "thanh mát" và "nhẹ, giải nhiệt" xuất hiện trong ngữ cảnh giống nhau nên vector gần nhau; TF-IDF chỉ khớp được khi có chung từ.
+
 Đó là giới hạn Lab 5.2 cho thấy với câu hỏi "không cafein". Thực tế người ta thường kết hợp cả hai: từ khoá cho tên riêng
 và mã số, embedding cho cách diễn đạt khác.
 </Quiz>
@@ -133,12 +137,14 @@ và mã số, embedding cho cách diễn đạt khác.
 <Quiz
   q="Một prompt tiếng Việt tốn nhiều token hơn bản tiếng Anh cùng nội dung. Hệ quả thực tế nào là đúng?"
   options={[
-    'Mô hình hiểu tiếng Việt tốt hơn',
-    'Gọi API đắt hơn, chậm hơn, và chiếm nhiều chỗ hơn trong cửa sổ ngữ cảnh — cần tính vào khi ước lượng chi phí và độ dài tài liệu đưa vào',
-    'Không có hệ quả gì, vì giá tính theo ký tự',
+    'Mô hình hiểu tiếng Việt kỹ hơn vì có nhiều token hơn',
+    'Đắt hơn, chậm hơn, và tốn chỗ trong cửa sổ ngữ cảnh',
+    'Không có hệ quả, vì giá API tính theo số ký tự',
   ]}
   answer={1}
 >
+Gọi API đắt hơn, chậm hơn, và chiếm nhiều chỗ hơn trong cửa sổ ngữ cảnh — cần tính vào khi ước lượng chi phí và độ dài tài liệu đưa vào.
+
 Giá, độ trễ và giới hạn ngữ cảnh của LLM đều tính theo token. Muốn biết chính xác, đếm token bằng tokenizer của đúng mô
 hình đó trên văn bản thật của bạn.
 </Quiz>

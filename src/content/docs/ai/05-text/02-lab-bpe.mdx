@@ -152,12 +152,14 @@ Việt cần nhiều phép gộp hơn mới gọn bằng tiếng Anh.
 <Quiz
   q="Với ví dụ đồ chơi, 'newer' mã hoá thành n, ew, e, r, </w> — dù 'ne' cũng có trong kho văn bản. Vì sao?"
   options={[
-    'Vì "ne" không bao giờ xuất hiện trong kho',
-    'Vì chỉ có 6 phép gộp và e+w là phép thứ 6; n+e không được học, và mã hoá chỉ dùng các phép gộp đã học, theo thứ tự học',
+    'Vì "ne" không bao giờ đứng liền nhau trong kho',
+    'Vì n+e không nằm trong 6 phép gộp đã học',
     'Vì mã hoá luôn gộp cặp ở cuối từ trước',
   ]}
   answer={1}
 >
+Vì chỉ có 6 phép gộp và e+w là phép thứ 6; n+e không được học, và mã hoá chỉ dùng các phép gộp đã học, theo thứ tự học.
+
 Tokenizer **là** danh sách phép gộp có thứ tự. Thêm phép gộp hay đổi thứ tự là ra một tokenizer khác — vì vậy một mô hình
 phải luôn dùng đúng tokenizer nó được huấn luyện cùng.
 </Quiz>
@@ -165,11 +167,13 @@ phải luôn dùng đúng tokenizer nó được huấn luyện cùng.
 <Quiz
   q="Bạn đổi tokenizer của một ứng dụng sang bản học trên văn bản tiếng Việt. Thay đổi nào chắc chắn xảy ra?"
   options={[
-    'Mô hình hiện có vẫn chạy như cũ',
-    'Văn bản tiếng Việt cần ít token hơn, nhưng mọi mã số token đổi nghĩa, nên mô hình cũ không dùng được với tokenizer mới mà phải huấn luyện lại',
-    'Mô hình tự hiểu tiếng Việt tốt hơn',
+    'Mô hình hiện có vẫn chạy như cũ, chỉ nhanh hơn',
+    'Mã số token đổi nghĩa, nên phải huấn luyện lại mô hình',
+    'Mô hình hiện có tự hiểu tiếng Việt tốt hơn ngay, không cần làm gì thêm',
   ]}
   answer={1}
 >
+Văn bản tiếng Việt cần ít token hơn, nhưng mọi mã số token đổi nghĩa, nên mô hình cũ không dùng được với tokenizer mới mà phải huấn luyện lại.
+
 Bảng embedding của mô hình được đánh chỉ số theo mã số token. Đổi tokenizer là đổi nghĩa của mọi hàng trong bảng đó.
 </Quiz>

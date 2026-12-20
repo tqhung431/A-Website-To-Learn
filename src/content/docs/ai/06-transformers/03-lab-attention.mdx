@@ -154,12 +154,14 @@ block(X, p, h)
 <Quiz
   q="Bạn đặt điểm của các ô tương lai bằng 0 thay vì −∞ trước softmax. Vì sao đó là lỗi?"
   options={[
-    'Vì 0 làm softmax chậm hơn',
-    'Vì e⁰ = 1: ô tương lai vẫn có trọng số dương sau softmax, và có thể lớn hơn ô quá khứ có điểm âm — thông tin tương lai rò vào',
-    'Vì 0 không phải số thực',
+    'Vì điểm 0 làm softmax chậm hơn −∞',
+    'Vì e⁰ = 1, nên ô tương lai vẫn có trọng số dương',
+    'Vì 0 làm hàng trọng số không cộng lại bằng 1',
   ]}
   answer={1}
 >
+Vì e⁰ = 1: ô tương lai vẫn có trọng số dương sau softmax, và có thể lớn hơn ô quá khứ có điểm âm — thông tin tương lai rò vào.
+
 Chỉ `−∞` (hay một số âm rất lớn) cho `e^−∞ = 0`. Test `test_causal_block_ignores_the_future` bắt đúng lỗi này.
 </Quiz>
 
@@ -167,10 +169,12 @@ Chỉ `−∞` (hay một số âm rất lớn) cho `e^−∞ = 0`. Test `test_c
   q="Trong khối transformer, phần nào để các token trao đổi thông tin với nhau?"
   options={[
     'MLP',
-    'Multi-head attention; MLP xử lý từng token riêng, layer norm và residual giữ cho mạng sâu ổn định',
-    'Layer norm',
+    'Multi-head attention',
+    'Residual và layer norm',
   ]}
   answer={1}
 >
+Multi-head attention; MLP xử lý từng token riêng, layer norm và residual giữ cho mạng sâu ổn định.
+
 MLP áp cùng một hàm cho từng hàng của `X`, độc lập với các hàng khác. Chỉ attention trộn các hàng.
 </Quiz>

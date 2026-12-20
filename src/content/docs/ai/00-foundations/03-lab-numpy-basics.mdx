@@ -181,7 +181,7 @@ knn_predict(X_train, y_train, X, k) -> labels
   options={[
     '(500, 3): trừ trung bình của từng cột cho mọi hàng',
     '(3,): trung bình của từng cột',
-    'Báo lỗi vì (500, 3) và (3,) khác hình dạng',
+    'Báo lỗi vì (500, 3) và (3,) khác hình dạng, phải dùng vòng lặp qua từng hàng',
   ]}
   answer={0}
 >
@@ -192,12 +192,14 @@ Mỗi hàng bị trừ đi cùng vector trung bình.
 <Quiz
   q="Vì sao k-NN không chuẩn hoá chỉ đạt 68 % trên dữ liệu này?"
   options={[
-    'Vì k = 7 quá lớn',
-    'Vì hoá đơn tính bằng đồng (hàng chục nghìn) còn giờ chỉ từ 6 tới 21, nên khoảng cách gần như chỉ phản ánh hoá đơn, mà hoá đơn của khách cà phê và khách trà lại gần nhau',
-    'Vì k-NN không dùng được cho ba lớp',
+    'Vì k = 7 quá lớn nên láng giềng gần nhất lẫn sang cả lớp khác, phải giảm k về 1',
+    'Vì hoá đơn (hàng chục nghìn đồng) lấn át giờ (6 tới 21) trong khoảng cách',
+    'Vì k-NN chỉ dùng được cho bài toán hai lớp',
   ]}
   answer={1}
 >
+Vì hoá đơn tính bằng đồng (hàng chục nghìn) còn giờ chỉ từ 6 tới 21, nên khoảng cách gần như chỉ phản ánh hoá đơn, mà hoá đơn của khách cà phê và khách trà lại gần nhau.
+
 Giờ ghé là đặc trưng tách cà phê (buổi sáng) với trà (buổi chiều), nhưng nó gần như không đóng góp vào khoảng cách. Chuẩn
 hoá trả lại cho nó tiếng nói, và độ chính xác lên 97,7 %.
 </Quiz>

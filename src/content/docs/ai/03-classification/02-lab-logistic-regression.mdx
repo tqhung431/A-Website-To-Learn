@@ -154,11 +154,13 @@ predict(Xb, w, threshold=0.5)
   q="Trọng số đã chuẩn hoá của 'khoảng cách' là +0,49. Câu nào đúng?"
   options={[
     'Mỗi km xa hơn làm xác suất bỏ đơn tăng 49 %',
-    'Xa hơn một độ lệch chuẩn (khoảng 1,65 km trong dữ liệu này) thì odds bỏ đơn nhân với khoảng 1,63',
-    'Khoảng cách không ảnh hưởng vì trọng số nhỏ hơn 1',
+    'Xa thêm một độ lệch chuẩn thì odds bỏ đơn nhân khoảng 1,63',
+    'Khoảng cách gần như không ảnh hưởng vì trọng số nhỏ hơn 1',
   ]}
   answer={1}
 >
+Xa hơn một độ lệch chuẩn (khoảng 1,65 km trong dữ liệu này) thì odds bỏ đơn nhân với khoảng 1,63.
+
 Trọng số tác động lên **log-odds** theo đơn vị **đã chuẩn hoá**: e^0,49 ≈ 1,63. Đổi ra km cần chia cho độ lệch chuẩn của
 cột đó. Ảnh hưởng lên xác suất thì phụ thuộc vào xác suất ban đầu, nên không có một con số "49 %" cố định.
 </Quiz>
@@ -166,12 +168,14 @@ cột đó. Ảnh hưởng lên xác suất thì phụ thuộc vào xác suất 
 <Quiz
   q="Mô hình có test BCE 0,194, còn đoán tỉ lệ nền 6,2 % cho mọi đơn có BCE 0,215. Điều này nói gì?"
   options={[
-    'Mô hình gần như vô dụng vì chỉ hơn 0,02',
-    'Mô hình có xếp hạng được đơn nào rủi ro hơn — điều tỉ lệ nền không làm được — dù đa số đơn vẫn có p thấp; mức hơn thua của BCE phụ thuộc vào bài toán, nên cần thêm precision/recall và AUC để đánh giá',
-    'Mô hình quá khớp',
+    'Mô hình gần như vô dụng vì chỉ hơn tỉ lệ nền 0,02',
+    'Mô hình có xếp hạng được rủi ro; cần precision, recall, AUC để biết thêm',
+    'Mô hình quá khớp nặng, vì BCE trên tập kiểm tra cao hơn hẳn BCE trên tập huấn luyện',
   ]}
   answer={1}
 >
+Mô hình có xếp hạng được đơn nào rủi ro hơn — điều tỉ lệ nền không làm được — dù đa số đơn vẫn có p thấp; mức hơn thua của BCE phụ thuộc vào bài toán, nên cần thêm precision/recall và AUC để đánh giá.
+
 Khi lớp dương hiếm, BCE của mọi mô hình đều nhỏ, nên chênh lệch tuyệt đối trông nhỏ. Lab 3.2 cho thấy một mô hình như vậy
 có ROC AUC khoảng 0,9: nó xếp hạng khá tốt, chỉ là không tự tin cho từng đơn.
 </Quiz>

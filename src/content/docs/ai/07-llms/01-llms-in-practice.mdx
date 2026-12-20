@@ -111,35 +111,41 @@ người làm nghiệp vụ, không phải kỹ sư ML — đây là chỗ track
 <Quiz
   q="Trợ lý trả lời 'Quán mở cửa đến 23 giờ' trong khi quán đóng lúc 22 giờ, và giờ mở cửa không có trong prompt. Nguyên nhân gốc là gì?"
   options={[
-    'Nhiệt độ quá cao',
-    'Mô hình không có dữ kiện trong ngữ cảnh nên viết ra câu hợp lý nhất về mặt ngôn ngữ — ảo giác; cách sửa là đưa dữ kiện vào prompt và cho phép từ chối',
+    'Nhiệt độ quá cao nên mô hình nói bừa; hạ nhiệt độ về 0 là hết',
+    'Thiếu dữ kiện trong ngữ cảnh: mô hình viết câu hợp lý nhất',
     'Mô hình bị lỗi, cần huấn luyện lại',
   ]}
   answer={1}
 >
+Mô hình không có dữ kiện trong ngữ cảnh nên viết ra câu hợp lý nhất về mặt ngôn ngữ — ảo giác; cách sửa là đưa dữ kiện vào prompt và cho phép từ chối.
+
 Hạ nhiệt độ chỉ làm câu trả lời sai **ổn định hơn**. Dữ kiện phải có trong ngữ cảnh.
 </Quiz>
 
 <Quiz
   q="Bản prompt mới tăng điểm eval tổng từ 64 % lên 79 %. Điều gì cần kiểm tra trước khi phát hành?"
   options={[
-    'Không cần gì, điểm đã tăng',
-    'Danh sách hồi quy: case nào trước đúng giờ sai, đặc biệt trong nhóm an toàn; điểm tổng có thể tăng trong khi một lỗi nghiêm trọng mới xuất hiện',
-    'Chạy lại eval cho tới khi điểm cao hơn nữa',
+    'Không cần gì, điểm tổng đã tăng 15 điểm',
+    'Danh sách hồi quy, nhất là trong nhóm an toàn',
+    'Chạy lại eval vài lần cho tới khi điểm cao hơn',
   ]}
   answer={1}
 >
+Danh sách hồi quy: case nào trước đúng giờ sai, đặc biệt trong nhóm an toàn; điểm tổng có thể tăng trong khi một lỗi nghiêm trọng mới xuất hiện.
+
 Giống unit test: một test đỏ mới không được bù bằng ba test xanh mới. Lab 7.2 viết đúng quy tắc này thành code.
 </Quiz>
 
 <Quiz
   q="Tính năng trích đơn từ tin nhắn khách thành JSON. Cấu hình nào hợp lý nhất?"
   options={[
-    'Nhiệt độ 1,5 để mô hình sáng tạo hơn',
-    'Nhiệt độ thấp, prompt có ví dụ JSON, và code luôn phân tích và kiểm tra khoá, giá trị trước khi tạo đơn',
-    'Tin JSON mô hình trả về và tạo đơn ngay',
+    'Nhiệt độ 1,5 để mô hình linh hoạt với tin nhắn lạ',
+    'Nhiệt độ thấp, ví dụ JSON, và code kiểm tra trước khi tạo đơn',
+    'Nhiệt độ thấp, rồi tin JSON mô hình trả về và tạo đơn ngay',
   ]}
   answer={1}
 >
+Nhiệt độ thấp, prompt có ví dụ JSON, và code luôn phân tích và kiểm tra khoá, giá trị trước khi tạo đơn.
+
 Đầu ra có cấu trúc là đầu vào của code khác. Mọi đầu vào từ bên ngoài đều phải được kiểm tra — đầu ra của LLM cũng vậy.
 </Quiz>

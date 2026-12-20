@@ -146,12 +146,14 @@ momentum_descent(grad, x0, lr, beta, steps) -> path
 <Quiz
   q="Với f = x₀² + 10x₁², vì sao learning rate tối đa bị quyết định bởi chiều x₁ chứ không phải x₀?"
   options={[
-    'Vì x₁ bắt đầu gần 0 hơn',
-    'Vì chiều x₁ dốc hơn (đạo hàm 20x₁ so với 2x₀): mỗi bước nhân x₁ với 1 − 20·lr, nên chiều này vượt qua đáy trước',
-    'Vì gradient descent luôn xử lý chiều cuối cùng trước',
+    'Vì x₁ bắt đầu gần 0 hơn nên tới đáy trước',
+    'Vì chiều x₁ dốc gấp 10 lần, nên nó vượt qua đáy trước',
+    'Vì gradient descent luôn cập nhật chiều cuối cùng trước',
   ]}
   answer={1}
 >
+Vì chiều x₁ dốc hơn (đạo hàm 20x₁ so với 2x₀): mỗi bước nhân x₁ với 1 − 20·lr, nên chiều này vượt qua đáy trước.
+
 Chiều dốc nhất đặt giới hạn trên cho bước (`lr < 2/20 = 0,1`); chiều thoải nhất quyết định số bước cần đi (mỗi bước chỉ
 nhân x₀ với `1 − 2·lr ≥ 0,8`). Tỉ lệ giữa hai độ dốc càng lớn, gradient descent càng chậm.
 </Quiz>
@@ -159,12 +161,14 @@ nhân x₀ với `1 − 2·lr ≥ 0,8`). Tỉ lệ giữa hai độ dốc càng 
 <Quiz
   q="Đạo hàm viết tay của bạn cho kết quả (3,0; −40,1), còn đạo hàm số cho (3,0; −40,0). Nên kết luận gì?"
   options={[
-    'Đạo hàm số sai vì nó chỉ là ước lượng',
-    'Đạo hàm viết tay có lỗi ở thành phần thứ hai: sai phân trung tâm với ε = 10⁻⁵ chính xác hơn 0,1 rất nhiều',
-    'Hai kết quả đủ gần, không cần làm gì',
+    'Đạo hàm số sai, vì sai phân chỉ là ước lượng thô',
+    'Đạo hàm viết tay sai ở thành phần thứ hai',
+    'Hai kết quả đủ gần nhau, không cần làm gì',
   ]}
   answer={1}
 >
+Đạo hàm viết tay có lỗi ở thành phần thứ hai: sai phân trung tâm với ε = 10⁻⁵ chính xác hơn 0,1 rất nhiều.
+
 Sai số của sai phân trung tâm cỡ `ε²` nhân đạo hàm bậc ba — ở đây gần như bằng 0. Chênh 0,1 trên 40 (0,25 %) là lỗi thật.
 Gradient check như vậy bắt được phần lớn lỗi của backpropagation viết tay (Lab 4.2).
 </Quiz>

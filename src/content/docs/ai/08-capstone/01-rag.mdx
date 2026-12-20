@@ -117,24 +117,28 @@ và đưa đúng tài liệu vào đúng lúc (Module 8).
 <Quiz
   q="Trợ lý trả lời sai câu 'giữ món bao lâu?'. Bước đầu tiên nên kiểm tra là gì?"
   options={[
-    'Viết lại prompt cho rõ hơn',
-    'Xem k đoạn được tìm có chứa đoạn về giữ món không: nếu không, lỗi ở bước tìm và prompt không cứu được',
-    'Đổi sang mô hình lớn hơn',
+    'Viết lại prompt cho rõ ràng hơn và nhắc mô hình đọc kỹ tài liệu',
+    'Xem k đoạn tìm được có chứa đoạn về giữ món không',
+    'Đổi sang một LLM lớn hơn',
   ]}
   answer={1}
 >
+Xem k đoạn được tìm có chứa đoạn về giữ món không: nếu không, lỗi ở bước tìm và prompt không cứu được.
+
 Đo bước tìm trước (recall@k), rồi mới tới bước trả lời. Sửa sai bước là tốn công mà không cải thiện được gì.
 </Quiz>
 
 <Quiz
   q="Vì sao bộ câu hỏi đánh giá RAG phải có những câu mà tài liệu không trả lời được?"
   options={[
-    'Để điểm thấp hơn cho thực tế',
-    'Để đo khả năng từ chối: một trợ lý luôn trả lời sẽ bịa khi tài liệu không có thông tin, và chỉ những câu như vậy mới bắt được lỗi đó',
-    'Không cần, vì RAG luôn có tài liệu',
+    'Để điểm thấp hơn, gần với thực tế hơn',
+    'Để đo khả năng từ chối thay vì bịa',
+    'Không cần, vì RAG luôn tìm được tài liệu',
   ]}
   answer={1}
 >
+Để đo khả năng từ chối: một trợ lý luôn trả lời sẽ bịa khi tài liệu không có thông tin, và chỉ những câu như vậy mới bắt được lỗi đó.
+
 Câu "hạng Bạc" trong Lab 8.1 là ví dụ: không có câu đó, bộ đánh giá sẽ không bao giờ thấy trợ lý nhầm hạng Vàng với hạng
 Bạc.
 </Quiz>
@@ -142,11 +146,13 @@ Bạc.
 <Quiz
   q="Quán đổi giờ mở cửa. Với hệ thống RAG, cần làm gì?"
   options={[
-    'Huấn luyện lại LLM',
-    'Sửa tài liệu, cắt đoạn và lập chỉ mục lại cho tài liệu đó, rồi chạy lại bộ đánh giá — không cần đụng tới mô hình',
-    'Thêm giờ mở cửa mới vào prompt hệ thống cho mọi câu hỏi',
+    'Huấn luyện lại LLM trên tài liệu mới',
+    'Sửa tài liệu, lập chỉ mục lại, chạy lại bộ đánh giá',
+    'Thêm giờ mới vào prompt hệ thống, giữ tài liệu cũ',
   ]}
   answer={1}
 >
+Sửa tài liệu, cắt đoạn và lập chỉ mục lại cho tài liệu đó, rồi chạy lại bộ đánh giá — không cần đụng tới mô hình.
+
 Đây là lý do chính để dùng RAG cho kiến thức thay đổi: cập nhật là cập nhật dữ liệu, kiểm chứng được bằng eval.
 </Quiz>

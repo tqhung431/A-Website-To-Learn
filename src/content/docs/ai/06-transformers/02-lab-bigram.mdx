@@ -145,12 +145,14 @@ sample(P, itos, rng, temperature=1.0, max_len=40) -> str
 <Quiz
   q="Mô hình bigram có perplexity 4,7 trên tập kiểm tra. Diễn đạt nào đúng?"
   options={[
-    'Mô hình đúng 4,7 % số ký tự',
-    'Trung bình, mô hình phân vân như đang chọn đều giữa khoảng 4,7 ký tự cho mỗi bước — tốt hơn nhiều so với 49 của đoán đều',
-    'Mô hình cần 4,7 ký tự ngữ cảnh',
+    'Mô hình đoán đúng 4,7 % số ký tự tiếp theo trên tập kiểm tra',
+    'Mô hình phân vân như chọn đều giữa khoảng 4,7 ký tự',
+    'Mô hình cần trung bình 4,7 ký tự ngữ cảnh',
   ]}
   answer={1}
 >
+Trung bình, mô hình phân vân như đang chọn đều giữa khoảng 4,7 ký tự cho mỗi bước — tốt hơn nhiều so với 49 của đoán đều.
+
 Perplexity là `e^nll`. Nó cho phép so sánh mô hình trên cùng dữ liệu và cùng tokenizer — nhưng không so được hai mô hình
 dùng tokenizer khác nhau, vì "một bước" khác nghĩa.
 </Quiz>
@@ -158,11 +160,13 @@ dùng tokenizer khác nhau, vì "một bước" khác nghĩa.
 <Quiz
   q="Vì sao ký hiệu biên '.' ở cuối mỗi tên quan trọng khi sinh văn bản?"
   options={[
-    'Để in ra đẹp hơn',
-    'Vì đó là cách duy nhất mô hình học được khi nào nên dừng; không có nó, mô hình không bao giờ chọn "kết thúc"',
-    'Để làm trơn hoạt động',
+    'Để tên in ra tách nhau cho dễ đọc',
+    'Để mô hình học được khi nào nên dừng',
+    'Để phép làm trơn add-α có thêm một cột',
   ]}
   answer={1}
 >
+Vì đó là cách duy nhất mô hình học được khi nào nên dừng; không có nó, mô hình không bao giờ chọn "kết thúc".
+
 LLM cũng có token "kết thúc" tương tự. Mô hình dừng khi nó rút được token đó, hoặc khi chạm giới hạn độ dài.
 </Quiz>

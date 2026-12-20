@@ -127,12 +127,14 @@ thấy** không? (3) Các trọng số có hợp lý không — "mưa làm **tă
 <Quiz
   q="Lỗi huấn luyện giảm đều khi tăng bậc đa thức từ 1 tới 12, còn lỗi kiểm định thấp nhất ở bậc 3 rồi tăng. Nên chọn bậc nào, và báo cáo con số nào?"
   options={[
-    'Bậc 12, vì lỗi huấn luyện thấp nhất; báo cáo lỗi huấn luyện',
-    'Bậc 3, vì lỗi kiểm định thấp nhất; báo cáo lỗi trên tập kiểm tra, đo một lần sau khi đã chọn',
-    'Bậc 3; báo cáo lỗi kiểm định vì nó đã là dữ liệu chưa thấy',
+    'Bậc 12; báo cáo lỗi huấn luyện vì nó thấp nhất',
+    'Bậc 3; báo cáo lỗi trên tập kiểm tra, đo một lần sau khi chọn',
+    'Bậc 3; báo cáo lỗi kiểm định vì đó đã là dữ liệu chưa thấy',
   ]}
   answer={1}
 >
+Bậc 3, vì lỗi kiểm định thấp nhất; báo cáo lỗi trên tập kiểm tra, đo một lần sau khi đã chọn.
+
 Lỗi kiểm định đã được dùng để **chọn**, nên nó hơi lạc quan (ta chọn đúng cấu hình may mắn nhất trên 9 điểm đó). Con số
 trung thực là con số trên tập kiểm tra, chưa từng ảnh hưởng tới quyết định nào.
 </Quiz>
@@ -140,12 +142,14 @@ trung thực là con số trên tập kiểm tra, chưa từng ảnh hưởng t�
 <Quiz
   q="Tăng λ của ridge từ 0 lên rất lớn (ví dụ 10⁶). Mô hình sẽ thế nào?"
   options={[
-    'Khớp dữ liệu huấn luyện tốt hơn',
-    'Mọi trọng số (trừ bias) bị ép về gần 0, nên mô hình gần như chỉ dự đoán trung bình của y: thiếu khớp',
-    'Không đổi, vì λ chỉ ảnh hưởng tốc độ huấn luyện',
+    'Khớp dữ liệu huấn luyện tốt hơn vì hàm mất mát có thêm một số hạng phạt',
+    'Trọng số bị ép về gần 0: mô hình đoán gần trung bình, thiếu khớp',
+    'Không đổi gì, vì λ chỉ ảnh hưởng tốc độ huấn luyện',
   ]}
   answer={1}
 >
+Mọi trọng số (trừ bias) bị ép về gần 0, nên mô hình gần như chỉ dự đoán trung bình của y: thiếu khớp.
+
 Khi khoản phạt lớn hơn hẳn MSE, cách rẻ nhất để giảm mất mát là đặt mọi trọng số bằng 0. Bias không bị phạt nên nó về
 trung bình của y — đúng điều test `test_ridge_shrinks_weights_but_not_the_bias` kiểm tra.
 </Quiz>

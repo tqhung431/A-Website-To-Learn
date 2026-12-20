@@ -97,12 +97,14 @@ và LLM dùng softmax cho hàng chục nghìn "lớp" — mỗi token trong từ
 <Quiz
   q="Mô hình gán p = 0,02 cho một đơn và đơn đó thật sự bị bỏ. Cross-entropy của ví dụ này khoảng bao nhiêu, và vì sao lớn?"
   options={[
-    'Khoảng 3,9, vì −log(0,02) ≈ 3,9: mô hình gần như chắc chắn khách sẽ tới, và sai',
-    'Khoảng 0,96, vì (1 − 0,02)² ≈ 0,96',
-    'Khoảng 0,02, vì đó là xác suất mô hình đưa ra',
+    'Khoảng 3,9 = −log(0,02): rất tự tin mà sai',
+    'Khoảng 0,96 = (1 − 0,02)²: sai số bình phương',
+    'Khoảng 0,02, đúng bằng xác suất mô hình đưa ra',
   ]}
   answer={0}
 >
+Khoảng 3,9, vì −log(0,02) ≈ 3,9: mô hình gần như chắc chắn khách sẽ tới, và sai.
+
 Cross-entropy chỉ nhìn xác suất gán cho đáp án đúng: `−log(0,02) ≈ 3,9`. 0,96 là sai số bình phương — đúng là MSE phạt
 nhẹ hơn nhiều cho cùng một lỗi tự tin.
 </Quiz>
@@ -110,12 +112,14 @@ nhẹ hơn nhiều cho cùng một lỗi tự tin.
 <Quiz
   q="Mô hình A: precision 70 %, recall 20 %. Mô hình B: precision 25 %, recall 80 %. Hành động khi gắn cờ là nhắn nhắc khách (rẻ). Nên chọn mô hình nào?"
   options={[
-    'A, vì precision cao hơn nghĩa là chính xác hơn',
-    'B, vì bỏ sót một ly đắt hơn nhiều so với một tin nhắn thừa; B bắt được 4 lần nhiều đơn bỏ hơn',
-    'Không so được nếu không biết accuracy',
+    'A, vì precision cao nghĩa là ít báo nhầm hơn',
+    'B, vì bỏ sót một ly đắt hơn nhiều so với một tin nhắn thừa',
+    'Không chọn được khi chưa biết accuracy của hai mô hình',
   ]}
   answer={1}
 >
+B, vì bỏ sót một ly đắt hơn nhiều so với một tin nhắn thừa; B bắt được 4 lần nhiều đơn bỏ hơn.
+
 Khi báo nhầm rẻ và bỏ sót đắt, recall quan trọng hơn. Câu trả lời sẽ đảo lại nếu hành động là huỷ đơn. Accuracy không giúp
 gì ở đây: cả hai mô hình đều có thể có accuracy trên 90 % chỉ nhờ lớp đông.
 </Quiz>
@@ -123,12 +127,14 @@ gì ở đây: cả hai mô hình đều có thể có accuracy trên 90 % chỉ
 <Quiz
   q="Trọng số của 'trả qua app' học được là +0,9 (dương). Nên nghĩ gì?"
   options={[
-    'Khách trả qua app hay bỏ đơn hơn — một phát hiện thú vị',
-    'Ngược với hiểu biết nghiệp vụ (đã trả tiền thì thường tới lấy): kiểm tra lại dữ liệu và code trước khi tin, ví dụ cột có bị đảo nghĩa 0/1 không',
-    'Trọng số logistic regression không có nghĩa nên không cần quan tâm dấu',
+    'Khách trả qua app hay bỏ đơn hơn: một phát hiện đáng báo cáo',
+    'Ngược nghiệp vụ: kiểm tra dữ liệu và code, ví dụ cột 0/1 bị đảo',
+    'Dấu của trọng số logistic regression không mang nghĩa gì',
   ]}
   answer={1}
 >
+Ngược với hiểu biết nghiệp vụ (đã trả tiền thì thường tới lấy): kiểm tra lại dữ liệu và code trước khi tin, ví dụ cột có bị đảo nghĩa 0/1 không.
+
 Một trọng số trái trực giác có thể là phát hiện thật, nhưng thường là lỗi: cột bị mã hoá ngược, rò rỉ dữ liệu, hay hai cột
 gần trùng nhau làm trọng số "giành" nhau. Ở Lab 3.1, trọng số này là −0,9 như mong đợi.
 </Quiz>

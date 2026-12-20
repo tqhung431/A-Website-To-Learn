@@ -116,24 +116,28 @@ vì tính lại, gọi là **KV cache**. Vì vậy "đọc" prompt dài thì ch�
 <Quiz
   q="Bỏ mặt nạ nhân quả khi huấn luyện mô hình đoán token tiếp theo. Chuyện gì xảy ra?"
   options={[
-    'Mô hình học tốt hơn vì thấy nhiều ngữ cảnh hơn',
-    'Mất mát huấn luyện tụt rất thấp vì mỗi vị trí nhìn thấy đúng token nó cần đoán, nhưng khi sinh văn bản thì không có token tương lai để nhìn, nên mô hình vô dụng',
-    'Không có gì khác',
+    'Mô hình học tốt hơn và sinh văn bản hay hơn, vì mỗi vị trí thấy nhiều ngữ cảnh hơn',
+    'Mất mát huấn luyện rất thấp, nhưng khi sinh văn bản thì vô dụng',
+    'Không có gì khác, vì mặt nạ chỉ để tăng tốc',
   ]}
   answer={1}
 >
+Mất mát huấn luyện tụt rất thấp vì mỗi vị trí nhìn thấy đúng token nó cần đoán, nhưng khi sinh văn bản thì không có token tương lai để nhìn, nên mô hình vô dụng.
+
 Đây là một dạng rò rỉ dữ liệu, như dùng tập kiểm tra để huấn luyện ở Module 2: điểm số đẹp, kết quả thật thì không.
 </Quiz>
 
 <Quiz
   q="Vì sao attention chia điểm khớp cho √d_k?"
   options={[
-    'Để trọng số tổng bằng 1',
-    'Vì tích vô hướng lớn dần theo √d_k; không chia thì softmax quá nhọn, gần như chọn một token, và gradient qua softmax gần 0',
-    'Để tiết kiệm bộ nhớ',
+    'Để mỗi hàng trọng số cộng lại bằng 1',
+    'Để softmax không quá nhọn khi d_k lớn',
+    'Để giảm bộ nhớ của bảng điểm T × T',
   ]}
   answer={1}
 >
+Vì tích vô hướng lớn dần theo √d_k; không chia thì softmax quá nhọn, gần như chọn một token, và gradient qua softmax gần 0.
+
 Softmax đã làm trọng số tổng bằng 1. Chia `√d_k` giữ các điểm ở thang đo vừa phải bất kể `d_k`, giống lý do chuẩn hoá đặc
 trưng ở Module 1.
 </Quiz>
@@ -141,12 +145,14 @@ trưng ở Module 1.
 <Quiz
   q="Một sản phẩm muốn đưa 200 trang tài liệu vào mỗi prompt. Dựa trên cách attention hoạt động, lo ngại chính là gì?"
   options={[
-    'Mô hình không đọc được tiếng Việt',
-    'Chi phí attention tăng theo bình phương độ dài, và mọi token đều tính tiền: mỗi câu hỏi sẽ chậm và đắt, có thể vượt cửa sổ ngữ cảnh — nên tìm đoạn liên quan trước (RAG) thường tốt hơn',
-    'Attention chỉ nhìn được 10 token trước',
+    'Mô hình không đọc được tài liệu tiếng Việt dài',
+    'Chậm và đắt cho mỗi câu hỏi, và có thể vượt cửa sổ ngữ cảnh',
+    'Attention chỉ nhìn được khoảng 10 token gần nhất, nên phần lớn tài liệu bị bỏ qua',
   ]}
   answer={1}
 >
+Chi phí attention tăng theo bình phương độ dài, và mọi token đều tính tiền: mỗi câu hỏi sẽ chậm và đắt, có thể vượt cửa sổ ngữ cảnh — nên tìm đoạn liên quan trước (RAG) thường tốt hơn.
+
 Cửa sổ ngữ cảnh lớn có ích, nhưng "nhét hết vào prompt" vẫn trả giá bằng tiền, độ trễ, và mô hình dễ bỏ sót chi tiết giữa
 một đoạn rất dài.
 </Quiz>

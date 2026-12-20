@@ -153,12 +153,14 @@ từng số. Dòng cuối của bảng trên là lý do mọi vòng huấn luy�
 <Quiz
   q="Với b = a·a + a và a = 3, autograd của bạn cho a.grad = 7. Chạy b.backward() lần thứ hai mà không đặt lại grad nào. Câu nào đúng?"
   options={[
-    'a.grad vẫn là 7, vì backward() tính lại từ đầu',
-    'a.grad lớn hơn 7 và sai: backward() cộng dồn vào grad của a và cả của nút trung gian a·a, nên kết quả (20) không phải đạo hàm của gì cả',
-    'a.grad về 0',
+    'a.grad vẫn là 7, vì mỗi lần gọi backward() đều tính lại grad từ đầu',
+    'a.grad thành 20, một con số không phải đạo hàm của gì cả',
+    'a.grad thành 14, gấp đôi lần trước',
   ]}
   answer={1}
 >
+Sai: `a.grad` lớn hơn 7 vì backward() cộng dồn vào grad của a và cả của nút trung gian a·a, nên kết quả (20) không phải đạo hàm của gì cả.
+
 Chạy thử: lần hai cho 20, không phải 14. Nút `a·a` vẫn giữ grad 1 từ lần trước, nhận thêm 1 thành 2, rồi đẩy `2 · 3 · 2 = 12`
 về `a`. Đó là lỗi "quên `zero_grad`" ở dòng cuối bảng Phá có chủ đích — và vì sao phải đặt lại grad của **mọi** nút, không
 chỉ tham số.
@@ -167,11 +169,13 @@ chỉ tham số.
 <Quiz
   q="Vì sao một nơ-ron đơn lẻ không học được XOR, dù huấn luyện bao lâu?"
   options={[
-    'Vì tốc độ học quá nhỏ',
-    'Vì biên quyết định của một nơ-ron là một đường thẳng, và không đường thẳng nào tách được các điểm của XOR',
-    'Vì XOR có quá ít dữ liệu',
+    'Vì tốc độ học quá nhỏ để thoát cực tiểu cục bộ',
+    'Vì biên quyết định của nó là một đường thẳng',
+    'Vì XOR chỉ có 4 điểm, quá ít dữ liệu',
   ]}
   answer={1}
 >
+Vì biên quyết định của một nơ-ron là một đường thẳng, và không đường thẳng nào tách được các điểm của XOR.
+
 Lớp ẩn tạo ra các đặc trưng mới (ví dụ "ít nhất một bật" và "cả hai bật"); trên các đặc trưng đó, XOR trở thành tuyến tính.
 </Quiz>

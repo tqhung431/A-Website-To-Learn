@@ -172,23 +172,27 @@ trận, là đủ.
 <Quiz
   q="Bạn quên mặt nạ ReLU trong backward, nhưng mạng vẫn đạt 72 %. Điều đó nói gì?"
   options={[
-    'Mặt nạ ReLU không quan trọng',
-    'Gradient sai thường vẫn trỏ về một hướng tạm được, nên mất mát vẫn giảm — kết quả huấn luyện không chứng minh backward đúng; chỉ kiểm tra gradient mới chứng minh được',
-    'Mạng cần nhiều epoch hơn',
+    'Mặt nạ ReLU không quan trọng với mạng nhỏ',
+    'Kết quả huấn luyện không chứng minh backward đúng',
+    'Mạng chỉ cần huấn luyện thêm vài epoch nữa là đạt 99 % như bản đúng',
   ]}
   answer={1}
 >
+Gradient sai thường vẫn trỏ về một hướng tạm được, nên mất mát vẫn giảm — kết quả huấn luyện không chứng minh backward đúng; chỉ kiểm tra gradient mới chứng minh được.
+
 Lỗi backprop là lỗi lặng lẽ: không báo lỗi, chỉ cho mô hình tệ hơn đáng lẽ. So với sai phân trên mạng nhỏ bắt được ngay.
 </Quiz>
 
 <Quiz
   q="Mạng 2–64–64–3 có mất mát huấn luyện 0,029, thấp hơn 0,051 của mạng 2–64–3, nhưng cùng 99 % trên tập kiểm tra. Nên chọn mạng nào?"
   options={[
-    'Mạng 2–64–64–3, vì mất mát thấp hơn',
-    'Mạng nhỏ hơn: cùng kết quả trên dữ liệu mới, ít tham số hơn 12 lần, chạy nhanh hơn, và mất mát huấn luyện thấp hơn chỉ là nhớ dữ liệu tốt hơn',
-    'Không mạng nào, vì 99 % là quá khớp',
+    '2–64–64–3, vì mất mát huấn luyện thấp hơn',
+    '2–64–3: cùng điểm kiểm tra, ít tham số hơn 12 lần',
+    'Không mạng nào, vì 99 % chắc chắn là quá khớp',
   ]}
   answer={1}
 >
+Mạng nhỏ hơn: cùng kết quả trên dữ liệu mới, ít tham số hơn 12 lần, chạy nhanh hơn, và mất mát huấn luyện thấp hơn chỉ là nhớ dữ liệu tốt hơn.
+
 Vẫn bài học của Module 2: chọn bằng dữ liệu mô hình chưa thấy. Khi hai mô hình ngang nhau ở đó, mô hình đơn giản hơn thắng.
 </Quiz>

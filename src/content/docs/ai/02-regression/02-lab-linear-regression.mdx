@@ -149,12 +149,14 @@ r2(y_hat, y) -> float
 <Quiz
   q="Trọng số 'khuyến mãi' học được là 27,7 trong khi dữ liệu được mô phỏng với 30. Vì sao lệch nhiều hơn các trọng số khác?"
   options={[
-    'Vì code có lỗi',
-    'Vì chỉ khoảng 15 % số ngày có khuyến mãi, nên có ít dữ liệu để ước lượng con số này, và nhiễu ảnh hưởng nhiều hơn',
-    'Vì khuyến mãi là biến 0/1 nên mô hình tuyến tính không học được',
+    'Code có lỗi ở cột khuyến mãi',
+    'Chỉ khoảng 15 % số ngày có khuyến mãi: ít dữ liệu, nhiễu nặng hơn',
+    'Biến 0/1 thì mô hình tuyến tính không ước lượng chính xác được',
   ]}
   answer={1}
 >
+Vì chỉ khoảng 15 % số ngày có khuyến mãi, nên có ít dữ liệu để ước lượng con số này, và nhiễu ảnh hưởng nhiều hơn.
+
 Độ không chắc của một trọng số giảm theo căn của số ví dụ "nói" về nó. Mưa và cuối tuần có mặt ở khoảng 30 % số ngày;
 khuyến mãi chỉ 15 %. Biến 0/1 hoàn toàn học được — "cuối tuần" cũng là 0/1 và được 40,3.
 </Quiz>
@@ -162,12 +164,14 @@ khuyến mãi chỉ 15 %. Biến 0/1 hoàn toàn học được — "cuối tu�
 <Quiz
   q="Với cùng learning rate 0,1, GD hội tụ trên đặc trưng chuẩn hoá nhưng phân kỳ trên đặc trưng thô. Chuẩn hoá đã thay đổi điều gì?"
   options={[
-    'Nó đổi mô hình tốt nhất thành một mô hình khác',
-    'Nó đổi hình dạng của hàm mất mát: các chiều có độ dốc gần như nhau, nên một learning rate hợp cho mọi chiều cùng lúc',
-    'Nó loại bỏ nhiễu trong dữ liệu',
+    'Nó đổi nghiệm tốt nhất thành một mô hình khác hẳn',
+    'Nó làm các chiều dốc gần như nhau, nên một lr hợp cho mọi chiều',
+    'Nó loại bỏ nhiễu và giá trị ngoại lai trong dữ liệu, nên đường mất mát mượt hơn',
   ]}
   answer={1}
 >
+Nó đổi hình dạng của hàm mất mát: các chiều có độ dốc gần như nhau, nên một learning rate hợp cho mọi chiều cùng lúc.
+
 Dự đoán tốt nhất vẫn y hệt (R² và MSE cuối cùng bằng nhau); chỉ thang đo của trọng số đổi. Thung lũng hẹp thành gần như
 cái bát tròn — đúng bài học của Lab 1.1.
 </Quiz>

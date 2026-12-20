@@ -156,24 +156,28 @@ next_token(logits, rng, temperature=1.0, k=None, p=None) -> int
 <Quiz
   q="Tính năng trích đơn thỉnh thoảng trả về JSON hỏng. Một đồng nghiệp đề xuất tăng nhiệt độ lên 1,2 'để mô hình linh hoạt hơn'. Bạn nói gì?"
   options={[
-    'Đồng ý, nhiệt độ cao hơn giúp mô hình sửa lỗi',
-    'Ngược lại: nhiệt độ cao làm phân phối phẳng hơn, tăng khả năng chọn token hiếm và làm hỏng định dạng; việc cần đúng nên dùng nhiệt độ thấp, và code vẫn phải kiểm tra JSON',
-    'Nhiệt độ không ảnh hưởng tới định dạng',
+    'Đồng ý: nhiệt độ cao giúp mô hình tự sửa lỗi định dạng',
+    'Không: nhiệt độ cao làm token hiếm dễ được chọn hơn',
+    'Không quan trọng: nhiệt độ không ảnh hưởng định dạng',
   ]}
   answer={1}
 >
+Ngược lại: nhiệt độ cao làm phân phối phẳng hơn, tăng khả năng chọn token hiếm và làm hỏng định dạng; việc cần đúng nên dùng nhiệt độ thấp, và code vẫn phải kiểm tra JSON.
+
 Ở T = 2 mô hình đồ chơi ghép từ bừa bãi; một token sai trong JSON là đủ làm hỏng cả đối tượng.
 </Quiz>
 
 <Quiz
   q="Top-p = 0,9 ở T = 0,5 giữ 3 từ, ở T = 2 giữ 50 từ. Điều này nói gì về top-p?"
   options={[
-    'Top-p bị lỗi ở nhiệt độ cao',
-    'Top-p tự thích nghi với độ chắc chắn của mô hình: khi mô hình chắc, nó giữ ít từ; khi phân phối phẳng, nó giữ nhiều — khác với top-k luôn giữ đúng k',
-    'Top-p luôn giữ 10 % số từ',
+    'Top-p bị lỗi làm tròn khi nhiệt độ cao, nên số từ giữ lại nhảy lung tung',
+    'Top-p giữ ít từ khi mô hình chắc, nhiều từ khi phân vân',
+    'Top-p luôn giữ 10 % số từ trong từ vựng',
   ]}
   answer={1}
 >
+Top-p tự thích nghi với độ chắc chắn của mô hình: khi mô hình chắc, nó giữ ít từ; khi phân phối phẳng, nó giữ nhiều — khác với top-k luôn giữ đúng k.
+
 Đó là lý do top-p phổ biến hơn top-k. Nhưng nó không cứu được một phân phối đã bị nhiệt độ làm quá phẳng: 90 % khối xác
 suất lúc đó nằm rải trên rất nhiều từ.
 </Quiz>

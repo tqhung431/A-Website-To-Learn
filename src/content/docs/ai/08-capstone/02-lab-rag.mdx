@@ -188,24 +188,28 @@ Chạy cả 20 câu, so với bộ trích xuất. Lỗi hạng Bạc có còn kh
 <Quiz
   q="recall@3 là 100 % nhưng trợ lý vẫn trả lời sai câu về dị ứng. Lỗi nằm ở đâu?"
   options={[
-    'Ở bước tìm, vì cần k lớn hơn',
-    'Ở bước trả lời: đoạn đúng đã được tìm, nhưng cách chọn câu (độ phủ từ khoá) chọn câu liệt kê thành phần thay vì câu hướng dẫn',
-    'Ở tài liệu, vì tài liệu sai',
+    'Ở bước tìm: cần tăng k',
+    'Ở bước trả lời: chọn sai câu trong đoạn đúng',
+    'Ở tài liệu: tài liệu dị ứng viết sai thành phần, cần sửa rồi lập chỉ mục lại',
   ]}
   answer={1}
 >
+Ở bước trả lời: đoạn đúng đã được tìm, nhưng cách chọn câu (độ phủ từ khoá) chọn câu liệt kê thành phần thay vì câu hướng dẫn.
+
 Đó là lý do đo hai bước riêng. Tăng k ở đây không giúp gì — chỉ làm prompt dài hơn.
 </Quiz>
 
 <Quiz
   q="Câu hỏi về hạng Bạc (không tồn tại) được trả lời bằng thông tin hạng Vàng. Cách sửa nào nhắm đúng vào lỗi?"
   options={[
-    'Tăng k từ 3 lên 10',
-    'Coi các từ phân biệt như tên hạng là bắt buộc: nếu câu trả lời thiếu một từ có idf cao của câu hỏi ("bạc"), từ chối — và thêm những câu hỏi như vậy vào bộ đánh giá',
-    'Bỏ tài liệu thành viên khỏi chỉ mục',
+    'Tăng k từ 3 lên 10 đoạn',
+    'Từ chối khi câu trả lời thiếu một từ hiếm của câu hỏi',
+    'Bỏ tài liệu thành viên khỏi chỉ mục để câu hỏi về hạng không bao giờ khớp nhầm',
   ]}
   answer={1}
 >
+Coi các từ phân biệt như tên hạng là bắt buộc: nếu câu trả lời thiếu một từ có idf cao của câu hỏi ("bạc"), từ chối — và thêm những câu hỏi như vậy vào bộ đánh giá.
+
 Độ phủ trung bình che mất việc thiếu đúng **một** từ quan trọng nhất. Một LLM thật cũng mắc lỗi này; prompt "chỉ trả lời
 từ nguồn" giảm nhưng không loại bỏ nó, nên bộ đánh giá phải có case để bắt.
 </Quiz>

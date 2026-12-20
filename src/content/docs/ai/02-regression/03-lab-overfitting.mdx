@@ -164,12 +164,14 @@ choose(rows) -> degree                             # val_mse nhỏ nhất
 <Quiz
   q="Với 9 điểm kiểm định, đổi seed chia tập làm bậc được chọn nhảy giữa 3, 6 và 10. Điều này nói gì?"
   options={[
-    'Thuật toán chia tập có lỗi',
-    'Lỗi đo trên 9 điểm có nhiều nhiễu, nên lựa chọn phụ thuộc vào việc 9 điểm nào rơi vào tập kiểm định; cần nhiều điểm hơn hoặc k-fold',
-    'Đường cong thật không phải bậc 3',
+    'Hàm chia tập có lỗi nên kết quả không lặp lại',
+    'Lỗi trên 9 điểm quá nhiễu; cần thêm điểm hoặc k-fold',
+    'Đường cong thật không phải bậc 3 mà là bậc 6, nên lần chạy thứ hai mới đúng',
   ]}
   answer={1}
 >
+Lỗi đo trên 9 điểm có nhiều nhiễu, nên lựa chọn phụ thuộc vào việc 9 điểm nào rơi vào tập kiểm định; cần nhiều điểm hơn hoặc k-fold.
+
 Một con số đo trên ít ví dụ là một con số ồn. k-fold dùng mọi điểm để kiểm định (mỗi điểm một lần) và lấy trung bình, nên
 lựa chọn ổn định hơn — cái giá là phải huấn luyện k lần.
 </Quiz>
@@ -177,12 +179,14 @@ lựa chọn ổn định hơn — cái giá là phải huấn luyện k lần.
 <Quiz
   q="Đa thức bậc 12 không ridge có trọng số lớn nhất khoảng 1 298, còn với λ = 0,01 chỉ còn 1,1. Vì sao trọng số lớn là dấu hiệu quá khớp?"
   options={[
-    'Vì trọng số lớn làm máy tính chạy chậm',
-    'Vì để đi qua từng điểm nhiễu, mô hình phải dùng các số hạng khổng lồ triệt tiêu nhau; giữa các điểm, chúng không triệt tiêu nữa và đường cong dao động mạnh',
-    'Vì trọng số luôn phải nhỏ hơn 1',
+    'Trọng số lớn làm phép tính chậm và tốn bộ nhớ',
+    'Các số hạng khổng lồ triệt tiêu nhau ở điểm dữ liệu và dao động giữa chúng',
+    'Trọng số của đa thức luôn phải nhỏ hơn 1, nên trọng số lớn tức là code tính sai',
   ]}
   answer={1}
 >
+Vì để đi qua từng điểm nhiễu, mô hình phải dùng các số hạng khổng lồ triệt tiêu nhau; giữa các điểm, chúng không triệt tiêu nữa và đường cong dao động mạnh.
+
 Một đường cong trơn, hợp lý không cần các hệ số kiểu +1 298x¹¹ − 1 150x¹². Ridge phạt đúng điều đó: nó chấp nhận khớp kém
 hơn một chút trên tập huấn luyện để có đường cong trơn hơn.
 </Quiz>

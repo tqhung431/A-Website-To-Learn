@@ -189,12 +189,14 @@ nb_classify(text, model) -> 0 | 1
 <Quiz
   q="Mô hình học được điểm của chữ 'trước' là +2,7 (khen). Vì sao, và nên làm gì?"
   options={[
-    'Vì khách thích đặt trước; nên giữ nguyên vì đó là quy luật thật',
-    'Vì trong dữ liệu, cụm "đặt trước rồi ghé lấy liền" chỉ xuất hiện ở đánh giá khen; đây có thể là quy luật tình cờ của tập dữ liệu, nên kiểm tra trên dữ liệu thật trước khi tin',
-    'Vì code tính sai log; phải sửa công thức',
+    'Khách thật sự thích đặt trước; đây là quy luật đúng, cứ giữ nguyên',
+    'Một cụm khen lặp lại trong dữ liệu; có thể là trùng hợp, cần kiểm tra',
+    'Code tính sai log của xác suất; sửa công thức thì trọng số về 0',
   ]}
   answer={1}
 >
+Vì trong dữ liệu, cụm "đặt trước rồi ghé lấy liền" chỉ xuất hiện ở đánh giá khen; đây có thể là quy luật tình cờ của tập dữ liệu, nên kiểm tra trên dữ liệu thật trước khi tin.
+
 Mô hình không phân biệt được quy luật thật và tình cờ: nó chỉ thấy số đếm. "Khung giờ đặt trước đã đầy" là một lời chê có
 chữ "trước"; nếu dữ liệu thật có nhiều câu như thế, điểm này sẽ đánh lừa mô hình.
 </Quiz>
@@ -202,12 +204,14 @@ chữ "trước"; nếu dữ liệu thật có nhiều câu như thế, điểm 
 <Quiz
   q="Vì sao phải đo trên 300 đánh giá khác thay vì trên 600 đánh giá đã dùng để học?"
   options={[
-    'Vì 300 đánh giá chạy nhanh hơn',
-    'Vì mô hình đã thấy 600 đánh giá kia, nên con số đo trên chúng (93,7 %) cao hơn con số trên dữ liệu mới (89,7 %) — thứ mà chị Hạnh sẽ gặp',
-    'Vì tập huấn luyện có nhãn sai còn tập kiểm tra thì không',
+    'Vì đo trên 300 đánh giá chạy nhanh hơn đo trên 600',
+    'Vì mô hình đã thấy 600 đánh giá kia, nên điểm trên chúng bị thổi phồng',
+    'Vì 600 đánh giá huấn luyện có nhiều nhãn sai, còn 300 đánh giá kia thì không',
   ]}
   answer={1}
 >
+Vì mô hình đã thấy 600 đánh giá kia, nên con số đo trên chúng (93,7 %) cao hơn con số trên dữ liệu mới (89,7 %) — thứ mà chị Hạnh sẽ gặp.
+
 Cả hai tập đều có khoảng 4 % nhãn lật. Điểm khác duy nhất là mô hình **đã thấy** một tập. Đo trên dữ liệu chưa thấy là
 quy tắc đầu tiên của học máy.
 </Quiz>

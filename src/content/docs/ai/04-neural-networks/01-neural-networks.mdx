@@ -129,36 +129,42 @@ có nguyên lý nào mới ngoài attention — chỉ nhiều dữ liệu và nh
 <Quiz
   q="Một mạng có ba lớp tuyến tính nối tiếp nhưng không có hàm kích hoạt nào. Nó học được XOR không?"
   options={[
-    'Có, vì ba lớp đủ sâu',
-    'Không: tích của các ma trận vẫn là một ma trận, nên cả mạng vẫn chỉ là một mô hình tuyến tính',
-    'Có, nếu huấn luyện đủ lâu',
+    'Có, vì ba lớp đã đủ sâu để học XOR',
+    'Không: tích các ma trận vẫn là một ma trận, nên vẫn tuyến tính',
+    'Có, nếu huấn luyện đủ lâu với learning rate nhỏ và khởi tạo trọng số tốt',
   ]}
   answer={1}
 >
+Không: tích của các ma trận vẫn là một ma trận, nên cả mạng vẫn chỉ là một mô hình tuyến tính.
+
 `((X W₁) W₂) W₃ = X (W₁ W₂ W₃)`. Hàm kích hoạt phi tuyến là thứ duy nhất làm cho nhiều lớp mạnh hơn một lớp.
 </Quiz>
 
 <Quiz
   q="Vì sao huấn luyện mạng dùng backpropagation thay vì tính đạo hàm bằng sai phân cho từng trọng số?"
   options={[
-    'Sai phân cho kết quả sai',
-    'Sai phân cần chạy mạng hai lần cho mỗi trọng số — hàng triệu lần chạy cho mỗi bước; backprop cho mọi gradient với chi phí cỡ một lần chạy xuôi',
-    'Backprop không cần dữ liệu huấn luyện',
+    'Vì sai phân cho kết quả sai hoàn toàn khi mạng có nhiều hơn hai lớp',
+    'Vì sai phân cần hai lần chạy mạng cho mỗi trọng số',
+    'Vì backprop không cần dữ liệu huấn luyện',
   ]}
   answer={1}
 >
+Sai phân cần chạy mạng hai lần cho mỗi trọng số — hàng triệu lần chạy cho mỗi bước; backprop cho mọi gradient với chi phí cỡ một lần chạy xuôi.
+
 Sai phân vẫn có ích — để **kiểm tra** backprop trên một mạng nhỏ, như test của Lab 4.1 và 4.2 làm.
 </Quiz>
 
 <Quiz
   q="Bạn khởi tạo mọi trọng số của lớp ẩn bằng 0. Chuyện gì xảy ra?"
   options={[
-    'Mạng học bình thường, chỉ chậm hơn',
-    'Mọi nơ-ron ẩn tính cùng một thứ và nhận cùng một gradient, nên mãi mãi giống nhau — như thể lớp ẩn chỉ có một nơ-ron',
-    'Mất mát lập tức thành NaN',
+    'Mạng vẫn học bình thường, chỉ hội tụ chậm hơn một chút so với khởi tạo ngẫu nhiên',
+    'Mọi nơ-ron ẩn giống nhau mãi, như thể lớp ẩn chỉ có một nơ-ron',
+    'Mất mát lập tức thành NaN vì chia cho 0',
   ]}
   answer={1}
 >
+Mọi nơ-ron ẩn tính cùng một thứ và nhận cùng một gradient, nên mãi mãi giống nhau — như thể lớp ẩn chỉ có một nơ-ron.
+
 Khởi tạo ngẫu nhiên phá thế đối xứng, để mỗi nơ-ron học một đặc trưng khác. Độ lớn ngẫu nhiên (He, Xavier) giữ cho tín
 hiệu không teo đi hay phình ra qua các lớp.
 </Quiz>

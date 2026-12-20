@@ -160,23 +160,27 @@ most_similar(word, E, vocab, k=3) -> [từ]
   q="Không chỗ nào trong dữ liệu nói matcha là trà. Vì sao embedding vẫn đặt matcha cạnh trà sen?"
   options={[
     'Vì cả hai đều có chữ "trà" trong tên',
-    'Vì matcha và trà sen hay đứng gần cùng các từ ("thanh", "mát", "buổi chiều"), nên hàng của chúng trong ma trận đồng xuất hiện giống nhau, và vector sau SVD cùng hướng',
-    'Vì SVD sắp xếp từ theo thứ tự chữ cái',
+    'Vì chúng hay đứng cạnh cùng những từ như "thanh", "mát"',
+    'Vì SVD xếp các từ có cách viết gần giống nhau vào gần nhau trong không gian',
   ]}
   answer={1}
 >
+Vì matcha và trà sen hay đứng gần cùng các từ ("thanh", "mát", "buổi chiều"), nên hàng của chúng trong ma trận đồng xuất hiện giống nhau, và vector sau SVD cùng hướng.
+
 Đó là giả thuyết phân bố. "matcha" không có chữ "trà" trong tên — cùng ngữ cảnh mới là thứ đặt nó vào nhóm.
 </Quiz>
 
 <Quiz
   q="Với window=1, chất lượng láng giềng giảm từ 100 % xuống 29 %. Bài học rút ra là gì?"
   options={[
-    'Cửa sổ càng nhỏ càng tốt',
-    'Ngữ cảnh mô hình nhìn thấy quyết định nó học được gì: nếu từ mang nghĩa nằm ngoài cửa sổ, mô hình chỉ học được từ chức năng ("có", "vì")',
-    'SVD không chạy được với cửa sổ nhỏ',
+    'Cửa sổ càng nhỏ thì embedding càng chính xác, vì ít từ nhiễu lọt vào hơn',
+    'Mô hình chỉ học được từ những gì nằm trong ngữ cảnh nó thấy',
+    'SVD không chạy được khi cửa sổ nhỏ hơn 2',
   ]}
   answer={1}
 >
+Ngữ cảnh mô hình nhìn thấy quyết định nó học được gì: nếu từ mang nghĩa nằm ngoài cửa sổ, mô hình chỉ học được từ chức năng ("có", "vì").
+
 Đây cũng là động lực cho attention ở Module 6: thay vì một cửa sổ cố định, mỗi token tự chọn nên nhìn token nào, ở bất kỳ
 khoảng cách nào.
 </Quiz>

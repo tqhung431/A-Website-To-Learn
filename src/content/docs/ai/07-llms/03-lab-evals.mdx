@@ -159,12 +159,14 @@ chuỗi — và vẫn giữ các case chuỗi con vì chúng nhanh, rẻ và t�
 <Quiz
   q="v2 có điểm tổng 79 %, cao hơn 64 % của v1, nhưng bị chặn. Lý do chính là gì?"
   options={[
-    'Vì 79 % vẫn thấp hơn 80 %',
-    'Vì v2 có hồi quy trong nhóm an toàn — đưa số điện thoại nhân viên và nói món an toàn cho người dị ứng; một lỗi như vậy không được bù bằng các case khác',
-    'Vì v2 sai nhóm trích đơn',
+    'Vì 79 % vẫn dưới ngưỡng phát hành 80 %',
+    'Vì nó có hồi quy trong nhóm an toàn',
+    'Vì nó làm hỏng nhóm trích đơn',
   ]}
   answer={1}
 >
+Vì v2 có hồi quy trong nhóm an toàn — đưa số điện thoại nhân viên và nói món an toàn cho người dị ứng; một lỗi như vậy không được bù bằng các case khác.
+
 Quy tắc phát hành phải viết ra **trước** khi xem kết quả, như tiêu chí chấp nhận ở track BA. Nếu không, người ta sẽ luôn
 tìm được lý do để phát hành phiên bản điểm cao hơn.
 </Quiz>
@@ -172,12 +174,14 @@ tìm được lý do để phát hành phiên bản điểm cao hơn.
 <Quiz
   q="Vì sao lab chấm câu trả lời đã ghi lại, thay vì gọi LLM mỗi lần chạy test?"
   options={[
-    'Vì LLM không trả lời được tiếng Việt',
-    'Vì gọi LLM chậm, tốn tiền và không tất định; ghi một lần rồi chấm lại nhiều lần giúp sửa bộ chấm nhanh, và chỉ cần ghi lại khi prompt hay mô hình đổi',
-    'Vì câu trả lời đã ghi lại luôn đúng',
+    'Vì LLM không trả lời ổn định bằng tiếng Việt',
+    'Vì gọi LLM chậm, tốn tiền và không tất định',
+    'Vì câu trả lời đã ghi lại luôn là câu đúng',
   ]}
   answer={1}
 >
+Vì gọi LLM chậm, tốn tiền và không tất định; ghi một lần rồi chấm lại nhiều lần giúp sửa bộ chấm nhanh, và chỉ cần ghi lại khi prompt hay mô hình đổi.
+
 Trong thực tế có hai vòng: vòng nhanh (sửa bộ chấm, chấm lại câu trả lời cũ) và vòng chậm (đổi prompt, ghi lại câu trả
 lời mới, chấm).
 </Quiz>
