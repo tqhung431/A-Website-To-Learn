@@ -1,0 +1,34 @@
+---
+// RTOS Module 7: the 8-word frame Cortex-M hardware pushes on exception entry, and the two stack pointers.
+import Figure from '../Figure.astro';
+
+const regs = ['xPSR', 'PC', 'LR', 'R12', 'R3', 'R2', 'R1', 'R0'];
+const X = 120, W = 150, RH = 26, Y0 = 30;
+---
+<Figure id="rtos-frame" w={720} h={268}
+  title="Khung exception phần cứng đẩy lên stack"
+  desc="Khi vào exception, phần cứng đẩy 8 word lên stack đang dùng, từ địa chỉ cao xuống: xPSR, PC (lệnh sẽ chạy tiếp khi quay về), LR, R12, R3, R2, R1, R0; SP sau đó trỏ vào R0. Cortex-M có hai con trỏ stack: MSP dùng khi reset và trong mọi handler, PSP dùng cho thread mode khi CONTROL.SPSEL = 1. RTOS cho mỗi task chạy trên PSP trỏ vào stack của nó, mọi ngắt dùng chung MSP."
+  caption="Phần cứng cất 8 thanh ghi “caller-saved”; context switch chỉ phải cất thêm R4–R11. Nhờ task chạy trên PSP và ngắt dùng MSP, stack của task không phải chừa chỗ cho ngắt lồng nhau.">
+  <text class="t-sm t-muted" x={X} y="20">địa chỉ cao</text>
+  {regs.map((r, i) => (
+    <>
+      <rect class={r === 'PC' ? 'bx-acc' : 'bx-ok'} x={X} y={Y0 + i * RH} width={W} height={RH - 2} rx="2" />
+      <text class="t-sm t-mono t-mid" x={X + W / 2} y={Y0 + i * RH + 17}>{r}</text>
+    </>
+  ))}
+  <line class="ln" x1={X - 60} y1={Y0 + 7 * RH + 12} x2={X - 6} y2={Y0 + 7 * RH + 12} marker-end="url(#rtos-frame-arr)" />
+  <text class="t-sm t-mono t-end" x={X - 64} y={Y0 + 7 * RH + 16}>SP</text>
+  <text class="t-sm t-acc" x={X + W + 12} y={Y0 + RH + 17}>lệnh chạy tiếp khi quay về</text>
+  <text class="t-sm t-muted" x={X} y={Y0 + 8 * RH + 18}>8 word = 32 byte, phần cứng tự đẩy</text>
+
+  <rect class="bx" x="440" y="40" width="250" height="70" rx="6" />
+  <text class="t-sm t-b t-mono" x="456" y="64">MSP</text>
+  <text class="t-sm" x="510" y="64">main stack</text>
+  <text class="t-sm t-muted" x="456" y="86">khi reset, và trong mọi handler</text>
+  <rect class="bx-acc" x="440" y="124" width="250" height="70" rx="6" />
+  <text class="t-sm t-b t-mono" x="456" y="148">PSP</text>
+  <text class="t-sm" x="510" y="148">process stack</text>
+  <text class="t-sm t-muted" x="456" y="170">thread mode: stack của task đang chạy</text>
+  <text class="t-sm t-muted" x="440" y="222">EXC_RETURN 0xFFFFFFFD:</text>
+  <text class="t-sm t-muted" x="440" y="240">quay về thread mode, dùng PSP</text>
+</Figure>

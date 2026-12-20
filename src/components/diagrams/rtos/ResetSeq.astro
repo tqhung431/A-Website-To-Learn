@@ -1,0 +1,49 @@
+---
+// RTOS Module 0: what a Cortex-M does at reset, and what the startup code does before main().
+import Figure from '../Figure.astro';
+
+const FX = 40, RX = 440, BW = 200;
+const flash: [string, string, number, string][] = [
+  ['word 0: SP ban đầu', '0x20400000', 30, 'bx-acc'],
+  ['word 1: Reset_Handler', '', 66, 'bx-acc'],
+  ['… các vector khác', '', 102, 'bx'],
+  ['.text (code)', '', 138, 'bx'],
+  ['giá trị đầu của .data', 'LMA', 186, 'bx-ok'],
+];
+const ram: [string, string, number, number, string][] = [
+  ['stack', 'đỉnh RAM', 30, 50, 'bx'],
+  ['heap', '', 86, 50, 'bx'],
+  ['.bss = 0', '', 142, 36, 'bx-bad'],
+  ['.data', 'VMA', 184, 36, 'bx-ok'],
+];
+---
+<Figure id="rtos-reset" w={720} h={262}
+  title="Cortex-M khởi động: từ reset tới main()"
+  desc="Bên trái là flash bắt đầu ở địa chỉ 0: word 0 của vector table là giá trị stack pointer ban đầu, word 1 là địa chỉ Reset_Handler, rồi các vector khác, code và giá trị khởi tạo của .data. Bên phải là RAM ở 0x20000000. Phần cứng nạp SP từ word 0 và nhảy tới Reset_Handler từ word 1. Code khởi động chép .data từ flash sang RAM, xoá .bss về 0, rồi gọi main."
+  caption="Hai bước đầu do phần cứng làm; hai bước sau là việc của bạn, trước main(). Linker script cho biết .data nằm ở đâu khi chạy (VMA, trong RAM) và được lưu ở đâu (LMA, trong flash). Địa chỉ là ví dụ.">
+  <text class="t-sm t-b" x={FX} y="16">flash ở 0x00000000</text>
+  <text class="t-sm t-b" x={RX} y="16">RAM ở 0x20000000</text>
+  {flash.map(([n, v, y, c]) => (
+    <>
+      <rect class={c} x={FX} y={y} width={BW} height={y >= 138 ? 40 : 30} rx="3" />
+      <text class="t-sm" x={FX + 10} y={y + 19}>{n}</text>
+      {v && <text class="t-sm t-mono t-muted t-end" x={FX + BW - 8} y={y + 19}>{v}</text>}
+    </>
+  ))}
+  {ram.map(([n, v, y, h, c]) => (
+    <>
+      <rect class={c} x={RX} y={y} width={BW} height={h} rx="3" />
+      <text class="t-sm" x={RX + 10} y={y + h / 2 + 4}>{n}</text>
+      {v && <text class="t-sm t-mono t-muted t-end" x={RX + BW - 8} y={y + h / 2 + 4}>{v}</text>}
+    </>
+  ))}
+  <path class="ln-acc" d={`M${FX + BW} 45 L${RX - 6} 34`} marker-end="url(#rtos-reset-arr-acc)" />
+  <text class="t-sm t-acc" x="262" y="30">① phần cứng nạp SP</text>
+  <path class="ln-acc" d={`M${FX + BW} 81 Q 300 110 ${FX + BW + 2} 152`} marker-end="url(#rtos-reset-arr-acc)" />
+  <text class="t-sm t-acc" x="292" y="108">② nhảy tới</text>
+  <text class="t-sm t-acc" x="292" y="124">Reset_Handler</text>
+  <path class="ln-ok" d={`M${FX + BW} 206 L${RX - 6} 202`} marker-end="url(#rtos-reset-arr-ok)" />
+  <text class="t-sm t-ok" x="290" y="196">③ chép .data</text>
+  <text class="t-sm t-bad" x={RX + BW + 10} y="164">④ xoá về 0</text>
+  <text class="t-sm t-muted" x={FX} y="252">rồi Reset_Handler gọi main()</text>
+</Figure>

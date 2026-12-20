@@ -1,0 +1,31 @@
+---
+// RTOS Module 4: NVIC priority levels (3 bits) split by configMAX_SYSCALL_INTERRUPT_PRIORITY.
+import Figure from '../Figure.astro';
+
+const X0 = 60, CW = 76;
+const bx = (p: number) => X0 + p * CW;
+---
+<Figure id="rtos-zones" w={720} h={236}
+  title="Hai vùng ưu tiên ngắt của FreeRTOS"
+  desc="Tám mức ưu tiên NVIC 0 tới 7, số nhỏ khẩn cấp hơn. Mức 0 tới 4 nằm trên configMAX_SYSCALL_INTERRUPT_PRIORITY: kernel không bao giờ che chúng, độ trễ thấp nhất, nhưng không được gọi bất kỳ API FreeRTOS nào. Mức 5 tới 7 được gọi các hàm FromISR; khi kernel vào vùng găng nó ghi BASEPRI = 0xA0 và che các mức này. SysTick và PendSV ở mức 7, thấp nhất."
+  caption="Số nhỏ là khẩn cấp hơn, ngược với ưu tiên task. Mặc định sau reset mọi IRQ ở mức 0: gọi FromISR từ đó là dừng ở configASSERT. Giá trị ghi vào thanh ghi là mức dịch trái 5 bit (mức 5 = 0xA0).">
+  {Array.from({ length: 8 }, (_, p) => (
+    <>
+      <rect class={p < 5 ? 'bx-acc' : p === 7 ? 'bx' : 'bx-ok'} x={bx(p)} y="60" width={CW - 4} height="40" rx="3" />
+      <text class="t-mid t-b" x={bx(p) + CW / 2 - 2} y="80">{p}</text>
+      <text class="t-sm t-mid t-mono t-muted" x={bx(p) + CW / 2 - 2} y="95">{'0x' + (p << 5).toString(16).toUpperCase().padStart(2, '0')}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={X0} y="48">khẩn cấp hơn ◄</text>
+  <text class="t-sm t-muted t-end" x={bx(8) - 4} y="48">► ít khẩn cấp hơn</text>
+  <line class="ln-bad" x1={bx(5) - 2} y1="20" x2={bx(5) - 2} y2="140" style="stroke-width:2.5" />
+  <text class="t-sm t-bad t-mono" x={bx(5) + 4} y="22">BASEPRI = 0xA0</text>
+  <text class="t-sm t-b t-acc" x={X0} y="128">kernel không bao giờ che</text>
+  <text class="t-sm t-acc" x={X0} y="146">độ trễ thấp nhất: động cơ, quá dòng</text>
+  <text class="t-sm t-acc" x={X0} y="164">KHÔNG được gọi API FreeRTOS</text>
+  <text class="t-sm t-b t-ok" x={bx(5) + 6} y="128">được gọi …FromISR</text>
+  <text class="t-sm t-ok" x={bx(5) + 6} y="146">bị che khi kernel</text>
+  <text class="t-sm t-ok" x={bx(5) + 6} y="164">vào vùng găng</text>
+  <text class="t-sm t-muted t-mid" x={bx(7) + CW / 2 - 2} y="196">SysTick, PendSV</text>
+  <line class="ln dash" x1={bx(7) + CW / 2 - 2} y1="102" x2={bx(7) + CW / 2 - 2} y2="182" />
+</Figure>

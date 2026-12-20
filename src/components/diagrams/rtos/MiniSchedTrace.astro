@@ -1,0 +1,23 @@
+---
+// RTOS Module 7: the Lab 7.2 trace: a ready bitmap and a delay list, with the tick counter wrapping at tick 16.
+import Figure from '../Figure.astro';
+import Gantt from './Gantt.astro';
+
+const rows = [
+  { label: 'H (3)', cells: '#....#....#....#....#....#....', cls: 'f1' },
+  { label: 'M1 (2)', cells: '#.#.#.#.#.#.........#.#.##....', cls: 'f2' },
+  { label: 'M2 (2)', cells: '.#.#.#.#.##..........#.#.#....', cls: 'f2' },
+  { label: 'L (1)', cells: '..........##########.....####.', cls: 'f3' },
+  { label: 'idle (0)', cells: '............................##', cls: 'f4' },
+];
+const X = 110, CW = 18;
+---
+<Figure id="rtos-mini" w={720} h={236}
+  title="Trace của scheduler tự viết ở Lab 7.2"
+  desc="30 tick. H ưu tiên 3 thức mỗi 5 tick và chạy ngay. M1 và M2 cùng ưu tiên 2 chạy xen kẽ từng tick tới tick 11, rồi ngủ. L ưu tiên 1 chỉ chạy khi H, M1, M2 đều ngủ: tick 10 tới 19 và 25 tới 28. idle chạy ở tick 28 và 29. Bộ đếm tick bắt đầu ở 0xfffffff0 và quay về 0 ở tick 16; lịch vẫn đúng qua điểm quay vòng."
+  caption="Output thật của Lab 7.2. Chọn task bằng bitmap + CLZ, ngủ bằng một delay list so thời điểm theo hiệu có dấu. Đường đỏ là lúc bộ đếm 32 bit quay về 0: không task nào thức sai giờ.">
+  <Gantt rows={rows} x={X} y={20} cw={CW} rh={30} every={5} />
+  <line class="ln-bad" x1={X + 16 * CW} y1="10" x2={X + 16 * CW} y2="196" style="stroke-width:2" />
+  <text class="t-sm t-bad" x={X + 16 * CW + 6} y="12">tick quay về 0</text>
+  <text class="t-sm t-muted" x={X} y="216">bắt đầu ở 0xfffffff0</text>
+</Figure>

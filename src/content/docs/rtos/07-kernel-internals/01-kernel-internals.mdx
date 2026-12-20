@@ -7,6 +7,11 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import ExcFrame from '../../../../components/diagrams/rtos/ExcFrame.astro';
+import ReadyBitmap from '../../../../components/diagrams/rtos/ReadyBitmap.astro';
+import CtxSwitch from '../../../../components/diagrams/rtos/CtxSwitch.astro';
+import PendSvChain from '../../../../components/diagrams/rtos/PendSvChain.astro';
+import MiniSchedTrace from '../../../../components/diagrams/rtos/MiniSchedTrace.astro';
 
 ## Một task là gì, trong bộ nhớ
 
@@ -23,16 +28,7 @@ Module 7 làm đúng như thế.
 
 Khi có exception (ngắt, SysTick, PendSV…), **phần cứng** tự đẩy 8 word lên stack đang dùng:
 
-```text
- địa chỉ cao   xPSR
-               PC     ← lệnh sẽ chạy tiếp khi quay về
-               LR
-               R12
-               R3
-               R2
-               R1
- SP sau đó →   R0
-```
+<ExcFrame />
 
 rồi nạp vào `LR` một giá trị đặc biệt, **EXC_RETURN**, cho biết quay về đâu:
 
@@ -69,6 +65,8 @@ Phần cứng đã cất R0–R3, R12, LR, PC, xPSR. Việc của context switch
    bx lr                       phần cứng lấy 8 word còn lại của B: B chạy tiếp
 ```
 
+<CtxSwitch />
+
 Một task **mới** chưa từng chạy, nên phải **giả** cái stack nó có nếu bị ngắt ngay trước lệnh đầu tiên: 16 word, PC = hàm
 của task, R0 = tham số, xPSR = `0x01000000` (bit T: Cortex-M chỉ chạy Thumb). FreeRTOS gọi việc này là `pxPortInitialiseStack`;
 Lab 7.1 gọi nó là `stack_init`.
@@ -87,6 +85,8 @@ khác**: khi quay về, CPU sẽ trở lại ISR kia với stack của một tas
 Vì thế mọi kernel trên Cortex-M — FreeRTOS, Zephyr, RT-Thread, ThreadX — đổi task trong PendSV. `portYIELD()` của FreeRTOS chỉ
 là một lệnh ghi `PENDSVSET`.
 
+<PendSvChain />
+
 FreeRTOS khởi động task đầu tiên bằng **SVC** (`vPortSVCHandler`): xoá MSP về đầu, rồi "quay về" task đầu tiên như từ một
 exception. Lab 7.1 làm đơn giản hơn: một task giả "boot" mà PendSV lưu lại một lần rồi không bao giờ quay về.
 
@@ -96,10 +96,7 @@ exception. Lab 7.1 làm đơn giản hơn: một task giả "boot" mà PendSV l�
 
 Mỗi mức ưu tiên có một danh sách FIFO các task sẵn sàng, cộng một **bitmap** 32 bit: bit `p` bật khi danh sách `p` không rỗng.
 
-```text
- bitmap  = 0b...0000_1111     (ưu tiên 0, 1, 2, 3 có task sẵn sàng)
- cao nhất = 31 - clz(bitmap) = 3
-```
+<ReadyBitmap />
 
 `CLZ` (count leading zeros) là **một lệnh** trên Cortex-M3: chọn task là O(1), bất kể có bao nhiêu task. FreeRTOS làm đúng điều
 này khi `configUSE_PORT_OPTIMISED_TASK_SELECTION 1` — mặc định của port ARM_CM3 — với `portGET_HIGHEST_PRIORITY` là
@@ -118,6 +115,8 @@ Bộ đếm tick 32 bit quay về 0 (ở 1 kHz: sau 49,7 ngày). So `now >= wake
   `jiffies`: các macro `time_after()` và `time_before()`. Lab 7.2 dùng nó.
 - **Hai danh sách**: FreeRTOS giữ `pxDelayedTaskList` và `pxOverflowDelayedTaskList` (task thức sau khi bộ đếm quay vòng),
   và **đổi chỗ** hai danh sách khi tick về 0 (`taskSWITCH_DELAYED_LISTS`).
+
+<MiniSchedTrace />
 
 <Aside type="tip">
 Lab 7.2 cho bộ đếm tick bắt đầu ở `0xfffffff0`, để nó quay vòng 16 tick sau khi khởi động. Một kernel tốt nên được test **qua**

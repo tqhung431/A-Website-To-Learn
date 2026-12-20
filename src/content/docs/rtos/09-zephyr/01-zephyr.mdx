@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import ZephyrBuild from '../../../../components/diagrams/rtos/ZephyrBuild.astro';
+import DtRuntime from '../../../../components/diagrams/rtos/DtRuntime.astro';
+import ZephyrPrio from '../../../../components/diagrams/rtos/ZephyrPrio.astro';
 
 ## Kernel và hệ điều hành
 
@@ -44,6 +47,8 @@ app/
    với các `CONFIG_…`.
 3. Biên dịch kernel, driver và ứng dụng với hai header đó. Chỉ driver có node `okay` **và** được bật trong Kconfig được build.
 
+<ZephyrBuild />
+
 ### Devicetree lúc build, không phải lúc chạy
 
 Trên Linux, bootloader truyền một DTB cho kernel, và kernel **đọc nó lúc chạy** để tìm thiết bị (track BSP, Module 6). Zephyr
@@ -57,6 +62,8 @@ DT_REG_ADDR(TIMER_NODE)        /* 0x40000000, một hằng số lúc biên dịc
 DT_IRQN(TIMER_NODE)            /* 8 */
 DEVICE_DT_GET(TIMER_NODE)      /* con trỏ tới struct device do driver tạo, cũng lúc biên dịch */
 ```
+
+<DtRuntime />
 
 Đó là những con số Module 4 viết tay trong `mps2.h` (`TIMER0_BASE`, `TIMER0_IRQn`). Ở đây chúng đến từ một mô tả phần cứng
 dùng chung, mà một overlay sửa được mà không đụng tới code.
@@ -77,6 +84,8 @@ binding. Lab 9.2 dùng nó.
 
 Cooperative có ích cho đoạn code không muốn bị cắt mà không phải khoá ngắt; FreeRTOS không có khái niệm này cho từng task.
 Thread `main` chạy ở ưu tiên 0 theo mặc định.
+
+<ZephyrPrio />
 
 Mọi đối tượng kernel có thể **định nghĩa lúc build**, như cấp phát tĩnh của Module 6:
 

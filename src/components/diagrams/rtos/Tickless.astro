@@ -1,0 +1,33 @@
+---
+// RTOS Module 8: Lab 8.2 over one second: a 1 kHz tick vs tickless idle (12 sleeps, ended by TIMER1 or the button).
+import Figure from '../Figure.astro';
+
+const L = 140, W = 540;
+const x = (ms: number) => L + (ms / 1000) * W;
+const sensor = [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000];
+const button = [137.5, 642.5];
+---
+<Figure id="rtos-tickless" w={720} h={220}
+  title="Tick 1 kHz và tickless idle trong một giây"
+  desc="Trong một giây, task cảm biến chạy mỗi 100 ms và nút được bấm ở 137,5 và 642,5 ms. Với tick 1 kHz, CPU thức 1000 lần. Với tickless idle của Lab 8.2, SysTick không ngắt lần nào; CPU ngủ 12 lần, 10 lần được TIMER1 đánh thức đúng lúc task cảm biến cần chạy, 2 lần bị nút bấm đánh thức sớm. Đồng hồ của kernel vẫn khớp thời gian thật."
+  caption="Số đo của Lab 8.2. Mỗi lần thức, kernel tính đã ngủ bao nhiêu tick và cộng bù bằng vTaskStepTick(); lệch một phần tick mỗi lần là đồng hồ trôi.">
+  {[0, 250, 500, 750, 1000].map((t) => <text class="t-sm t-muted t-mid" x={x(t)} y="206">{t} ms</text>)}
+  <text class="t-sm t-b t-end" x={L - 12} y="44">tick 1 kHz</text>
+  {Array.from({ length: 200 }, (_, i) => <line class="grid" x1={x(i * 5)} y1="32" x2={x(i * 5)} y2="52" style="stroke:var(--el-bad);opacity:.5" />)}
+  <text class="t-sm t-bad" x={L} y="70">1000 lần thức mỗi giây (vẽ 1 vạch cho mỗi 5 tick)</text>
+  <text class="t-sm t-b t-end" x={L - 12} y="124">tickless</text>
+  <rect class="bx-ok" x={x(0)} y="110" width={W} height="22" rx="3" style="fill-opacity:.5" />
+  <text class="t-sm t-ok" x={x(0) + 6} y="126">ngủ</text>
+  {sensor.map((t) => (
+    <>
+      <line class="ln-acc" x1={x(t)} y1="100" x2={x(t)} y2="142" style="stroke-width:2.5" />
+    </>
+  ))}
+  {button.map((t) => (
+    <>
+      <line class="ln-bad" x1={x(t)} y1="96" x2={x(t)} y2="146" style="stroke-width:2.5" />
+      <text class="t-sm t-bad t-mid" x={x(t)} y="90">nút</text>
+    </>
+  ))}
+  <text class="t-sm" x={L} y="168"><tspan class="t-acc t-b">|</tspan> TIMER1 đánh thức: 10   <tspan class="t-bad t-b">|</tspan> ngắt khác (nút): 2   SysTick: 0 lần</text>
+</Figure>

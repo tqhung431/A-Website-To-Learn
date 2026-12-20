@@ -1,0 +1,30 @@
+---
+// RTOS Module 6: a 32-byte read-only MPU region at the bottom of the running task's stack catches overflow; a big frame can jump over it.
+import Figure from '../Figure.astro';
+
+const X = 260, W = 180;
+---
+<Figure id="rtos-guard" w={720} h={286}
+  title="Vùng MPU bảo vệ dưới stack"
+  desc="Stack của task đang chạy đi xuống từ địa chỉ cao. 32 byte thấp nhất của nó là một vùng MPU chỉ đọc. Bên dưới là bộ nhớ của task khác. Tràn stack từng chút một ghi vào vùng chỉ đọc và gây MemManage fault ngay tại lệnh vi phạm, kèm tên task. Một hàm có mảng cục bộ 1 KB có thể dời con trỏ stack nhảy qua vùng bảo vệ và ghi thẳng vào bộ nhớ bên dưới mà không bị bắt."
+  caption="Một vùng cho mọi task: Lab 6.2 dời nó tới đáy stack của task sắp chạy trong traceTASK_SWITCHED_IN. Vùng là chỉ đọc, không cấm hẳn, vì kiểm tra tràn của kernel vẫn phải đọc 16 byte cuối stack.">
+  <text class="t-sm t-muted" x={X} y="14">địa chỉ cao</text>
+  <rect class="bx" x={X} y="22" width={W} height="140" rx="3" />
+  <text class="t-sm t-mid t-b" x={X + W / 2} y="90">stack task đang chạy</text>
+  <rect class="bx-acc" x={X} y="22" width={W} height="40" rx="3" />
+  <text class="t-sm t-mid" x={X + W / 2} y="46">khung đang dùng</text>
+  <rect class="bx-bad" x={X} y="162" width={W} height="28" rx="3" />
+  <text class="t-sm t-mid t-b" x={X + W / 2} y="181">32 byte: MPU chỉ đọc</text>
+  <rect class="bx-ok" x={X} y="190" width={W} height="64" rx="3" />
+  <text class="t-sm t-mid" x={X + W / 2} y="226">bộ nhớ của task khác</text>
+  <text class="t-sm t-muted" x={X} y="274">địa chỉ thấp</text>
+  <text class="t-sm t-acc t-mid" x={X + W / 2} y="126">stack đi xuống ↓</text>
+  <path class="ln-ok" d={`M${X - 10} 140 Q ${X - 50} 160 ${X - 6} 176`} marker-end="url(#rtos-guard-arr-ok)" />
+  <text class="t-sm t-ok t-end" x={X - 50} y="132">tràn dần, ghi vào vùng chỉ đọc:</text>
+  <text class="t-sm t-ok t-end" x={X - 50} y="150">MemManage ngay tại lệnh đó,</text>
+  <text class="t-sm t-ok t-end" x={X - 50} y="168">biết đúng task nào</text>
+  <path class="ln-bad dash" d={`M${X + W + 10} 70 Q ${X + W + 100} 150 ${X + W + 6} 222`} marker-end="url(#rtos-guard-arr-bad)" />
+  <text class="t-sm t-bad" x={X + W + 66} y="140">mảng cục bộ 1 KB:</text>
+  <text class="t-sm t-bad" x={X + W + 66} y="158">nhảy qua vùng bảo vệ,</text>
+  <text class="t-sm t-bad" x={X + W + 66} y="176">không ai bắt</text>
+</Figure>

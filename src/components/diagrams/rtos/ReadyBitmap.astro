@@ -1,0 +1,46 @@
+---
+// RTOS Modules 1 and 7: one ready list per priority plus a 32-bit bitmap; CLZ finds the highest ready priority in one instruction.
+import Figure from '../Figure.astro';
+
+const lists: [number, string[]][] = [[3, ['ctrl']], [2, []], [1, ['log_a', 'log_b']], [0, ['IDLE']]];
+const bits = 0b1011;
+const CW = 22, BX = 140;
+---
+<Figure id="rtos-ready" w={720} h={268}
+  title="Ready list theo ưu tiên và bitmap"
+  desc="Mỗi mức ưu tiên 0 tới 3 có một danh sách task sẵn sàng: mức 3 có ctrl, mức 2 rỗng, mức 1 có log_a rồi log_b, mức 0 có IDLE. Bitmap 32 bit có bit 3, 1 và 0 bật, tức 0b1011. CLZ đếm được 28 số 0 đứng đầu, nên mức cao nhất là 31 − 28 = 3: chạy ctrl."
+  caption="Chọn task là O(1) dù có bao nhiêu task: một lệnh CLZ trên bitmap, rồi lấy đầu danh sách của mức đó. Danh sách là FIFO: time slicing đưa task vừa chạy xuống cuối danh sách cùng mức.">
+  <text class="t-sm t-b" x="20" y="18">bitmap (32 bit, chỉ vẽ 8 bit thấp)</text>
+  {Array.from({ length: 8 }, (_, k) => {
+    const b = 7 - k, on = (bits >> b) & 1;
+    return (
+      <>
+        <text class="t-sm t-muted t-mid t-mono" x={BX + k * CW + CW / 2 - 1} y="36">{b}</text>
+        <rect class={on ? 'bx-acc' : 'bx'} x={BX + k * CW} y="42" width={CW - 3} height="26" rx="2" />
+        <text class={`t-sm t-mid t-mono ${on ? 't-b' : 't-muted'}`} x={BX + k * CW + CW / 2 - 1} y="60">{on}</text>
+      </>
+    );
+  })}
+  <text class="t-sm t-muted t-end" x={BX - 8} y="60">… 0 0</text>
+  <text class="t-sm t-mono" x={BX + 8 * CW + 20} y="52">clz(0b1011) = 28</text>
+  <text class="t-sm t-mono t-acc" x={BX + 8 * CW + 20} y="70">31 − 28 = 3 → chạy ctrl</text>
+  {lists.map(([p, ts], i) => {
+    const y = 100 + i * 40;
+    return (
+      <>
+        <text class="t-sm t-b t-end" x="100" y={y + 18}>ưu tiên {p}</text>
+        <rect class={ts.length ? 'bx' : 'bx-ghost'} x="112" y={y} width="60" height="28" rx="3" />
+        <text class="t-sm t-muted t-mid" x="142" y={y + 18}>{ts.length ? 'list' : 'rỗng'}</text>
+        {ts.map((t, j) => (
+          <>
+            <line class="ln" x1={172 + j * 120} y1={y + 14} x2={198 + j * 120} y2={y + 14} marker-end="url(#rtos-ready-arr)" />
+            <rect class={p === 3 ? 'bx-acc' : 'bx-ok'} x={202 + j * 120} y={y} width="90" height="28" rx="14" />
+            <text class="t-sm t-mid t-b" x={247 + j * 120} y={y + 18}>{t}</text>
+          </>
+        ))}
+      </>
+    );
+  })}
+  <text class="t-sm t-muted" x="460" y="174">log_a chạy xong lượt thì</text>
+  <text class="t-sm t-muted" x="460" y="192">về cuối danh sách mức 1</text>
+</Figure>

@@ -1,0 +1,29 @@
+---
+// RTOS Module 4: Cortex-M exception entry and return, done by hardware.
+import Figure from '../Figure.astro';
+
+const L = 130, X = (t: number) => L + t * 5.2; // ~5 px per cycle
+---
+<Figure id="rtos-exc" w={720} h={214}
+  title="Vào và ra ngắt trên Cortex-M"
+  desc="Task đang chạy thì ngắt xảy ra. Phần cứng đẩy 8 thanh ghi r0 tới r3, r12, lr, pc, xPSR lên stack, đọc địa chỉ handler từ bảng vector và nạp lr bằng EXC_RETURN, mất khoảng 12 chu kỳ. Handler là một hàm C bình thường. Khi nó return về EXC_RETURN, phần cứng lấy lại 8 thanh ghi và task chạy tiếp ở đúng lệnh bị ngắt."
+  caption="Phần cứng làm phần lưu và khôi phục mà nhiều CPU khác bắt phần mềm làm, nên handler trên Cortex-M là một hàm C thường, không cần thuộc tính interrupt. Độ dài các đoạn là minh hoạ.">
+  <text class="t-sm t-b t-end" x={L - 12} y="56">task</text>
+  <text class="t-sm t-b t-end" x={L - 12} y="106">phần cứng</text>
+  <text class="t-sm t-b t-end" x={L - 12} y="156">handler</text>
+  <rect class="bx f2" style="fill-opacity:.35" x={L} y="40" width={X(10) - L} height="28" rx="3" />
+  <rect class="bx-acc" x={X(10)} y="90" width={X(30) - X(10)} height="28" rx="3" />
+  <text class="t-sm t-mid" x={(X(10) + X(30)) / 2} y="109">đẩy 8 thanh ghi</text>
+  <rect class="bx-ok" x={X(30)} y="140" width={X(66) - X(30)} height="28" rx="3" />
+  <text class="t-sm t-mid" x={(X(30) + X(66)) / 2} y="159">hàm C: xoá cờ, báo task…</text>
+  <rect class="bx-acc" x={X(66)} y="90" width={X(86) - X(66)} height="28" rx="3" />
+  <text class="t-sm t-mid" x={(X(66) + X(86)) / 2} y="109">lấy lại 8</text>
+  <rect class="bx f2" style="fill-opacity:.35" x={X(86)} y="40" width={X(100) - X(86)} height="28" rx="3" />
+  <line class="ln-bad" x1={X(10)} y1="24" x2={X(10)} y2="184" />
+  <text class="t-sm t-bad t-mid" x={X(10)} y="18">ngắt</text>
+  <path class="ln dash" d={`M${X(10)} 190 L${X(30)} 190`} />
+  <text class="t-sm t-muted t-mid" x={X(20)} y="206">≈ 12 chu kỳ</text>
+  <text class="t-sm t-mono t-muted" x={X(30) + 4} y="132">lr = EXC_RETURN</text>
+  <text class="t-sm t-mono t-muted t-end" x={X(66) - 4} y="132">bx lr</text>
+  <text class="t-sm t-muted t-end" x={X(100)} y="86">chạy tiếp đúng lệnh bị ngắt</text>
+</Figure>

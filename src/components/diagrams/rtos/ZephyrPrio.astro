@@ -1,0 +1,29 @@
+---
+// RTOS Module 9: Zephyr priorities: negative = cooperative, 0 and up = preemptible; smaller is more urgent, unlike FreeRTOS.
+import Figure from '../Figure.astro';
+
+const L = 80, R = 660;
+const vals = [-4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7];
+const x = (p: number) => L + ((p + 4) / 11) * (R - L);
+---
+<Figure id="rtos-zprio" w={720} h={214}
+  title="Ưu tiên thread của Zephyr"
+  desc="Trục ưu tiên Zephyr từ −4 tới 7. Số âm là thread cooperative, không bao giờ bị thread khác chiếm CPU, chỉ nhường khi tự chặn, ngủ hay gọi k_yield; ngắt vẫn chạy. Từ 0 trở lên là preemptible. Số nhỏ hơn khẩn cấp hơn, ngược với FreeRTOS. Lab 9.1 dùng producer ưu tiên 5, consumer 7, main 0."
+  caption="Ngược chiều FreeRTOS: ở Zephyr số nhỏ thắng. Thread cooperative có ích cho đoạn code không muốn bị cắt mà không phải khoá ngắt.">
+  <rect class="bx-acc" x={x(-4) - 20} y="40" width={x(-0.5) - x(-4) + 20} height="40" rx="4" style="fill-opacity:.6" />
+  <rect class="bx-ok" x={x(-0.5)} y="40" width={x(7) - x(-0.5) + 20} height="40" rx="4" style="fill-opacity:.6" />
+  <text class="t-sm t-b t-mid" x={(x(-4) + x(-1)) / 2} y="30">cooperative: K_PRIO_COOP(n)</text>
+  <text class="t-sm t-b t-mid" x={(x(0) + x(7)) / 2} y="30">preemptible: K_PRIO_PREEMPT(n)</text>
+  {vals.map((p) => <text class="t-mid t-b t-mono" x={x(p)} y="66">{p}</text>)}
+  <text class="t-sm t-muted" x={L - 20} y="104">◄ khẩn cấp hơn (Zephyr)</text>
+  <text class="t-sm t-muted t-end" x={R + 20} y="200">(FreeRTOS thì ngược lại: số lớn khẩn cấp hơn)</text>
+  {([[0, 'main'], [5, 'producer'], [7, 'consumer']] as const).map(([p, n]) => (
+    <>
+      <line class="ln" x1={x(p)} y1="150" x2={x(p)} y2="84" marker-end="url(#rtos-zprio-arr)" />
+      <text class="t-sm t-mid" x={x(p)} y="166">{n}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={x(1)} y="194">Lab 9.1</text>
+  <text class="t-sm t-acc" x={x(-4) - 20} y="140">chỉ nhường khi tự chặn,</text>
+  <text class="t-sm t-acc" x={x(-4) - 20} y="158">ngủ hay k_yield()</text>
+</Figure>

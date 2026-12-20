@@ -1,0 +1,29 @@
+---
+// RTOS Module 8: Lab 8.1 set B under rate monotonic, simulated tick by tick: t3 finishes at 19 <= 20, as RTA predicts.
+import Figure from '../Figure.astro';
+import Gantt from './Gantt.astro';
+
+const tasks: [string, number, number][] = [['t1', 5, 1], ['t2', 10, 3], ['t3', 20, 9]]; // name, T, C (priority: shorter T first)
+const N = 20;
+const left = tasks.map(() => 0);
+const cells = tasks.map(() => [] as string[]);
+let t3done = -1;
+for (let t = 0; t < N; t++) {
+  tasks.forEach(([, T, C], i) => { if (t % T === 0) left[i] += C; });
+  const run = left.findIndex((l) => l > 0);
+  tasks.forEach((_, i) => cells[i].push(i === run ? '#' : '.'));
+  if (run >= 0) { left[run]--; if (run === 2 && left[2] === 0) t3done = t + 1; }
+}
+const rows = tasks.map(([n, T, C], i) => ({ label: `${n} (T=${T}, C=${C})`, cells: cells[i].join(''), cls: ['f1', 'f2', 'f3'][i] }));
+const X = 160, CW = 26;
+---
+<Figure id="rtos-rta" w={720} h={214}
+  title="Tập B của Lab 8.1 chạy theo rate monotonic"
+  desc={`t1 chu kỳ 5, C = 1; t2 chu kỳ 10, C = 3; t3 chu kỳ 20, C = 9; ưu tiên theo chu kỳ ngắn hơn. Mọi task phát hành cùng lúc ở 0. t3 chỉ chạy khi t1 và t2 không chạy, và xong ở ${t3done} ms, đúng R = 19 mà RTA tính được, kịp hạn 20.`}
+  caption="Lịch mô phỏng từng tick từ T và C của tập B; khớp R = 19 của RTA và của số đo Lab 8.1. U = 0,95 vượt cận 0,780 mà vẫn kịp hạn.">
+  <Gantt rows={rows} x={X} y={8} cw={CW} rh={32} every={5} />
+  <line class="ln-ok" x1={X + t3done * CW} y1="20" x2={X + t3done * CW} y2="150" style="stroke-width:2" />
+  <line class="ln-bad dash" x1={X + 20 * CW} y1="20" x2={X + 20 * CW} y2="150" />
+  <text class="t-sm t-ok t-end" x={X + t3done * CW - 4} y="172">t3 xong: R = {t3done}</text>
+  <text class="t-sm t-bad t-end" x={X + 20 * CW} y="190">hạn 20</text>
+</Figure>

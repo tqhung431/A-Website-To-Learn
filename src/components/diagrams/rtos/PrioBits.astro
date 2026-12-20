@@ -1,0 +1,32 @@
+---
+// RTOS Module 4: only the top bits of an NVIC priority byte exist; writing 6 instead of 6 << 5 gives level 0.
+import Figure from '../Figure.astro';
+
+const CW = 40, X0 = 220;
+const bits = (v: number) => Array.from({ length: 8 }, (_, k) => (v >> (7 - k)) & 1);
+const rows: [string, number, string, string, number][] = [
+  ['6 << 5 = 0xC0', 0xc0, 'mức 6', 'ok', 40],
+  ['6 = 0x06', 0x06, 'mức 0: cao nhất!', 'bad', 110],
+];
+---
+<Figure id="rtos-prio" w={720} h={196}
+  title="Chỉ các bit cao của byte ưu tiên có tác dụng"
+  desc="Chip có 3 bit ưu tiên chỉ cài bit 7, 6, 5 của byte IPR. Ghi 6 dịch trái 5, tức 0xC0 = 1100 0000, đặt ba bit cao thành 110: mức 6. Ghi 6 thẳng, tức 0x06 = 0000 0110, ba bit cao là 000: mức 0, khẩn cấp nhất; hai bit 1 rơi vào phần không được cài và bị bỏ."
+  caption="Với __NVIC_PRIO_BITS = 3, các mức hợp lệ là 0x00, 0x20, … 0xE0. QEMU giữ đủ 8 bit, nhưng 0x06 vẫn khẩn cấp hơn mọi mức đã dịch, nên lỗi vẫn lộ ra như trên chip thật.">
+  {Array.from({ length: 8 }, (_, k) => <text class="t-sm t-muted t-mid t-mono" x={X0 + k * CW + CW / 2 - 2} y="26">{7 - k}</text>)}
+  <rect class="zone" x={X0 - 4} y="32" width={3 * CW + 4} height="126" rx="6" />
+  {rows.map(([n, v, res, tone, y]) => (
+    <>
+      <text class="t-sm t-b t-mono t-end" x={X0 - 14} y={y + 21}>{n}</text>
+      {bits(v).map((b, k) => (
+        <>
+          <rect class={k < 3 ? (b ? `bx-${tone}` : 'bx') : 'bx-ghost'} x={X0 + k * CW} y={y} width={CW - 4} height="32" rx="3" />
+          <text class={`t-mid t-mono ${b ? 't-b' : 't-muted'}`} x={X0 + k * CW + CW / 2 - 2} y={y + 21}>{b}</text>
+        </>
+      ))}
+      <text class={`t-sm t-b t-${tone}`} x={X0 + 8 * CW + 12} y={y + 21}>{res}</text>
+    </>
+  ))}
+  <text class="t-sm t-acc t-mid" x={X0 + 1.5 * CW - 2} y="176">3 bit được cài</text>
+  <text class="t-sm t-muted t-mid" x={X0 + 5.5 * CW - 2} y="176">không được cài: bị bỏ</text>
+</Figure>

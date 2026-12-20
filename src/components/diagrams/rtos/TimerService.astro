@@ -1,0 +1,35 @@
+---
+// RTOS Module 5: xTimer* calls send commands to the timer service task, which keeps timers sorted by expiry and runs callbacks.
+import Figure from '../Figure.astro';
+
+const list: [string, string][] = [['debounce', '35'], ['heartbeat', '50'], ['watchdog', '150']];
+---
+<Figure id="rtos-tmr" w={720} h={232}
+  title="Software timer chạy trong task dịch vụ timer"
+  desc="Task hoặc ISR gọi xTimerStart, xTimerReset; các hàm này chỉ gửi một lệnh vào hàng đợi lệnh dài configTIMER_QUEUE_LENGTH. Task Tmr Svc, ưu tiên configTIMER_TASK_PRIORITY, nhận lệnh, giữ các timer đang chạy trong danh sách sắp theo thời điểm hết hạn, ví dụ debounce ở 35 ms, heartbeat ở 50 ms, watchdog ở 150 ms, ngủ tới thời điểm sớm nhất rồi gọi callback ngay trong task đó."
+  caption="Một task, một stack cho mọi timer. Callback chạy trong Tmr Svc nên không được chặn: một vTaskDelay trong callback làm trễ mọi timer khác (Lab 5.1: watchdog báo muộn 8 ms).">
+  <rect class="bx" x="20" y="60" width="120" height="56" rx="6" />
+  <text class="t-sm t-b t-mid" x="80" y="84">task / ISR</text>
+  <text class="t-sm t-mono t-mid t-muted" x="80" y="102">xTimerReset…</text>
+  <line class="ln" x1="140" y1="88" x2="176" y2="88" marker-end="url(#rtos-tmr-arr)" />
+  <text class="t-sm t-b" x="180" y="48">hàng đợi lệnh</text>
+  {[0, 1, 2, 3].map((i) => <rect class={i < 2 ? 'bx-acc' : 'bx'} x={180 + i * 30} y="72" width="26" height="32" rx="3" />)}
+  <text class="t-sm t-muted" x="20" y="150">hàng đợi dài configTIMER_QUEUE_LENGTH</text>
+  <line class="ln" x1="302" y1="88" x2="336" y2="88" marker-end="url(#rtos-tmr-arr)" />
+  <rect class="bx-ok" x="340" y="30" width="200" height="150" rx="8" />
+  <text class="t-sm t-b t-mid" x="440" y="52">Tmr Svc task</text>
+  <text class="t-sm t-muted t-mid" x="440" y="70">timer sắp theo hạn</text>
+  {list.map(([n, t], i) => (
+    <>
+      <rect class="bx" x="356" y={82 + i * 30} width="168" height="24" rx="3" />
+      <text class="t-sm" x="366" y={98 + i * 30}>{n}</text>
+      <text class="t-sm t-mono t-end" x="514" y={98 + i * 30}>{t} ms</text>
+    </>
+  ))}
+  <line class="ln-acc" x1="540" y1="94" x2="576" y2="94" marker-end="url(#rtos-tmr-arr-acc)" />
+  <rect class="bx-acc" x="580" y="74" width="120" height="40" rx="6" />
+  <text class="t-sm t-b t-mid" x="640" y="98">callback</text>
+  <text class="t-sm t-acc" x="580" y="136">ngủ tới hạn sớm nhất,</text>
+  <text class="t-sm t-acc" x="580" y="154">gọi callback trong task</text>
+  <text class="t-sm t-muted" x="340" y="206">ưu tiên: configTIMER_TASK_PRIORITY</text>
+</Figure>

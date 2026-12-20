@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import TaskStates from '../../../../components/diagrams/rtos/TaskStates.astro';
+import SchedTrace from '../../../../components/diagrams/rtos/SchedTrace.astro';
+import ReadyBitmap from '../../../../components/diagrams/rtos/ReadyBitmap.astro';
+import TaskStack from '../../../../components/diagrams/rtos/TaskStack.astro';
 
 ## Một task là gì
 
@@ -22,14 +26,7 @@ Lab 0.2 đã tạo task bằng `xTaskCreate`. Bài này trả lời câu hỏi t
 
 ## Năm trạng thái
 
-```text
-                 vTaskSuspend()                       vTaskResume()
-        ┌──────────────────────────────►  Suspended  ─────────────────┐
-        │                                                             ▼
-     Running  ◄── scheduler chọn ──  Ready  ◄── hết thời gian chờ / sự kiện xảy ra ──  Blocked
-        │      ─── bị chiếm quyền ──►                                                    ▲
-        └────────────── vTaskDelay(), chờ queue, chờ notification ───────────────────────┘
-```
+<TaskStates />
 
 | Trạng thái | Chữ trong Lab 1.2 | Nghĩa |
 | --- | --- | --- |
@@ -57,9 +54,13 @@ Ba hệ quả:
 - **Starvation.** Task ưu tiên thấp chỉ chạy khi mọi task ưu tiên cao hơn đều Blocked hoặc Suspended. Một task ưu tiên
   cao không bao giờ chờ sẽ "bỏ đói" mọi task dưới nó — kể cả task idle.
 
+<SchedTrace />
+
 Scheduler tìm task ưu tiên cao nhất không phải bằng cách duyệt mọi task. Mỗi mức ưu tiên có một danh sách Ready, và một
 bitmap 32 bit đánh dấu mức nào có task; port Cortex-M3 dùng lệnh `CLZ` (đếm số 0 đứng đầu) để tìm bit cao nhất trong một
 lệnh. Đó là lý do `configMAX_PRIORITIES` không quá 32 khi dùng cách này, và là ví dụ thật của DSA Module 8.
+
+<ReadyBitmap />
 
 ### Tick
 
@@ -93,6 +94,8 @@ FreeRTOS giúp bạn đo:
 - **Phát hiện tràn** (`configCHECK_FOR_STACK_OVERFLOW`). Cách 1: mỗi lần đổi task, kiểm tra con trỏ stack có vượt giới hạn
   không. Cách 2 (track dùng): kiểm tra thêm 16 byte cuối stack vẫn còn là `0xa5`. Nếu không, kernel gọi
   `vApplicationStackOverflowHook()` — ở Lab 0.2 bạn đã thấy nó in `stack overflow in task blink` khi stack 24 word.
+
+<TaskStack />
 
 <Aside type="caution" title="Phát hiện tràn không phải là bảo vệ">
 Kiểm tra chỉ chạy lúc đổi task, và chỉ thấy những gì đã ghi vào vùng cuối stack. Một mảng cục bộ lớn có thể nhảy qua 16

@@ -1,0 +1,54 @@
+---
+// RTOS Module 3: two tellers lock two accounts in opposite order: a cycle in the wait-for graph; a fixed lock order removes it.
+import Figure from '../Figure.astro';
+import { trim } from '../dsa/geo';
+
+const R = 34;
+const n: Record<string, [number, number, string, string]> = {
+  ta: [80, 70, 'teller_a', 'bx-acc'],
+  a0: [250, 70, 'acct0', 'bx'],
+  tb: [250, 200, 'teller_b', 'bx-acc'],
+  a1: [80, 200, 'acct1', 'bx'],
+};
+// [from, to, label, holds?]
+const e: [string, string, string][] = [
+  ['a0', 'ta', 'chủ'], ['ta', 'a1', 'chờ'], ['a1', 'tb', 'chủ'], ['tb', 'a0', 'chờ'],
+];
+---
+<Figure id="rtos-dead" w={720} h={268}
+  title="Deadlock: vòng chờ giữa hai giao dịch viên"
+  desc="Bên trái: teller_a giữ acct0 và chờ acct1; teller_b giữ acct1 và chờ acct0. Đồ thị chờ có chu trình teller_a → acct1 → teller_b → acct0 → teller_a, nên cả hai chờ mãi. Bên phải: mọi task lấy khoá theo thứ tự số tài khoản tăng dần. teller_b chuyển 1 → 0 cũng khoá acct0 trước; ai đang chờ acct1 chỉ giữ khoá nhỏ hơn, nên không thể có vòng."
+  caption="Mũi tên “chờ” đi từ task tới khoá nó cần, “chủ” đi từ khoá tới task đang giữ. Deadlock là một chu trình trong đồ thị này (DSA Module 5). Lấy khoá theo một thứ tự cố định phá điều kiện chờ vòng.">
+  {e.map(([a, b, l]) => {
+    const t = trim(n[a][0], n[a][1], n[b][0], n[b][1], R + 4, R + 8);
+    const wait = l === 'chờ';
+    return (
+      <>
+        <line class={wait ? 'ln-bad' : 'ln'} {...t} style="stroke-width:2" marker-end={`url(#rtos-dead-arr${wait ? '-bad' : ''})`} />
+        <text class={`t-sm t-mid ${wait ? 't-bad' : 't-muted'}`} x={(n[a][0] + n[b][0]) / 2 + (n[a][1] === n[b][1] ? 0 : (n[a][0] < 160 ? -28 : 28))} y={(n[a][1] + n[b][1]) / 2 + (n[a][1] === n[b][1] ? -10 : 4)}>{l}</text>
+      </>
+    );
+  })}
+  {Object.values(n).map(([x, y, l, c]) => (
+    <>
+      <rect class={c} x={x - R - 12} y={y - 18} width={2 * R + 24} height="36" rx={c === 'bx' ? 4 : 18} />
+      <text class="t-sm t-mid t-b t-mono" x={x} y={y + 5}>{l}</text>
+    </>
+  ))}
+  <text class="t-sm t-bad t-mid" x="165" y="140">chu trình</text>
+
+  <line class="grid" x1="350" y1="20" x2="350" y2="250" />
+  <text class="t-sm t-b t-ok" x="380" y="30">sửa: lấy khoá theo số tài khoản</text>
+  {([['teller_a (0 → 1)', 'acct0', 'acct1', 70], ['teller_b (1 → 0)', 'acct0', 'acct1', 140]] as const).map(([t, l1, l2, y]) => (
+    <>
+      <text class="t-sm t-mono" x="380" y={y}>{t}</text>
+      <rect class="bx-ok" x="380" y={y + 10} width="90" height="28" rx="4" />
+      <text class="t-sm t-mono t-mid" x="425" y={y + 29}>{l1}</text>
+      <line class="ln-ok" x1="474" y1={y + 24} x2="506" y2={y + 24} marker-end="url(#rtos-dead-arr-ok)" />
+      <rect class="bx-ok" x="510" y={y + 10} width="90" height="28" rx="4" />
+      <text class="t-sm t-mono t-mid" x="555" y={y + 29}>{l2}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x="380" y="222">ai chờ acct1 thì đã giữ acct0;</text>
+  <text class="t-sm t-muted" x="380" y="240">chủ acct1 không bao giờ chờ acct0</text>
+</Figure>

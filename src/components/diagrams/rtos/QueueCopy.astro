@@ -1,0 +1,50 @@
+---
+// RTOS Module 2: a FreeRTOS queue copies items in and out; senders and receivers wait in priority order.
+import Figure from '../Figure.astro';
+
+const SX = 30, QX = 250, RX = 560, CW = 50;
+---
+<Figure id="rtos-qcopy" w={720} h={262}
+  title="Queue sao chép dữ liệu vào và ra"
+  desc="Task gửi có biến s trên stack của nó. xQueueSend sao chép sizeof(struct sample) byte từ s vào một ô trong bộ nhớ của queue, một bộ đệm vòng 5 ô cấp lúc tạo. xQueueReceive sao chép ô đầu ra biến s trên stack của task nhận. Queue có hai danh sách chờ sắp theo ưu tiên: task chờ gửi khi queue đầy, task chờ nhận khi queue rỗng."
+  caption="Sau khi xQueueSend trả về, bên gửi dùng lại s thoải mái: queue đã có bản sao riêng. Gửi con trỏ thì chỉ con trỏ được sao chép, và vùng nhớ nó trỏ tới phải sống cho tới khi bên nhận xong.">
+  <text class="t-sm t-b" x={SX} y="22">task gửi</text>
+  <rect class="bx" x={SX} y="32" width="150" height="96" rx="4" />
+  <text class="t-sm t-muted" x={SX + 10} y="52">stack</text>
+  <rect class="bx-acc" x={SX + 20} y="66" width="110" height="34" rx="3" />
+  <text class="t-sm t-mono t-mid" x={SX + 75} y="88">s</text>
+
+  <text class="t-sm t-b" x={QX} y="22">bộ nhớ của queue (5 ô)</text>
+  {[0, 1, 2, 3, 4].map((i) => (
+    <>
+      <rect class={i < 2 ? 'bx-ok' : i === 2 ? 'bx-acc' : 'bx'} x={QX + i * CW} y="66" width={CW - 4} height="34" rx="3" />
+      <text class="t-sm t-mono t-mid" x={QX + i * CW + CW / 2 - 2} y="88">{i < 2 ? 'mẫu' : i === 2 ? 'mới' : ''}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={QX} y="122">đầu</text>
+  <text class="t-sm t-muted" x={QX + 2 * CW} y="122">cuối</text>
+
+  <text class="t-sm t-b" x={RX} y="22">task nhận</text>
+  <rect class="bx" x={RX} y="32" width="150" height="96" rx="4" />
+  <text class="t-sm t-muted" x={RX + 10} y="52">stack</text>
+  <rect class="bx-ok" x={RX + 20} y="66" width="110" height="34" rx="3" />
+  <text class="t-sm t-mono t-mid" x={RX + 75} y="88">s</text>
+
+  <path class="ln-acc" d={`M${SX + 130} 76 Q ${QX + 50} 40 ${QX + 2 * CW + 20} 62`} marker-end="url(#rtos-qcopy-arr-acc)" />
+  <text class="t-sm t-acc t-mono t-mid" x={SX + 75} y="146">xQueueSend: memcpy vào</text>
+  <path class="ln-ok" d={`M${QX + 20} 104 Q ${QX + 200} 150 ${RX + 30} 104`} marker-end="url(#rtos-qcopy-arr-ok)" />
+  <text class="t-sm t-ok t-mono t-mid" x={QX + 200} y="150">xQueueReceive: memcpy ra</text>
+
+  <line class="grid" x1="20" y1="170" x2="700" y2="170" />
+  <text class="t-sm t-b" x="30" y="196">chờ gửi (queue đầy):</text>
+  <text class="t-sm t-b" x="30" y="232">chờ nhận (queue rỗng):</text>
+  {[['P4', 'P2'], ['P3', 'P3', 'P1']].map((ws, r) => ws.map((w, i) => (
+    <>
+      <rect class="bx" x={210 + i * 70} y={180 + r * 36} width="60" height="24" rx="12" />
+      <text class="t-sm t-mid t-mono" x={240 + i * 70} y={196 + r * 36}>{w}</text>
+    </>
+  )))}
+  <text class="t-sm t-muted" x="440" y="196">sắp theo ưu tiên;</text>
+  <text class="t-sm t-muted" x="440" y="214">cùng ưu tiên thì ai chờ trước</text>
+  <text class="t-sm t-muted" x="440" y="232">được đánh thức trước</text>
+</Figure>

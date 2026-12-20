@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import QueueCopy from '../../../../components/diagrams/rtos/QueueCopy.astro';
+import QueueDepth from '../../../../components/diagrams/rtos/QueueDepth.astro';
+import StreamChunks from '../../../../components/diagrams/rtos/StreamChunks.astro';
+import MsgBufLayout from '../../../../components/diagrams/rtos/MsgBufLayout.astro';
 
 ## Vì sao không dùng chung một biến
 
@@ -38,6 +42,8 @@ xQueueReceive(q, &s, timeout);   /* sao chép phần tử đầu RA s */
 
 `xQueueSend` sao chép `sizeof(struct sample)` byte vào bộ nhớ của queue. Sau khi hàm trả về, bên gửi được tự do dùng lại
 biến `s` — biến cục bộ, trên stack, sắp bị ghi đè cũng không sao.
+
+<QueueCopy />
 
 Queue của **con trỏ** (`xQueueCreate(10, sizeof(struct sample *))`) cũng hợp lệ và hay dùng cho bản tin lớn, nhưng khi đó
 bên gửi phải giữ vùng nhớ sống cho tới khi bên nhận xong. Gửi địa chỉ một biến cục bộ là lỗi kinh điển: bên nhận đọc
@@ -79,6 +85,8 @@ trước được trước). Khi `xQueueSend` đưa dữ liệu vào và có tas
 Hệ quả, sẽ thấy trong Lab 2.1: nếu bên nhận ưu tiên cao hơn, queue gần như **không bao giờ chứa quá một phần tử** — mỗi
 phần tử bị lấy ngay khi vừa vào. Nếu bên nhận ưu tiên thấp hơn, cả đợt dữ liệu dồn vào queue rồi mới được xử lý.
 
+<QueueDepth />
+
 ### Độ dài queue
 
 Queue là một **bộ đệm vòng** (DSA Lab 2.2) cấp một lần lúc tạo: `độ dài × kích thước phần tử` byte, cộng cấu trúc quản lý.
@@ -111,6 +119,8 @@ size_t got = xStreamBufferReceive(sb, buf, sizeof(buf), timeout);
 - Một dòng 13 byte có thể đến thành 1 + 5 + 3 + 4: **bên nhận phải tự tìm ranh giới** (dấu `\n`, header độ dài…). Lab 2.2
   làm đúng việc này.
 
+<StreamChunks />
+
 <Aside type="caution">
 Stream buffer và message buffer được thiết kế cho **một bên ghi và một bên đọc**. Hai task cùng ghi thì phải tự bảo vệ
 (ví dụ bằng mutex, Module 3), nếu không byte của hai bản tin có thể đan xen.
@@ -132,6 +142,8 @@ size_t n = xMessageBufferReceive(mb, buf, sizeof(buf), portMAX_DELAY);
 
 Bên trong, mỗi bản tin được ghi kèm **độ dài** của nó: `configMESSAGE_BUFFER_LENGTH_TYPE`, mặc định `size_t` — 4 byte trên
 Cortex-M3. Một message buffer 64 byte chứa được bốn bản tin 12 byte (4 × 16), không phải năm.
+
+<MsgBufLayout />
 
 Ba quy tắc dễ vấp:
 

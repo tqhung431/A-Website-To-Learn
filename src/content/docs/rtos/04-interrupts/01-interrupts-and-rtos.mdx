@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import IrqZones from '../../../../components/diagrams/rtos/IrqZones.astro';
+import ExcEntry from '../../../../components/diagrams/rtos/ExcEntry.astro';
+import PrioBits from '../../../../components/diagrams/rtos/PrioBits.astro';
+import YieldIsr from '../../../../components/diagrams/rtos/YieldIsr.astro';
 
 ## Ngắt trên Cortex-M
 
@@ -19,6 +23,8 @@ Khi một ngắt xảy ra, **phần cứng** tự làm những việc mà nhiề
 1. Đẩy 8 thanh ghi (`r0`–`r3`, `r12`, `lr`, `pc`, `xPSR`) lên stack đang dùng.
 2. Đọc địa chỉ handler từ bảng vector và nhảy tới. `lr` nhận một giá trị đặc biệt (`EXC_RETURN`, ví dụ `0xFFFFFFFD`).
 3. Khi handler `return` (nhảy về `EXC_RETURN`), phần cứng khôi phục 8 thanh ghi đó.
+
+<ExcEntry />
 
 Vì vậy handler trên Cortex-M là **một hàm C bình thường** — không cần `__attribute__((interrupt))`. Từ lúc có ngắt tới lệnh
 đầu tiên của handler mất khoảng **12 chu kỳ** trên Cortex-M3.
@@ -42,6 +48,8 @@ Hai điều hay gây nhầm:
   `0x00, 0x20, 0x40, … 0xE0`: muốn mức 6 phải ghi `6 << 5`. Ghi `6` thẳng vào byte là ghi mức **0** — cao nhất. QEMU giữ
   đủ 8 bit, nhưng kết quả cũng sai như trên chip thật: `0x06` vẫn khẩn cấp hơn mọi mức được dịch.
 
+<PrioBits />
+
 Một ngắt ưu tiên cao hơn có thể **chen vào** handler của ngắt thấp hơn (lồng ngắt). Hai ngắt chờ cùng lúc thì ngắt khẩn hơn
 chạy trước, và ngắt sau được chạy **nối đuôi** (tail-chaining) mà không cần khôi phục rồi lại đẩy thanh ghi.
 
@@ -57,12 +65,7 @@ Hai hằng số trong `FreeRTOSConfig.h` chia các mức ưu tiên thành hai v�
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY (5 << 5)  /* 0xA0 */
 ```
 
-```text
- ưu tiên   0     1     2     3     4  │  5     6     7
-           ◄──── không bao giờ bị    │  ◄──── được gọi FromISR;
-                kernel che;           │        kernel che khi vào
-                KHÔNG được gọi API    │        vùng găng (BASEPRI)
-```
+<IrqZones />
 
 - **Mức 5–7** (số ≥ `configMAX_SYSCALL_INTERRUPT_PRIORITY`): được gọi các hàm `…FromISR`. Khi kernel vào vùng găng, nó ghi
   `BASEPRI = 0xA0`, che mọi ngắt từ mức 5 trở xuống — để ISR không chạm vào danh sách task đang sửa dở.
@@ -107,6 +110,8 @@ Gửi vào queue có thể làm một task chuyển sang Ready. Nếu task đó 
 
 Không gọi `portYIELD_FROM_ISR`: task vẫn Ready, nhưng chỉ chạy khi scheduler được gọi lần sau — thường là **tick tiếp
 theo**. Lab 4.1 đo: dưới 50 µs khi có yield, tới gần 1 ms khi không.
+
+<YieldIsr />
 
 ## Xử lý trì hoãn
 

@@ -1,0 +1,28 @@
+---
+// RTOS Module 6: a fixed-block pool keeps its free list inside the free blocks themselves.
+import Figure from '../Figure.astro';
+
+const N = 6, X0 = 130, CW = 90, Y = 90;
+const free = [3, 0, 5];
+const isFree = (i: number) => free.includes(i);
+const cx = (i: number) => X0 + i * CW + (CW - 8) / 2;
+---
+<Figure id="rtos-pool" w={720} h={226}
+  title="Memory pool: danh sách trống nằm trong chính các khối trống"
+  desc="Một mảng tĩnh chia thành 6 khối bằng nhau, đánh số 0 tới 5. Khối 1, 2 và 4 đang dùng. free_list trỏ tới khối 3; ô đầu của khối 3 trỏ tới khối 0; khối 0 trỏ tới khối 5; khối 5 trỏ NULL. alloc lấy khối đầu danh sách, free đẩy khối vào đầu danh sách: cả hai O(1)."
+  caption="Không tốn metadata riêng: khối trống không chứa dữ liệu nào, nên mượn word đầu của nó làm con trỏ next. Mọi khối như nhau nên không có phân mảnh; hết khối là hết, con số biết từ lúc thiết kế.">
+  {Array.from({ length: N }, (_, i) => (
+    <>
+      <rect class={isFree(i) ? 'bx-ok' : 'bx-acc'} x={X0 + i * CW} y={Y} width={CW - 8} height="50" rx="4" />
+      <text class="t-sm t-mid t-b" x={cx(i)} y={Y + 22}>khối {i}</text>
+      <text class="t-sm t-mid t-muted" x={cx(i)} y={Y + 40}>{isFree(i) ? (free.indexOf(i) === free.length - 1 ? 'next = NULL' : 'next') : 'đang dùng'}</text>
+    </>
+  ))}
+  <text class="t-sm t-b t-mono t-end" x={X0 - 14} y="44">free_list</text>
+  <path class="ln-ok" d={`M${X0 - 10} 40 Q ${cx(3) - 60} 20 ${cx(3)} ${Y - 4}`} marker-end="url(#rtos-pool-arr-ok)" />
+  <path class="ln-ok" d={`M${cx(3) - 10} ${Y + 54} Q ${(cx(3) + cx(0)) / 2} ${Y + 110} ${cx(0) + 6} ${Y + 54}`} marker-end="url(#rtos-pool-arr-ok)" />
+  <path class="ln-ok" d={`M${cx(0)} ${Y - 4} Q ${(cx(0) + cx(5)) / 2} ${Y - 70} ${cx(5)} ${Y - 4}`} marker-end="url(#rtos-pool-arr-ok)" />
+  <text class="t-sm t-ok" x={cx(5) - 70} y={Y - 50}>0 → 5</text>
+  <text class="t-sm t-ok t-mid" x={(cx(3) + cx(0)) / 2} y={Y + 104}>3 → 0</text>
+  <text class="t-sm t-muted" x={X0} y="212">alloc: lấy khối đầu (3). free(b): b.next = free_list; free_list = b. Cả hai O(1).</text>
+</Figure>

@@ -1,0 +1,21 @@
+---
+// RTOS Module 1: the Lab 1.1 trace: preemption by ctrl and comm, time slicing between log_a and log_b, IDLE when nobody is ready.
+import Figure from '../Figure.astro';
+import Gantt from './Gantt.astro';
+
+const rows = [
+  { label: 'ctrl (3)', cells: '##........##........##........##........', cls: 'f1' },
+  { label: 'comm (2)', cells: '..#####...............#####.............', cls: 'f2' },
+  { label: 'log_a (1)', cells: '.......#.#...#.#...........#.#...#.#....', cls: 'f3' },
+  { label: 'log_b (1)', cells: '........#...#.#.#...........#...#.#.#...', cls: 'f3' },
+  { label: 'IDLE (0)', cells: '.................###.................###', cls: 'f4' },
+];
+const X = 110, CW = 14;
+---
+<Figure id="rtos-trace" w={720} h={232}
+  title="Ai chạy khi nào: trace của Lab 1.1"
+  desc="40 tick, mỗi tick 1 ms. ctrl ưu tiên 3 chạy 2 tick mỗi 10 tick. comm ưu tiên 2 chạy 5 tick ngay sau ctrl ở tick 2 và tick 22. log_a và log_b cùng ưu tiên 1 chạy xen kẽ nhau khi hai task trên không chạy. IDLE ưu tiên 0 chỉ chạy ở tick 17 tới 19 và 37 tới 39, khi không còn task nào khác sẵn sàng."
+  caption="Output thật của Lab 1.1, mỗi ô là một tick 1 ms. ctrl thức dậy là chạy ngay, chen ngang bất kỳ ai. log_a và log_b cùng ưu tiên nên chia lượt (time slicing). IDLE chỉ chạy khi mọi task khác đều Blocked.">
+  <Gantt rows={rows} x={X} y={6} cw={CW} rh={30} every={5} />
+  <text class="t-sm t-acc" x={X + 10 * CW + 4} y="200">↑ ctrl thức ở tick 10: chen ngang log_a/log_b</text>
+</Figure>

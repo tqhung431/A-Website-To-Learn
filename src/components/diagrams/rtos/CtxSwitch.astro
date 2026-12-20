@@ -1,0 +1,39 @@
+---
+// RTOS Module 7: PendSV context switch: save R4-R11 on A's stack, store A.sp, load B.sp, restore B's R4-R11.
+import Figure from '../Figure.astro';
+
+const W = 130, RH = 11;
+const stack = (x: number, y: number, tone: string, label: string) => ({ x, y, tone, label });
+const A = stack(110, 40, 'acc', 'stack A');
+const B = stack(470, 40, 'ok', 'stack B');
+---
+<Figure id="rtos-ctx" w={720} h={300}
+  title="Context switch trong PendSV"
+  desc="Bên trái là stack của task A: 8 word phần cứng đã đẩy khi vào PendSV, rồi PendSV đẩy thêm R4 tới R11, cả 16 word nằm trên stack A, và SP được lưu vào trường đầu của TCB A. Bên phải là stack của task B, 16 word được cất từ lần B bị dừng trước. PendSV gọi scheduler chọn B, nạp B.sp từ TCB B, lấy R4 tới R11 ra, đặt PSP, rồi bx lr để phần cứng lấy 8 word còn lại: B chạy tiếp."
+  caption="Một task không chạy chỉ là 16 word trên stack của nó và một con trỏ trong TCB. Đổi task là đổi PSP. pxTopOfStack là trường đầu tiên của TCB để assembly đọc ở offset 0.">
+  {[A, B].map((s) => (
+    <>
+      <text class="t-sm t-b t-mid" x={s.x + W / 2} y={s.y - 12}>{s.label}</text>
+      {Array.from({ length: 16 }, (_, i) => (
+        <rect class={i < 8 ? 'bx' : `bx-${s.tone}`} x={s.x} y={s.y + i * RH} width={W} height={RH - 1} rx="1" />
+      ))}
+      <text class="t-sm t-mid t-muted" x={s.x + W / 2} y={s.y + 4 * RH + 4}>8 word phần cứng</text>
+      <text class="t-sm t-mid" x={s.x + W / 2} y={s.y + 12 * RH + 4}>R4–R11</text>
+    </>
+  ))}
+  {[[A, 'TCB A', 'acc', 'A.sp = PSP', '① cất R4–R11, lưu SP'], [B, 'TCB B', 'ok', 'PSP = B.sp', '③ nạp SP, lấy R4–R11']].map(([s, t, tone, f, step]: any) => (
+    <>
+      <rect class={`bx-${tone}`} x={s.x} y="226" width={W} height="36" rx="4" />
+      <text class="t-sm t-b" x={s.x + 8} y="240">{t}</text>
+      <text class="t-sm t-mono" x={s.x + 8} y="256">pxTopOfStack</text>
+      <path class={`ln-${tone}`} d={`M${s.x + W + 4} 244 Q ${s.x + W + 40} 200 ${s.x + W + 4} ${s.y + 16 * RH - 4}`} marker-end={`url(#rtos-ctx-arr-${tone})`} />
+      <text class={`t-sm t-${tone}`} x={s.x} y="284">{step}</text>
+      <text class="t-sm t-mono t-muted" x={s.x + W + 40} y="216">{f}</text>
+    </>
+  ))}
+  <rect class="bx" x="300" y="104" width="120" height="44" rx="6" />
+  <text class="t-sm t-b t-mid" x="360" y="124">② schedule()</text>
+  <text class="t-sm t-muted t-mid" x="360" y="140">chọn B</text>
+  <text class="t-sm t-muted t-mid" x="360" y="40">④ bx lr: phần cứng</text>
+  <text class="t-sm t-muted t-mid" x="360" y="56">lấy 8 word của B</text>
+</Figure>

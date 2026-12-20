@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import HeapFrag from '../../../../components/diagrams/rtos/HeapFrag.astro';
+import PoolList from '../../../../components/diagrams/rtos/PoolList.astro';
+import StackGuard from '../../../../components/diagrams/rtos/StackGuard.astro';
 
 ## Vì sao bộ nhớ là chuyện lớn trong firmware
 
@@ -38,10 +41,7 @@ kích thước) và được làm tròn lên bội của 8.
 
 ### Phân mảnh
 
-```text
- sau khi cấp xen kẽ nhỏ / lớn rồi giải phóng mọi khối lớn:
- [nhỏ][ trống ~400 ][nhỏ][ trống ~400 ][nhỏ][ trống ~400 ] …
-```
+<HeapFrag />
 
 Tổng chỗ trống có thể là hàng KB, nhưng **khối trống lớn nhất** chỉ khoảng 400 byte: `pvPortMalloc(1024)` thất bại. Lab 6.1 tái hiện
 đúng điều này: còn 7760 byte trống trong 19 khối, khối lớn nhất 416 byte, cấp 1 KB trả `NULL`. `heap_4` gộp các khối trống
@@ -57,9 +57,7 @@ Hai con số đáng theo dõi trong hệ thật:
 Nếu mọi bản tin cùng kích thước, không cần một allocator tổng quát. Một **pool** chia một mảng tĩnh thành `N` khối bằng nhau,
 và nối các khối trống thành danh sách liên kết **nằm ngay trong chính các khối trống**:
 
-```text
- free_list ─► [khối 3] ─► [khối 0] ─► [khối 5] ─► NULL     (khối đang dùng không nằm trong danh sách)
-```
+<PoolList />
 
 - `alloc`: lấy khối đầu danh sách. `free`: đẩy khối vào đầu danh sách. Cả hai **O(1)**, thời gian cố định.
 - **Không phân mảnh**: mọi khối như nhau, khối nào trống cũng dùng được.
@@ -119,6 +117,8 @@ thì fault leo thang thành HardFault.
 Stack của Cortex-M đi **xuống**. Đặt 32 byte thấp nhất của stack mỗi task thành vùng **chỉ đọc**: tràn stack ghi vào đó là
 MemManage ngay lập tức, đúng ở lệnh gây lỗi, với tên task đúng. Vì chỉ có một vùng cho mọi task, vùng phải được **dời** mỗi lần
 context switch — Lab 6.2 làm việc này trong `traceTASK_SWITCHED_IN`.
+
+<StackGuard />
 
 Vì sao chỉ đọc mà không phải cấm hẳn: cách 2 của kernel **đọc** 16 byte cuối stack lúc context switch. Cấm đọc thì chính kernel
 gây fault.

@@ -1,0 +1,32 @@
+---
+// RTOS Module 8: the periodic task model: period T, WCET C, deadline D, response time R.
+import Figure from '../Figure.astro';
+
+const L = 60, PX = 26;
+const x = (ms: number) => L + ms * PX;
+---
+<Figure id="rtos-model" w={720} h={200}
+  title="Mô hình task tuần hoàn: T, C, D và R"
+  desc="Một task chu kỳ T = 10 ms, hạn chót D = T. Job đầu phát hành ở 0, bị task ưu tiên cao hơn chiếm 2 ms, chạy tổng cộng C = 3 ms, xong ở 5 ms: thời gian đáp ứng R = 5 ms, nhỏ hơn D. Job thứ hai phát hành ở 10 ms."
+  caption="Minh hoạ. R = lúc xong − lúc phát hành, gồm C cộng mọi lúc bị task cao hơn chiếm CPU. Task kịp hạn khi R ≤ D với mọi job, không phải với trung bình.">
+  {[0, 5, 10, 15, 20, 24].map((t) => <text class="t-sm t-muted t-mid" x={x(t)} y="186">{t} ms</text>)}
+  <line class="axis" x1={x(0)} y1="150" x2={x(24)} y2="150" />
+  {[0, 10, 20].map((t) => (
+    <>
+      <line class="ln-acc" x1={x(t)} y1="150" x2={x(t)} y2="44" marker-end="url(#rtos-model-arr-acc)" />
+      <text class="t-sm t-acc t-mid" x={x(t)} y="34">phát hành</text>
+    </>
+  ))}
+  <rect class="bx f2" style="fill-opacity:.5" x={x(0)} y="118" width={1 * PX - 1} height="30" rx="2" />
+  <rect class="bx" x={x(1)} y="118" width={2 * PX - 1} height="30" rx="2" />
+  <text class="t-sm t-mid t-muted" x={x(2)} y="112">bị chiếm</text>
+  <rect class="bx f2" style="fill-opacity:.5" x={x(3)} y="118" width={2 * PX - 1} height="30" rx="2" />
+  <rect class="bx f2" style="fill-opacity:.5" x={x(10)} y="118" width={3 * PX - 1} height="30" rx="2" />
+  <text class="t-sm t-mid" x={x(11.5)} y="138">C = 3</text>
+  <path class="ln-ok" d={`M${x(0)} 80 L${x(5)} 80`} marker-end="url(#rtos-model-arr-ok)" />
+  <text class="t-sm t-ok t-mid" x={x(2.5)} y="74">R = 5</text>
+  <line class="ln-bad dash" x1={x(10) - 3} y1="60" x2={x(10) - 3} y2="150" />
+  <text class="t-sm t-bad t-end" x={x(10) - 8} y="98">D = T = 10</text>
+  <path class="ln" d={`M${x(10)} 62 L${x(20) - 4} 62`} marker-end="url(#rtos-model-arr)" />
+  <text class="t-sm t-mid" x={x(15)} y="56">T = 10</text>
+</Figure>

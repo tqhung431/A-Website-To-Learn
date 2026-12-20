@@ -1,0 +1,47 @@
+---
+// RTOS Module 8: the Liu & Layland bound for n tasks, and the three task sets of Lab 8.1 (n = 3).
+import Figure from '../Figure.astro';
+import { lin, path } from '../chart';
+
+const L = 70, R = 470, T = 28, B = 210;
+const x = lin(1, 8, L, R);
+const y = lin(0.6, 1.1, B, T);
+const bound = (n: number) => n * (2 ** (1 / n) - 1);
+const curve = Array.from({ length: 71 }, (_, i) => 1 + i / 10).map((n) => [x(n), y(bound(n))] as [number, number]);
+const sets: [string, number, string, string][] = [
+  ['A', 0.70, 'ok', 'chắc chắn kịp'],
+  ['B', 0.95, 'acc', 'cận không nói được; RTA: kịp'],
+  ['C', 1.05, 'bad', 'U > 1: không thể'],
+];
+---
+<Figure id="rtos-ll" w={720} h={256}
+  title="Cận Liu và Layland và ba tập task của Lab 8.1"
+  desc="Đường cong là cận n nhân (2 mũ 1/n trừ 1): 1 với một task, 0,828 với hai, 0,780 với ba, tiến tới ln 2 ≈ 0,693. Với n = 3, tập A có U = 0,70, dưới cận: chắc chắn kịp hạn. Tập B có U = 0,95, giữa cận và 1: cận không kết luận được, RTA cho thấy vẫn kịp. Tập C có U = 1,05, trên 1: không thể kịp."
+  caption="Dưới đường cong: chắc chắn lập lịch được với rate monotonic. Trên 1: chắc chắn không. Ở giữa, cận là điều kiện đủ chứ không cần: phải hỏi RTA, như tập B.">
+  {[0.6, 0.7, 0.8, 0.9, 1.0, 1.1].map((v) => (
+    <>
+      <line class="grid" x1={L} y1={y(v)} x2={R} y2={y(v)} />
+      <text class="t-sm t-muted t-end" x={L - 8} y={y(v) + 4}>{v.toFixed(1).replace('.', ',')}</text>
+    </>
+  ))}
+  {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <text class="t-sm t-muted t-mid" x={x(n)} y={B + 18}>{n}</text>)}
+  <text class="t-sm t-muted t-mid" x={(L + R) / 2} y={B + 38}>số task n</text>
+  <text class="t-sm t-muted" x="4" y="12">hệ số sử dụng U</text>
+  <line class="ln-bad dash" x1={L} y1={y(1)} x2={R} y2={y(1)} />
+  <path class="series s2" d={path(curve)} />
+  <text class="t-sm" x={x(5.4)} y={y(bound(5.4)) + 20}>n(2<tspan dy="-5" font-size="9">1/n</tspan><tspan dy="5"> − 1)</tspan></text>
+  <line class="ln dash" x1={x(3)} y1={B} x2={x(3)} y2={T} />
+  {sets.map(([n, u, tone]) => (
+    <>
+      <circle class={`dot-${tone}`} cx={x(3)} cy={y(u)} r="6" />
+      <text class={`t-sm t-b t-${tone}`} x={x(3) + 12} y={y(u) + 4}>{n}</text>
+    </>
+  ))}
+  {sets.map(([n, u, tone, s], i) => (
+    <>
+      <text class={`t-sm t-b t-${tone}`} x={R + 20} y={50 + i * 40}>{n}: U = {u.toFixed(2).replace('.', ',')}</text>
+      <text class={`t-sm t-${tone}`} x={R + 20} y={68 + i * 40}>{s}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={R + 20} y="186">cận với n = 3: 0,780</text>
+</Figure>

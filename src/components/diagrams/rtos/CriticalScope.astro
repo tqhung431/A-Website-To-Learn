@@ -1,0 +1,29 @@
+---
+// RTOS Module 3: what each way of protecting a critical section blocks.
+import Figure from '../Figure.astro';
+
+const cols = ['ngắt (≤ syscall prio)', 'mọi task khác', 'task dùng cùng tài nguyên'];
+const rows: [string, boolean[]][] = [
+  ['taskENTER_CRITICAL()', [true, true, true]],
+  ['vTaskSuspendAll()', [false, true, true]],
+  ['mutex', [false, false, true]],
+];
+const X0 = 230, CW = 150;
+---
+<Figure id="rtos-crit" w={720} h={190}
+  title="Ba cách bảo vệ vùng găng chặn những gì"
+  desc="taskENTER_CRITICAL chặn ngắt tới configMAX_SYSCALL_INTERRUPT_PRIORITY, mọi task khác và task dùng cùng tài nguyên. vTaskSuspendAll chặn mọi task khác và task dùng cùng tài nguyên nhưng ngắt vẫn chạy. Mutex chỉ chặn những task cần cùng tài nguyên đó."
+  caption="Càng xuống dưới càng ít người bị chặn. Hai cách đầu chặn tất cả để bảo vệ một biến, nên phải giữ thật ngắn; mutex chỉ chặn ai thật sự cần, nhưng có bẫy đảo ưu tiên và deadlock.">
+  {cols.map((c, j) => <text class="t-sm t-b t-mid" x={X0 + j * CW + CW / 2} y="20">{c}</text>)}
+  {rows.map(([n, bs], i) => (
+    <>
+      <text class="t-sm t-mono t-end" x={X0 - 14} y={52 + i * 44}>{n}</text>
+      {bs.map((b, j) => (
+        <>
+          <rect class={b ? 'bx-bad' : 'bx-ok'} x={X0 + j * CW + 4} y={32 + i * 44} width={CW - 8} height="32" rx="4" />
+          <text class={`t-sm t-mid ${b ? 't-bad' : 't-ok'}`} x={X0 + j * CW + CW / 2} y={52 + i * 44}>{b ? 'bị chặn' : 'vẫn chạy'}</text>
+        </>
+      ))}
+    </>
+  ))}
+</Figure>

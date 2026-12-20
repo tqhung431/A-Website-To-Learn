@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import DeadlockCycle from '../../../../components/diagrams/rtos/DeadlockCycle.astro';
+import CriticalScope from '../../../../components/diagrams/rtos/CriticalScope.astro';
+import Inversion from '../../../../components/diagrams/rtos/Inversion.astro';
 
 ## Race condition
 
@@ -38,6 +41,8 @@ thường không lộ ra khi chạy test — Lab 3.2 cho thấy một bản audi
 
 Hai cách đầu chặn **mọi người** để bảo vệ một biến. Mutex chỉ chặn những ai thật sự cần biến đó — nhưng có hai cái bẫy
 riêng: đảo ưu tiên và deadlock.
+
+<CriticalScope />
 
 ## Semaphore: báo hiệu
 
@@ -88,6 +93,8 @@ lâu. Lab 3.1 đo: `high` chờ 13 ms cho một tài nguyên chỉ bị giữ 4 
 Với mutex, khi `high` phải chờ, FreeRTOS **nâng `low` lên ưu tiên của `high`**. Giờ `mid` không chiếm được quyền của `low`;
 `low` làm xong, nhả khoá, trở về ưu tiên 1, và `high` chạy ngay. Thời gian chờ quay về mức có giới hạn: 3 ms trong Lab 3.1.
 
+<Inversion />
+
 Chi tiết của FreeRTOS:
 
 - Chủ được nâng lên ưu tiên của task **cao nhất** đang chờ.
@@ -108,10 +115,7 @@ Linux có cùng cơ chế: `rt_mutex` trong kernel, `PTHREAD_PRIO_INHERIT` trong
 
 Hai giao dịch viên chuyển tiền giữa hai tài khoản, mỗi tài khoản một mutex:
 
-```text
-teller_a: khoá acct0 ... khoá acct1   (chuyển 0 → 1)
-teller_b: khoá acct1 ... khoá acct0   (chuyển 1 → 0)
-```
+<DeadlockCycle />
 
 Nếu mỗi bên kịp khoá tài khoản đầu tiên, cả hai chờ nhau mãi mãi. Deadlock cần đủ **bốn điều kiện** (Coffman):
 

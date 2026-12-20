@@ -1,0 +1,43 @@
+---
+// RTOS Module 1: the five FreeRTOS task states and the calls that move a task between them.
+import Figure from '../Figure.astro';
+
+const W = 130, H = 40;
+const S: Record<string, [number, number, string, string]> = {
+  ready: [110, 150, 'Ready', 'R'],
+  running: [360, 150, 'Running', 'X'],
+  blocked: [610, 150, 'Blocked', 'B'],
+  suspended: [360, 36, 'Suspended', 'S'],
+  deleted: [610, 36, 'Deleted', 'D'],
+};
+const cls: Record<string, string> = { running: 'bx-acc', ready: 'bx-ok', blocked: 'bx', suspended: 'bx-ghost', deleted: 'bx-bad' };
+---
+<Figure id="rtos-states" w={720} h={300}
+  title="Năm trạng thái của một task FreeRTOS"
+  desc="Ready sang Running khi scheduler chọn; Running về Ready khi bị chiếm quyền hoặc hết lượt time slice. Running sang Blocked khi gọi vTaskDelay hay chờ queue, notification; Blocked về Ready khi hết thời gian chờ hoặc sự kiện xảy ra. vTaskSuspend đưa task từ bất kỳ trạng thái nào sang Suspended, vTaskResume đưa nó về Ready. vTaskDelete đưa task sang Deleted, chờ task idle giải phóng bộ nhớ."
+  caption="Chữ trong ngoặc là ký hiệu Lab 1.2 in ra. Chỉ có một task Running trên mỗi lõi; task Blocked và Suspended không tốn CPU. Muốn chạy, task Blocked phải đi qua Ready.">
+  {Object.entries(S).map(([k, [x, y, n, c]]) => (
+    <>
+      <rect class={cls[k]} x={x - W / 2} y={y - H / 2} width={W} height={H} rx="20" />
+      <text class="t-mid t-b" x={x - 8} y={y + 5}>{n}</text>
+      <text class="t-sm t-mono t-muted" x={x + W / 2 - 22} y={y + 5}>({c})</text>
+    </>
+  ))}
+  <line class="ln-acc" x1={110 + W / 2} y1="142" x2={360 - W / 2 - 4} y2="142" marker-end="url(#rtos-states-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x="235" y="134">scheduler chọn</text>
+  <line class="ln" x1={360 - W / 2} y1="158" x2={110 + W / 2 + 4} y2="158" marker-end="url(#rtos-states-arr)" />
+  <text class="t-sm t-mid" x="235" y="176">bị chiếm quyền</text>
+  <text class="t-sm t-mid t-muted" x="235" y="192">hết lượt time slice</text>
+  <line class="ln" x1={360 + W / 2} y1="150" x2={610 - W / 2 - 4} y2="150" marker-end="url(#rtos-states-arr)" />
+  <text class="t-sm t-mid" x="485" y="128">vTaskDelay,</text>
+  <text class="t-sm t-mid" x="485" y="142">chờ queue, notify…</text>
+  <path class="ln-ok" d={`M610 ${150 + H / 2} Q 360 300 110 ${150 + H / 2 + 4}`} marker-end="url(#rtos-states-arr-ok)" />
+  <text class="t-sm t-ok t-mid" x="360" y="262">hết thời gian chờ / sự kiện xảy ra</text>
+  <line class="ln dash" x1="360" y1={150 - H / 2} x2="360" y2={36 + H / 2 + 4} marker-end="url(#rtos-states-arr)" />
+  <text class="t-sm" x="370" y="98">vTaskSuspend()</text>
+  <text class="t-sm t-muted" x="370" y="112">(từ mọi trạng thái)</text>
+  <path class="ln dash" d={`M${360 - W / 2} 36 Q 110 36 110 ${150 - H / 2 - 4}`} marker-end="url(#rtos-states-arr)" />
+  <text class="t-sm" x="110" y="60">vTaskResume()</text>
+  <line class="ln-bad" x1={360 + 40} y1={150 - H / 2} x2={610 - W / 2 - 2} y2="52" marker-end="url(#rtos-states-arr-bad)" />
+  <text class="t-sm t-bad" x="500" y="94">vTaskDelete()</text>
+</Figure>

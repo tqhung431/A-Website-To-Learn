@@ -1,0 +1,29 @@
+---
+// RTOS Module 9: Linux parses a DTB at run time; Zephyr turns the devicetree into compile-time constants.
+import Figure from '../Figure.astro';
+---
+<Figure id="rtos-dt" w={720} h={210}
+  title="Devicetree lúc chạy trên Linux, lúc build trên Zephyr"
+  desc="Linux: dtc biên dịch .dts thành DTB, bootloader truyền DTB cho kernel, và kernel đọc cây lúc chạy để tìm thiết bị và nạp driver. Zephyr: .dts được biến thành macro C lúc build; DT_REG_ADDR(timer0) là hằng số 0x40000000 và DT_IRQN(timer0) là 8 ngay trong mã máy, không có parser hay DTB trên chip."
+  caption="Trên chip 64 KB RAM không có chỗ cho một parser cây. Zephyr làm mọi việc lúc build: cùng một mô tả phần cứng, nhưng kết quả là những hằng số Module 4 từng viết tay trong mps2.h.">
+  <text class="t-sm t-b" x="20" y="22">Linux</text>
+  {([['.dts', 20], ['dtc → DTB', 160], ['bootloader truyền DTB', 300], ['kernel đọc cây lúc chạy', 500]] as const).map(([t, x], i) => (
+    <>
+      <rect class={i === 3 ? 'bx-acc' : 'bx'} x={x} y="34" width={i === 3 ? 200 : i === 2 ? 170 : 110} height="34" rx="4" />
+      <text class="t-sm t-mid" x={x + (i === 3 ? 100 : i === 2 ? 85 : 55)} y="56">{t}</text>
+    </>
+  ))}
+  {[130, 270, 470].map((x) => <line class="ln" x1={x} y1="51" x2={x + 26} y2="51" marker-end="url(#rtos-dt-arr)" />)}
+  <line class="grid" x1="20" y1="94" x2="700" y2="94" />
+  <text class="t-sm t-b" x="20" y="122">Zephyr</text>
+  <rect class="bx" x="20" y="134" width="110" height="34" rx="4" />
+  <text class="t-sm t-mid" x="75" y="156">.dts + overlay</text>
+  <line class="ln" x1="130" y1="151" x2="156" y2="151" marker-end="url(#rtos-dt-arr)" />
+  <rect class="bx" x="160" y="134" width="150" height="34" rx="4" />
+  <text class="t-sm t-mid" x="235" y="156">macro lúc build</text>
+  <line class="ln" x1="310" y1="151" x2="336" y2="151" marker-end="url(#rtos-dt-arr)" />
+  <rect class="bx-ok" x="340" y="128" width="360" height="46" rx="4" />
+  <text class="t-sm t-mono" x="352" y="148">DT_REG_ADDR(timer0) = 0x40000000</text>
+  <text class="t-sm t-mono" x="352" y="166">DT_IRQN(timer0) = 8</text>
+  <text class="t-sm t-muted" x="340" y="196">hằng số trong mã máy: không parser, không DTB trên chip</text>
+</Figure>

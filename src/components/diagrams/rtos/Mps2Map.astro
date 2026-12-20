@@ -1,0 +1,26 @@
+---
+// RTOS Module 0: the QEMU mps2-an385 memory map used by the track (not to scale).
+import Figure from '../Figure.astro';
+
+const regs: [string, string, string, string][] = [
+  ['0x00000000', 'SSRAM 4 MiB', '“flash”: code, vector table, giá trị đầu .data', 'bx-acc'],
+  ['0x20000000', 'SRAM 4 MiB', 'RAM: .data, .bss, heap FreeRTOS, stack', 'bx-ok'],
+  ['0x40004000', 'UART0', 'output của mọi lab', 'bx'],
+  ['0xE000E010', 'SysTick', 'có trên mọi Cortex-M', 'bx'],
+];
+const X = 130, W = 150, RH = 44;
+---
+<Figure id="rtos-map" w={720} h={214}
+  title="Bản đồ bộ nhớ của QEMU mps2-an385"
+  desc="Bốn vùng theo địa chỉ tăng dần: SSRAM 4 MiB ở 0x00000000 dùng làm flash, SRAM 4 MiB ở 0x20000000 dùng làm RAM, UART0 ở 0x40004000 cho output, và SysTick ở 0xE000E010, có trên mọi Cortex-M."
+  caption="Không theo tỉ lệ: không gian 4 GiB của Cortex-M chia thành các vùng cố định (code, SRAM, ngoại vi, thanh ghi hệ thống), nên địa chỉ của RAM và UART giống nhau trên nhiều chip.">
+  {regs.map(([a, n, d, c], i) => (
+    <>
+      <text class="t-sm t-mono t-muted t-end" x={X - 12} y={10 + i * RH + 24}>{a}</text>
+      <rect class={c} x={X} y={10 + i * RH} width={W} height={RH - 6} rx="3" />
+      <text class="t-sm t-b" x={X + 12} y={10 + i * RH + 24}>{n}</text>
+      <text class="t-sm" x={X + W + 16} y={10 + i * RH + 24}>{d}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={X} y="196">địa chỉ tăng dần xuống dưới</text>
+</Figure>

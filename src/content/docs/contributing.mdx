@@ -149,7 +149,7 @@ import Figure from '../Figure.astro';
 không tràn ra ngoài khung.
 
 `chart.ts` có thang đo (`lin`, `log`) và `vi()` để in số kiểu Việt Nam (dấu phẩy thập phân) cho biểu đồ;
-`dsa/geo.ts` có `trim()` để cạnh của đồ thị dừng đúng ở viền node. Hình có mảng, cây hay bảng DP nên tính số liệu
+`dsa/geo.ts` có `trim()` để cạnh của đồ thị dừng đúng ở viền node; `rtos/Gantt.astro` vẽ lịch từng tick từ chuỗi `#`/`.` mà các lab RTOS in ra. Hình có mảng, cây hay bảng DP nên tính số liệu
 trong phần frontmatter (như `EditDistance.astro` tự điền bảng và đi ngược tìm đường), để hình không lệch khỏi lời giải.
 Đừng dùng `transform` trên nhóm chứa chữ: test đo chữ theo toạ độ của chính nó và sẽ báo tràn sai.
 

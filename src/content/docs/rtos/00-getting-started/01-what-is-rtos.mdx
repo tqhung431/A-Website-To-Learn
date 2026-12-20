@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import SuperLoop from '../../../../components/diagrams/rtos/SuperLoop.astro';
+import ResetSeq from '../../../../components/diagrams/rtos/ResetSeq.astro';
+import Mps2Map from '../../../../components/diagrams/rtos/Mps2Map.astro';
 
 ## Ba cách viết firmware
 
@@ -31,6 +34,8 @@ thái — tức là tự viết một scheduler, rất dễ sai.
 **RTOS.** Mỗi việc là một **task** với stack riêng và một **độ ưu tiên**. Scheduler luôn cho task sẵn sàng có ưu tiên cao
 nhất chạy; khi nút được bấm, task nút **chiếm quyền** (preempt) task màn hình ngay. Kernel nhỏ (chương trình hai task của Lab 0.2,
 gồm cả FreeRTOS, chiếm khoảng 15 KiB code), chạy trên vi điều khiển không có MMU và gần như không mất thời gian khởi động.
+
+<SuperLoop />
 
 **Linux.** Tiến trình, bộ nhớ ảo, hệ thống file, mạng, driver cho mọi thứ — nhưng thường cần MMU, hàng chục MiB RAM, khởi động
 tính bằng giây. Từ Linux 6.12, `PREEMPT_RT` nằm trong mainline và cho độ trễ rất tốt, nhưng một hệ thống lớn như vậy khó
@@ -70,6 +75,8 @@ Phần còn lại là việc của bạn, trước khi `main()` chạy:
 - **Xoá `.bss`**: biến toàn cục không khởi tạo phải bằng 0, vì chuẩn C nói vậy. RAM thật lúc bật nguồn chứa giá trị ngẫu
   nhiên.
 
+<ResetSeq />
+
 Vector table còn chứa địa chỉ các trình xử lý **exception**. Ba exception mà mọi RTOS trên Cortex-M dùng:
 
 | Số | Exception | FreeRTOS dùng để |
@@ -92,6 +99,8 @@ board này, kèm một UART kiểu CMSDK:
 | SRAM 4 MiB | `0x20000000` | RAM: `.data`, `.bss`, heap của FreeRTOS, stack |
 | UART0 | `0x40004000` | Output của mọi lab, hiện trên terminal |
 | SysTick | `0xE000E010` | Có trên mọi Cortex-M |
+
+<Mps2Map />
 
 Lab dùng **semihosting** để firmware kết thúc QEMU với một mã thoát: `make` biết chương trình đã chạy xong và thành công
 hay chưa.

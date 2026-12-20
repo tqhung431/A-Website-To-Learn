@@ -1,0 +1,34 @@
+---
+// RTOS Module 2: Lab 2.1 setups A and B: the receiver's priority decides how deep the queue gets.
+import Figure from '../Figure.astro';
+import { lin, path } from '../chart';
+
+const L = 90, R = 520, T = 34, B = 190;
+const x = lin(0, 9, L, R);
+const y = lin(0, 10, B, T);
+const a: [number, number][] = [[0, 0], [9, 0]];
+// A step path: hold each value until the next point.
+const stair = (pts: [number, number][]) => path(pts.flatMap(([t, v], i) => (i ? [[x(t), y(pts[i - 1][1])], [x(t), y(v)]] : [[x(t), y(v)]]) as [number, number][]));
+const b: [number, number][] = [[0, 8], [1, 7], [2, 6], [3, 5], [4, 4], [5, 3], [6, 2], [7, 1], [8, 0], [9, 0]];
+---
+<Figure id="rtos-qdepth" w={720} h={244}
+  title="Độ sâu queue phụ thuộc ưu tiên của bên nhận"
+  desc="Lab 2.1, một đợt 8 mẫu, mỗi mẫu bên nhận xử lý 1 ms, queue dài 10. Setup A, bên nhận ưu tiên cao hơn bên gửi: mỗi mẫu bị lấy ra ngay khi vừa vào, độ sâu lớn nhất đo được là 0, độ trễ 0 ms. Setup B, bên nhận ưu tiên thấp hơn: cả 8 mẫu dồn vào queue trước, rồi giảm dần mỗi ms một mẫu, độ sâu lớn nhất 8, mẫu cuối trễ 7 ms."
+  caption="Số đo của Lab 2.1. Bên nhận cao hơn: context switch xảy ra ngay trong xQueueSend, queue gần như luôn rỗng. Bên nhận thấp hơn: cả đợt dồn vào trước, nên queue phải dài bằng đợt lớn nhất.">
+  {[0, 2, 4, 6, 8, 10].map((v) => (
+    <>
+      <line class="grid" x1={L} y1={y(v)} x2={R} y2={y(v)} />
+      <text class="t-sm t-muted t-end" x={L - 8} y={y(v) + 4}>{v}</text>
+    </>
+  ))}
+  {[0, 2, 4, 6, 8].map((t) => <text class="t-sm t-muted t-mid" x={x(t)} y={B + 18}>{t} ms</text>)}
+  <text class="t-sm t-muted" x="10" y="12">phần tử trong queue</text>
+  <line class="ln-bad dash" x1={L} y1={y(10)} x2={R} y2={y(10)} />
+  <text class="t-sm t-bad t-end" x={R} y={y(10) - 6}>độ dài queue = 10</text>
+  <path class="series s1" d={stair(b)} />
+  <path class="series s2" d={stair(a)} />
+  <text class="t-sm" x={R + 14} y={y(8) + 4}><tspan class="t-b">B: nhận thấp hơn</tspan></text>
+  <text class="t-sm t-muted" x={R + 14} y={y(8) + 22}>sâu nhất 8, trễ 7 ms</text>
+  <text class="t-sm" x={R + 14} y={y(0) - 14}><tspan class="t-b">A: nhận cao hơn</tspan></text>
+  <text class="t-sm t-muted" x={R + 14} y={y(0) + 4}>sâu nhất 0, trễ 0 ms</text>
+</Figure>

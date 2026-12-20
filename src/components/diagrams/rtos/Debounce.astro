@@ -1,0 +1,38 @@
+---
+// RTOS Module 5: Lab 5.1 debounce: every edge resets a 10 ms one-shot timer; it fires only after the button is quiet.
+import Figure from '../Figure.astro';
+
+const edges: [number, number][] = [[20, 1], [21, 0], [23, 1], [24, 0], [25, 1]];
+const L = 80, PX = 20, T0 = 15;
+const x = (ms: number) => L + (ms - T0) * PX;
+const HI = 50, LO = 90;
+let pts = `M${x(T0)} ${LO}`;
+let lv = 0;
+for (const [t, l] of edges) { pts += ` L${x(t)} ${lv ? HI : LO} L${x(t)} ${l ? HI : LO}`; lv = l; }
+pts += ` L${x(44)} ${HI}`;
+---
+<Figure id="rtos-deb" w={720} h={262}
+  title="Chống rung bằng một timer one-shot"
+  desc="Nút bấm nảy: mức tín hiệu đổi ở 20, 21, 23, 24 và 25 ms. Mỗi cạnh gọi xTimerResetFromISR trên timer one-shot 10 ms, dời hạn chót lần lượt về 30, 31, 33, 34 và 35 ms. Sau cạnh cuối ở 25 ms nút yên, nên timer hết hạn ở 35 ms và callback báo button pressed, đúng như output của Lab 5.1."
+  caption="“Mỗi lần có chuyện, đẩy hạn chót ra xa”: timer chỉ kịp hết hạn khi nút đã yên 10 ms. Watchdog dùng đúng cách đó: worker reset timer mỗi vòng, timer chỉ hết hạn khi worker kẹt.">
+  {[15, 20, 25, 30, 35, 40].map((t) => (
+    <>
+      <line class="grid" x1={x(t)} y1="30" x2={x(t)} y2="226" />
+      <text class="t-sm t-muted t-mid" x={x(t)} y="244">{t} ms</text>
+    </>
+  ))}
+  <text class="t-sm t-b t-end" x={L - 10} y="74">nút</text>
+  <path class="series s2" d={pts} />
+  <text class="t-sm t-b t-end" x={L - 10} y="134">hạn chót</text>
+  {edges.map(([t], i) => (
+    <>
+      <circle class="dot-acc" cx={x(t)} cy={118} r="3.5" />
+      <line class={i === edges.length - 1 ? 'ln-ok' : 'ln dash'} x1={x(t)} y1={118 + i * 16 - 0} x2={x(t + 10) - 4} y2={118 + i * 16} marker-end={`url(#rtos-deb-arr${i === edges.length - 1 ? '-ok' : ''})`} />
+      <circle class={i === edges.length - 1 ? 'dot-ok' : 'dot-muted'} cx={x(t + 10)} cy={118 + i * 16} r="4" />
+      {i < edges.length - 1 && <line class="ln-bad" x1={x(t + 10) - 5} y1={113 + i * 16} x2={x(t + 10) + 5} y2={123 + i * 16} />}
+    </>
+  ))}
+  <text class="t-sm t-muted" x={x(35) + 14} y="140">4 hạn đầu bị dời (✕)</text>
+  <text class="t-sm t-ok t-b" x={x(35) + 10} y="190">35 ms: button pressed</text>
+  <text class="t-sm t-acc" x={x(15) + 4} y="24">mỗi cạnh: xTimerResetFromISR</text>
+</Figure>

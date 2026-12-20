@@ -1,0 +1,39 @@
+---
+// RTOS Module 1: a task stack: saved context, used part, 0xa5 fill, high water mark, 16-byte overflow check.
+import Figure from '../Figure.astro';
+
+const X = 220, W = 200;
+const parts: [string, number, number, string][] = [
+  ['khung hàm đang chạy', 20, 54, 'bx-acc'],
+  ['8 word phần cứng đẩy', 74, 30, 'bx-ok'],
+  ['8 word PendSV đẩy (R4–R11)', 104, 30, 'bx-ok'],
+  ['đã từng dùng, giờ trống', 134, 40, 'bx'],
+  ['0xa5 0xa5 … chưa từng bị ghi', 174, 62, 'bx-ghost'],
+  ['16 byte cuối: vẫn là 0xa5?', 236, 24, 'bx-bad'],
+];
+---
+<Figure id="rtos-stack" w={720} h={272}
+  title="Bên trong stack của một task"
+  desc="Stack đi xuống từ địa chỉ cao. Trên cùng là khung các hàm task đang gọi. Khi task bị dừng, phần cứng đẩy 8 word và PendSV đẩy thêm 8 word R4 tới R11, tổng 64 byte. Bên dưới là phần đã từng dùng, rồi phần chưa bao giờ bị ghi, vẫn mang byte 0xa5 tô lúc tạo task; ranh giới đó là high water mark. 16 byte cuối được kiểm tra lúc đổi task: nếu không còn là 0xa5, kernel gọi hook báo tràn stack."
+  caption="uxTaskGetStackHighWaterMark() đếm phần 0xa5 chưa bị ghi: lượng stack chưa từng dùng. Kiểm tra tràn (cách 2) chỉ nhìn 16 byte cuối lúc đổi task, nên một mảng cục bộ lớn có thể nhảy qua mà không bị phát hiện.">
+  <text class="t-sm t-muted" x={X} y="12">địa chỉ cao</text>
+  {parts.map(([n, y, h, c]) => (
+    <>
+      <rect class={c} x={X} y={y} width={W} height={h} rx="2" />
+      <text class="t-sm t-mid" x={X + W / 2} y={y + h / 2 + 4}>{n}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={X} y="270">địa chỉ thấp (cuối stack)</text>
+  <line class="ln-acc" x1={X - 70} y1="20" x2={X - 70} y2="166" marker-end="url(#rtos-stack-arr-acc)" />
+  <text class="t-sm t-acc t-end" x={X - 78} y="90">stack</text>
+  <text class="t-sm t-acc t-end" x={X - 78} y="106">đi xuống</text>
+  <line class="ln" x1={X - 40} y1="74" x2={X - 6} y2="74" marker-end="url(#rtos-stack-arr)" />
+  <text class="t-sm t-mono t-end" x={X - 44} y="78">SP</text>
+  <path class="ln dash" d={`M${X + W} 74 L${X + W + 20} 74 L${X + W + 20} 134 L${X + W} 134`} />
+  <text class="t-sm t-ok" x={X + W + 30} y="100">ngữ cảnh khi task dừng:</text>
+  <text class="t-sm t-ok" x={X + W + 30} y="118">16 word = 64 byte</text>
+  <line class="ln-acc" x1={X - 10} y1="174" x2={X + W + 30} y2="174" style="stroke-width:2" />
+  <text class="t-sm t-acc" x={X + W + 36} y="178">high water mark</text>
+  <text class="t-sm t-muted" x={X + W + 36} y="210">phần chưa từng dùng</text>
+  <text class="t-sm t-bad" x={X + W + 36} y="252">bị ghi đè → stack overflow hook</text>
+</Figure>

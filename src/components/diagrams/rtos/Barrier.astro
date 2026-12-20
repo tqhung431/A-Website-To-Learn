@@ -1,0 +1,39 @@
+---
+// RTOS Module 5: Lab 5.2 barrier: three workers of 2, 5 and 3 ms per round all leave together at the slowest one.
+import Figure from '../Figure.astro';
+
+const work = [2, 5, 3];
+const L = 120, PX = 36;
+const x = (ms: number) => L + ms * PX;
+const fills = ['f1', 'f2', 'f3'];
+---
+<Figure id="rtos-barrier" w={720} h={200}
+  title="Barrier bằng xEventGroupSync"
+  desc="Ba worker, mỗi vòng làm 2, 5 và 3 ms. Vòng 1: đến barrier ở 2, 5, 3 ms và cùng rời ở 5 ms. Vòng 2: đến ở 7, 10, 8 ms, rời ở 10 ms. Vòng 3: đến ở 12, 15, 13 ms, rời ở 15 ms. Worker nhanh chờ worker chậm nhất mỗi vòng."
+  caption="Số đo của Lab 5.2. xEventGroupSync đặt bit của mình, chờ đủ ba bit, rồi xoá tất cả cho vòng sau, trong một thao tác nguyên tử. Phần gạch chéo là thời gian chờ ở barrier.">
+  <defs>
+    <pattern id="rtos-barrier-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--el-border-strong);stroke-width:2" />
+    </pattern>
+  </defs>
+  {[0, 5, 10, 15].map((t) => (
+    <>
+      <line class={t ? 'ln-acc dash' : 'grid'} x1={x(t)} y1="20" x2={x(t)} y2="150" />
+      <text class="t-sm t-muted t-mid" x={x(t)} y="168">{t} ms</text>
+    </>
+  ))}
+  {work.map((w, i) => (
+    <>
+      <text class="t-sm t-b t-end" x={L - 10} y={46 + i * 40}>worker {i + 1} ({w} ms)</text>
+      {[0, 1, 2].map((r) => (
+        <>
+          <rect class={`bx ${fills[i]}`} style="fill-opacity:.4" x={x(r * 5)} y={30 + i * 40} width={w * PX - 2} height="26" rx="3" />
+          {w < 5 && <rect class="bx-ghost" style="fill:url(#rtos-barrier-hatch)" x={x(r * 5 + w)} y={30 + i * 40} width={(5 - w) * PX - 2} height="26" rx="3" />}
+        </>
+      ))}
+    </>
+  ))}
+  <text class="t-sm t-acc" x={x(15) + 8} y="30">cùng rời</text>
+  <text class="t-sm t-acc" x={x(15) + 8} y="48">barrier</text>
+  <text class="t-sm t-muted t-mid" x={L + 7.5 * PX} y="190">mỗi vòng dài bằng worker chậm nhất: 5 ms</text>
+</Figure>

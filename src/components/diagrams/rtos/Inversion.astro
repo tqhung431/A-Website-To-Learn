@@ -1,0 +1,33 @@
+---
+// RTOS Module 3: the Lab 3.1 traces: a binary semaphore (unbounded inversion) and a mutex (priority inheritance).
+import Figure from '../Figure.astro';
+import Gantt from './Gantt.astro';
+
+const X = 130, CW = 24;
+const sem = [
+  { label: 'high (3)', cells: '..............#.....', cls: 'f1' },
+  { label: 'mid (2)', cells: '..##########........', cls: 'f2' },
+  { label: 'low (1)', cells: '##..........##......', cls: 'f3' },
+];
+const mtx = [
+  { label: 'high (3)', cells: '....#...............', cls: 'f1' },
+  { label: 'mid (2)', cells: '.....##########.....', cls: 'f2' },
+  { label: 'low (1)', cells: '####................', cls: 'f3' },
+];
+const RH = 26, Y1 = 26, Y2 = 172;
+const tx = (t: number) => X + t * CW;
+---
+<Figure id="rtos-inv" w={720} h={316}
+  title="Đảo ưu tiên: semaphore nhị phân và mutex"
+  desc="Lab 3.1. low khoá tài nguyên ở tick 0, high cần nó từ tick 1, mid không dùng tài nguyên thức ở tick 2 và tính 10 ms. Với semaphore nhị phân, mid chiếm CPU từ tick 2 tới 11, low đứng yên với khoá, chỉ làm nốt ở tick 12 và 13; high chạy ở tick 14, chờ 13 ms. Với mutex, low được nâng lên ưu tiên 3, chạy liền tick 0 tới 3, nhả khoá, high chạy ở tick 4 sau 3 ms chờ, rồi mid chạy."
+  caption="Output thật của Lab 3.1, mỗi ô 1 ms. Không có kế thừa ưu tiên, high chờ một task không liên quan (mid). Có kế thừa, thời gian chờ chỉ bằng phần việc còn lại của low khi giữ khoá: có giới hạn và tính được.">
+  <text class="t-sm t-b t-bad" x="20" y="16">semaphore nhị phân: high chờ 13 ms</text>
+  <Gantt rows={sem} x={X} y={Y1} cw={CW} rh={RH} every={5} />
+  <rect class="zone-bad" x={tx(1)} y={Y1 + 18 + 2} width={13 * CW} height={RH - 4} rx="3" />
+  <text class="t-sm t-bad" x={tx(5)} y={Y1 + 18 + 18}>high chờ khoá</text>
+
+  <text class="t-sm t-b t-ok" x="20" y={Y2 - 10}>mutex (kế thừa ưu tiên): high chờ 3 ms</text>
+  <Gantt rows={mtx} x={X} y={Y2} cw={CW} rh={RH} every={5} />
+  <rect class="zone" x={tx(1)} y={Y2 + 18 + 2} width={3 * CW} height={RH - 4} rx="3" />
+  <text class="t-sm t-acc" x={tx(0)} y={Y2 + 18 + 3 * RH + 20}>low chạy ở ưu tiên 3 cho tới khi nhả khoá</text>
+</Figure>

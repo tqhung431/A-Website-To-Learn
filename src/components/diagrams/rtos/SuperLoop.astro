@@ -1,0 +1,43 @@
+---
+// RTOS Module 0: a button press during update_display: super loop waits for the loop, an RTOS preempts.
+import Figure from '../Figure.astro';
+
+const X0 = 150, PX = 15; // 15 px per ms
+const x = (ms: number) => X0 + ms * PX;
+const loop: [string, number, number, string][] = [
+  ['sensor', 0, 2, 'f2'], ['display', 2, 17, 'f1'], ['nút', 17, 18, 'f3'],
+  ['sensor', 18, 20, 'f2'], ['display', 20, 35, 'f1'],
+];
+const PRESS = 4;
+---
+<Figure id="rtos-loop" w={720} h={262}
+  title="Super loop và RTOS khi có người bấm nút"
+  desc="Trục thời gian 0 tới 35 ms. Super loop chạy read_sensor 2 ms, update_display 15 ms, rồi handle_buttons. Nút được bấm ở 4 ms nhưng chỉ được xử lý ở 17 ms, chậm 13 ms, quá hạn 10 ms. Với RTOS, task nút ưu tiên cao chiếm quyền task màn hình ngay ở 4 ms, xử lý xong, rồi task màn hình chạy tiếp."
+  caption="Minh hoạ với thời gian của ví dụ trong bài. Super loop: mọi việc chờ nhau, độ trễ xấu nhất bằng cả vòng lặp. RTOS: độ trễ của task nút chỉ phụ thuộc các task ưu tiên cao hơn nó.">
+  {[0, 5, 10, 15, 20, 25, 30, 35].map((t) => (
+    <>
+      <line class="grid" x1={x(t)} y1="30" x2={x(t)} y2="208" />
+      <text class="t-sm t-muted t-mid" x={x(t)} y="224">{t} ms</text>
+    </>
+  ))}
+  <text class="t-sm t-b t-end" x={X0 - 12} y="66">super loop</text>
+  {loop.map(([n, a, b, f]) => (
+    <>
+      <rect class={`bx ${f}`} style="fill-opacity:.35" x={x(a)} y="48" width={(b - a) * PX - 2} height="28" rx="3" />
+      {b - a > 2.5 && <text class="t-sm t-mid" x={(x(a) + x(b)) / 2} y="67">{n}</text>}
+    </>
+  ))}
+  <path class="ln-bad" d={`M${x(PRESS)} 84 L${x(PRESS)} 94 L${x(17.5)} 94 L${x(17.5)} 80`} marker-end="url(#rtos-loop-arr-bad)" />
+  <text class="t-sm t-bad t-mid" x={(x(PRESS) + x(17.5)) / 2} y="110">chờ 13 ms (hạn 10 ms)</text>
+
+  <text class="t-sm t-b t-end" x={X0 - 12} y="150">RTOS: màn hình</text>
+  <text class="t-sm t-b t-end" x={X0 - 12} y="186">RTOS: nút (cao)</text>
+  <rect class="bx f1" style="fill-opacity:.35" x={x(2)} y="132" width={(PRESS - 2) * PX - 2} height="28" rx="3" />
+  <rect class="bx f1" style="fill-opacity:.35" x={x(PRESS + 1)} y="132" width={14 * PX - 2} height="28" rx="3" />
+  <text class="t-sm t-mid" x={x(12)} y="151">display (tiếp tục)</text>
+  <rect class="bx f3" style="fill-opacity:.35" x={x(PRESS)} y="168" width={PX - 2} height="28" rx="3" />
+  <text class="t-sm t-ok" x={x(PRESS) + 22} y="187">chiếm quyền ngay: xử lý trong 1 ms</text>
+  <text class="t-sm t-muted" x={X0} y="252"><tspan class="t-b">ô hẹp:</tspan> read_sensor 2 ms (xanh dương), handle_buttons (xanh lá)</text>
+  <line class="ln-acc dash" x1={x(PRESS)} y1="30" x2={x(PRESS)} y2="208" />
+  <text class="t-sm t-acc t-mid" x={x(PRESS)} y="22">bấm nút</text>
+</Figure>

@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import TaskModel from '../../../../components/diagrams/rtos/TaskModel.astro';
+import LiuLayland from '../../../../components/diagrams/rtos/LiuLayland.astro';
+import RtaSchedule from '../../../../components/diagrams/rtos/RtaSchedule.astro';
+import Tickless from '../../../../components/diagrams/rtos/Tickless.astro';
 
 ## "Thời gian thực" nghĩa là gì
 
@@ -32,6 +36,8 @@ Mỗi task `i` được mô tả bởi ba con số:
 **Thời gian đáp ứng** `R` của một job = lúc xong − lúc phát hành. Nó gồm `C` cộng mọi thời gian bị task ưu tiên cao hơn chiếm CPU.
 Task kịp hạn khi `R ≤ D` **với mọi job**.
 
+<TaskModel />
+
 <Aside type="caution">
 `C` là con số khó nhất. Đo nhiều lần rồi lấy max chỉ cho một **cận dưới** của WCET: lần đo không gặp nhánh code tệ nhất, cache
 lạnh, hay ngắt dồn dập. Công nghiệp dùng đo kèm biên an toàn, hoặc phân tích tĩnh (aiT, RapiTime) trên các CPU đơn giản như
@@ -53,6 +59,8 @@ Hệ số sử dụng `U = Σ Cᵢ/Tᵢ` là tỉ lệ CPU tập task cần.
 Cận này là điều kiện **đủ**, không **cần**: một tập task có `U` giữa cận và 1 có thể vẫn kịp hạn — phải hỏi một phép kiểm tra
 chính xác hơn. Lab 8.1 có đúng một tập như thế: `U = 0,95`, vượt cận 0,780, mà vẫn kịp hạn.
 
+<LiuLayland />
+
 ## Phân tích thời gian đáp ứng (RTA)
 
 Với ưu tiên cố định, trường hợp tệ nhất cho task `i` là **thời điểm tới hạn**: mọi task ưu tiên cao hơn được phát hành **cùng
@@ -72,6 +80,8 @@ Ví dụ: `t1 (T=5, C=1)`, `t2 (T=10, C=3)`, `t3 (T=20, C=9)`, ưu tiên RM.
         18 → 9 + 4 + 6 = 19
         19 → 9 + 4 + 6 = 19   ✓  R = 19 ≤ 20
 ```
+
+<RtaSchedule />
 
 Thêm 2 ms vào `t3` (`C = 11`, `U = 1,05`): `R` vượt 20, và đo thật cho thấy mọi job của `t3` đều muộn.
 
@@ -109,6 +119,8 @@ lượng.
 1. Dừng tick, hẹn một timer phần cứng đúng lúc đó.
 2. Ngủ (`WFI`, hoặc chế độ ngủ sâu hơn của chip).
 3. Khi thức — vì timer **hoặc vì một ngắt khác** — tính đã trôi qua bao nhiêu tick, gọi `vTaskStepTick()` cộng bù, rồi chạy lại tick.
+
+<Tickless />
 
 Bước 3 là chỗ dễ sai: chỉ cần lệch một phần tick mỗi lần ngủ là đồng hồ của kernel trôi so với thời gian thật. Lab 8.2 tự viết
 `vPortSuppressTicksAndSleep` (`configUSE_TICKLESS_IDLE 2`) và đo đúng điều đó bằng một đồng hồ độc lập. FreeRTOS có sẵn bản

@@ -1,0 +1,40 @@
+---
+// RTOS Module 2: a byte stream has no boundaries: 13 bytes arrive as 1 + 5 + 3 + 4, the receiver finds the lines.
+import Figure from '../Figure.astro';
+
+const bytes = [...'temp=21.5\nok\n'];
+const chunks = [1, 5, 3, 4];
+const owner: number[] = chunks.flatMap((n, k) => Array(n).fill(k));
+const starts = chunks.map((_, k) => chunks.slice(0, k).reduce((a, b) => a + b, 0));
+const CW = 38, X0 = 110;
+const bx = (i: number) => X0 + i * CW;
+const show = (c: string) => (c === '\n' ? '\\n' : c);
+const fills = ['f1', 'f2', 'f3', 'f4'];
+---
+<Figure id="rtos-stream" w={720} h={236}
+  title="Stream buffer: byte đến thành từng mẩu bất kỳ"
+  desc="13 byte temp=21.5, xuống dòng, ok, xuống dòng đến qua stream buffer thành bốn lần nhận: 1 byte t, 5 byte emp=2, 3 byte 1.5, rồi 4 byte gồm xuống dòng, ok, xuống dòng. Bên nhận gom byte vào bộ đệm dòng và cắt ở mỗi ký tự xuống dòng, ra hai dòng temp=21.5 và ok."
+  caption="xStreamBufferReceive trả về bao nhiêu byte đang có, không biết gì về dòng hay bản tin. Bên nhận phải tự tìm ranh giới: ở đây là ký tự xuống dòng, như Lab 2.2 làm.">
+  <text class="t-sm t-b t-end" x={X0 - 12} y="54">byte</text>
+  {bytes.map((c, i) => (
+    <>
+      <rect class="bx" x={bx(i)} y="34" width={CW - 3} height="30" rx="3" />
+      <rect class={fills[owner[i]]} style="fill-opacity:.3" x={bx(i)} y="34" width={CW - 3} height="30" rx="3" />
+      <text class={`t-sm t-mono t-mid ${c === '\n' ? 't-acc t-b' : ''}`} x={bx(i) + CW / 2 - 1} y="54">{show(c)}</text>
+    </>
+  ))}
+  {chunks.map((n, k) => (
+    <>
+      <path class="ln dash" d={`M${bx(starts[k]) + 2} 70 L${bx(starts[k]) + 2} 78 L${bx(starts[k] + n) - 5} 78 L${bx(starts[k] + n) - 5} 70`} />
+      <text class="t-sm t-mid" x={(bx(starts[k]) + bx(starts[k] + n)) / 2} y="96">lần {k + 1}: {n} byte</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={X0} y="22">xStreamBufferReceive trả về lần lượt</text>
+  <line class="ln" x1="360" y1="110" x2="360" y2="140" marker-end="url(#rtos-stream-arr)" />
+  <text class="t-sm t-muted" x="372" y="130">gom lại, cắt ở \n</text>
+  <text class="t-sm t-b t-end" x={X0 - 12} y="172">dòng</text>
+  <rect class="bx-ok" x={X0} y="152" width={9 * CW - 3} height="30" rx="3" />
+  <text class="t-mono t-mid" x={X0 + (9 * CW) / 2} y="172">temp=21.5</text>
+  <rect class="bx-ok" x={bx(10)} y="152" width={2 * CW - 3} height="30" rx="3" />
+  <text class="t-mono t-mid" x={bx(10) + CW} y="172">ok</text>
+</Figure>

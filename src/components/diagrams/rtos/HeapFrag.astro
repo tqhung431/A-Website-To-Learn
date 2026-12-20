@@ -1,0 +1,28 @@
+---
+// RTOS Module 6: Lab 6.1 heap_4: after freeing every large block, 7760 bytes are free in 19 pieces of at most 416.
+import Figure from '../Figure.astro';
+
+const TOTAL = 9736, L = 30, W = 660;
+const px = (b: number) => (b / TOTAL) * W;
+// 19 free gaps (one of 416, the rest share 7344) between 19 small used blocks sharing 1976 bytes.
+const gaps = [416, ...Array(18).fill(7344 / 18)];
+const used = 1976 / 19;
+const segs: [number, boolean][] = gaps.flatMap((g) => [[used, true], [g, false]] as [number, boolean][]);
+let acc = 0;
+const placed = segs.map(([b, u]) => { const s = { x: L + px(acc), w: px(b), u }; acc += b; return s; });
+---
+<Figure id="rtos-heap" w={720} h={226}
+  title="Phân mảnh trong heap_4"
+  desc="Lab 6.1, heap_4 với 9736 byte dùng được. Sau khi cấp xen kẽ bản tin nhỏ và lớn rồi giải phóng mọi bản tin lớn, còn 7760 byte trống nhưng nằm trong 19 khối, khối lớn nhất 416 byte, kẹt giữa các bản tin nhỏ còn sống. pvPortMalloc(1024) trả NULL. Khi mọi bản tin nhỏ cũng được giải phóng, heap_4 gộp các khối kề nhau thành một khối 9736 byte, và cấp 1024 byte thành công."
+  caption="Số đo của Lab 6.1, vẽ theo tỉ lệ byte. Tổng chỗ trống không nói được gì; khối trống lớn nhất mới quyết định. heap_4 gộp khối trống kề nhau, nhưng không dời được khối đang dùng.">
+  <text class="t-sm t-b" x={L} y="16">giải phóng mọi bản tin lớn</text>
+  {placed.map((s) => <rect class={s.u ? 'bx-acc' : 'bx-ok'} x={s.x} y="26" width={Math.max(s.w - 0.8, 1)} height="40" rx="1" />)}
+  <text class="t-sm" x={L} y="88">trống <tspan class="t-b">7760 byte</tspan> trong 19 khối, lớn nhất <tspan class="t-b">416</tspan></text>
+  <text class="t-sm t-bad t-end" x={L + W} y="88">pvPortMalloc(1024) → NULL</text>
+  <text class="t-sm t-b" x={L} y="124">giải phóng nốt các bản tin nhỏ</text>
+  <rect class="bx-ok" x={L} y="134" width={W} height="40" rx="2" />
+  <text class="t-sm t-mid" x={L + W / 2} y="158">một khối trống 9736 byte (heap_4 gộp các khối kề nhau)</text>
+  <text class="t-sm t-ok t-end" x={L + W} y="196">pvPortMalloc(1024) → ok</text>
+  <text class="t-sm t-acc" x={L} y="196"><tspan class="t-b">■</tspan> bản tin nhỏ còn sống</text>
+  <text class="t-sm t-ok" x={L + 170} y="196"><tspan class="t-b">■</tspan> trống</text>
+</Figure>

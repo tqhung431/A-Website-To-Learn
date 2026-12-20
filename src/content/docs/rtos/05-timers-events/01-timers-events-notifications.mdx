@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import TimerService from '../../../../components/diagrams/rtos/TimerService.astro';
+import Debounce from '../../../../components/diagrams/rtos/Debounce.astro';
+import Barrier from '../../../../components/diagrams/rtos/Barrier.astro';
 
 ## Software timer
 
@@ -24,10 +27,7 @@ xTimerStart(t, 0);
 
 ### Cách nó chạy
 
-```text
- task / ISR ──xTimerStart, xTimerReset…──► hàng đợi lệnh ──► Tmr Svc task ──► callback
-                                           (configTIMER_QUEUE_LENGTH)     (configTIMER_TASK_PRIORITY)
-```
+<TimerService />
 
 - Các hàm `xTimer…` **không** tự đụng vào timer: chúng gửi một **lệnh** vào queue của task dịch vụ timer (`Tmr Svc`, bạn
   đã thấy nó trong bảng task của Lab 1.2). Tham số cuối là thời gian chờ nếu queue lệnh đầy.
@@ -47,6 +47,8 @@ xTimerStart(t, 0);
 
 `xTimerReset` trên timer đang chạy **dời** thời điểm hết hạn về `bây giờ + chu kỳ`; trên timer đã dừng thì khởi động nó.
 Đây là toàn bộ bí quyết của chống rung và watchdog: "mỗi lần có chuyện, đẩy hạn chót ra xa".
+
+<Debounce />
 
 ### Ưu tiên của task dịch vụ
 
@@ -91,6 +93,8 @@ xEventGroupSync(eg, MY_BIT, ALL_WORKERS, portMAX_DELAY);
 Đặt bit của mình, chờ đủ mọi bit, và **xoá tất cả** cho vòng sau — trong **một thao tác nguyên tử**. Viết thành hai lời gọi
 (`SetBits` rồi `WaitBits` với xoá khi thoát) là sai: task đầu tiên được thả sẽ xoá các bit trước khi task khác kịp thấy
 chúng, và barrier kẹt — Lab 5.2 có đúng mutation này.
+
+<Barrier />
 
 <Aside type="caution">
 `xEventGroupSetBitsFromISR()` không đặt bit ngay: nó nhờ task dịch vụ timer làm qua `xTimerPendFunctionCallFromISR`. Vì

@@ -1,0 +1,32 @@
+---
+// A tick-by-tick schedule drawn from a lab trace: one row per task, '#' marks a tick the task ran.
+// Renders bare SVG elements in absolute coordinates, to be placed inside a Figure.
+interface Props {
+  rows: { label: string; cells: string; cls?: string }[];
+  x: number;          // left edge of the first cell
+  y: number;          // top of the tick axis
+  cw?: number;        // cell width
+  rh?: number;        // row height
+  every?: number;     // label every n ticks
+  start?: number;     // number of the first tick
+}
+const { rows, x, y, cw = 14, rh = 26, every = 5, start = 0 } = Astro.props;
+const n = Math.max(...rows.map((r) => r.cells.length));
+const top = y + 18;
+const fills = ['f1', 'f2', 'f3', 'f4'];
+---
+{Array.from({ length: n + 1 }, (_, i) => (i % every === 0) && (
+  <>
+    <line class="grid" x1={x + i * cw} y1={top - 4} x2={x + i * cw} y2={top + rows.length * rh} />
+    {i < n && <text class="t-sm t-muted t-mono" x={x + i * cw + 2} y={y + 8}>{start + i}</text>}
+  </>
+))}
+{rows.map((r, k) => (
+  <>
+    <text class="t-sm t-b t-end" x={x - 10} y={top + k * rh + rh / 2 + 4}>{r.label}</text>
+    <line class="grid" x1={x} y1={top + k * rh + rh / 2} x2={x + n * cw} y2={top + k * rh + rh / 2} />
+    {[...r.cells].map((c, i) => c === '#' && (
+      <rect class={r.cls ?? fills[k % 4]} x={x + i * cw + 0.5} y={top + k * rh + 4} width={cw - 1} height={rh - 8} rx="2" />
+    ))}
+  </>
+))}

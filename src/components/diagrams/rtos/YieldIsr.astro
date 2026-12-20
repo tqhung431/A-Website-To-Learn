@@ -1,0 +1,41 @@
+---
+// RTOS Module 4: an ISR wakes a higher-priority task: without portYIELD_FROM_ISR it waits for the next tick.
+import Figure from '../Figure.astro';
+
+const L = 140, PX = 0.5; // 0.5 px per µs, 0..1000 µs
+const x = (us: number) => L + us * PX;
+const IRQ = 120;
+---
+<Figure id="rtos-yield" w={720} h={268}
+  title="portYIELD_FROM_ISR quyết định task được đánh thức chạy lúc nào"
+  desc="Ngắt xảy ra ở khoảng 120 micro giây sau tick, đánh thức một task ưu tiên cao. Không gọi portYIELD_FROM_ISR: task vẫn Ready nhưng CPU quay về task bị ngắt, task được đánh thức chỉ chạy ở tick kế tiếp, 1000 micro giây. Có gọi: ISR đặt PendSV pending, PendSV chạy ngay khi ISR kết thúc, task được đánh thức chạy sau vài micro giây. Lab 4.1 đo: không yield, độ trễ 50 tới 999 micro giây; có yield, cả 20 mẫu dưới 50 micro giây."
+  caption="Không yield, độ trễ là phần còn lại của tick: từ gần 0 tới 1 ms, tuỳ ngắt đến lúc nào (Lab 4.1: 10 mẫu ở 50–499 µs, 10 mẫu ở 500–999 µs). Có yield: cả 20 mẫu dưới 50 µs.">
+  {[0, 250, 500, 750, 1000].map((t) => (
+    <>
+      <line class="grid" x1={x(t)} y1="24" x2={x(t)} y2="232" />
+      <text class="t-sm t-muted t-mid" x={x(t)} y="248">{t} µs</text>
+    </>
+  ))}
+  <text class="t-sm t-muted t-mid" x={x(0)} y="16">tick</text>
+  <text class="t-sm t-muted t-mid" x={x(1000)} y="16">tick</text>
+  <text class="t-sm t-b t-bad" x="20" y="44">không yield</text>
+  <text class="t-sm t-b t-end" x={L - 10} y="72">task thấp</text>
+  <text class="t-sm t-b t-end" x={L - 10} y="102">task cao</text>
+  <rect class="bx f2" style="fill-opacity:.35" x={x(0)} y="58" width={(IRQ - 0) * PX} height="22" rx="2" />
+  <rect class="bx-acc" x={x(IRQ)} y="58" width="10" height="22" rx="2" />
+  <rect class="bx f2" style="fill-opacity:.35" x={x(IRQ) + 10} y="58" width={x(1000) - x(IRQ) - 10} height="22" rx="2" />
+  <rect class="bx f1" style="fill-opacity:.5" x={x(1000)} y="88" width="50" height="22" rx="2" />
+  <path class="ln-bad" d={`M${x(IRQ) + 5} 116 L${x(IRQ) + 5} 124 L${x(1000) - 2} 124 L${x(1000) - 2} 114`} marker-end="url(#rtos-yield-arr-bad)" />
+  <text class="t-sm t-bad t-mid" x={(x(IRQ) + x(1000)) / 2} y="118">Ready nhưng chờ tick: ≈ 880 µs</text>
+
+  <text class="t-sm t-b t-ok" x="20" y="152">có portYIELD_FROM_ISR</text>
+  <text class="t-sm t-b t-end" x={L - 10} y="180">task thấp</text>
+  <text class="t-sm t-b t-end" x={L - 10} y="210">task cao</text>
+  <rect class="bx f2" style="fill-opacity:.35" x={x(0)} y="166" width={IRQ * PX} height="22" rx="2" />
+  <rect class="bx-acc" x={x(IRQ)} y="166" width="10" height="22" rx="2" />
+  <rect class="bx" x={x(IRQ) + 10} y="196" width="6" height="22" rx="1" />
+  <rect class="bx f1" style="fill-opacity:.5" x={x(IRQ) + 16} y="196" width="80" height="22" rx="2" />
+  <rect class="bx f2" style="fill-opacity:.35" x={x(IRQ) + 96} y="166" width={x(1000) - x(IRQ) - 96} height="22" rx="2" />
+  <text class="t-sm t-ok" x={x(IRQ) + 104} y="212">PendSV ngay sau ISR: &lt; 50 µs</text>
+  <text class="t-sm t-acc t-mid" x={x(IRQ) + 5} y="146">ISR</text>
+</Figure>

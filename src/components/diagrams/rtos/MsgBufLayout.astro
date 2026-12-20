@@ -1,0 +1,28 @@
+---
+// RTOS Module 2: a 64-byte message buffer holds four 12-byte messages, because each carries a 4-byte length.
+import Figure from '../Figure.astro';
+
+const X0 = 40, PX = 9; // px per byte
+const bx = (b: number) => X0 + b * PX;
+---
+<Figure id="rtos-msgbuf" w={720} h={196}
+  title="Message buffer lưu độ dài kèm mỗi bản tin"
+  desc="Message buffer 64 byte. Mỗi bản tin 12 byte được ghi kèm 4 byte độ dài phía trước, tổng 16 byte. Bốn bản tin chiếm vừa đủ 64 byte. Bản tin thứ năm cần thêm 16 byte, không còn chỗ, nên lời gửi chờ hoặc trả về 0."
+  caption="Độ dài có kiểu configMESSAGE_BUFFER_LENGTH_TYPE, mặc định size_t: 4 byte trên Cortex-M3. Gửi là tất cả hoặc không: không đủ chỗ cho cả bản tin thì không ghi phần nào.">
+  {[0, 1, 2, 3].map((m) => (
+    <>
+      <rect class="bx-acc" x={bx(m * 16)} y="40" width={4 * PX - 2} height="40" rx="3" />
+      <text class="t-sm t-mono t-mid" x={bx(m * 16) + 2 * PX - 1} y="65">12</text>
+      <rect class="bx-ok" x={bx(m * 16 + 4)} y="40" width={12 * PX - 2} height="40" rx="3" />
+      <text class="t-sm t-mid" x={bx(m * 16 + 10)} y="65">bản tin {m + 1}</text>
+    </>
+  ))}
+  {[0, 16, 32, 48, 64].map((b) => <text class="t-sm t-muted t-mid t-mono" x={bx(b)} y="100">{b}</text>)}
+  <text class="t-sm t-b" x={X0} y="24">64 byte</text>
+  <text class="t-sm t-acc" x={X0} y="128"><tspan class="t-b">■</tspan> độ dài, 4 byte</text>
+  <text class="t-sm t-ok" x={X0 + 160} y="128"><tspan class="t-b">■</tspan> dữ liệu, 12 byte</text>
+  <rect class="bx-ghost" style="stroke:var(--el-bad)" x={bx(64) + 14} y="40" width="62" height="40" rx="3" />
+  <text class="t-sm t-bad t-mid" x={bx(64) + 45} y="58">bản tin 5</text>
+  <text class="t-sm t-bad t-mid" x={bx(64) + 45} y="74">hết chỗ</text>
+  <text class="t-sm t-muted" x={X0} y="160">4 × (4 + 12) = 64: bốn bản tin, không phải năm (5 × 12 = 60 tưởng là vừa)</text>
+</Figure>
