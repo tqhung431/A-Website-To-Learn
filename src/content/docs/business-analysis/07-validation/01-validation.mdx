@@ -36,9 +36,9 @@ Trong thực tế, đó là một bảng:
 
 | Mục tiêu | Nguyên nhân | Story | Tiêu chí | Kịch bản UAT | Kết quả |
 | --- | --- | --- | --- | --- | --- |
-| G-1 | RC-1 | S-04 trả QR / ví | AC-1…AC-4 | UAT-03, UAT-04 | đạt |
-| G-1 | RC-3 | S-02 chọn khung | AC-1…AC-6 | UAT-05…UAT-08 | 1 lỗi |
-| G-2 | RC-2 | S-12 tạm ngưng | AC-1, AC-2 | UAT-12 | đạt |
+| G-1 | RC-1 | S-04 trả QR / ví | AC-1…AC-4 | UAT-01, UAT-04 | đạt |
+| G-1 | RC-3 | S-02 chọn khung | AC-1…AC-6 | UAT-01…UAT-03 | 1 lỗi, đạt sau khi sửa |
+| G-2 | RC-2 | S-12 tạm ngưng | AC-1, AC-2 | UAT-06 | đạt |
 
 Ma trận trả lời ba câu mà không ai trả lời được bằng trí nhớ:
 
@@ -95,7 +95,12 @@ là một canh bạc nếu chưa có số liệu. Khi có thể, đề nghị th
 
 <Quiz
   q="Trong UAT, đặt 3 ly vào khung còn 2 ly vẫn được nhận. Đây là gì?"
-  options={['Yêu cầu thay đổi', 'Lỗi — hệ thống làm khác BR-07 đã duyệt', 'Không phải vấn đề', 'Ý kiến của người dùng']}
+  options={[
+    'Yêu cầu thay đổi',
+    'Lỗi — làm khác BR-07',
+    'Yêu cầu thiếu',
+    'Ý kiến người dùng',
+  ]}
   answer={1}
 >
 BR-07 và tiêu chí S-02 AC-3 nói rõ đơn phải bị từ chối. Hệ thống làm khác yêu cầu đã duyệt: lỗi, và là lỗi nặng vì làm
@@ -104,7 +109,12 @@ vỡ giới hạn công suất máy.
 
 <Quiz
   q="Anh Đức nói trong UAT: “cho tôi thêm nút in danh sách khung kế tiếp”. Đây là gì?"
-  options={['Lỗi chặn', 'Yêu cầu thay đổi — không có story nào yêu cầu in', 'Lỗi nhẹ', 'Phải làm ngay vì cửa hàng trưởng yêu cầu']}
+  options={[
+    'Lỗi chặn',
+    'Yêu cầu thay đổi',
+    'Lỗi nhẹ',
+    'Việc làm ngay',
+  ]}
   answer={1}
 >
 Hệ thống không làm khác yêu cầu nào; anh Đức muốn thêm một thứ mới. Ghi CR, phân tích tác động, để người có quyền quyết.
@@ -113,10 +123,10 @@ Hệ thống không làm khác yêu cầu nào; anh Đức muốn thêm một th
 <Quiz
   q="Ma trận truy vết cho thấy mục tiêu G-2 (tỉ lệ bỏ về ≤ 5 %) không có kịch bản UAT nào. Điều đó có nghĩa là gì?"
   options={[
-    'UAT không cần kiểm mục tiêu',
-    'Có lỗ hổng: không bài kiểm nào cho biết mục tiêu này có đạt; cần đo trong chạy thử (validation), vì UAT không đo được tỉ lệ bỏ về',
-    'Phải bỏ mục tiêu G-2',
-    'Phải thêm story mới',
+    'Thiếu kịch bản: thêm một kịch bản UAT đo tỉ lệ bỏ về',
+    'Lỗ hổng: phải đo G-2 trong chạy thử, UAT không đo được',
+    'G-2 không đo được, nên bỏ khỏi danh sách mục tiêu',
+    'Thiếu story: phải viết thêm story phục vụ G-2',
   ]}
   answer={1}
 >

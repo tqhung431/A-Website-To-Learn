@@ -181,7 +181,12 @@ khi chạy thử với khách thật. Thêm vào kế hoạch chạy thử: bấ
 
 <Quiz
   q="F5: báo hết món ở Láng Hạ làm món biến mất ở Trần Duy Hưng. Không yêu cầu nào nói hết món theo cửa hàng. Đây là gì?"
-  options={['Lỗi của đội phần mềm', 'Yêu cầu thiếu — đi qua kiểm soát thay đổi, và là bài học cho BA', 'Không phải vấn đề', 'Lỗi chặn']}
+  options={[
+    'Lỗi của đội phần mềm, sửa miễn phí',
+    'Yêu cầu thiếu, đi qua kiểm soát thay đổi',
+    'Không phải vấn đề, vì đúng yêu cầu',
+    'Lỗi chặn, phải dừng chạy thử',
+  ]}
   answer={1}
 >
 Hệ thống không làm khác yêu cầu nào; yêu cầu đã bỏ ngỏ. Đó là thay đổi. Bài tập mở rộng của Lab 6.1 đã gợi ý đúng câu
@@ -190,7 +195,12 @@ hỏi này — một lý do để làm hết bài tập mở rộng.
 
 <Quiz
   q="Vì sao bài mẫu đề xuất hoãn tới sau Tết nếu F1 hoặc F4 chưa sửa xong, thay vì chạy thử và sửa dần?"
-  options={['Vì Tết là ngày đẹp', 'Vì đó là đúng hai điều chị Lan đặt làm điều kiện: tiền và sức chứa; chạy khi sai tiền làm mất lòng tin của khách và quán', 'Vì đội phần mềm nghỉ Tết', 'Vì UAT chưa xong']}
+  options={[
+    'Vì quán quá đông trước Tết để thử cái mới',
+    'Vì đó là hai điều kiện của chị Lan: tiền và sức chứa',
+    'Vì đội phần mềm nghỉ Tết, không ai sửa lỗi',
+    'Vì UAT phải đạt 100 % kịch bản mới được chạy',
+  ]}
   answer={1}
 >
 Tiêu chí ra được viết từ điều kiện của người có quyền. Khi tiêu chí không đạt, đề xuất đi theo tiêu chí — không theo áp

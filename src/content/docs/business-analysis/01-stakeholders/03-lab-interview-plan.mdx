@@ -194,7 +194,12 @@ Việc sau buổi:          (ai · việc · hạn)
 
 <Quiz
   q="“Giờ cao điểm có đông không, và máy pha có hay hỏng không?” hỏng ở chỗ nào?"
-  options={['Câu dẫn dắt', 'Câu ghép: hai câu hỏi trong một', 'Câu hỏi giải pháp', 'Không hỏng gì']}
+  options={[
+    'Câu dẫn dắt: gợi ý sẵn câu trả lời',
+    'Câu ghép: hai câu hỏi trong một',
+    'Câu giải pháp: hỏi về tính năng',
+    'Không hỏng: câu mở, dễ trả lời',
+  ]}
   answer={1}
 >
 Người nghe thường chỉ trả lời vế sau, và bạn không biết "có" là trả lời vế nào. Tách làm hai, và đổi cả hai thành câu
@@ -204,10 +209,10 @@ hỏi về một lần cụ thể.
 <Quiz
   q="Vì sao kế hoạch quan sát lúc 7:00–8:30 mà phỏng vấn sau đó, không phỏng vấn trước?"
   options={[
-    'Vì barista chưa đến ca',
-    'Vì quan sát trước cho bạn câu hỏi cụ thể hơn, và không ai bị kéo khỏi việc lúc đông',
-    'Vì quan sát không quan trọng bằng phỏng vấn',
-    'Vì chị Lan yêu cầu thế',
+    'Vì barista chỉ đến ca từ 7:00, trước đó chưa có ai',
+    'Vì quan sát trước cho câu hỏi cụ thể, và không làm phiền lúc đông',
+    'Vì quan sát quan trọng hơn, nên phải làm trước tiên',
+    'Vì phỏng vấn sau giờ đông thì người được hỏi nhớ rõ hơn',
   ]}
   answer={1}
 >
@@ -218,10 +223,10 @@ mang đúng những chi tiết đó vào phỏng vấn: "Lúc 7:40 mình thấy 
 <Quiz
   q="Sau buổi phỏng vấn anh Đức, việc nào nên làm trong vòng 24 giờ?"
   options={[
-    'Gửi ngay yêu cầu cho đội phần mềm',
-    'Viết lại ghi chép và gửi bản tóm tắt cho anh Đức xác nhận',
-    'Chờ phỏng vấn đủ mọi người rồi mới viết',
-    'Cập nhật RACI để anh Đức là A',
+    'Chuyển các ý của anh Đức thành yêu cầu cho đội phần mềm',
+    'Viết lại ghi chép và gửi anh Đức tóm tắt để xác nhận',
+    'Chờ phỏng vấn đủ mọi người rồi viết một lần cho thống nhất',
+    'Cập nhật RACI để anh Đức là người chốt các quyết định quán',
   ]}
   answer={1}
 >

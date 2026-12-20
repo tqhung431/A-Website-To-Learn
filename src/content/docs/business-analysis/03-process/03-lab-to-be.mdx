@@ -156,7 +156,12 @@ Khách tại chỗ vẫn xếp hàng ở quầy, nhưng hàng ngắn hơn vì 30
 
 <Quiz
   q="Vì sao đơn chỉ hiện cho pha chế 5 phút trước giờ lấy, không ngay khi khách đặt?"
-  options={['Để hệ thống nhẹ hơn', 'Để pha đúng lúc khách tới: không đá tan, không chờ', 'Để giấu đơn khỏi pha chế', 'Vì thanh toán cần 5 phút']}
+  options={[
+    'Để màn hình pha chế không quá tải',
+    'Để pha đúng lúc: không đá tan, không chờ',
+    'Để khách còn kịp huỷ đơn trước khi pha',
+    'Vì cổng thanh toán cần 5 phút xác nhận',
+  ]}
   answer={1}
 >
 Nguyên nhân gốc 3 của Lab 2.2 và phát hiện D của Lab 2.1: đặt trước chỉ rút ngắn chờ nếu lúc pha khớp lúc khách tới.
@@ -164,7 +169,12 @@ Nguyên nhân gốc 3 của Lab 2.2 và phát hiện D của Lab 2.1: đặt tr�
 
 <Quiz
   q="Ngoại lệ nào dễ bị quên nhất và gây thiệt hại tiền thật?"
-  options={['Khách tới muộn 5 phút', 'Tiền bị trừ nhưng đơn không được tạo', 'Khách đổi tên hiển thị', 'Màu nút không đẹp']}
+  options={[
+    'Khách tới muộn 5 phút so với khung',
+    'Tiền bị trừ nhưng đơn không được tạo',
+    'Khách đặt nhầm món và muốn đổi món',
+    'Máy tính bảng của quán hết pin',
+  ]}
   answer={1}
 >
 Khách mất tiền mà không có đơn sẽ đến quầy lúc đông, bực, và nhân viên không có cách kiểm tra. Ngoại lệ này cần quy trình

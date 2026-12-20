@@ -213,7 +213,12 @@ Scenario: tạm ngưng các khung sắp tới
 
 <Quiz
   q="Quy tắc “tối đa 8 ly mỗi khung”. Ba kịch bản nào kiểm biên tốt nhất (khung đã có 5 ly)?"
-  options={['Đặt 1, 2, 3 ly', 'Đặt 3 ly (vừa đầy) và 4 ly (vượt một)', 'Đặt 0 ly', 'Đặt 100 ly']}
+  options={[
+    'Đặt 1, 2 và 3 ly',
+    'Đặt 3 ly và 4 ly',
+    'Đặt 0 ly và 8 ly',
+    'Đặt 8 ly và 100 ly',
+  ]}
   answer={1}
 >
 Còn 3 ly: đặt 3 là đúng giới hạn (phải được nhận), đặt 4 là vượt một đơn vị (phải bị từ chối). Lỗi viết `≤` thành `<`
@@ -222,7 +227,12 @@ chỉ lộ ra ở đúng hai kịch bản này.
 
 <Quiz
   q="Vì sao bài mẫu đặt quy tắc sức chứa theo ly chứ không theo đơn?"
-  options={['Vì dễ lập trình hơn', 'Vì máy pha giới hạn số ly; một đơn 12 ly và một đơn 1 ly tốn công suất rất khác nhau', 'Vì chị Lan viết như vậy', 'Vì khách thích đếm ly']}
+  options={[
+    'Vì đếm ly dễ lập trình hơn đếm đơn',
+    'Vì máy giới hạn ly; đơn 12 ly khác đơn 1 ly',
+    'Vì khách văn phòng thường đặt theo ly',
+    'Vì POS của quán chỉ ghi được số ly',
+  ]}
   answer={1}
 >
 Lab 2.2 cho thấy máy là nút thắt thứ hai, và một đơn 12 ly khoá máy hơn 4 phút. Giới hạn theo đơn sẽ để lọt đúng loại

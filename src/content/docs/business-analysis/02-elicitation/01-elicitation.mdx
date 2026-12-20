@@ -106,7 +106,12 @@ track System design Module 0 (định luật Little), ở thang phút thay vì m
 
 <Quiz
   q="Barista nói “khách đọc menu lâu ở quầy”. Bạn chỉ có câu này. Nó là gì?"
-  options={['Một phát hiện, vì người làm việc thật nói ra', 'Một giả thuyết, cần nguồn khác loại xác nhận', 'Một yêu cầu', 'Nguyên nhân gốc']}
+  options={[
+    'Một phát hiện, vì người làm việc thật nói ra',
+    'Một giả thuyết, cần nguồn khác loại xác nhận',
+    'Một yêu cầu, vì nó chỉ ra việc cần sửa',
+    'Một nguyên nhân gốc của việc chờ lâu',
+  ]}
   answer={1}
 >
 Một nguồn là giả thuyết. Bấm giờ gọi món trong buổi quan sát, hoặc hỏi khách xem họ có xem menu trước không, sẽ biến nó
@@ -115,7 +120,12 @@ thành phát hiện (hoặc bác bỏ nó).
 
 <Quiz
   q="Quầy phục vụ 30 khách mỗi 15 phút, máy 34, khách tới 41. Nếu ta mua thêm một máy espresso, thời gian chờ thay đổi thế nào?"
-  options={['Giảm mạnh', 'Gần như không đổi, vì nút thắt là quầy', 'Tăng', 'Không tính được']}
+  options={[
+    'Giảm mạnh, vì máy lên 68 ly',
+    'Gần như không đổi: nút thắt là quầy',
+    'Giảm một nửa, vì có hai máy',
+    'Tăng, vì quầy phải chia việc',
+  ]}
   answer={1}
 >
 Hàng đợi mọc trước bước chậm nhất (quầy, 30). Máy nhanh hơn không giúp khách qua quầy nhanh hơn. Phải gỡ quầy trước;
@@ -125,10 +135,10 @@ khi đó máy (34 &lt; 41) sẽ thành nút thắt kế tiếp.
 <Quiz
   q="Chuỗi 5 Whys dừng ở “vì barista làm chậm”. Vấn đề là gì?"
   options={[
-    'Không có vấn đề, đó là nguyên nhân gốc',
-    'Nó đổ lỗi cho người; cần hỏi tiếp vì sao hệ thống làm họ chậm',
-    'Phải hỏi đúng 5 lần',
-    'Phải dùng xương cá thay vì 5 Whys',
+    'Không sao: đó là nguyên nhân gốc, cần đào tạo lại',
+    'Nó đổ lỗi cho người; hỏi tiếp vì sao hệ thống làm họ chậm',
+    'Chuỗi chưa đủ 5 lần hỏi, nên chưa được tính là xong',
+    'Nên chuyển sang xương cá, vì 5 Whys không hợp vận hành',
   ]}
   answer={1}
 >

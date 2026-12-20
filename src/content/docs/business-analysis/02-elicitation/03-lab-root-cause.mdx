@@ -172,7 +172,12 @@ ly mỗi khung theo công suất máy. Hoãn **2** tới khi số liệu sau ch�
 
 <Quiz
   q="Quầy 30, máy 34, khách tới 41 (mỗi 15 phút). Nếu bảng menu giúp quầy lên 36, nút thắt bây giờ ở đâu?"
-  options={['Vẫn ở quầy', 'Ở máy, vì 34 < 36', 'Không còn nút thắt', 'Ở cửa ra vào']}
+  options={[
+    'Vẫn ở quầy, vì 36 < 41',
+    'Ở máy, vì 34 < 36',
+    'Không còn, vì 36 > 34',
+    'Ở khách, vì 41 > 36',
+  ]}
   answer={1}
 >
 Bước chậm nhất bây giờ là máy (34), vẫn dưới số khách tới (41). Hàng đợi dời từ quầy sang chỗ nhận đồ. Đây là lý do
@@ -182,10 +187,10 @@ không bao giờ chỉ gỡ một nút thắt rồi tuyên bố thắng.
 <Quiz
   q="Vì sao bài mẫu yêu cầu app đặt trước phải có khung giờ lấy và giới hạn số ly mỗi khung?"
   options={[
-    'Để app trông chuyên nghiệp hơn',
-    'Để quán pha đúng lúc khách tới và không dồn quá công suất máy vào một khung',
-    'Vì đối thủ có tính năng này',
-    'Để thu thêm dữ liệu khách hàng',
+    'Để khách thấy quán chuyên nghiệp và quay lại nhiều hơn',
+    'Để pha đúng lúc khách tới và không dồn quá sức máy',
+    'Để đối thủ không có lợi thế hơn về tính năng',
+    'Để thu thêm dữ liệu giờ đi làm của khách văn phòng',
   ]}
   answer={1}
 >

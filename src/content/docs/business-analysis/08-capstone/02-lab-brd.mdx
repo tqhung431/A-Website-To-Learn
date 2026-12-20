@@ -6,7 +6,7 @@ sidebar:
 lab:
   duration: 60–90 phút
   level: Nâng cao
-  requires: ['Lab 7.2']
+  requires: ['Lab 7.2', 'Bài "Ghép lại — BRD một trang"']
 ---
 
 import { Steps } from '@astrojs/starlight/components';
@@ -42,7 +42,7 @@ Mọi sản phẩm của bạn từ Lab 0.1 tới Lab 7.2. Nếu bỏ qua lab n�
 | T5 · 8–12/3 | 3,8 / 4,4 % | 4,3 / 5,5 % | |
 
 Đặt trước / tổng đơn T5: Láng Hạ 31 %, Trần Duy Hưng 19 %. Điểm đồ uống: 4,3 và 4,2 (trước 4,3 và 4,3). Thời gian từ lúc đơn
-hiện tới lúc lên kệ ở Láng Hạ T5: trung vị 4 phút 20 giây, phân vị 90 là 4 phút 55 giây (NFR: ≤ 5 phút).
+hiện tới lúc lên kệ ở Láng Hạ T5: trung vị 4 phút 20 giây, phân vị 90 là 4 phút 55 giây (giới hạn: 5 phút, vì đơn hiện 5 phút trước khung theo BR-10).
 
 </CaseFile>
 
@@ -119,10 +119,10 @@ quán: chị Lan. Thứ tự quán mở: chị Lan, anh Tuấn.
 **5. Giải pháp.** Khách đặt và trả trước trên web, chọn khung 15 phút; đơn hiện trên bảng barista 5 phút trước khung; đồ
 uống đặt lên kệ có mã, khách lấy không qua quầy. Quầy chỉ còn khách tại chỗ. → [TO-BE, Lab 3.2]
 
-**6. Yêu cầu chính.** 17 story, MVP 25 ngày công đã giao (S-01, S-02, S-04, S-08, S-11, S-12 + Should) → [story map,
+**6. Yêu cầu chính.** 17 story, lát cắt chạy thử 25 ngày công đã giao (Must S-01, S-02, S-04, S-08, S-11, S-12; Should S-03, S-05, S-06; Could S-09, S-14) → [story map,
 Lab 5.1]. Quy tắc quan trọng: khung 15 phút 6:45–10:45; sức chứa giờ cao điểm 8 ly (Láng Hạ 10 từ 22/2); đặt trước ≥ 15
-phút; tối đa 15 ly/đơn; không tới sau 30 phút = không nhận → [BR-01…10, Lab 4.2]. NFR: đơn lên kệ ≤ 5 phút từ lúc hiện;
-đặt xong ≤ 2 phút trên điện thoại.
+phút; tối đa 15 ly/đơn; không tới sau 30 phút = không nhận → [BR-01…10, Lab 4.2]. Đơn hiện 5 phút trước khung
+(BR-10), nên phải lên kệ trong ≤ 5 phút. NFR: menu ≤ 2 giây, đặt ≤ 3 giây (p95, 4G); sẵn sàng 99,5 % 6:30–11:00 → [NFR-01…06].
 
 **7. Giả định, ràng buộc, rủi ro**
 
@@ -159,9 +159,9 @@ phút; tối đa 15 ly/đơn; không tới sau 30 phút = không nhận → [BR-
   q="Láng Hạ đạt cả hai mục tiêu ở T4 và T5. Viết trong BRD thế nào là đúng?"
   options={[
     '“Láng Hạ đã đạt mục tiêu, đủ điều kiện mở rộng.”',
-    '“Láng Hạ đạt cả hai mục tiêu 2 tuần liền (T4, T5); điều kiện là 3 tuần liền ở cả hai quán, chưa đạt.”',
-    'Không nhắc tới điều kiện',
-    '“Kết quả rất tích cực.”',
+    '“Láng Hạ đạt 2 tuần liền; điều kiện 3 tuần chưa đạt.”',
+    '“Láng Hạ đạt mục tiêu.” — không cần nói điều kiện',
+    '“Kết quả chạy thử ở Láng Hạ rất tích cực.”',
   ]}
   answer={1}
 >
@@ -170,7 +170,12 @@ BRD nói đúng trạng thái so với điều đã thống nhất. Nếu muốn
 
 <Quiz
   q="Một rủi ro trong BRD tốt cần gì?"
-  options={['Chỉ tên rủi ro', 'Tên, người theo dõi, và cách giảm', 'Xác suất phần trăm chính xác', 'Một đoạn văn dài']}
+  options={[
+    'Tên và mức nghiêm trọng',
+    'Tên, người theo dõi, cách giảm',
+    'Tên và xác suất phần trăm',
+    'Tên và ai gây ra rủi ro',
+  ]}
   answer={1}
 >
 Người theo dõi biến một lo lắng thành một việc có chủ. Cách giảm cho biết mình làm gì trước khi nó xảy ra.

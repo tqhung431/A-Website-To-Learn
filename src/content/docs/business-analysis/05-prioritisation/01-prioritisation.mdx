@@ -93,7 +93,12 @@ có lý do, và có đường quay lại.
 
 <Quiz
   q="Năng lực là 30 ngày công. Nhóm Must cộng lại 28 ngày công. Vấn đề là gì?"
-  options={['Không vấn đề, vẫn vừa', 'Must chiếm gần hết năng lực, không còn chỗ đệm cho ước lượng sai và lỗi', 'Phải thêm Could cho đủ 30', 'Phải bỏ MoSCoW']}
+  options={[
+    'Không sao: 28 vẫn nhỏ hơn 30',
+    'Không còn đệm cho ước lượng sai',
+    'Phải thêm Could cho đủ 30',
+    'Phải chuyển 2 ngày sang Should',
+  ]}
   answer={1}
 >
 Ước lượng phần mềm thường sai 20–50 %. Với 28/30 là Must, chỉ một story ước lượng hụt là lần giao thất bại. Giữ Must
@@ -102,7 +107,12 @@ quanh 60 % để phần còn lại (Should, Could) làm đệm.
 
 <Quiz
   q="Một bản kế hoạch chạy thử có: màn hình pha chế, tạm ngưng, báo hết món, báo cáo tiền — nhưng chưa có trả tiền online. Theo story map, sai ở đâu?"
-  options={['Không sai, toàn story quan trọng', 'Cột “Trả tiền” trống: khách không đi trọn được hành trình, nên không học được gì', 'Quá nhiều story', 'Thiếu tích điểm']}
+  options={[
+    'Không sai: toàn story quan trọng cho quán',
+    'Cột “Trả tiền” trống: không đi trọn hành trình',
+    'Quá nhiều story cho một lần chạy thử',
+    'Thiếu tích điểm để khách quay lại',
+  ]}
   answer={1}
 >
 Lát cắt phải đi trọn từ trái sang phải. Thiếu trả tiền thì không có đơn đặt trước nào, mọi tính năng phía sau đều không
@@ -112,10 +122,10 @@ Lát cắt phải đi trọn từ trái sang phải. Thiếu trả tiền thì k
 <Quiz
   q="Ghi vào POS (8 ngày công) phụ thuộc vào API và giá của SaoPOS, chưa biết. Lựa chọn nào hợp lý nhất cho chạy thử?"
   options={[
-    'Làm cuối cùng, nếu còn thời gian',
-    'Đẩy ra khỏi chạy thử, dùng cách làm tay nhập tổng cuối ngày, và hỏi giá SaoPOS song song',
-    'Làm đầu tiên vì quan trọng',
-    'Bỏ hẳn, không bao giờ làm',
+    'Để cuối lát cắt, làm nếu còn thời gian',
+    'Để sau chạy thử, tạm nhập tay cuối ngày',
+    'Làm đầu tiên, để rủi ro lộ ra sớm',
+    'Bỏ hẳn, vì phụ thuộc nhà cung cấp',
   ]}
   answer={1}
 >

@@ -123,7 +123,12 @@ Nếu bạn học track System design: đây chính là các con số đầu và
 
 <Quiz
   q="“Là quản trị viên, tôi muốn có bảng orders trong database.” Story này hỏng tiêu chí INVEST nào rõ nhất?"
-  options={['Independent', 'Valuable — nó là một mảnh kỹ thuật, không có giá trị riêng cho người dùng', 'Small', 'Estimable']}
+  options={[
+    'Independent — phụ thuộc story khác',
+    'Valuable — không có giá trị cho người dùng',
+    'Small — quá lớn cho một vòng lặp',
+    'Estimable — không ước lượng được',
+  ]}
   answer={1}
 >
 Bảng database là cách làm, không phải điều người dùng nhận được. Viết lại từ nhu cầu: ai cần xem đơn, để làm gì?
@@ -132,10 +137,10 @@ Bảng database là cách làm, không phải điều người dùng nhận đư
 <Quiz
   q="Tiêu chí nào viết tốt nhất?"
   options={[
-    'Hệ thống xử lý khung giờ đúng',
-    'Given khung 7:30 còn 2 ly, When khách đặt 3 ly cho 7:30, Then đơn bị từ chối và hệ thống gợi ý 7:15 và 7:45',
-    'Khách không đặt quá số ly cho phép',
-    'Nút chọn giờ màu xanh',
+    'Hệ thống xử lý khung giờ đúng theo quy tắc sức chứa đã duyệt',
+    'Khung 7:30 còn 2 ly, khách đặt 3 ly → bị từ chối, gợi ý 7:15',
+    'Khách không thể đặt quá số ly cho phép trong bất kỳ khung nào',
+    'Khi khung đầy, hệ thống hiện thông báo lỗi thân thiện cho khách',
   ]}
   answer={1}
 >
@@ -145,10 +150,10 @@ Nó có trạng thái cụ thể, hành động, kết quả quan sát được,
 <Quiz
   q="“Màn hình đặt món phải tải nhanh” — sửa thế nào?"
   options={[
-    'Màn hình đặt món phải tải rất nhanh',
-    'Dùng CDN để tải nhanh',
-    'Màn hình đặt món hiện đủ danh sách món trong ≤ 2 giây ở p95 trên mạng 4G',
-    'Bỏ yêu cầu này vì không đo được',
+    'Màn hình đặt món phải tải rất nhanh, kể cả giờ cao điểm',
+    'Dùng CDN và nén ảnh để màn hình đặt món tải nhanh hơn',
+    'Hiện đủ danh sách món trong ≤ 2 giây ở p95, mạng 4G',
+    'Nhanh hơn app của đối thủ trên cùng một điện thoại',
   ]}
   answer={2}
 >

@@ -95,7 +95,12 @@ thứ tự, giao diện thật do designer làm".
 
 <Quiz
   q="Vì sao “giá lúc đặt” nằm ở Dòng đơn chứ không chỉ dùng giá ở Món?"
-  options={['Để tiết kiệm bộ nhớ', 'Vì giá món có thể đổi sau đó, mà đơn đã trả tiền phải giữ đúng giá khách đã trả', 'Vì Dòng đơn có nhiều cột hơn', 'Vì chuẩn ERD bắt buộc']}
+  options={[
+    'Để truy vấn tổng tiền nhanh hơn',
+    'Vì giá món đổi được, đơn phải giữ giá đã trả',
+    'Vì mỗi cửa hàng có giá món khác nhau',
+    'Vì chuẩn ERD bắt buộc lưu giá ở dòng',
+  ]}
   answer={1}
 >
 Đây là một quy tắc nghiệp vụ ẩn trong mô hình dữ liệu: hoá đơn, hoàn tiền và đối soát đều cần giá đã trả, không phải giá
@@ -104,7 +109,12 @@ hôm nay.
 
 <Quiz
   q="Đơn và Món có quan hệ nhiều – nhiều (một đơn nhiều món, một món trong nhiều đơn). Mô hình xử lý thế nào?"
-  options={['Để nguyên nhiều – nhiều', 'Thêm thực thể Dòng đơn ở giữa, mang số lượng, giá lúc đặt, ghi chú', 'Bỏ Món', 'Gộp Đơn và Món']}
+  options={[
+    'Để nguyên nhiều – nhiều trên ERD',
+    'Thêm Dòng đơn ở giữa, mang số lượng',
+    'Lưu danh sách món trong một cột của Đơn',
+    'Tách Món thành một bảng cho mỗi đơn',
+  ]}
   answer={1}
 >
 Quan hệ nhiều – nhiều gần như luôn giấu một thực thể có thông tin riêng. Ở đây "1 × Bạc xỉu, ít đá, 35 000 đ" là thông
@@ -113,7 +123,12 @@ tin của dòng, không của đơn hay của món.
 
 <Quiz
   q="Khi vẽ màn chọn giờ, bạn nhận ra chưa ai nói khung đầy thì hiện thế nào. Đó là gì?"
-  options={['Lỗi của designer', 'Một yêu cầu thiếu mà wireframe đã làm lộ ra — hỏi stakeholder', 'Không quan trọng', 'Việc của tester']}
+  options={[
+    'Việc của designer, tự quyết khi vẽ',
+    'Yêu cầu thiếu — hỏi stakeholder',
+    'Chi tiết nhỏ, để đội phần mềm chọn',
+    'Lỗi, ghi vào danh sách cho tester',
+  ]}
   answer={1}
 >
 Đó chính là giá trị lớn nhất của wireframe: bắt bạn quyết những điều mà văn bản cho phép bỏ ngỏ. Ghi câu hỏi, đề xuất

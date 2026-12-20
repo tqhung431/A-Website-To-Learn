@@ -149,10 +149,10 @@ danh sách story, đánh giá lại MoSCoW.
 <Quiz
   q="Khung giờ “đã đặt” có nên đếm đơn đang chờ trả tiền không?"
   options={[
-    'Có, luôn luôn',
-    'Không bao giờ',
-    'Là một câu hỏi nghiệp vụ: giữ chỗ trong một thời gian ngắn rồi trả lại là đề xuất hợp lý, cần người có quyền duyệt',
-    'Để đội phần mềm tự chọn',
+    'Có, luôn luôn, để khỏi bán quá chỗ',
+    'Không, chỉ đếm đơn đã trả tiền',
+    'Giữ chỗ vài phút: đề xuất, chờ duyệt',
+    'Câu hỏi kỹ thuật: để đội phần mềm chọn',
   ]}
   answer={2}
 >
@@ -162,7 +162,12 @@ chính sách, nên BA đề xuất và chị Lan duyệt.
 
 <Quiz
   q="Email chị Thư ghi “1 ly ít đường”, “1 ly không đá”. Điều này nói gì về mô hình dữ liệu?"
-  options={['Không ảnh hưởng', 'Tuỳ chọn phải gắn với từng dòng / từng ly, không với cả đơn', 'Cần thêm thực thể Đường', 'Nên bỏ tuỳ chọn']}
+  options={[
+    'Ghi chú chung cho cả đơn là đủ',
+    'Tuỳ chọn phải gắn với từng dòng / ly',
+    'Cần thêm thực thể Đường và Đá',
+    'Mỗi tuỳ chọn là một món riêng',
+  ]}
   answer={1}
 >
 Đơn nhóm có nhiều người với khẩu vị khác nhau. Một tài liệu đầu vào thật như email này thường lộ ra yêu cầu mà không story

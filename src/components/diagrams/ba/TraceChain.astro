@@ -6,14 +6,14 @@ const st: [string, string, string, string][] = [
   ['Nguyên nhân gốc', 'RC-3', 'quán không biết giờ tới', 'bx'],
   ['Story', 'S-02', 'chọn khung giờ lấy', 'bx'],
   ['Tiêu chí', 'S-02 AC-3', 'vượt chỗ còn lại → từ chối', 'bx'],
-  ['Kịch bản UAT', 'UAT-07', 'đặt 3 ly, khung còn 2', 'bx'],
-  ['Kết quả', '28/1', 'đạt ✓', 'bx-ok'],
+  ['Kịch bản UAT', 'UAT-02', 'đặt 3 ly, khung còn 2', 'bx'],
+  ['Kết quả', '29/1', 'đạt khi chạy lại ✓', 'bx-ok'],
 ];
 const W = 112, X = (i: number) => 4 + i * 123;
 ---
 <Figure id="ba-trace" w={740} h={200} minWidth={640}
   title="Một sợi truy vết từ mục tiêu tới kết quả nghiệm thu"
-  desc="Sáu mắt xích. Mục tiêu G-1, chờ trung vị tối đa 4 phút. Nguyên nhân gốc RC-3, quán không biết giờ khách tới. Story S-02, chọn khung giờ lấy. Tiêu chí S-02 AC-3, vượt chỗ còn lại thì từ chối. Kịch bản UAT-07, đặt 3 ly khi khung còn 2. Kết quả ngày 28 tháng 1: đạt. Đọc xuôi: mục tiêu được thực hiện bởi đâu. Đọc ngược: vì sao có cái này."
+  desc="Sáu mắt xích. Mục tiêu G-1, chờ trung vị tối đa 4 phút. Nguyên nhân gốc RC-3, quán không biết giờ khách tới. Story S-02, chọn khung giờ lấy. Tiêu chí S-02 AC-3, vượt chỗ còn lại thì từ chối. Kịch bản UAT-02, đặt 3 ly khi khung còn 2. Kết quả: lỗi ngày 28 tháng 1, đạt khi chạy lại ngày 29 tháng 1. Đọc xuôi: mục tiêu được thực hiện bởi đâu. Đọc ngược: vì sao có cái này."
   caption="Đọc xuôi để hỏi “mục tiêu này đã được kiểm chưa?”; đọc ngược để hỏi “vì sao ta làm cái này?”. Một story không có mắt xích phía trước là ứng viên để cắt; một mục tiêu không có mắt xích phía sau là một lỗ hổng.">
   {st.map(([kind, id, text, cls], i) => (
     <>
