@@ -1,0 +1,31 @@
+---
+// BSP Lab 6.1: the ACT LED node is declared in a shared .dtsi and completed by the board .dts.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l6-led" w={740} h={230}
+  title="Lần theo node led-act qua hai file"
+  desc="File dùng chung bcm283x-rpi-led-deprecated.dtsi khai báo node led_act: led-act với label ACT, default-state keep và linux,default-trigger heartbeat. File board bcm2711-rpi-4-b.dts tham chiếu &led_act và thêm gpios = &gpio 42 GPIO_ACTIVE_HIGH. Sau cpp, GPIO_ACTIVE_HIGH thành 0 theo include/dt-bindings/gpio/gpio.h. dtc gộp hai phần thành một node led-act hoàn chỉnh trong DTB."
+  caption="Mô hình dtsi chung + dts ghi đè: phần giống nhau giữa các đời Pi (tên, trigger) nằm trong dtsi, phần khác nhau (chân GPIO 42 trên Pi 4) do file board bổ sung.">
+  <rect class="bx" x="10" y="14" width="330" height="96" rx="6" />
+  <text class="t-sm t-mono t-b" x="20" y="32">bcm283x-rpi-led-deprecated.dtsi</text>
+  <text class="t-sm t-mono" x="20" y="54">led_act: led-act &#123;</text>
+  <text class="t-sm t-mono" x="32" y="70">label = "ACT";</text>
+  <text class="t-sm t-mono" x="32" y="86">linux,default-trigger = "heartbeat";</text>
+  <text class="t-sm t-mono" x="20" y="102">&#125;;</text>
+  <rect class="bx-acc" x="10" y="124" width="330" height="70" rx="6" />
+  <text class="t-sm t-mono t-b" x="20" y="142">bcm2711-rpi-4-b.dts</text>
+  <text class="t-sm t-mono" x="20" y="162">&amp;led_act &#123;</text>
+  <text class="t-sm t-mono t-acc" x="32" y="180">gpios = &lt;&amp;gpio 42 GPIO_ACTIVE_HIGH&gt;;</text>
+  <line class="ln" x1="340" y1="62" x2="396" y2="94" marker-end="url(#bsp-l6-led-arr)" />
+  <line class="ln" x1="340" y1="160" x2="396" y2="124" marker-end="url(#bsp-l6-led-arr)" />
+  <text class="t-sm t-mid t-muted" x="368" y="214">cpp + dtc</text>
+  <rect class="bx-ok" x="400" y="40" width="330" height="120" rx="6" />
+  <text class="t-sm t-b" x="410" y="58">trong rpi4.dtb</text>
+  <text class="t-sm t-mono" x="410" y="80">led-act &#123;</text>
+  <text class="t-sm t-mono" x="422" y="98">label = "ACT";</text>
+  <text class="t-sm t-mono" x="422" y="116">linux,default-trigger = "heartbeat";</text>
+  <text class="t-sm t-mono t-acc" x="422" y="134">gpios = &lt;… 0x2a 0x00&gt;;</text>
+  <text class="t-sm t-mono" x="410" y="152">&#125;;</text>
+  <text class="t-sm t-muted" x="400" y="186">… là phandle của gpio, 42 = 0x2a,</text>
+  <text class="t-sm t-muted" x="400" y="202">GPIO_ACTIVE_HIGH = 0 sau cpp</text>
+</Figure>

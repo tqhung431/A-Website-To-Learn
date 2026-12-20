@@ -1,0 +1,33 @@
+---
+// BSP Lab 12.1: how the boot script picks a slot from BOOT_ORDER and the per-slot attempt counters.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l12-slot" w={740} h={300}
+  title="Boot script chọn slot thế nào"
+  desc="Bắt đầu với BOOT_ORDER A B, BOOT_A_LEFT 3, BOOT_B_LEFT 3. Script xét lần lượt từng slot trong BOOT_ORDER. Nếu slot còn lượt, LEFT lớn hơn 0, thì trừ một, saveenv và boot slot đó; nếu không nạp được kernel thì reset và thử lại với bộ đếm đã giảm. Nếu slot hết lượt thì xét slot kế tiếp. Nếu không slot nào còn lượt thì đặt lại cả hai về 3 và reset. Sau mỗi lần boot thành công, Linux phải đặt lại bộ đếm của slot đang chạy bằng fw_setenv."
+  caption="Bộ đếm giảm trước khi boot, nên một slot treo hay panic cứ mỗi lần khởi động lại là mất một lượt. Linux xác nhận bằng fw_setenv BOOT_A_LEFT 3 (Lab 12.2: rauc-mark-good).">
+  <rect class="bx" x="230" y="12" width="280" height="30" rx="5" />
+  <text class="t-sm t-mono t-mid" x="370" y="32">BOOT_ORDER="A B"  A_LEFT=3  B_LEFT=3</text>
+  <line class="ln" x1="370" y1="42" x2="370" y2="60" marker-end="url(#bsp-l12-slot-arr)" />
+  <rect class="bx" x="230" y="64" width="280" height="30" rx="5" />
+  <text class="t-sm t-mid" x="370" y="84">xét slot kế tiếp trong BOOT_ORDER</text>
+  <line class="ln" x1="370" y1="94" x2="370" y2="112" marker-end="url(#bsp-l12-slot-arr)" />
+  <path class="bx-acc" d="M370 116 L470 142 L370 168 L270 142 Z" />
+  <text class="t-sm t-mid" x="370" y="146">slot còn lượt (LEFT &gt; 0)?</text>
+  <path class="ln-bad" d="M470 142 H600 V79 H514" fill="none" marker-end="url(#bsp-l12-slot-arr-bad)" />
+  <text class="t-sm t-bad" x="484" y="136">không</text>
+  <line class="ln-ok" x1="370" y1="168" x2="370" y2="188" marker-end="url(#bsp-l12-slot-arr-ok)" />
+  <text class="t-sm t-ok" x="380" y="184">có</text>
+  <rect class="bx-ok" x="230" y="192" width="280" height="30" rx="5" />
+  <text class="t-sm t-mono t-mid" x="370" y="212">LEFT = LEFT - 1, saveenv, boot</text>
+  <line class="ln" x1="370" y1="222" x2="370" y2="240" marker-end="url(#bsp-l12-slot-arr)" />
+  <rect class="bx" x="230" y="244" width="280" height="30" rx="5" />
+  <text class="t-sm t-mid" x="370" y="264">Linux chạy: fw_setenv …_LEFT 3</text>
+  <path class="ln-bad dash" d="M230 207 H120 V27 H226" fill="none" marker-end="url(#bsp-l12-slot-arr-bad)" />
+  <text class="t-sm t-bad" x="10" y="120">không nạp được</text>
+  <text class="t-sm t-bad" x="10" y="136">kernel ⇒ reset</text>
+  <rect class="bx-bad" x="560" y="200" width="170" height="56" rx="5" />
+  <text class="t-sm" x="570" y="220">hết slot còn lượt:</text>
+  <text class="t-sm t-mono" x="570" y="238">cả hai về 3, reset</text>
+  <line class="ln-bad dash" x1="600" y1="142" x2="645" y2="196" marker-end="url(#bsp-l12-slot-arr-bad)" />
+</Figure>

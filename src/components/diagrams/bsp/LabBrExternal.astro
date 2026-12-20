@@ -1,0 +1,43 @@
+---
+// BSP Lab 11.2: the BR2_EXTERNAL tree plugs packages, board files and a defconfig into an unmodified Buildroot.
+import Figure from '../Figure.astro';
+
+const T = [
+  ['external.desc', 'name: MYLAB'],
+  ['Config.in, external.mk', 'kéo package vào menu, make'],
+  ['package/mylab-ctl/', 'Config.in + mylab-ctl.mk'],
+  ['board/mylab-qemu/', 'rootfs-overlay, linux-mylab.fragment'],
+  ['configs/', 'mylab_qemu_aarch64_defconfig'],
+];
+---
+<Figure id="bsp-l11-ext" w={740} h={262}
+  title="Cây BR2_EXTERNAL cắm vào Buildroot không sửa"
+  desc="Bên trái là ~/buildroot, mã nguồn Buildroot không sửa. Ở giữa là ~/br2-mylab, cây external với external.desc tên MYLAB, Config.in và external.mk, package/mylab-ctl, board/mylab-qemu chứa rootfs-overlay và linux-mylab.fragment, và configs/mylab_qemu_aarch64_defconfig. Lệnh make BR2_EXTERNAL=~/br2-mylab O=~/br-out/mylab ghép hai cây, ghi kết quả vào ~/br-out/mylab. Defconfig dùng BR2_EXTERNAL_MYLAB_PATH để trỏ vào cây external, ví dụ BR2_ROOTFS_OVERLAY và BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES, cùng BR2_PACKAGE_MYLAB_CTL=y."
+  caption="Giống layer của Yocto: mọi thứ của bạn nằm ngoài Buildroot, nâng cấp Buildroot không mất gì. Sửa mã: make mylab-ctl-rebuild all, thiếu all thì rootfs.ext4 vẫn cũ.">
+  <rect class="bx" x="10" y="20" width="150" height="80" rx="6" />
+  <text class="t-sm t-mono t-b" x="20" y="40">~/buildroot</text>
+  <text class="t-sm t-muted" x="20" y="60">bản LTS,</text>
+  <text class="t-sm t-muted" x="20" y="76">không sửa gì</text>
+  <rect class="bx-acc" x="190" y="20" width="320" height="176" rx="6" />
+  <text class="t-sm t-mono t-b" x="200" y="40">~/br2-mylab</text>
+  {T.map(([n, d], i) => (
+    <>
+      <text class="t-sm t-mono" x="200" y={66 + i * 28}>{n}</text>
+      <text class="t-sm t-muted" x="200" y={80 + i * 28}>{d}</text>
+    </>
+  ))}
+  <path class="ln-ok" d="M85 100 V220 H546" fill="none" marker-end="url(#bsp-l11-ext-arr-ok)" />
+  <path class="ln-ok" d="M350 196 V220" fill="none" />
+  <text class="t-sm t-mono t-ok" x="100" y="240">make BR2_EXTERNAL=~/br2-mylab O=~/br-out/mylab</text>
+  <rect class="bx-ok" x="550" y="198" width="180" height="44" rx="6" />
+  <text class="t-sm t-mono t-b" x="560" y="216">~/br-out/mylab</text>
+  <text class="t-sm t-muted" x="560" y="232">.config, output, images</text>
+  <rect class="zone" x="530" y="20" width="200" height="160" rx="6" />
+  <text class="t-sm t-b" x="540" y="38">defconfig trỏ vào cây</text>
+  <text class="t-sm t-mono t-muted" x="540" y="60">$(BR2_EXTERNAL_</text>
+  <text class="t-sm t-mono t-muted" x="540" y="76">  MYLAB_PATH)/board/…</text>
+  <text class="t-sm t-mono" x="540" y="102">BR2_ROOTFS_OVERLAY</text>
+  <text class="t-sm t-mono" x="540" y="122">BR2_LINUX_KERNEL_</text>
+  <text class="t-sm t-mono" x="540" y="138">  CONFIG_FRAGMENT_FILES</text>
+  <text class="t-sm t-mono t-acc" x="540" y="164">BR2_PACKAGE_MYLAB_CTL=y</text>
+</Figure>

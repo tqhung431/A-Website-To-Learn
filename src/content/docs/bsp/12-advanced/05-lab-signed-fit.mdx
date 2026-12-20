@@ -12,6 +12,8 @@ lab:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabFitSign from '../../../../components/diagrams/bsp/LabFitSign.astro';
+import LabFitAttacks from '../../../../components/diagrams/bsp/LabFitAttacks.astro';
 
 ## Mục tiêu
 
@@ -166,6 +168,8 @@ cấu hình Yocto cho board thật nằm ở cuối bài.
 
    Node `key-dev` chứa khoá công khai RSA (`rsa,modulus`, `rsa,exponent`...), **không** có khoá riêng.
 
+   <LabFitSign />
+
 6. **Boot FIT qua TFTP**
 
    QEMU có sẵn một TFTP server trong mạng user-mode. Dùng rootfs của Lab 12.1 (slot A, `vda2`):
@@ -312,6 +316,8 @@ cấu hình Yocto cho board thật nằm ở cuối bài.
 
    Còn một cửa sau nữa: ngay cả khi có khoá, người có console vẫn gõ được `booti` với một `Image` thô, lệnh này không
    kiểm gì. Bản production phải đóng dấu nhắc lệnh U-Boot (bài lý thuyết).
+
+   <LabFitAttacks />
 
 </Steps>
 

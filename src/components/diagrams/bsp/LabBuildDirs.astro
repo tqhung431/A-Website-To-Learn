@@ -1,0 +1,39 @@
+---
+// BSP Lab 2.1: the ~/yocto workspace: poky sources, a build directory, and caches shared between builds.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l2-dirs" w={740} h={244}
+  title="Thư mục làm việc ~/yocto sau Lab 2.1"
+  desc="Trong ~/yocto có bốn thư mục. poky, clone nhánh scarthgap, chứa bitbake, các layer meta, meta-poky, meta-yocto-bsp và script oe-init-build-env. build-qemu, do lệnh source oe-init-build-env tạo ra, chứa conf/local.conf với MACHINE qemuarm64, conf/bblayers.conf, và tmp với kết quả trong tmp/deploy/images/qemuarm64. downloads là DL_DIR và sstate-cache là SSTATE_DIR, đặt ngoài thư mục build để mọi thư mục build dùng chung."
+  caption="Xoá cả build-qemu vẫn không mất mã nguồn đã tải và kết quả đã build: chúng nằm trong downloads và sstate-cache, nên lần build sau chỉ mất vài phút.">
+  <text class="t-sm t-mono t-b" x="10" y="18">~/yocto/</text>
+  <rect class="bx" x="10" y="30" width="220" height="130" rx="6" />
+  <text class="t-sm t-mono t-b" x="22" y="50">poky/</text>
+  <text class="t-sm t-muted" x="22" y="66">git clone -b scarthgap</text>
+  <text class="t-sm t-mono" x="22" y="90">bitbake/</text>
+  <text class="t-sm t-mono" x="22" y="107">meta/  meta-poky/</text>
+  <text class="t-sm t-mono" x="22" y="124">meta-yocto-bsp/</text>
+  <text class="t-sm t-mono t-acc" x="22" y="146">oe-init-build-env</text>
+  <line class="ln-acc" x1="230" y1="142" x2="276" y2="96" marker-end="url(#bsp-l2-dirs-arr-acc)" />
+  <text class="t-sm t-acc t-mono" x="10" y="186">source … ../build-qemu</text>
+  <rect class="bx-acc" x="280" y="30" width="250" height="196" rx="6" />
+  <text class="t-sm t-mono t-b" x="292" y="50">build-qemu/</text>
+  <text class="t-sm t-mono" x="292" y="74">conf/local.conf</text>
+  <text class="t-sm t-mono t-muted" x="304" y="91">MACHINE ?= "qemuarm64"</text>
+  <text class="t-sm t-mono" x="292" y="112">conf/bblayers.conf</text>
+  <text class="t-sm t-mono" x="292" y="136">tmp/</text>
+  <text class="t-sm t-mono t-muted" x="304" y="153">work/   mỗi recipe một thư mục</text>
+  <text class="t-sm t-mono t-ok" x="304" y="170">deploy/images/qemuarm64/</text>
+  <text class="t-sm t-muted" x="316" y="187">Image, *.ext4, *.manifest</text>
+  <text class="t-sm t-muted" x="292" y="212">xoá được, tạo lại được</text>
+  <rect class="bx-ok" x="570" y="30" width="160" height="56" rx="6" />
+  <text class="t-sm t-mono t-b" x="582" y="50">downloads/</text>
+  <text class="t-sm t-mono t-muted" x="582" y="70">DL_DIR</text>
+  <rect class="bx-ok" x="570" y="104" width="160" height="56" rx="6" />
+  <text class="t-sm t-mono t-b" x="582" y="124">sstate-cache/</text>
+  <text class="t-sm t-mono t-muted" x="582" y="144">SSTATE_DIR</text>
+  <line class="ln dash" x1="530" y1="74" x2="566" y2="60" marker-end="url(#bsp-l2-dirs-arr)" />
+  <line class="ln dash" x1="530" y1="112" x2="566" y2="130" marker-end="url(#bsp-l2-dirs-arr)" />
+  <text class="t-sm t-ok" x="570" y="184">dùng chung giữa</text>
+  <text class="t-sm t-ok" x="570" y="200">mọi thư mục build</text>
+</Figure>

@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabModuleLife from '../../../../components/diagrams/bsp/LabModuleLife.astro';
 
 ## Mục tiêu
 
@@ -189,6 +190,8 @@ Lab dùng máy `mylab-qemu` (Lab 8.1) và image `mylab-image-dev` (Lab 4.4: có 
      cấu hình kernel.)
    - `tainted = 4096` = bit 12 = *out-of-tree module*. Khi gửi báo cáo lỗi kernel, người khác nhìn cờ này để biết
      có mã ngoài cây đang chạy.
+
+   <LabModuleLife />
 
 8. **Tự nạp lúc boot, kèm tham số**
 

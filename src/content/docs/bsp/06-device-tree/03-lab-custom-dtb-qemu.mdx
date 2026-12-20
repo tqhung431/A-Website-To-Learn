@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabCustomDtb from '../../../../components/diagrams/bsp/LabCustomDtb.astro';
 
 ## Mục tiêu
 
@@ -35,6 +36,8 @@ LED không có thật, nhưng driver `leds-gpio` sẽ thật sự ghi vào thanh
 Vì sao không sửa DTS trong cây kernel như Lab 5.2? Vì `qemuarm64` **không có** DTS trong kernel — DTB do QEMU sinh.
 Trường hợp này (và các trường hợp DTB tách khỏi kernel, overlay) là lúc dùng `devicetree.bbclass`: một recipe chỉ để
 tiền xử lý + biên dịch + deploy DTB, có sẵn đường dẫn include của kernel.
+
+<LabCustomDtb />
 
 ## Các bước thực hành
 

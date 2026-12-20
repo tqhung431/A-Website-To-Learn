@@ -12,6 +12,8 @@ lab:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabTriplet from '../../../../components/diagrams/bsp/LabTriplet.astro';
+import LabSysroot from '../../../../components/diagrams/bsp/LabSysroot.astro';
 
 ## Mục tiêu
 
@@ -30,13 +32,7 @@ import Quiz from '../../../../components/Quiz.astro';
 
 ### Đọc tên toolchain: *target triplet*
 
-```
-aarch64 - linux - gnu - gcc
-   │        │       │     └── công cụ (gcc, ld, objdump, readelf, gdb...)
-   │        │       └──────── ABI / thư viện C (gnu = glibc; musl; gnueabihf cho ARM 32-bit hard-float)
-   │        └──────────────── hệ điều hành target (linux; "none" = bare-metal, ví dụ arm-none-eabi-gcc cho MCU)
-   └───────────────────────── kiến trúc CPU (aarch64 = ARM 64-bit, arm = ARM 32-bit, riscv64...)
-```
+<LabTriplet />
 
 Trong Yocto bạn sẽ thấy triplet dài hơn, ví dụ `aarch64-poky-linux-gcc` — chữ `poky` là tên *vendor*
 (distro tham chiếu của Yocto).
@@ -47,6 +43,8 @@ Khi compile, trình biên dịch cần **header** (`stdio.h`...) và khi link c�
 — *của target*, không phải của host. Thư mục chứa các file đó gọi là **sysroot**. Ubuntu đặt sysroot
 của toolchain ARM64 ở `/usr/aarch64-linux-gnu/`. Yocto tự tạo sysroot riêng cho từng recipe
 (`recipe-sysroot`) — ta sẽ thấy ở Module 2.
+
+<LabSysroot />
 
 ## Các bước thực hành
 

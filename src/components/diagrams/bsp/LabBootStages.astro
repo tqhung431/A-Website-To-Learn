@@ -1,0 +1,32 @@
+---
+// BSP Lab 12.4: the stages of a boot, the tool that measures each, and the usual optimisation per stage.
+import Figure from '../Figure.astro';
+
+const S = [
+  { n: 'ROM/SPL', w: 80, t: 'ts', o: 'Falcon mode', c: 'bx' },
+  { n: 'U-Boot (+ bootdelay)', w: 200, t: 'ts, bootstage', o: 'bootdelay=0, bỏ quét USB/mạng', c: 'bx-acc' },
+  { n: 'kernel', w: 150, t: 'dmesg, initcall_debug', o: 'quiet, bỏ driver thừa', c: 'bx' },
+  { n: 'userspace: systemd → dịch vụ', w: 280, t: 'systemd-analyze', o: 'bỏ dịch vụ, ứng dụng lên sớm', c: 'bx-ok' },
+];
+let x = 10;
+const X = S.map((s) => { const v = x; x += s.w; return v; });
+---
+<Figure id="bsp-l12-boot" w={740} h={246}
+  title="Các chặng của một lần boot và công cụ đo từng chặng"
+  desc="Bốn chặng nối tiếp từ bật nguồn tới ứng dụng sẵn sàng: ROM và SPL, đo bằng ts từ host; U-Boot cùng bootdelay, đo bằng ts và bootstage, tối ưu bằng bootdelay 0 và bỏ quét USB, mạng; kernel, đo bằng dmesg và initcall_debug, tối ưu bằng quiet và bỏ driver thừa; userspace từ systemd tới các dịch vụ, đo bằng systemd-analyze, tối ưu bằng bỏ dịch vụ và cho ứng dụng chính lên sớm. Bên dưới là phép tính cho quiet: ở 115200 baud UART truyền khoảng 11,5 KB mỗi giây, 30 KB log kernel mất gần 3 giây chỉ để in."
+  caption="Bề rộng các chặng chỉ minh hoạ, không phải số đo. Đo trên máy bạn, từ lần boot thứ hai, mỗi lần một thay đổi. Mốc cuối là lúc sản phẩm làm được việc, không phải dấu nhắc login.">
+  <text class="t-sm t-muted" x="10" y="16">bật nguồn</text>
+  <text class="t-sm t-muted t-end" x="720" y="16">ứng dụng sẵn sàng</text>
+  {S.map((s, i) => (
+    <>
+      <rect class={s.c} x={X[i]} y="26" width={s.w - 4} height="40" rx="4" />
+      <text class="t-sm t-b t-mid" x={X[i] + s.w / 2 - 2} y="51">{s.n}</text>
+      <text class="t-sm t-mono t-acc" x={X[i] + 4} y={90 + (i % 2) * 34}>{s.t}</text>
+      <text class="t-sm t-muted" x={X[i] + 4} y={106 + (i % 2) * 34}>{s.o}</text>
+    </>
+  ))}
+  <rect class="zone" x="10" y="160" width="710" height="60" rx="6" />
+  <text class="t-sm t-b" x="22" y="180">vì sao quiet quan trọng trên board thật</text>
+  <text class="t-sm t-mono" x="22" y="200">115200 baud ≈ 11,5 KB/s;  30 KB log ⇒ ≈ 2,6 s chỉ để in</text>
+  <text class="t-sm t-muted" x="22" y="214">printk ra console chạy đồng bộ; trên QEMU serial ảo nhanh nên không thấy rõ</text>
+</Figure>

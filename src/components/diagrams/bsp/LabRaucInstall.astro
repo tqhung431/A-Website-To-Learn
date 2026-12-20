@@ -1,0 +1,36 @@
+---
+// BSP Lab 12.2: what rauc install does on the device, step by step, on top of the Lab 12.1 boot script.
+import Figure from '../Figure.astro';
+
+const S = [
+  ['kiểm tra', 'chữ ký CMS theo keyring, compatible của board', 'bx-acc'],
+  ['chọn slot', 'slot KHÔNG đang chạy, ví dụ B', 'bx'],
+  ['đánh dấu B hỏng', 'tạm thời: mất điện lúc ghi vẫn boot A', 'bx-bad'],
+  ['ghi image', 'rootfs từ squashfs vào vda3', 'bx'],
+  ['đổi thứ tự', 'BOOT_ORDER="B A", BOOT_B_LEFT=3', 'bx-ok'],
+];
+const Y = (i: number) => 52 + i * 38;
+---
+<Figure id="bsp-l12-install" w={740} h={300}
+  title="rauc install làm gì"
+  desc="Bundle .raucb là một squashfs chứa image rootfs và manifest.raucm, cộng chữ ký CMS ở cuối. rauc install lần lượt: kiểm tra chữ ký theo keyring và compatible của board; chọn slot không đang chạy, ví dụ B; tạm đánh dấu B hỏng để mất điện lúc ghi vẫn boot A; ghi rootfs vào vda3; đưa B lên đầu BOOT_ORDER và đặt BOOT_B_LEFT bằng 3. Sau reboot, U-Boot boot B theo script của Lab 12.1, và dịch vụ rauc-mark-good chạy rauc status mark-good để đặt lại bộ đếm. Nếu kiểm tra sức khoẻ thất bại thì mark-bad đặt lượt về 0 và bỏ B khỏi BOOT_ORDER."
+  caption="RAUC không chọn slot lúc boot, đó vẫn là việc của boot script U-Boot. RAUC dùng đúng các biến BOOT_ORDER và BOOT_x_LEFT qua fw_setenv.">
+  <rect class="bx" x="10" y="12" width="250" height="30" rx="5" />
+  <text class="t-sm t-mono" x="20" y="32">update-1.1.raucb</text>
+  <text class="t-sm t-muted" x="276" y="32">squashfs: rootfs + manifest.raucm, chữ ký CMS ở cuối</text>
+  {S.map(([n, d, c], i) => (
+    <>
+      <rect class={c} x="10" y={Y(i)} width="170" height="30" rx="5" />
+      <text class="t-sm t-b" x="20" y={Y(i) + 20}>{i + 1}. {n}</text>
+      <text class="t-sm" x="196" y={Y(i) + 20}>{d}</text>
+      {i < 4 && <line class="ln" x1="95" y1={Y(i) + 30} x2="95" y2={Y(i + 1) - 3} marker-end="url(#bsp-l12-install-arr)" />}
+    </>
+  ))}
+  <line class="ln" x1="95" y1={Y(4) + 30} x2="95" y2={Y(5) - 3} marker-end="url(#bsp-l12-install-arr)" />
+  <rect class="bx-ok" x="10" y={Y(5)} width="350" height="40" rx="5" />
+  <text class="t-sm t-b" x="20" y={Y(5) + 17}>reboot, U-Boot boot B (Lab 12.1)</text>
+  <text class="t-sm t-mono t-muted" x="20" y={Y(5) + 33}>rauc-mark-good: rauc status mark-good</text>
+  <rect class="bx-bad" x="400" y={Y(5)} width="330" height="40" rx="5" />
+  <text class="t-sm t-b" x="410" y={Y(5) + 17}>kiểm tra sức khoẻ thất bại</text>
+  <text class="t-sm t-mono t-muted" x="410" y={Y(5) + 33}>mark-bad: LEFT=0, bỏ B khỏi BOOT_ORDER</text>
+</Figure>

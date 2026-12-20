@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabFragment from '../../../../components/diagrams/bsp/LabFragment.astro';
 
 ## Mục tiêu
 
@@ -136,6 +137,8 @@ ngay kernel của nó được cấu hình thế nào.
      sau này bbappend cho nhiều kernel khác nhau.
    - Với linux-yocto, **đừng** đặt `CONFIG_LOCALVERSION` trong fragment: `kernel-yocto.bbclass` ghi đè nó bằng
      `LINUX_VERSION_EXTENSION` (mặc định `-yocto-${LINUX_KERNEL_TYPE}`).
+
+   <LabFragment />
 
 7. **Build lại từ trạng thái sạch để chứng minh fragment hoạt động**
 

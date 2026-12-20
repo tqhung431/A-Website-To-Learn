@@ -1,0 +1,34 @@
+---
+// BSP Lab 12.3: mkimage signs the FIT and writes the public key into the control DTB that QEMU hands to U-Boot.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l12-fit" w={740} h={232}
+  title="Ký FIT và nhúng khoá vào DTB điều khiển"
+  desc="Đầu vào: mylab.its mô tả kernel, fdt và conf-1; thư mục keys chứa dev.key và dev.crt; uboot-ctrl.dtb là DTB của QEMU đã dump. Lệnh mkimage -f mylab.its -k keys -K uboot-ctrl.dtb -r fitImage ghi chữ ký vào fitImage ở node /configurations/conf-1/signature-1, và ghi khoá công khai vào uboot-ctrl.dtb ở node /signature/key-dev với required bằng conf. QEMU chạy với -dtb uboot-ctrl.dtb nên U-Boot có khoá; U-Boot tải fitImage qua TFTP và bootm kiểm chữ ký."
+  caption="Trên QEMU, U-Boot lấy DTB điều khiển từ chính QEMU (CONFIG_OF_BOARD). Ai sửa được dòng lệnh QEMU thì bỏ được khoá: bước 8 của lab chứng minh điều đó.">
+  {[['mylab.its', 'kernel, fdt, conf-1'], ['keys/', 'dev.key, dev.crt'], ['uboot-ctrl.dtb', 'dump từ QEMU']].map(([n, d], i) => (
+    <>
+      <rect class={i === 1 ? 'bx-bad' : 'bx'} x="10" y={14 + i * 52} width="170" height="40" rx="5" />
+      <text class="t-sm t-mono t-b" x="20" y={31 + i * 52}>{n}</text>
+      <text class="t-sm t-muted" x="20" y={47 + i * 52}>{d}</text>
+      <line class="ln" x1="180" y1={34 + i * 52} x2="222" y2="86" marker-end="url(#bsp-l12-fit-arr)" />
+    </>
+  ))}
+  <rect class="bx-acc" x="226" y="62" width="216" height="48" rx="5" />
+  <text class="t-sm t-mono t-b" x="234" y="81">mkimage -f mylab.its</text>
+  <text class="t-sm t-mono" x="234" y="99">-k keys -K uboot-ctrl.dtb -r</text>
+  <line class="ln-ok" x1="442" y1="76" x2="466" y2="40" marker-end="url(#bsp-l12-fit-arr-ok)" />
+  <line class="ln-ok" x1="442" y1="96" x2="466" y2="132" marker-end="url(#bsp-l12-fit-arr-ok)" />
+  <rect class="bx-ok" x="470" y="14" width="260" height="48" rx="5" />
+  <text class="t-sm t-mono t-b" x="480" y="33">fitImage</text>
+  <text class="t-sm t-mono t-muted" x="480" y="51">conf-1/signature-1</text>
+  <rect class="bx-ok" x="470" y="110" width="260" height="48" rx="5" />
+  <text class="t-sm t-mono t-b" x="480" y="129">uboot-ctrl.dtb</text>
+  <text class="t-sm t-mono t-muted" x="480" y="147">/signature/key-dev, required=conf</text>
+  <text class="t-sm t-muted" x="10" y="186">khoá riêng chỉ ở máy build;</text>
+  <text class="t-sm t-muted" x="10" y="202">DTB chỉ có rsa,modulus và rsa,exponent</text>
+  <rect class="bx" x="400" y="176" width="330" height="40" rx="5" />
+  <text class="t-sm t-mono" x="410" y="193">qemu … -dtb uboot-ctrl.dtb</text>
+  <text class="t-sm t-mono t-muted" x="410" y="209">tftpboot fitImage; bootm</text>
+  <line class="ln dash" x1="605" y1="158" x2="605" y2="172" marker-end="url(#bsp-l12-fit-arr)" />
+</Figure>

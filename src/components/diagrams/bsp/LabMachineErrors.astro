@@ -1,0 +1,31 @@
+---
+// BSP Lab 8.1: the two errors when introducing MACHINE = mylab-qemu, and the one-line fix for each.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l8-errors" w={740} h={262}
+  title="Máy mới mylab-qemu: hai lỗi và hai dòng sửa"
+  desc="Đặt MACHINE bằng mylab-qemu. Lỗi một khi bitbake linux-yocto -c fetch: linux-yocto was skipped, incompatible with machine mylab-qemu, vì COMPATIBLE_MACHINE liệt kê qemuarm64 mà danh sách override chỉ có qemuall:mylab-qemu. Sửa trong file máy: MACHINEOVERRIDES =. qemuarm64:, danh sách thành qemuarm64:qemuall:mylab-qemu. Lỗi hai khi -c kernel_metadata: Could not locate BSP definition for mylab-qemu/standard, vì kernel-cache chỉ có BSP qemuarm64. Sửa trong linux-yocto_%.bbappend của BSP layer: KMACHINE:mylab-qemu = qemuarm64, khi đó KBRANCH là v6.6/standard/qemuarm64."
+  caption="Thử riêng recipe kernel và bootloader trước khi build cả image: khi kernel bị bỏ qua, BitBake có thể chọn linux-dummy và bạn mất cả giờ build một image không boot được.">
+  <rect class="bx-acc" x="10" y="14" width="200" height="34" rx="5" />
+  <text class="t-sm t-mono" x="20" y="36">MACHINE = "mylab-qemu"</text>
+  {[0, 1].map((k) => {
+    const y = 66 + k * 96;
+    const e = k ? ['-c kernel_metadata', 'Could not locate BSP definition', 'for mylab-qemu/standard'] : ['-c fetch', 'linux-yocto was skipped: incompatible', 'with machine mylab-qemu'];
+    const f = k ? ['linux-yocto_%.bbappend (BSP layer)', 'KMACHINE:mylab-qemu = "qemuarm64"', '→ KBRANCH v6.6/standard/qemuarm64'] : ['conf/machine/mylab-qemu.conf', 'MACHINEOVERRIDES =. "qemuarm64:"', '→ qemuarm64:qemuall:mylab-qemu'];
+    return (
+      <>
+        <text class="t-sm t-b" x="10" y={y + 4}>lỗi {k + 1}</text>
+        <rect class="bx-bad" x="60" y={y - 12} width="300" height="66" rx="5" />
+        <text class="t-sm t-mono t-muted" x="70" y={y + 6}>{e[0]}</text>
+        <text class="t-sm t-mono t-bad" x="70" y={y + 24}>{e[1]}</text>
+        <text class="t-sm t-mono t-bad" x="70" y={y + 41}>{e[2]}</text>
+        <line class="ln-ok" x1="360" y1={y + 21} x2="386" y2={y + 21} marker-end="url(#bsp-l8-errors-arr-ok)" />
+        <rect class="bx-ok" x="390" y={y - 12} width="340" height="66" rx="5" />
+        <text class="t-sm t-mono t-muted" x="400" y={y + 6}>{f[0]}</text>
+        <text class="t-sm t-mono t-b" x="400" y={y + 24}>{f[1]}</text>
+        <text class="t-sm t-mono t-ok" x="400" y={y + 41}>{f[2]}</text>
+      </>
+    );
+  })}
+  <text class="t-sm t-muted" x="10" y="250">nguyên nhân 1: COMPATIBLE_MACHINE theo tên máy; nguyên nhân 2: kernel-cache tìm KMACHINE</text>
+</Figure>

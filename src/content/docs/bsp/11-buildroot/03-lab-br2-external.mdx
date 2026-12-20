@@ -12,6 +12,7 @@ lab:
 import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabBrExternal from '../../../../components/diagrams/bsp/LabBrExternal.astro';
 
 ## Mục tiêu
 
@@ -56,6 +57,8 @@ Buildroot mà không phải gỡ lại các thay đổi.
    - `name: MYLAB` sinh ra biến `BR2_EXTERNAL_MYLAB_PATH`, trỏ tới đường dẫn tuyệt đối của cây. Luôn dùng biến
      này thay cho đường dẫn cứng.
    - Ba file trên là bắt buộc, kể cả khi còn rỗng.
+
+   <LabBrExternal />
 
 2. **Viết package `mylab-ctl`**
 

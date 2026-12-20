@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabRecipeFlow from '../../../../components/diagrams/bsp/LabRecipeFlow.astro';
 
 ## Mục tiêu
 
@@ -36,6 +37,8 @@ dịch. BitBake đặt sẵn các biến:
 
 Đường dẫn cài đặt cũng dùng biến: `${bindir}` = `/usr/bin`, `${sysconfdir}` = `/etc`,
 `${libdir}` = `/usr/lib`... (luôn ghép với `${D}` phía trước trong `do_install`).
+
+<LabRecipeFlow />
 
 ## Các bước thực hành
 

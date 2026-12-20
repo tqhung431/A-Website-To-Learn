@@ -1,0 +1,38 @@
+---
+// BSP Lab 10.1: install the SDK, source the environment, build with CMake, copy to QEMU over SSH, run.
+import Figure from '../Figure.astro';
+
+const S = [
+  ['cài SDK', 'cài vào ~/sdk/mylab', 'bx'],
+  ['source', 'environment-setup-*', 'bx-acc'],
+  ['cmake --build', 'toolchain file SDK', 'bx'],
+  ['scp -P 2222', 'mylab-ctl → /tmp/', 'bx'],
+];
+const X = (i: number) => 10 + i * 148;
+---
+<Figure id="bsp-l10-sdk" w={740} h={214}
+  title="Từ SDK tới mylab-ctl chạy trên máy ảo"
+  desc="Bốn bước trên host: chạy file cài toolchain với -d ~/sdk/mylab; trong một terminal mới, source environment-setup-cortexa57-poky-linux để CC trỏ tới aarch64-poky-linux-gcc với sysroot của SDK; cmake build dùng CMAKE_TOOLCHAIN_FILE mà SDK đặt sẵn; scp qua cổng 2222 chép build/mylab-ctl vào /tmp trên máy ảo. QEMU với slirp chuyển cổng 2222 của host vào cổng 22 của target. Trên target, mylab-ctl status in Xin chao tu device tree."
+  caption="Mỗi terminal mới phải source lại script môi trường. Dấu nhắc (sdk) nhắc bạn đang ở môi trường nào: biên dịch nhầm terminal là ra binary x86.">
+  <text class="t-sm t-b" x="10" y="18">host, terminal MỚI</text>
+  {S.map(([c, d, k], i) => (
+    <>
+      <rect class={k} x={X(i)} y="28" width="134" height="52" rx="5" />
+      <text class="t-sm t-mono t-b" x={X(i) + 8} y="48">{c}</text>
+      <text class="t-sm t-muted" x={X(i) + 8} y="68">{d}</text>
+      {i < 3 && <line class="ln" x1={X(i) + 134} y1="54" x2={X(i + 1) - 3} y2="54" marker-end="url(#bsp-l10-sdk-arr)" />}
+    </>
+  ))}
+  <line class="ln-ok" x1={X(3) + 134} y1="54" x2="618" y2="54" marker-end="url(#bsp-l10-sdk-arr-ok)" />
+  <rect class="bx-ok" x="622" y="28" width="108" height="52" rx="5" />
+  <text class="t-sm t-b" x="630" y="48">QEMU</text>
+  <text class="t-sm t-muted" x="630" y="68">:2222 → :22</text>
+  <rect class="bx" x="10" y="104" width="420" height="64" rx="5" />
+  <text class="t-sm t-mono" x="20" y="124">(sdk) $ echo $CC</text>
+  <text class="t-sm t-mono t-muted" x="20" y="142">aarch64-poky-linux-gcc -mcpu=cortex-a57 …</text>
+  <text class="t-sm t-mono t-muted" x="20" y="158">--sysroot=~/sdk/mylab/sysroots/cortexa57-poky-linux</text>
+  <rect class="bx-ok" x="450" y="104" width="280" height="64" rx="5" />
+  <text class="t-sm t-mono" x="460" y="124">root@mylab:~# /tmp/mylab-ctl status</text>
+  <text class="t-sm t-mono t-ok" x="460" y="142">mylab: Xin chao tu device tree!</text>
+  <text class="t-sm t-muted" x="10" y="196">gói -dev và -dbg của image có sẵn trong sysroot: header để build, symbol để debug</text>
+</Figure>

@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabSlotSelect from '../../../../components/diagrams/bsp/LabSlotSelect.astro';
 
 ## Mục tiêu
 
@@ -52,19 +53,7 @@ chuyện này. Lệnh `env load` không có sẵn trong cấu hình QEMU, phải
 
 Boot script dựa trên `contrib/uboot.sh` trong mã nguồn RAUC:
 
-```
-BOOT_ORDER="A B"   BOOT_A_LEFT=3   BOOT_B_LEFT=3
-                 │
-     lần lượt xét từng slot trong BOOT_ORDER
-                 │
-   slot còn lượt (LEFT > 0)?  ──không──► xét slot kế tiếp
-                 │ có
-   LEFT = LEFT - 1, saveenv, boot slot đó
-                 │
-   không nạp được kernel?  ──► reset (thử lại, bộ đếm đã giảm)
-
-   Không slot nào còn lượt ──► đặt lại cả hai về 3, reset
-```
+<LabSlotSelect />
 
 Linux phải **đặt lại bộ đếm** của slot đang chạy sau mỗi lần boot thành công. Ở lab này bạn làm bằng tay
 (`fw_setenv BOOT_A_LEFT 3`). Lab 12.2 giao việc đó cho dịch vụ `rauc-mark-good`.

@@ -1,0 +1,24 @@
+---
+// BSP Lab 8.1: hardware recipes move from meta-mylab into the new meta-mylab-bsp.
+import Figure from '../Figure.astro';
+
+const sw = ['hello', 'mylab-heartbeat', 'packagegroup-mylab', 'mylab-image, mylab-image-dev', 'linux-yocto: mylab-ikconfig.cfg'];
+const hw = ['conf/machine/mylab-qemu.conf', 'mylab-dt (Lab 6.2)', 'mylab-bootscript (Lab 7.3)', 'u-boot_%.bbappend (Lab 7.2)', 'linux-yocto: KMACHINE, mylab-leds.cfg', 'wic/mylab-qemu.wks'];
+---
+<Figure id="bsp-l8-split" w={740} h={262}
+  title="Tách meta-mylab thành layer phần mềm và BSP layer"
+  desc="Bên trái là meta-mylab, layer phần mềm, giữ lại hello, mylab-heartbeat, packagegroup-mylab, hai image và fragment kernel mylab-ikconfig.cfg. Bên phải là meta-mylab-bsp mới, nhận mọi thứ phụ thuộc phần cứng: file máy mylab-qemu.conf, mylab-dt, mylab-bootscript, u-boot_%.bbappend, bbappend kernel với KMACHINE và mylab-leds.cfg, và wic/mylab-qemu.wks. Các dòng :qemuarm64 trong image chuyển vào file máy."
+  caption="Phép thử: đổi MACHINE thì phần nào phải viết lại? Phần đó sang BSP layer. Mọi thay đổi trong BSP layer giới hạn bằng :mylab-qemu để layer không ảnh hưởng build của board khác.">
+  <rect class="bx" x="10" y="14" width="330" height="230" rx="8" />
+  <text class="t-sm t-mono t-b" x="22" y="34">meta-mylab</text>
+  <text class="t-sm t-muted" x="120" y="34">phần mềm, dùng cho mọi máy</text>
+  {sw.map((n, i) => <text class="t-sm t-mono" x="22" y={64 + i * 26}>{n}</text>)}
+  <rect class="bx-acc" x="400" y="14" width="330" height="230" rx="8" />
+  <text class="t-sm t-mono t-b" x="412" y="34">meta-mylab-bsp</text>
+  <text class="t-sm t-muted" x="540" y="34">phần cứng, chỉ khi</text>
+  <text class="t-sm t-muted" x="540" y="50">MACHINE = mylab-qemu</text>
+  {hw.map((n, i) => <text class="t-sm t-mono" x="412" y={74 + i * 26}>{n}</text>)}
+  <line class="ln-acc" x1="340" y1="120" x2="396" y2="120" marker-end="url(#bsp-l8-split-arr-acc)" />
+  <text class="t-sm t-mono t-mid t-acc" x="368" y="110">mv</text>
+  <text class="t-sm t-muted" x="22" y="228">các dòng :qemuarm64 trong image → file máy</text>
+</Figure>

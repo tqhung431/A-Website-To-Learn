@@ -1,0 +1,27 @@
+---
+// BSP Lab 4.1: what goes into mylab-image: packages listed in IMAGE_INSTALL plus groups pulled in by IMAGE_FEATURES.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l4-image" w={740} h={236}
+  title="mylab-image được ghép từ những gì"
+  desc="Image recipe mylab-image.bb inherit core-image. IMAGE_INSTALL liệt kê ba mục: packagegroup-core-boot cho những gì tối thiểu để boot, packagegroup-mylab là gói rỗng có RDEPENDS kéo theo hello, và CORE_IMAGE_EXTRA_INSTALL. IMAGE_FEATURES thêm ssh-server-dropbear, ánh xạ sang packagegroup-core-ssh-dropbear. IMAGE_LINGUAS rỗng để chỉ giữ locale mặc định, IMAGE_ROOTFS_EXTRA_SPACE chừa thêm 128 MiB trống."
+  caption="Danh sách gói của sản phẩm nằm ở một chỗ: packagegroup-mylab. Thêm một ứng dụng mới là thêm một dòng vào RDEPENDS của nó, image không phải sửa.">
+  <rect class="bx-acc" x="10" y="90" width="170" height="52" rx="6" />
+  <text class="t-sm t-mono t-b" x="20" y="110">mylab-image.bb</text>
+  <text class="t-sm t-mono t-muted" x="20" y="128">inherit core-image</text>
+  <text class="t-sm t-b" x="230" y="18">IMAGE_INSTALL</text>
+  {[['packagegroup-core-boot', 'tối thiểu để boot'], ['packagegroup-mylab', 'RDEPENDS → hello'], ['${CORE_IMAGE_EXTRA_INSTALL}', 'từ local.conf, nếu có']].map(([n, d], i) => (
+    <>
+      <line class="ln" x1="180" y1="116" x2="226" y2={44 + i * 40} marker-end="url(#bsp-l4-image-arr)" />
+      <rect class={i === 1 ? 'bx-ok' : 'bx'} x="230" y={28 + i * 40} width="250" height="32" rx="4" />
+      <text class="t-sm t-mono" x="240" y={49 + i * 40}>{n}</text>
+      <text class="t-sm t-muted" x="494" y={49 + i * 40}>{d}</text>
+    </>
+  ))}
+  <text class="t-sm t-b" x="230" y="166">IMAGE_FEATURES</text>
+  <line class="ln" x1="180" y1="130" x2="226" y2="192" marker-end="url(#bsp-l4-image-arr)" />
+  <rect class="bx" x="230" y="176" width="250" height="32" rx="4" />
+  <text class="t-sm t-mono" x="240" y="197">ssh-server-dropbear</text>
+  <text class="t-sm t-mono t-muted" x="494" y="197">→ packagegroup-core-ssh-dropbear</text>
+  <text class="t-sm t-muted" x="10" y="226">IMAGE_LINGUAS = " " (bớt locale)   IMAGE_ROOTFS_EXTRA_SPACE = 128 MiB trống</text>
+</Figure>

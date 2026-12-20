@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabDtWhy from '../../../../components/diagrams/bsp/LabDtWhy.astro';
 
 ## Mục tiêu
 
@@ -31,6 +32,8 @@ cho từng board (`arch/arm/mach-xxx/board-yyy.c`) → kernel phình to, mỗi b
 
 **Device tree** tách mô tả phần cứng ra khỏi kernel: một file dữ liệu dạng cây, được bootloader
 truyền cho kernel lúc boot. Cùng một kernel image có thể chạy trên nhiều board, chỉ cần đổi file DTB.
+
+<LabDtWhy />
 
 ### Ba dạng file
 

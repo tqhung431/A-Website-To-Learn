@@ -1,0 +1,33 @@
+---
+// BSP Lab 0: the host builds everything; the target (QEMU or a board) only runs it.
+import Figure from '../Figure.astro';
+
+const tools = [['Yocto, BitBake', 'build cả hệ điều hành'], ['aarch64-linux-gnu-gcc', 'cross-compiler, Module 1'], ['QEMU', 'giả lập máy ARM'], ['dtc', 'công cụ device tree']];
+---
+<Figure id="bsp-l0-host" w={720} h={236}
+  title="Máy host build, máy target chạy"
+  desc="Bên trái là máy host x86_64 chạy Ubuntu 22.04 hoặc 24.04, khuyến nghị 8 nhân, 16 tới 32 GB RAM, 200 GB SSD, với các công cụ Yocto và BitBake, cross-compiler aarch64-linux-gnu-gcc, QEMU và dtc. Host sinh ra image và binary cho ARM. Bên phải là target ARM: máy ảo QEMU virt với CPU Cortex-A57, hoặc board thật như Raspberry Pi 4. Hai bên khác kiến trúc CPU nên phải cross-compile."
+  caption="Yocto build cả trình biên dịch của chính nó từ mã nguồn, nên gánh nặng nằm hết ở host: đặt thư mục làm việc trên SSD, trong filesystem Linux (với WSL2 là ~, không phải /mnt/c).">
+  <rect class="bx" x="10" y="14" width="340" height="206" rx="8" />
+  <text class="t-sm t-b" x="22" y="34">HOST x86_64 (build machine)</text>
+  <text class="t-sm t-muted" x="22" y="52">Ubuntu 22.04 / 24.04, 8+ nhân, 16–32 GB RAM, SSD</text>
+  {tools.map(([n, d], i) => (
+    <>
+      <rect class={i === 0 ? 'bx-acc' : 'bx'} x="22" y={64 + i * 37} width="316" height="30" rx="4" />
+      <text class="t-sm t-mono t-b" x="32" y={84 + i * 37}>{n}</text>
+      <text class="t-sm t-muted t-end" x="328" y={84 + i * 37}>{d}</text>
+    </>
+  ))}
+  <line class="ln-acc" x1="350" y1="117" x2="436" y2="117" marker-end="url(#bsp-l0-host-arr-acc)" />
+  <text class="t-sm t-mid t-acc" x="393" y="106">image,</text>
+  <text class="t-sm t-mid t-acc" x="393" y="138">binary ARM</text>
+  <rect class="bx-ok" x="440" y="14" width="270" height="206" rx="8" />
+  <text class="t-sm t-b" x="452" y="34">TARGET ARM</text>
+  <rect class="bx" x="452" y="56" width="246" height="56" rx="5" />
+  <text class="t-sm t-b" x="462" y="76">QEMU virt</text>
+  <text class="t-sm t-muted" x="462" y="94">Cortex-A57, Module 1–12</text>
+  <rect class="bx" x="452" y="124" width="246" height="56" rx="5" />
+  <text class="t-sm t-b" x="462" y="144">board thật</text>
+  <text class="t-sm t-muted" x="462" y="162">Raspberry Pi 4, Lab 8.2</text>
+  <text class="t-sm t-muted" x="452" y="206">khác kiến trúc ⇒ cross-compile</text>
+</Figure>

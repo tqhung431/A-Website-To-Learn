@@ -1,0 +1,35 @@
+---
+// BSP Lab 2.2: which task writes which subdirectory of zlib's WORKDIR, and where the logs are.
+import Figure from '../Figure.astro';
+
+const rows = [
+  ['do_fetch', 'DL_DIR (~/yocto/downloads)', 'ngoài WORKDIR', 'bx'],
+  ['do_unpack, do_patch', 'zlib-1.3.1/', 'S: mã nguồn', 'bx'],
+  ['do_prepare_recipe_sysroot', 'recipe-sysroot/', 'header, lib của DEPENDS', 'bx'],
+  ['do_configure, do_compile', 'build/ (hoặc S)', 'B: thư mục build', 'bx-acc'],
+  ['do_install', 'image/', 'D: rootfs thu nhỏ của zlib', 'bx-ok'],
+  ['do_package', 'packages-split/zlib, zlib-dev…', 'mỗi thư mục một gói', 'bx-ok'],
+];
+const Y = (i: number) => 32 + i * 32;
+---
+<Figure id="bsp-l2-work" w={740} h={278}
+  title="WORKDIR của zlib: task nào ghi vào đâu"
+  desc="WORKDIR là tmp/work/cortexa57-poky-linux/zlib/1.3.1-r0. do_fetch ghi vào DL_DIR, ngoài WORKDIR. do_unpack và do_patch ghi vào zlib-1.3.1, thư mục S. do_prepare_recipe_sysroot dựng recipe-sysroot với header và thư viện của DEPENDS. do_configure và do_compile làm việc trong B. do_install ghi vào image, thư mục D. do_package chia thành packages-split, mỗi thư mục con một gói. Mọi task đều ghi log.do_tên và run.do_tên vào temp."
+  caption="Kỹ năng debug số một: task nào hỏng thì mở temp/log.do_<task> để xem lỗi, temp/run.do_<task> để xem đúng lệnh BitBake đã chạy.">
+  <text class="t-sm t-mono t-b" x="10" y="18">tmp/work/cortexa57-poky-linux/zlib/1.3.1-r0/</text>
+  {rows.map(([t, d, n, c], i) => (
+    <>
+      <text class="t-sm t-mono" x="10" y={Y(i) + 17}>{t}</text>
+      <line class="ln" x1="206" y1={Y(i) + 12} x2="254" y2={Y(i) + 12} marker-end="url(#bsp-l2-work-arr)" />
+      <rect class={c} x="258" y={Y(i)} width="250" height="24" rx="4" />
+      <text class="t-sm t-mono" x="268" y={Y(i) + 17}>{d}</text>
+      <text class="t-sm t-muted" x="520" y={Y(i) + 17}>{n}</text>
+    </>
+  ))}
+  <path class="ln-acc dash" d={`M198 ${Y(0) + 4} V${Y(6) + 12} H254`} fill="none" marker-end="url(#bsp-l2-work-arr-acc)" />
+  <text class="t-sm t-acc" x="10" y={Y(6) + 17}>mọi task</text>
+  <rect class="bx-acc" x="258" y={Y(6)} width="250" height="24" rx="4" />
+  <text class="t-sm t-mono" x="268" y={Y(6) + 17}>temp/log.do_*  run.do_*</text>
+  <text class="t-sm t-muted" x="520" y={Y(6) + 17}>log và script của task</text>
+  <text class="t-sm t-muted" x="10" y="268">cortexa57 là package arch: gói dùng chung cho mọi máy Cortex-A57</text>
+</Figure>

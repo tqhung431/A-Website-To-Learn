@@ -12,6 +12,8 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabBootScr from '../../../../components/diagrams/bsp/LabBootScr.astro';
+import LabDtbMismatch from '../../../../components/diagrams/bsp/LabDtbMismatch.astro';
 
 ## Mục tiêu
 
@@ -124,6 +126,8 @@ ta sẽ gặp ở Module 8.
 
    `mkimage -T script` bọc file text vào một header U-Boot (có checksum). Đây là định dạng mà lệnh `source` của
    U-Boot chạy được.
+
+   <LabBootScr />
 
 3. **Cập nhật image**
 
@@ -275,6 +279,8 @@ ta sẽ gặp ở Module 8.
 
    Lặp lại các lệnh U-Boot ở trên: kernel boot bình thường, `Machine model: Embedded Lab QEMU virt board`, và LED
    `mylab:green:status` của Lab 6.2 lại xuất hiện trong `/sys/class/leds/`.
+
+   <LabDtbMismatch />
 
 7. **Boot tự động bằng `boot.scr`**
 

@@ -1,0 +1,36 @@
+---
+// BSP Lab 6.1: what the kernel Makefile does to a DTS, done by hand: cpp with include paths, then dtc.
+import Figure from '../Figure.astro';
+
+const flags = [['-nostdinc', 'không dùng header C của host'], ['-undef', 'giữ "linux,default-trigger" nguyên vẹn'], ['-D__DTS__', 'header dt-bindings biết đang ở DTS'], ['-x assembler-with-cpp', 'giữ các ký tự # của DTS']];
+---
+<Figure id="bsp-l6-cpp" w={740} h={226}
+  title="Tự làm việc của Makefile kernel: cpp rồi dtc"
+  desc="bcm2711-rpi-4-b.dts cùng các dtsi và header include/dt-bindings đi qua cpp với -I include và -I scripts/dtc/include-prefixes, ra rpi4.dts.pp, một file khoảng 2000 dòng với macro đã thay. dtc biên dịch file đó thành rpi4.dtb, in vài cảnh báo, rồi fdtget đọc model Raspberry Pi 4 Model B. Bốn cờ của cpp: -nostdinc không dùng header C của host, -undef để chuỗi linux,default-trigger không bị thay thành 1, -D__DTS__ cho header dt-bindings biết đang ở DTS, -x assembler-with-cpp giữ các ký tự dấu thăng của DTS."
+  caption="Thiếu -undef, cpp thay macro linux có sẵn thành 1 và chuỗi linux,default-trigger hỏng thành 1,default-trigger.">
+  <rect class="bx" x="10" y="20" width="170" height="56" rx="5" />
+  <text class="t-sm t-mono t-b" x="20" y="40">*.dts + *.dtsi</text>
+  <text class="t-sm t-mono t-muted" x="20" y="58">dt-bindings/*.h</text>
+  <line class="ln" x1="180" y1="48" x2="206" y2="48" marker-end="url(#bsp-l6-cpp-arr)" />
+  <rect class="bx-acc" x="210" y="20" width="90" height="56" rx="5" />
+  <text class="t-mono t-mid t-b" x="255" y="53">cpp</text>
+  <line class="ln" x1="300" y1="48" x2="326" y2="48" marker-end="url(#bsp-l6-cpp-arr)" />
+  <rect class="bx" x="330" y="20" width="150" height="56" rx="5" />
+  <text class="t-sm t-mono t-b" x="340" y="40">rpi4.dts.pp</text>
+  <text class="t-sm t-muted" x="340" y="58">~2000 dòng, một file</text>
+  <line class="ln" x1="480" y1="48" x2="506" y2="48" marker-end="url(#bsp-l6-cpp-arr)" />
+  <rect class="bx-acc" x="510" y="20" width="70" height="56" rx="5" />
+  <text class="t-mono t-mid t-b" x="545" y="53">dtc</text>
+  <line class="ln" x1="580" y1="48" x2="606" y2="48" marker-end="url(#bsp-l6-cpp-arr)" />
+  <rect class="bx-ok" x="610" y="20" width="120" height="56" rx="5" />
+  <text class="t-sm t-mono t-b" x="620" y="40">rpi4.dtb</text>
+  <text class="t-sm t-muted" x="620" y="58">vài Warning, ổn</text>
+  {flags.map(([f, d], i) => (
+    <>
+      <text class="t-sm t-mono t-acc" x="40" y={110 + i * 22}>{f}</text>
+      <text class="t-sm" x="220" y={110 + i * 22}>{d}</text>
+    </>
+  ))}
+  <line class="ln dash" x1="255" y1="76" x2="255" y2="92" />
+  <text class="t-sm t-mono t-muted" x="40" y="204">-I include -I scripts/dtc/include-prefixes</text>
+</Figure>

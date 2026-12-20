@@ -12,6 +12,8 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabRaucCerts from '../../../../components/diagrams/bsp/LabRaucCerts.astro';
+import LabRaucInstall from '../../../../components/diagrams/bsp/LabRaucInstall.astro';
 
 ## Mục tiêu
 
@@ -43,15 +45,11 @@ Bundle `.raucb` là một ảnh **squashfs** chứa image rootfs và file `manif
 nào, image nào vào slot nào), cộng với **chữ ký CMS** ở cuối file. Với định dạng `verity`, chữ ký bao gồm cả cây
 hash dm-verity của squashfs. Kernel kiểm tra từng khối khi đọc, nên bundle bị sửa dù một byte cũng bị phát hiện.
 
+<LabRaucInstall />
+
 ### Chuỗi chứng chỉ
 
-```
- CA (ca.cert.pem) ── ký ──► chứng chỉ development-1 (development-1.cert.pem + .key.pem)
-       │                                │
-  nằm trên thiết bị                 nằm trên máy build
-  /etc/rauc/ca.cert.pem             dùng để ký bundle
-  (keyring)
-```
+<LabRaucCerts />
 
 Thiết bị chỉ tin bundle được ký bằng một chứng chỉ do CA trong keyring cấp. Khoá **riêng** không bao giờ lên thiết
 bị.

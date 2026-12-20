@@ -1,0 +1,34 @@
+---
+// BSP Lab 10.3: the path from the SDK's gdb to gdbserver inside QEMU, through an SSH tunnel.
+import Figure from '../Figure.astro';
+
+const bt = ['#0 fgets () from libc.so.6', '#1 cmd_status () at mylab-ctl.c:36', '#2 main () at mylab-ctl.c:83'];
+---
+<Figure id="bsp-l10-gdb" w={740} h={250}
+  title="gdb của SDK nói chuyện với gdbserver qua đường hầm SSH"
+  desc="Trên host, $GDB của SDK chạy target remote localhost:2345. Lệnh ssh -p 2222 -N -L 2345:localhost:2345 mở đường hầm: cổng 2345 trên host đi qua cổng 2222, được slirp của QEMU chuyển vào sshd cổng 22 của target, rồi tới gdbserver :2345 /tmp/mylab-ctl status. Khi chương trình nhận SIGSEGV, lệnh bt cho thấy frame 0 là fgets trong libc, frame 1 là cmd_status ở mylab-ctl.c dòng 36, frame 2 là main. Nguyên nhân nằm ở frame 1: con trỏ file NULL sau khi thiết bị bị unbind."
+  caption="Crash xảy ra ở frame #0, nhưng nguyên nhân thường nằm ở frame cao hơn. strace đã gợi ý từ trước: SIGSEGV với si_addr=NULL.">
+  <rect class="bx" x="10" y="20" width="200" height="64" rx="6" />
+  <text class="t-sm t-b" x="20" y="38">host: (sdk) $GDB</text>
+  <text class="t-sm t-mono" x="20" y="56">target remote</text>
+  <text class="t-sm t-mono" x="20" y="72">localhost:2345</text>
+  <line class="ln-acc" x1="210" y1="52" x2="256" y2="52" marker-end="url(#bsp-l10-gdb-arr-acc)" />
+  <rect class="bx-acc" x="260" y="20" width="200" height="64" rx="6" />
+  <text class="t-sm t-b" x="270" y="38">ssh -N -L</text>
+  <text class="t-sm t-mono" x="270" y="56">2345:localhost:2345</text>
+  <text class="t-sm t-mono" x="270" y="72">-p 2222</text>
+  <line class="ln-acc" x1="460" y1="52" x2="506" y2="52" marker-end="url(#bsp-l10-gdb-arr-acc)" />
+  <text class="t-sm t-mid t-muted" x="483" y="100">slirp 2222→22</text>
+  <rect class="bx-ok" x="510" y="20" width="220" height="64" rx="6" />
+  <text class="t-sm t-b" x="520" y="38">target (QEMU)</text>
+  <text class="t-sm t-mono" x="520" y="56">gdbserver :2345</text>
+  <text class="t-sm t-mono" x="520" y="72">/tmp/mylab-ctl status</text>
+  <rect class="bx" x="10" y="124" width="420" height="96" rx="6" />
+  <text class="t-sm t-b" x="20" y="142">(gdb) bt sau SIGSEGV</text>
+  {bt.map((b, i) => <text class={`t-sm t-mono ${i === 1 ? 't-acc t-b' : ''}`} x="20" y={164 + i * 20}>{b}</text>)}
+  <rect class="zone" x="460" y="124" width="270" height="96" rx="6" />
+  <text class="t-sm t-b" x="472" y="142">trước đó: strace</text>
+  <text class="t-sm t-mono t-bad" x="472" y="164">SIGSEGV si_addr=NULL</text>
+  <text class="t-sm" x="472" y="186">sau unbind, /dev/mylab mất,</text>
+  <text class="t-sm" x="472" y="204">fopen trả NULL, không kiểm</text>
+</Figure>

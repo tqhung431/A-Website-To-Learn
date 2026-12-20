@@ -12,6 +12,8 @@ lab:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabLedTrace from '../../../../components/diagrams/bsp/LabLedTrace.astro';
+import LabCppDtc from '../../../../components/diagrams/bsp/LabCppDtc.astro';
 
 ## Mục tiêu
 
@@ -93,6 +95,8 @@ Lab này **không cần board** và không cần build gì mới: chỉ dùng m�
    #define GPIO_ACTIVE_LOW 1
    ```
 
+   <LabLedTrace />
+
 5. **Tự tiền xử lý bằng `cpp`**
 
    ```bash
@@ -137,6 +141,8 @@ Lab này **không cần board** và không cần build gì mới: chỉ dùng m�
    $ fdtget rpi4.dtb / compatible
    raspberrypi,4-model-b brcm,bcm2711
    ```
+
+   <LabCppDtc />
 
 7. **Đối chiếu kết quả cuối cùng**
 

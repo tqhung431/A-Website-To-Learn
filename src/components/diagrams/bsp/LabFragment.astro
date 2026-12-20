@@ -1,0 +1,30 @@
+---
+// BSP Lab 5.1: menuconfig changes live in tmp/; diffconfig extracts them; the fragment in the layer is what survives.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l5-frag" w={740} h={232}
+  title="Từ menuconfig tới fragment trong layer"
+  desc="Bên trái là vùng tmp, mất khi cleansstate: bitbake linux-yocto -c menuconfig sửa .config, bật Kernel .config support và /proc/config.gz; -c diffconfig so .config trước và sau, ghi fragment.cfg với hai dòng CONFIG_IKCONFIG=y và CONFIG_IKCONFIG_PROC=y. Bên phải là layer meta-mylab, được giữ: file mylab-ikconfig.cfg trong recipes-kernel/linux/linux-yocto, và linux-yocto_%.bbappend thêm nó vào SRC_URI. Sau cleansstate và build lại, trong QEMU có /proc/config.gz."
+  caption="Thay đổi chỉ trong tmp/ là thay đổi tạm. Bằng chứng fragment hoạt động là build lại từ trạng thái sạch (cleansstate) mà /proc/config.gz vẫn có.">
+  <rect class="zone-bad" x="10" y="14" width="340" height="168" rx="8" />
+  <text class="t-sm t-b t-bad" x="22" y="32">tmp/: mất khi cleansstate</text>
+  <rect class="bx" x="22" y="44" width="316" height="40" rx="5" />
+  <text class="t-sm t-mono" x="32" y="61">-c menuconfig</text>
+  <text class="t-sm t-muted" x="32" y="77">General setup → Kernel .config support</text>
+  <line class="ln" x1="180" y1="84" x2="180" y2="98" marker-end="url(#bsp-l5-frag-arr)" />
+  <rect class="bx" x="22" y="102" width="316" height="68" rx="5" />
+  <text class="t-sm t-mono" x="32" y="119">-c diffconfig ⇒ fragment.cfg</text>
+  <text class="t-sm t-mono t-acc" x="32" y="139">CONFIG_IKCONFIG=y</text>
+  <text class="t-sm t-mono t-acc" x="32" y="157">CONFIG_IKCONFIG_PROC=y</text>
+  <line class="ln-ok" x1="338" y1="136" x2="386" y2="100" marker-end="url(#bsp-l5-frag-arr-ok)" />
+  <text class="t-sm t-mono t-ok" x="346" y="146">cp</text>
+  <rect class="bx-ok" x="390" y="14" width="340" height="168" rx="8" />
+  <text class="t-sm t-b t-ok" x="402" y="32">meta-mylab: được giữ, có git</text>
+  <text class="t-sm t-mono" x="402" y="58">recipes-kernel/linux/</text>
+  <text class="t-sm t-mono" x="414" y="78">linux-yocto_%.bbappend</text>
+  <text class="t-sm t-mono t-muted" x="426" y="96">SRC_URI += "file://mylab-ikconfig.cfg"</text>
+  <text class="t-sm t-mono" x="414" y="118">linux-yocto/</text>
+  <text class="t-sm t-mono t-acc" x="426" y="136">mylab-ikconfig.cfg</text>
+  <text class="t-sm t-mono t-muted" x="402" y="164">LINUX_VERSION_EXTENSION = "-mylab"</text>
+  <text class="t-sm t-mono" x="10" y="212">-c cleansstate → bitbake → runqemu → zcat /proc/config.gz | grep IKCONFIG</text>
+</Figure>

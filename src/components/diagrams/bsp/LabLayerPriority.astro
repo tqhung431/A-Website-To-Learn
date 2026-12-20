@@ -1,0 +1,27 @@
+---
+// BSP Lab 3.1: bblayers.conf lists the layers; each layer.conf sets its priority. Higher priority wins.
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const L = [['core', 'poky/meta', 5], ['yocto', 'poky/meta-poky', 5], ['yoctobsp', 'poky/meta-yocto-bsp', 5], ['meta-mylab', 'meta-mylab', 6]] as const;
+const x = lin(0, 7, 330, 650);
+const Y = (i: number) => 40 + i * 34;
+---
+<Figure id="bsp-l3-prio" w={720} h={232}
+  title="Layer trong build và độ ưu tiên"
+  desc="conf/bblayers.conf liệt kê bốn layer trong biến BBLAYERS. Mỗi layer có conf/layer.conf đặt BBFILE_PRIORITY: core trong poky/meta, yocto trong meta-poky và yoctobsp trong meta-yocto-bsp đều là 5; meta-mylab là 6. Khi hai layer có recipe trùng tên, layer ưu tiên cao hơn thắng; các bbappend được áp theo thứ tự ưu tiên."
+  caption="bitbake-layers add-layer chỉ sửa conf/bblayers.conf. LAYERSERIES_COMPAT sai bản Yocto thì BitBake từ chối chạy, không phải chỉ cảnh báo.">
+  <text class="t-sm t-b" x="10" y="20">BBLAYERS (conf/bblayers.conf)</text>
+  <text class="t-sm t-b" x="330" y="20">BBFILE_PRIORITY (conf/layer.conf)</text>
+  {L.map(([n, p, v], i) => (
+    <>
+      <text class="t-sm t-mono t-b" x="10" y={Y(i) + 17}>{n}</text>
+      <text class="t-sm t-mono t-muted" x="110" y={Y(i) + 17}>{p}</text>
+      <rect class={v === 6 ? 'bx-acc' : 'bx'} x={x(0)} y={Y(i)} width={x(v) - x(0)} height="24" rx="3" />
+      <text class="t-sm t-mono t-b" x={x(v) + 8} y={Y(i) + 17}>{v}</text>
+    </>
+  ))}
+  {[0, 5, 6].map((t) => <line class="grid" x1={x(t)} y1="30" x2={x(t)} y2={Y(4) - 4} />)}
+  <text class="t-sm t-acc" x="10" y={Y(4) + 18}>recipe trùng tên: layer ưu tiên cao hơn thắng</text>
+  <text class="t-sm t-muted" x="10" y={Y(4) + 36}>bbappend của các layer được áp theo thứ tự ưu tiên</text>
+</Figure>

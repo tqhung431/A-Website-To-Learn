@@ -1,0 +1,31 @@
+---
+// BSP Lab 7.1: QEMU loading Linux directly versus QEMU starting U-Boot as firmware with -bios.
+import Figure from '../Figure.astro';
+
+const log = ['DRAM: 512 MiB', 'devicetree: board', 'Loading Environment … bad CRC', 'Hit any key to stop autoboot: 2'];
+---
+<Figure id="bsp-l7-bios" w={740} h={230}
+  title="QEMU nạp Linux trực tiếp, và QEMU chạy U-Boot"
+  desc="Hàng trên: cách runqemu làm từ Module 2, QEMU tự nạp Image và DTB rồi nhảy thẳng vào Linux, không có bootloader. Hàng dưới: Lab 7.1 gọi qemu-system-aarch64 với -bios u-boot.bin và không có -kernel. QEMU nạp U-Boot vào flash ở địa chỉ 0, CPU chạy từ đó, đóng vai Boot ROM nhảy vào bootloader. U-Boot in DRAM 512 MiB, devicetree board, Loading Environment bad CRC, Hit any key to stop autoboot 2; bấm phím là có dấu nhắc =>, từ đây U-Boot quyết định mọi việc."
+  caption="bad CRC, using default environment ở lần chạy đầu là bình thường: vùng lưu environment chưa từng được saveenv.">
+  <text class="t-sm t-b" x="10" y="18">runqemu (Module 2–6)</text>
+  <rect class="bx" x="10" y="28" width="150" height="40" rx="5" />
+  <text class="t-sm t-mono t-mid" x="85" y="52">QEMU -kernel</text>
+  <line class="ln" x1="160" y1="48" x2="226" y2="48" marker-end="url(#bsp-l7-bios-arr)" />
+  <rect class="bx-ok" x="230" y="28" width="150" height="40" rx="5" />
+  <text class="t-sm t-mid t-b" x="305" y="52">Linux</text>
+  <text class="t-sm t-muted" x="396" y="52">không có bootloader</text>
+  <text class="t-sm t-b" x="10" y="100">Lab 7.1</text>
+  <rect class="bx" x="10" y="110" width="150" height="40" rx="5" />
+  <text class="t-sm t-mono t-mid" x="85" y="134">QEMU -bios</text>
+  <text class="t-sm t-mono t-muted" x="10" y="170">u-boot.bin ở địa chỉ 0</text>
+  <line class="ln" x1="160" y1="130" x2="226" y2="130" marker-end="url(#bsp-l7-bios-arr)" />
+  <rect class="bx-acc" x="230" y="110" width="270" height="104" rx="6" />
+  <text class="t-sm t-b" x="240" y="126">U-Boot 2024.01</text>
+  {log.map((l, i) => <text class="t-sm t-mono" x="240" y={146 + i * 18}>{l}</text>)}
+  <line class="ln-acc" x1="500" y1="160" x2="536" y2="160" marker-end="url(#bsp-l7-bios-arr-acc)" />
+  <rect class="bx-ok" x="540" y="140" width="190" height="40" rx="5" />
+  <text class="t-mono t-b" x="552" y="165">=&gt;</text>
+  <text class="t-sm t-muted" x="590" y="165">bấm một phím</text>
+  <text class="t-sm t-muted" x="540" y="204">U-Boot quyết định mọi việc</text>
+</Figure>

@@ -12,6 +12,8 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabMachineErrors from '../../../../components/diagrams/bsp/LabMachineErrors.astro';
+import LabLayerSplit from '../../../../components/diagrams/bsp/LabLayerSplit.astro';
 
 ## Mục tiêu
 
@@ -167,6 +169,8 @@ $ cd ~/yocto/meta-mylab && git status --short && git log --oneline | head -3
    `linux-yocto`, dùng lại BSP có sẵn cộng với config fragment tốt hơn nhiều, vì fragment ghi rõ bạn thay đổi gì.
    </Aside>
 
+   <LabMachineErrors />
+
 7. **Đưa cấu hình phần cứng vào file máy**
 
    Mở `meta-mylab/recipes-mylab/images/mylab-image.bb`. Tìm các dòng đã thêm ở Lab 6.2 và Lab 7.3:
@@ -260,6 +264,8 @@ $ cd ~/yocto/meta-mylab && git status --short && git log --oneline | head -3
    `meta-mylab-bsp/recipes-kernel/linux/linux-yocto/`, rồi trong bbappend của BSP layer viết
    `FILESEXTRAPATHS:prepend := "${THISDIR}/linux-yocto:"` và `SRC_URI:append:mylab-qemu = " file://mylab-leds.cfg"`.
    Nhớ xoá dòng tương ứng khỏi bbappend kernel trong `meta-mylab`.
+
+   <LabLayerSplit />
 
 9. **Build và quan sát cái gì được build lại**
 

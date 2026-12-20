@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabSystemd from '../../../../components/diagrams/bsp/LabSystemd.astro';
 
 ## Mục tiêu
 
@@ -69,6 +70,8 @@ WantedBy=multi-user.target   # "enable" = gắn vào target khởi động thôn
 
 `systemd.bbclass` của Yocto lo phần "enable": nó đọc biến `SYSTEMD_SERVICE`, tạo symlink cần thiết
 trong rootfs, và thêm phụ thuộc vào systemd cho gói.
+
+<LabSystemd />
 
 ## Các bước thực hành
 

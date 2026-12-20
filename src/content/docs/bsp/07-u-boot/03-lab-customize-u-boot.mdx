@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabUbootFrag from '../../../../components/diagrams/bsp/LabUbootFrag.astro';
 
 ## Mục tiêu
 
@@ -76,6 +77,8 @@ Kconfig**, và Yocto xử lý chúng theo cùng một cách.
 
    Khác với linux-yocto (nơi `CONFIG_LOCALVERSION` bị ghi đè), recipe U-Boot dùng biến riêng
    `UBOOT_LOCALVERSION`: nó được ghi vào file `.scmversion` mà hệ thống build của U-Boot đọc khi tạo chuỗi phiên bản.
+
+   <LabUbootFrag />
 
 3. **Build và kiểm tra cấu hình**
 

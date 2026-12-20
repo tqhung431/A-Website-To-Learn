@@ -1,0 +1,33 @@
+---
+// BSP Lab 12.3: what bootm says for the good FIT, three forged ones, and the unsigned FIT without the key.
+import Figure from '../Figure.astro';
+
+const R = [
+  ['fitImage', 'khoá trong DTB', 'dev+ OK, sha256+ OK', 'boot', 'ok'],
+  ['fitImage.bad', 'sửa 1 byte kernel', 'dev+ OK, sha256 error!', 'từ chối', 'bad'],
+  ['fitImage.evil', 'ký bằng khoá khác tên dev', 'dev- error!', 'từ chối', 'bad'],
+  ['fitImage.nosig', 'bỏ signature-1', 'Failed to verify required signature', 'từ chối', 'bad'],
+  ['fitImage.nosig', 'QEMU không có -dtb', 'chỉ kiểm hash: OK', 'BOOT', 'hole'],
+];
+const Y = (i: number) => 36 + i * 38;
+---
+<Figure id="bsp-l12-attack" w={740} h={250}
+  title="bootm trả lời năm FIT"
+  desc="Năm hàng. fitImage đúng, khoá có trong DTB: dev+ OK, sha256+ OK, boot. fitImage.bad sửa một byte trong kernel: chữ ký configuration vẫn đúng vì ký lên hash, nhưng sha256 error, từ chối. fitImage.evil ký bằng khoá khác trùng tên dev: dev- error, từ chối. fitImage.nosig bỏ signature-1 trong khi khoá có required: Failed to verify required signature, từ chối. Hàng cuối: cùng fitImage.nosig nhưng QEMU chạy không có -dtb, DTB điều khiển không có khoá, U-Boot chỉ kiểm hash và boot bình thường."
+  caption="Hàng cuối là chỗ hở: không có khoá trong DTB điều khiển thì U-Boot chỉ chống hỏng dữ liệu, không chống giả mạo. Trên board thật, khoá nằm trong U-Boot đã được Boot ROM kiểm.">
+  <text class="t-sm t-b" x="10" y="20">FIT</text>
+  <text class="t-sm t-b" x="140" y="20">thay đổi</text>
+  <text class="t-sm t-b" x="330" y="20">bootm in</text>
+  <text class="t-sm t-b" x="640" y="20">kết quả</text>
+  {R.map(([f, c, m, r, k], i) => (
+    <>
+      {k === 'hole' && <rect class="zone-bad" x="4" y={Y(i) - 4} width="730" height="34" rx="5" />}
+      <text class="t-sm t-mono" x="10" y={Y(i) + 17}>{f}</text>
+      <text class="t-sm" x="140" y={Y(i) + 17}>{c}</text>
+      <text class={`t-sm t-mono ${k === 'ok' ? 't-ok' : k === 'bad' ? 't-bad' : ''}`} x="330" y={Y(i) + 17}>{m}</text>
+      <rect class={k === 'bad' ? 'bx-ok' : k === 'ok' ? 'bx-ok' : 'bx-bad'} x="630" y={Y(i)} width="96" height="26" rx="4" />
+      <text class="t-sm t-b t-mid" x="678" y={Y(i) + 17}>{r}</text>
+    </>
+  ))}
+  <line class="ln dash" x1="10" y1={Y(4) - 8} x2="730" y2={Y(4) - 8} />
+</Figure>

@@ -1,0 +1,33 @@
+---
+// BSP Lab 9.2: what the probed driver exposes to userspace, and where each value comes from.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l9-dev" w={740} h={246}
+  title="Driver mylab sau probe: DT ở trên, userspace ở dưới"
+  desc="Node mylab-dev trong device tree có elab,greeting Xin chao tu device tree, elab,revision 3 và status-gpios nối chân 6. mylab_probe đọc ba thứ đó bằng device_property_read_string, device_property_read_u32 và devm_gpiod_get_optional, rồi đăng ký misc device. Userspace thấy /dev/mylab, thiết bị ký tự major 10 misc: cat trả lời chào, echo on bật LED gpio-518, echo một chuỗi thì thay lời chào. /sys/bus/platform/devices/mylab-dev/revision trả 3. Ghi tên thiết bị vào unbind làm /dev/mylab biến mất, ghi vào bind thì probe chạy lại."
+  caption="Đổi DT là đổi hành vi, không cần sửa driver. unbind và bind trong sysfs chạy lại probe mà không gỡ module: tiện khi debug probe.">
+  <rect class="bx" x="10" y="14" width="300" height="78" rx="6" />
+  <text class="t-sm t-b" x="20" y="32">DT: mylab-dev</text>
+  <text class="t-sm t-mono" x="20" y="50">elab,greeting = "Xin chao…"</text>
+  <text class="t-sm t-mono" x="20" y="66">elab,revision = &lt;3&gt;</text>
+  <text class="t-sm t-mono" x="20" y="82">status-gpios = &lt;… 6 0&gt;</text>
+  <line class="ln" x1="310" y1="54" x2="356" y2="54" marker-end="url(#bsp-l9-dev-arr)" />
+  <rect class="bx-acc" x="360" y="14" width="370" height="78" rx="6" />
+  <text class="t-sm t-mono t-b" x="370" y="32">mylab_probe()</text>
+  <text class="t-sm t-mono" x="370" y="50">device_property_read_string / _u32</text>
+  <text class="t-sm t-mono" x="370" y="66">devm_gpiod_get_optional(dev, "status")</text>
+  <text class="t-sm t-mono" x="370" y="82">misc_register → /dev/mylab</text>
+  <line class="ln-ok" x1="545" y1="92" x2="545" y2="114" marker-end="url(#bsp-l9-dev-arr-ok)" />
+  <rect class="bx-ok" x="10" y="118" width="720" height="84" rx="6" />
+  <text class="t-sm t-b" x="20" y="136">userspace</text>
+  <text class="t-sm t-mono" x="20" y="156">cat /dev/mylab</text>
+  <text class="t-sm t-muted" x="260" y="156">Xin chao tu device tree!</text>
+  <text class="t-sm t-mono" x="20" y="174">echo on &gt; /dev/mylab</text>
+  <text class="t-sm t-muted" x="260" y="174">gpio-518 (512 + chân 6) out hi</text>
+  <text class="t-sm t-mono" x="20" y="192">…/mylab-dev/revision</text>
+  <text class="t-sm t-muted" x="260" y="192">3</text>
+  <text class="t-sm t-mono t-muted" x="480" y="156">crw------- 10, 126</text>
+  <text class="t-sm t-muted" x="480" y="174">major 10 = misc</text>
+  <text class="t-sm t-mono" x="10" y="226">echo mylab-dev &gt; …/drivers/mylab/unbind | bind</text>
+  <text class="t-sm t-muted" x="400" y="226">⇒ /dev/mylab mất, rồi probe chạy lại</text>
+</Figure>

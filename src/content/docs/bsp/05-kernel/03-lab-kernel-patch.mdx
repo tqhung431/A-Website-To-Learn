@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabPatch from '../../../../components/diagrams/bsp/LabPatch.astro';
 
 ## Mục tiêu
 
@@ -38,6 +39,8 @@ Một file do `git format-patch` sinh ra có: tác giả, ngày, tiêu đề, m�
 phần diff. Yocto (và cộng đồng kernel) coi trọng phần mô tả: sáu tháng sau, người nâng cấp kernel cần biết
 *vì sao* patch tồn tại để quyết định giữ hay bỏ. Yocto còn có quy ước thêm dòng **`Upstream-Status:`**
 (ví dụ `Pending`, `Submitted`, `Backport`, `Inappropriate [lý do]`) vào phần mô tả patch.
+
+<LabPatch />
 
 ## Các bước thực hành
 

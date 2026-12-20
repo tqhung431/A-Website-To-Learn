@@ -11,6 +11,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabHostTarget from '../../../../components/diagrams/bsp/LabHostTarget.astro';
 
 ## Mục tiêu
 
@@ -23,6 +24,8 @@ import Quiz from '../../../../components/Quiz.astro';
 **Máy host** (hay *build machine*) là máy bạn dùng để biên dịch. **Máy target** là thiết bị
 sẽ chạy phần mềm (board ARM, hoặc QEMU giả lập ARM). Hai máy thường khác kiến trúc CPU
 (x86_64 vs ARM), nên ta phải **cross-compile** — sẽ học kỹ ở Module 1.
+
+<LabHostTarget />
 
 Yocto build *toàn bộ* hệ điều hành từ mã nguồn — kể cả trình biên dịch của chính nó — nên
 tốn rất nhiều tài nguyên:

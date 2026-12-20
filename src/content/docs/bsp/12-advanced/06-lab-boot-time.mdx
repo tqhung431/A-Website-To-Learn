@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabBootStages from '../../../../components/diagrams/bsp/LabBootStages.astro';
 
 ## Mục tiêu
 
@@ -23,13 +24,7 @@ import Quiz from '../../../../components/Quiz.astro';
 
 ### Các chặng của một lần boot
 
-```
- bật nguồn                                                                ứng dụng sẵn sàng
-    │ ROM/SPL │ U-Boot (+ bootdelay) │ kernel │ userspace (systemd → dịch vụ) │
-    ├─────────┼──────────────────────┼────────┼───────────────────────────────┤
-    công cụ:     ts, bootstage          dmesg,   systemd-analyze
-                                        initcall_debug
-```
+<LabBootStages />
 
 "Boot xong" là lúc **sản phẩm làm được việc của nó**: camera có hình, máy POS nhận thẻ, gateway gửi được dữ liệu.
 Không phải lúc hiện dấu nhắc đăng nhập. Hãy định nghĩa mốc này trước khi tối ưu.

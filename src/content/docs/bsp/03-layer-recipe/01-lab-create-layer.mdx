@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabLayerPriority from '../../../../components/diagrams/bsp/LabLayerPriority.astro';
 
 ## Mục tiêu
 
@@ -30,6 +31,8 @@ Khi BitBake khởi động, nó đọc `conf/bblayers.conf` trong thư mục bui
   có recipe trùng tên, recipe của layer có priority **cao hơn** thắng; `.bbappend` của các layer được
   áp dụng theo thứ tự priority.
 - Layer tương thích với bản Yocto nào (`LAYERSERIES_COMPAT`) — sai là BitBake từ chối chạy.
+
+<LabLayerPriority />
 
 ## Các bước thực hành
 

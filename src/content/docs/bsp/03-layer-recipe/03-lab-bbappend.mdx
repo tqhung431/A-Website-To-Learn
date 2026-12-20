@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabFilesPath from '../../../../components/diagrams/bsp/LabFilesPath.astro';
 
 ## Mục tiêu
 
@@ -42,6 +43,8 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 - Dấu `:` ở cuối là dấu phân cách danh sách — đừng quên.
 
 Kết quả: BitBake tìm thấy `motd` của bạn **trước** bản gốc.
+
+<LabFilesPath />
 
 ## Các bước thực hành
 

@@ -1,0 +1,31 @@
+---
+// BSP Lab 5.2: edit in kernel-source, commit, format-patch into the layer, list it in SRC_URI, prove it from clean.
+import Figure from '../Figure.astro';
+
+const S = [
+  ['sửa init/main.c', 'trong kernel-source (repo git)', 'bx'],
+  ['git commit -s', 'thử: -c compile -f, runqemu', 'bx'],
+  ['git format-patch -1', '→ linux-yocto/0001-….patch', 'bx-acc'],
+  ['SRC_URI += "file://…patch"', 'trong linux-yocto_%.bbappend', 'bx-acc'],
+  ['-c cleansstate, bitbake', 'do_patch tự áp patch', 'bx-ok'],
+];
+const Y = (i: number) => 16 + i * 44;
+---
+<Figure id="bsp-l5-patch" w={720} h={244}
+  title="Vòng đời một patch kernel"
+  desc="Năm bước. Sửa init/main.c trong kernel-source, một repo git đã checkout đúng nhánh. git commit -s, build thử bằng -c compile -f và chạy runqemu. git format-patch -1 xuất commit thành file 0001-….patch trong thư mục linux-yocto của layer. Thêm file đó vào SRC_URI trong linux-yocto_%.bbappend. Kiểm chứng từ trạng thái sạch: cleansstate rồi bitbake, do_patch tự áp patch và commit của bạn nằm trên cùng của git log."
+  caption="Bước cuối là bước quan trọng nhất: chỉ khi build từ trạng thái sạch mà thay đổi vẫn còn thì patch mới thật sự nằm trong layer, không phải sót lại trong kernel-source.">
+  {S.map(([c, d, k], i) => (
+    <>
+      <rect class={k} x="10" y={Y(i)} width="290" height="34" rx="5" />
+      <text class="t-sm t-mono t-b" x="20" y={Y(i) + 22}>{c}</text>
+      <text class="t-sm t-muted" x="316" y={Y(i) + 22}>{d}</text>
+      {i < 4 && <line class="ln" x1="155" y1={Y(i) + 34} x2="155" y2={Y(i + 1) - 3} marker-end="url(#bsp-l5-patch-arr)" />}
+    </>
+  ))}
+  <path class="ln-bad dash" d={`M500 ${Y(0) + 17} H554`} fill="none" />
+  <text class="t-sm t-bad" x="560" y={Y(0) + 14}>sửa tay ở đây mất khi</text>
+  <text class="t-sm t-bad" x="560" y={Y(0) + 30}>do_unpack chạy lại</text>
+  <text class="t-sm t-ok" x="560" y={Y(4) + 14}>git log: commit của</text>
+  <text class="t-sm t-ok" x="560" y={Y(4) + 30}>bạn nằm trên cùng</text>
+</Figure>

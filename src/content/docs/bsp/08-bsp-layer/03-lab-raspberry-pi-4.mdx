@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabRpiBoot from '../../../../components/diagrams/bsp/LabRpiBoot.astro';
 
 ## Mục tiêu
 
@@ -154,15 +155,7 @@ có board. Kỹ năng đọc BSP layer của hãng mới là phần quan trọng
 
    Pi không giống board "chuẩn" ở Module 1 và 7: **GPU khởi động trước CPU**.
 
-   ```
-   ROM trong SoC ──▶ bootloader trong EEPROM (Pi 4) ──▶ start4.elf (firmware GPU, trên phân vùng FAT)
-                                                              │ đọc config.txt
-                                                              │ nạp bcm2711-rpi-4-b.dtb + overlays/*.dtbo
-                                                              │ sửa DT: bộ nhớ, MAC, cmdline.txt → /chosen/bootargs
-                                                              │ nạp kernel8.img
-                                                              ▼
-                                                        Linux kernel trên CPU ARM
-   ```
+   <LabRpiBoot />
 
    Firmware GPU đóng vai trò của SPL + U-Boot. Muốn có U-Boot (để dùng script boot, tải kernel qua mạng...),
    đặt `RPI_USE_U_BOOT = "1"`. Khi đó `kernel8.img` thực chất là `u-boot.bin`, và U-Boot đọc `boot.scr`, đúng như

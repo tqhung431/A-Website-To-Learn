@@ -12,6 +12,8 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import Autoload from '../../../../components/diagrams/bsp/Autoload.astro';
+import LabMylabDev from '../../../../components/diagrams/bsp/LabMylabDev.astro';
 
 ## Mục tiêu
 
@@ -344,14 +346,7 @@ dành cho LED của Lab 6.2). Driver sẽ:
 
    Chuyện gì đã xảy ra:
 
-   ```
-   kernel đọc DTB ──▶ tạo platform_device "mylab-dev" ──▶ uevent MODALIAS=of:Nmylab-devT(null)Celab,mylab-dev
-                                                                │
-   systemd-udevd ◀──────────────────────────────────────────────┘
-        │ tra modules.alias: khớp "of:N*T*Celab,mylab-dev"
-        ▼
-   modprobe mylab ──▶ driver đăng ký ──▶ bus platform so compatible ──▶ mylab_probe()
-   ```
+   <Autoload />
 
    Kiểm tra từng mắt xích:
 
@@ -398,6 +393,8 @@ dành cho LED của Lab 6.2). Driver sẽ:
 
    - `gpio-518` = base 512 + chân 6. Nhãn `status` là tên mà driver dùng trong `devm_gpiod_get_optional(dev, "status", ...)`.
    - `gpio-517` là LED heartbeat của Lab 6.2, nên trạng thái `hi`/`lo` của nó thay đổi liên tục.
+
+   <LabMylabDev />
 
 9. **Gỡ và gắn lại driver mà không gỡ module**
 

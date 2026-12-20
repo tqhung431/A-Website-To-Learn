@@ -1,0 +1,28 @@
+---
+// BSP Lab 1.1: reading a toolchain name, part by part.
+import Figure from '../Figure.astro';
+
+const parts = [
+  { t: 'aarch64', n: 'kiến trúc CPU', d: 'aarch64 = ARM 64-bit, arm = 32-bit, riscv64' },
+  { t: 'linux', n: 'hệ điều hành target', d: 'none = bare-metal, ví dụ arm-none-eabi-gcc' },
+  { t: 'gnu', n: 'ABI, thư viện C', d: 'gnu = glibc; musl; gnueabihf cho ARM 32-bit' },
+  { t: 'gcc', n: 'công cụ', d: 'gcc, ld, objdump, readelf, gdb' },
+];
+const W = [96, 72, 56, 56];
+const X = W.map((_, i) => 10 + W.slice(0, i).reduce((a, b) => a + b + 22, 0));
+---
+<Figure id="bsp-l1-triplet" w={720} h={226}
+  title="Đọc tên toolchain: target triplet"
+  desc="Tên aarch64-linux-gnu-gcc tách thành bốn phần. aarch64 là kiến trúc CPU: ARM 64-bit; arm là 32-bit, còn có riscv64. linux là hệ điều hành target; none nghĩa là bare-metal như arm-none-eabi-gcc cho MCU. gnu là ABI và thư viện C: glibc; có thể là musl, hoặc gnueabihf cho ARM 32-bit hard-float. gcc là công cụ; cùng tiền tố còn có ld, objdump, readelf, gdb."
+  caption="Trong Yocto bạn sẽ thấy aarch64-poky-linux-gcc: phần chen giữa là tên vendor, ở đây là distro tham chiếu poky.">
+  {parts.map((p, i) => (
+    <>
+      <rect class={i === 0 ? 'bx-acc' : 'bx'} x={X[i]} y="14" width={W[i]} height="34" rx="5" />
+      <text class="t-mono t-b t-mid" x={X[i] + W[i] / 2} y="36">{p.t}</text>
+      {i < 3 && <text class="t-mono t-mid t-muted" x={X[i] + W[i] + 11} y="36">-</text>}
+      <path class="ln dash" d={`M${X[i] + W[i] / 2} 48 V${78 + (3 - i) * 36} H${X[3] + W[3] + 30}`} fill="none" />
+      <text class="t-sm t-b" x={X[3] + W[3] + 38} y={82 + (3 - i) * 36}>{p.n}</text>
+      <text class="t-sm t-muted" x={X[3] + W[3] + 38} y={97 + (3 - i) * 36}>{p.d}</text>
+    </>
+  ))}
+</Figure>

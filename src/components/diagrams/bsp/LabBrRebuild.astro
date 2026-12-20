@@ -1,0 +1,30 @@
+---
+// BSP Lab 11.1: adding a package is incremental; removing one leaves it in output/target until make clean.
+import Figure from '../Figure.astro';
+
+const R = [
+  { a: 'chọn htop, make', t: 'build ncurses + htop, tạo lại rootfs', s: 'htop có', c: 'bx-ok', cost: 'vài phút' },
+  { a: 'bỏ htop, make', t: 'không gỡ gì khỏi output/target/', s: 'htop VẪN còn', c: 'bx-bad', cost: 'vài giây' },
+  { a: 'make clean && make', t: 'xoá output/, giữ .config và dl/', s: 'sạch', c: 'bx-ok', cost: 'gần bằng lần đầu' },
+];
+const Y = (i: number) => 34 + i * 52;
+---
+<Figure id="bsp-l11-rebuild" w={740} h={226}
+  title="Buildroot: thêm thì nhanh, bỏ thì không sạch"
+  desc="Ba lần build. Chọn htop trong menuconfig rồi make: chỉ ncurses và htop được build, rootfs được tạo lại, htop có trong output/target, mất vài phút. Bỏ chọn htop rồi make: Buildroot không gỡ gì khỏi output/target, htop vẫn còn, mất vài giây. make clean rồi make: xoá cả output, giữ .config và dl, image sạch nhưng lâu gần bằng lần đầu vì không có gì giống sstate."
+  caption="Buildroot theo dõi theo dấu thời gian của từng package, không theo chữ ký như sstate. Đổi cấu hình lớn hay bỏ package thì build lại toàn bộ.">
+  <text class="t-sm t-b" x="10" y="20">thao tác</text>
+  <text class="t-sm t-b" x="200" y="20">Buildroot làm gì</text>
+  <text class="t-sm t-b" x="500" y="20">output/target/usr/bin/htop</text>
+  {R.map((r, i) => (
+    <>
+      <text class="t-sm t-mono" x="10" y={Y(i) + 24}>{r.a}</text>
+      <rect class="bx" x="200" y={Y(i)} width="280" height="40" rx="5" />
+      <text class="t-sm" x="210" y={Y(i) + 17}>{r.t}</text>
+      <text class="t-sm t-muted" x="210" y={Y(i) + 33}>{r.cost}</text>
+      <rect class={r.c} x="500" y={Y(i)} width="230" height="40" rx="5" />
+      <text class="t-sm t-b" x="510" y={Y(i) + 25}>{r.s}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x="10" y="216">đổi hostname, thêm file overlay: chỉ cần make, image luôn tạo lại từ output/target/</text>
+</Figure>

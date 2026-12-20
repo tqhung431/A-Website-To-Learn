@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabGdbTunnel from '../../../../components/diagrams/bsp/LabGdbTunnel.astro';
 
 ## Mục tiêu
 
@@ -86,6 +87,8 @@ SDK (`(sdk) $`) đứng trong `~/labs/mylab-ctl`. `/tmp/mylab-ctl` trên máy �
    - `-N`: không mở shell, chỉ giữ đường hầm. Terminal này đứng yên là đúng.
 
    Với board thật có IP riêng thì không cần bước này: gdb kết nối thẳng tới `<ip-board>:2345`.
+
+   <LabGdbTunnel />
 
 5. **Kết nối gdb của SDK**
 

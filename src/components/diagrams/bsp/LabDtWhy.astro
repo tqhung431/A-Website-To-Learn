@@ -1,0 +1,35 @@
+---
+// BSP Lab 1.2: before device tree, one kernel build per board; with device tree, one kernel and one DTB per board.
+import Figure from '../Figure.astro';
+
+const boards = ['board A', 'board B', 'board C'];
+---
+<Figure id="bsp-l1-dtwhy" w={720} h={214}
+  title="Vì sao ARM Linux cần device tree"
+  desc="Bên trái, cách cũ: mô tả phần cứng viết cứng trong mã C của kernel, file arch/arm/mach-xxx/board-yyy.c, nên mỗi board một bản kernel build riêng: kernel A, kernel B, kernel C. Bên phải, với device tree: một kernel image duy nhất, cộng mỗi board một file DTB. Bootloader nạp kernel và DTB của board đó rồi truyền cho kernel."
+  caption="PC tự khai báo phần cứng qua PCI, USB và ACPI. SoC ARM thì không: UART, I2C, GPIO chỉ là vùng thanh ghi ở địa chỉ cố định, nên phải có ai đó mô tả chúng cho kernel.">
+  <text class="t-sm t-b" x="10" y="20">trước: board file trong mã C</text>
+  {boards.map((b, i) => (
+    <>
+      <rect class="bx-bad" x="10" y={34 + i * 52} width="140" height="40" rx="5" />
+      <text class="t-sm t-mid t-b" x="80" y={51 + i * 52}>kernel {'ABC'[i]}</text>
+      <text class="t-sm t-mid t-mono t-muted" x="80" y={67 + i * 52}>board-{'abc'[i]}.c</text>
+      <line class="ln" x1="150" y1={54 + i * 52} x2="186" y2={54 + i * 52} marker-end="url(#bsp-l1-dtwhy-arr)" />
+      <text class="t-sm" x="192" y={58 + i * 52}>{b}</text>
+    </>
+  ))}
+  <line class="ln dash" x1="300" y1="14" x2="300" y2="196" />
+  <text class="t-sm t-b" x="330" y="20">sau: một kernel + mỗi board một DTB</text>
+  <rect class="bx-ok" x="330" y="86" width="130" height="40" rx="5" />
+  <text class="t-sm t-mid t-b" x="395" y="103">một Image</text>
+  <text class="t-sm t-mid t-muted" x="395" y="119">cho cả họ SoC</text>
+  {boards.map((b, i) => (
+    <>
+      <line class="ln" x1="460" y1="106" x2="496" y2={54 + i * 52} marker-end="url(#bsp-l1-dtwhy-arr)" />
+      <rect class="bx-acc" x="500" y={38 + i * 52} width="80" height="32" rx="4" />
+      <text class="t-sm t-mid t-mono" x="540" y={58 + i * 52}>{'abc'[i]}.dtb</text>
+      <line class="ln" x1="580" y1={54 + i * 52} x2="616" y2={54 + i * 52} marker-end="url(#bsp-l1-dtwhy-arr)" />
+      <text class="t-sm" x="622" y={58 + i * 52}>{b}</text>
+    </>
+  ))}
+</Figure>

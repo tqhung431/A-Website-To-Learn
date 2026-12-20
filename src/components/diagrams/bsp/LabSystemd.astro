@@ -1,0 +1,37 @@
+---
+// BSP Lab 4.2: systemd starts the heartbeat service through multi-user.target and restarts it after a crash.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l4-systemd" w={740} h={242}
+  title="Service mylab-heartbeat từ lúc boot tới lúc bị kill"
+  desc="Kernel chạy PID 1 là systemd. systemd kéo multi-user.target. Thư mục multi-user.target.wants có symlink tới mylab-heartbeat.service, do systemd.bbclass tạo lúc build vì SYSTEMD_AUTO_ENABLE bằng enable. Service chạy ExecStart /usr/bin/mylab-heartbeat. Khi tiến trình bị kill -9, Restart=on-failure khiến systemd chạy lại sau RestartSec 2 giây với PID mới. Còn systemctl stop thì systemd không chạy lại."
+  caption="Phần enable xảy ra lúc build, không phải lúc chạy: systemd.bbclass đọc SYSTEMD_SERVICE và tạo sẵn symlink trong rootfs.">
+  <rect class="bx" x="10" y="20" width="110" height="40" rx="5" />
+  <text class="t-sm t-mid t-b" x="65" y="45">kernel</text>
+  <line class="ln" x1="120" y1="40" x2="146" y2="40" marker-end="url(#bsp-l4-systemd-arr)" />
+  <rect class="bx-acc" x="150" y="20" width="140" height="40" rx="5" />
+  <text class="t-sm t-mid t-b" x="220" y="37">systemd</text>
+  <text class="t-sm t-mid t-muted" x="220" y="53">PID 1</text>
+  <line class="ln" x1="290" y1="40" x2="316" y2="40" marker-end="url(#bsp-l4-systemd-arr)" />
+  <rect class="bx" x="320" y="20" width="170" height="40" rx="5" />
+  <text class="t-sm t-mono t-mid" x="405" y="45">multi-user.target</text>
+  <line class="ln" x1="490" y1="40" x2="516" y2="40" marker-end="url(#bsp-l4-systemd-arr)" />
+  <rect class="bx-ok" x="520" y="20" width="210" height="40" rx="5" />
+  <text class="t-sm t-mono t-mid" x="625" y="45">mylab-heartbeat.service</text>
+  <text class="t-sm t-mono t-muted" x="320" y="84">multi-user.target.wants/ → symlink</text>
+  <text class="t-sm t-muted" x="320" y="101">tạo lúc build: SYSTEMD_AUTO_ENABLE = "enable"</text>
+  <line class="ln-ok" x1="625" y1="60" x2="625" y2="116" marker-end="url(#bsp-l4-systemd-arr-ok)" />
+  <rect class="bx-ok" x="520" y="120" width="210" height="40" rx="5" />
+  <text class="t-sm t-mono" x="530" y="137">/usr/bin/mylab-heartbeat</text>
+  <text class="t-sm t-muted" x="530" y="153">MainPID=245</text>
+  <line class="ln-bad" x1="520" y1="140" x2="386" y2="140" marker-end="url(#bsp-l4-systemd-arr-bad)" />
+  <text class="t-sm t-mono t-bad" x="400" y="132">kill -9 245</text>
+  <rect class="bx-bad" x="240" y="120" width="142" height="40" rx="5" />
+  <text class="t-sm t-mid" x="311" y="137">thoát bất thường</text>
+  <text class="t-sm t-mid t-mono t-muted" x="311" y="153">Restart=on-failure</text>
+  <path class="ln-ok dash" d="M311 160 V200 H625 V164" fill="none" marker-end="url(#bsp-l4-systemd-arr-ok)" />
+  <text class="t-sm t-ok" x="330" y="194">sau RestartSec=2: chạy lại, PID mới</text>
+  <text class="t-sm t-muted" x="10" y="140">systemctl stop:</text>
+  <text class="t-sm t-muted" x="10" y="156">không chạy lại</text>
+  <text class="t-sm t-muted" x="10" y="228">kiểm tra: systemctl status mylab-heartbeat, journalctl -u mylab-heartbeat</text>
+</Figure>

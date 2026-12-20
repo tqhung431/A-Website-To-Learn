@@ -1,0 +1,30 @@
+---
+// BSP Lab 7.3: bootstd finds /boot/boot.scr on the first partition of the .wic disk and runs it.
+import Figure from '../Figure.astro';
+
+const cmd = ['setenv bootargs … root=/dev/vda1', 'load … ${kernel_addr_r} /boot/Image', 'booti ${kernel_addr_r} - ${fdt_addr}'];
+---
+<Figure id="bsp-l7-scr" w={740} h={244}
+  title="boot.scr trên đĩa .wic và bootflow scan"
+  desc="Ảnh đĩa mylab-image.wic có bảng phân vùng MBR ở đầu, chừa 1 MiB, rồi phân vùng 1, ext4, chứa rootfs với /boot/Image và /boot/boot.scr. U-Boot chạy bootflow scan -lb: quét bootdev virtio, thấy phân vùng 1 có /boot/boot.scr và chạy nó. Script đặt bootargs root=/dev/vda1, load Image vào kernel_addr_r, rồi booti với DTB của QEMU ở fdt_addr. bootstd đặt sẵn devtype, devnum và distro_bootpart nên script không ghi cứng virtio 0:1."
+  caption="Có bảng phân vùng nên rootfs giờ là /dev/vda1, không còn /dev/vda. bootstd quét theo phân vùng: đĩa không có bảng phân vùng thì bootflow scan không thấy gì.">
+  <text class="t-sm t-b" x="10" y="18">mylab-image.wic (vda)</text>
+  <rect class="bx-ghost" x="10" y="28" width="50" height="76" rx="3" />
+  <text class="t-sm t-mid t-mono" x="35" y="62">MBR</text>
+  <text class="t-sm t-mid t-muted" x="35" y="80">1 MiB</text>
+  <rect class="bx-ok" x="64" y="28" width="250" height="76" rx="3" />
+  <text class="t-sm t-b" x="74" y="46">vda1: ext4, rootfs</text>
+  <text class="t-sm t-mono" x="74" y="68">/boot/Image</text>
+  <text class="t-sm t-mono t-acc" x="74" y="88">/boot/boot.scr</text>
+  <rect class="bx-acc" x="400" y="28" width="330" height="40" rx="5" />
+  <text class="t-sm t-mono" x="410" y="52">bootflow scan -lb</text>
+  <text class="t-sm t-muted t-end" x="720" y="52">quét virtio, mmc…</text>
+  <path class="ln-acc dash" d="M400 48 H340 V88 H318" fill="none" marker-end="url(#bsp-l7-scr-arr-acc)" />
+  <text class="t-sm t-acc" x="330" y="122">thấy script ở phân vùng 1</text>
+  <rect class="bx" x="10" y="140" width="530" height="84" rx="6" />
+  <text class="t-sm t-b" x="20" y="158">boot.scr chạy (devtype, devnum, distro_bootpart đặt sẵn)</text>
+  {cmd.map((c, i) => <text class="t-sm t-mono" x="20" y={178 + i * 17}>{c}</text>)}
+  <line class="ln-ok" x1="540" y1="182" x2="576" y2="182" marker-end="url(#bsp-l7-scr-arr-ok)" />
+  <rect class="bx-ok" x="580" y="162" width="150" height="40" rx="5" />
+  <text class="t-sm t-mid t-b" x="655" y="186">Linux, root=vda1</text>
+</Figure>

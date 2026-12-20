@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, FileTree } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabWorkdir from '../../../../components/diagrams/bsp/LabWorkdir.astro';
 
 ## Mục tiêu
 
@@ -117,6 +118,8 @@ Mọi lệnh trong lab này chạy trên host, trong thư mục build đã sourc
      - recipe-sysroot-native/ công cụ chạy trên host dùng khi build
      - temp/ **log và script của mọi task**
    </FileTree>
+
+   <LabWorkdir />
 
    Tên `cortexa57-poky-linux` là *package architecture*: gói được tối ưu cho Cortex-A57 và dùng chung
    cho mọi MACHINE có CPU này. Gói phụ thuộc vào board (kernel, device tree) nằm ở `qemuarm64-poky-linux`.

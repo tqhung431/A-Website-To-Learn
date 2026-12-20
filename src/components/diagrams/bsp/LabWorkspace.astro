@@ -1,0 +1,33 @@
+---
+// BSP Lab 10.2: devtool adds a workspace layer whose bbappend points the recipe at a local git tree.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l10-ws" w={740} h={240}
+  title="devtool modify: layer workspace và externalsrc"
+  desc="devtool modify u-boot tạo layer workspace trong thư mục build và thêm nó vào bblayers.conf. Trong workspace/appends có u-boot_%.bbappend inherit externalsrc, EXTERNALSRC trỏ tới workspace/sources/u-boot. Thư mục đó là một repo git: thẻ devtool-base là mã gốc trong SRC_URI, các patch có sẵn là commit phía trên, nhánh devtool là chỗ bạn commit, ví dụ thêm cmd/mylab.c. devtool finish u-boot ../meta-mylab-bsp chạy git format-patch devtool-base..HEAD, chép patch vào BSP layer, cập nhật u-boot_%.bbappend đã có và gỡ recipe khỏi workspace."
+  caption="Sau devtool finish, sửa bbappend cho lịch sự: devtool thêm patch vào SRC_URI không có override máy, BSP layer phải dùng SRC_URI:append:mylab-qemu.">
+  <rect class="bx" x="10" y="14" width="300" height="90" rx="6" />
+  <text class="t-sm t-mono t-b" x="20" y="32">build-qemu/workspace/  (layer)</text>
+  <text class="t-sm t-mono" x="32" y="54">appends/u-boot_%.bbappend</text>
+  <text class="t-sm t-mono t-acc" x="44" y="72">inherit externalsrc</text>
+  <text class="t-sm t-mono t-acc" x="44" y="90">EXTERNALSRC = …/sources/u-boot</text>
+  <line class="ln-acc" x1="310" y1="80" x2="356" y2="80" marker-end="url(#bsp-l10-ws-arr-acc)" />
+  <rect class="bx-acc" x="360" y="14" width="370" height="130" rx="6" />
+  <text class="t-sm t-mono t-b" x="370" y="32">workspace/sources/u-boot  (git)</text>
+  <circle class="dot-muted" cx="384" cy="62" r="5" />
+  <text class="t-sm t-mono" x="396" y="66">devtool-base: mã gốc trong SRC_URI</text>
+  <line class="ln" x1="384" y1="67" x2="384" y2="87" />
+  <circle class="dot" cx="384" cy="92" r="5" />
+  <text class="t-sm" x="396" y="96">patch có sẵn của recipe</text>
+  <line class="ln" x1="384" y1="97" x2="384" y2="117" />
+  <circle class="dot-acc" cx="384" cy="122" r="5" />
+  <text class="t-sm t-mono t-acc" x="396" y="126">devtool: cmd: them lenh mylab</text>
+  <text class="t-sm t-mono" x="10" y="132">conf/bblayers.conf += workspace</text>
+  <line class="ln-ok" x1="545" y1="144" x2="545" y2="168" marker-end="url(#bsp-l10-ws-arr-ok)" />
+  <text class="t-sm t-mono t-ok" x="556" y="162">devtool finish</text>
+  <rect class="bx-ok" x="200" y="172" width="530" height="54" rx="6" />
+  <text class="t-sm t-mono t-b" x="210" y="190">meta-mylab-bsp/recipes-bsp/u-boot/</text>
+  <text class="t-sm t-mono" x="210" y="210">0001-cmd-them-lenh-mylab-cho-Embedded-Lab.patch + bbappend</text>
+  <text class="t-sm t-muted" x="10" y="200">format-patch</text>
+  <text class="t-sm t-mono t-muted" x="10" y="216">devtool-base..HEAD</text>
+</Figure>

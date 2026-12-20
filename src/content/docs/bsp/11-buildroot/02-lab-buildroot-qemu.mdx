@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabBrRebuild from '../../../../components/diagrams/bsp/LabBrRebuild.astro';
 
 ## Mục tiêu
 
@@ -166,6 +167,8 @@ import Quiz from '../../../../components/Quiz.astro';
    `make clean` xoá toàn bộ `output/` (giữ `.config` và `dl/`). Lần build này lâu gần bằng lần đầu, vì không có cơ
    chế nào giống sstate. Đổi hostname, thêm file overlay... thì chỉ cần `make`: Buildroot luôn tạo lại image từ
    `target/`.
+
+   <LabBrRebuild />
 
 9. **So sánh với Yocto**
 

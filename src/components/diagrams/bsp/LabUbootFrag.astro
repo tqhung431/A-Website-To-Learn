@@ -1,0 +1,26 @@
+---
+// BSP Lab 7.2: a U-Boot config fragment in the layer changes the prompt and the autoboot delay.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l7-frag" w={720} h={200}
+  title="Fragment cho U-Boot, cùng cơ chế với kernel"
+  desc="qemu_arm64_defconfig là cấu hình nền. File mylab-uboot.cfg trong recipes-bsp/u-boot/files có hai dòng CONFIG_SYS_PROMPT bằng mylab=> và CONFIG_BOOTDELAY bằng 5, được u-boot_%.bbappend thêm vào SRC_URI. do_configure ghép hai nguồn thành .config. Kết quả trên console: Hit any key to stop autoboot 5, và dấu nhắc mylab=>."
+  caption="Kiến thức Module 5 dùng lại nguyên vẹn: U-Boot cũng là Kconfig, cũng có -c menuconfig và -c diffconfig để sinh fragment.">
+  <rect class="bx" x="10" y="20" width="220" height="40" rx="5" />
+  <text class="t-sm t-mono" x="20" y="44">qemu_arm64_defconfig</text>
+  <rect class="bx-acc" x="10" y="76" width="220" height="74" rx="5" />
+  <text class="t-sm t-mono t-b" x="20" y="94">mylab-uboot.cfg</text>
+  <text class="t-sm t-mono" x="20" y="114">CONFIG_SYS_PROMPT="mylab=&gt; "</text>
+  <text class="t-sm t-mono" x="20" y="132">CONFIG_BOOTDELAY=5</text>
+  <text class="t-sm t-mono t-muted" x="10" y="176">u-boot_%.bbappend: SRC_URI += …cfg</text>
+  <line class="ln" x1="230" y1="40" x2="286" y2="80" marker-end="url(#bsp-l7-frag-arr)" />
+  <line class="ln" x1="230" y1="112" x2="286" y2="92" marker-end="url(#bsp-l7-frag-arr)" />
+  <rect class="bx" x="290" y="66" width="130" height="40" rx="5" />
+  <text class="t-sm t-mono t-mid" x="355" y="84">do_configure</text>
+  <text class="t-sm t-mono t-mid t-muted" x="355" y="99">→ .config</text>
+  <line class="ln-ok" x1="420" y1="86" x2="456" y2="86" marker-end="url(#bsp-l7-frag-arr-ok)" />
+  <rect class="bx-ok" x="460" y="46" width="250" height="80" rx="6" />
+  <text class="t-sm t-mono" x="470" y="70">U-Boot 2024.01 …</text>
+  <text class="t-sm t-mono" x="470" y="90">Hit any key … autoboot:  <tspan class="t-acc">5</tspan></text>
+  <text class="t-sm t-mono t-acc" x="470" y="112">mylab=&gt;</text>
+</Figure>

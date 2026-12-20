@@ -1,0 +1,27 @@
+---
+// BSP Lab 7.3: a DTB that describes a PL061 the machine does not have; the kernel reads empty space and dies.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-l7-mismatch" w={740} h={236}
+  title="DTB không khớp phần cứng"
+  desc="Bên trái là mylab-virt.dtb từ Lab 6.2, lấy nền ở chế độ QEMU không firmware, nên có node pl061@9030000 và gpio-keys. Bên phải là phần cứng thật lúc chạy với -bios: máy virt bật ACPI và bỏ PL061, ở 0x9030000 không có gì. Kernel tin DTB, tạo thiết bị AMBA và đọc thanh ghi ID ở địa chỉ đó: synchronous external abort, Kernel panic. Không có earlycon thì chỉ thấy Starting kernel rồi im lặng. Sửa: chạy QEMU với virt,acpi=off để phần cứng khớp với DTB."
+  caption="Lỗi kinh điển khi dùng DTB của board gần giống hoặc của revision cũ. Treo im lặng sau Starting kernel: thêm earlycon trước khi nghi thứ khác.">
+  <rect class="bx-acc" x="10" y="20" width="250" height="110" rx="6" />
+  <text class="t-sm t-b" x="20" y="40">DTB nói (mylab-virt.dtb)</text>
+  <text class="t-sm t-mono" x="20" y="64">pl011@9000000  UART</text>
+  <text class="t-sm t-mono t-bad" x="20" y="84">pl061@9030000  GPIO</text>
+  <text class="t-sm t-mono" x="20" y="104">gpio-keys</text>
+  <text class="t-sm t-muted" x="20" y="122">nền lấy ở chế độ không firmware</text>
+  <rect class="bx" x="480" y="20" width="250" height="110" rx="6" />
+  <text class="t-sm t-b" x="490" y="40">máy thật lúc chạy -bios</text>
+  <text class="t-sm t-mono" x="490" y="64">pl011@9000000  UART</text>
+  <rect class="bx-bad" style="fill-opacity:.3" x="488" y="72" width="234" height="18" rx="3" />
+  <text class="t-sm t-mono t-bad" x="494" y="85">0x9030000: không có gì</text>
+  <text class="t-sm t-muted" x="490" y="122">ACPI bật, PL061 bị bỏ</text>
+  <line class="ln-bad" x1="260" y1="80" x2="476" y2="80" marker-end="url(#bsp-l7-mismatch-arr-bad)" />
+  <text class="t-sm t-mid" x="368" y="72">kernel đọc thanh ghi ID</text>
+  <rect class="zone-bad" x="10" y="148" width="720" height="40" rx="6" />
+  <text class="t-sm t-mono t-bad" x="22" y="173">synchronous external abort … pc : amba_read_periphid … Kernel panic</text>
+  <text class="t-sm t-ok" x="10" y="216">sửa: -machine virt,acpi=off để phần cứng có PL061 như DTB nói</text>
+  <text class="t-sm t-muted t-end" x="730" y="216">thấy được lỗi nhờ earlycon</text>
+</Figure>

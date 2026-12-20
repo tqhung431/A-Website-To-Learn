@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import LabQemuBios from '../../../../components/diagrams/bsp/LabQemuBios.astro';
 
 ## Mục tiêu
 
@@ -60,6 +61,8 @@ import Quiz from '../../../../components/Quiz.astro';
 
    - `-bios <file>`: nạp file vào vùng flash ở địa chỉ 0 và CPU bắt đầu chạy từ đó — đóng vai "Boot ROM nhảy vào bootloader".
    - Không có `-kernel`: QEMU không tự nạp Linux nữa, mọi việc giờ do U-Boot quyết định.
+
+   <LabQemuBios />
 
 4. **Dừng autoboot**
 
