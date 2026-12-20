@@ -22,8 +22,8 @@ export default defineConfig({
   redirects: withBase(redirects),
   integrations: [
     starlight({
-      title: 'Embedded Lab',
-      description: 'Học BSP, Yocto, firmware, DSA, RTOS và system design theo dạng lab — bằng tiếng Việt.',
+      title: 'Tech Lab',
+      description: 'Học BSP, Yocto, firmware, DSA, RTOS, system design và IT business analysis theo dạng lab — bằng tiếng Việt.',
       // The site content is Vietnamese; the repository (folders, code, docs) is English.
       defaultLocale: 'root',
       locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },

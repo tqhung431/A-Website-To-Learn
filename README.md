@@ -1,9 +1,9 @@
-# Embedded Lab
+# Tech Lab
 
 A lab-first website for learning **BSP / embedded Linux with Yocto**, **data structures &
 algorithms** (for any software engineer, with many embedded examples), **RTOS on
-microcontrollers** (FreeRTOS on Cortex-M) and **system design** for web services that stay fast
-and available under load. The lessons are written in **Vietnamese**; the repository
+microcontrollers** (FreeRTOS on Cortex-M), **system design** for web services that stay fast
+and available under load, and **IT business analysis** for software projects. The lessons are written in **Vietnamese**; the repository
 (folder names, code, comments and docs) is in English.
 
 **Live site:** <https://tqhung431.github.io/A-Website-To-Learn/>
@@ -15,7 +15,8 @@ Every lesson follows the same rhythm: just enough theory, numbered steps with re
 a *checkpoint* with the expected output, a troubleshooting table, and self-check questions.
 No board is needed to start: the BSP labs run on QEMU (`qemuarm64`), the DSA labs run on any
 Linux host, the RTOS labs run on an emulated Cortex-M3 (QEMU `mps2-an385`), and the system design
-labs run on one machine with Python 3.11+.
+labs run on one machine with Python 3.11+, and the business analysis labs need only a text editor
+(plus Python with sqlite3 for the SQL lab).
 
 ## Tracks
 
@@ -97,6 +98,24 @@ All ten modules are written; the roadmap is on the
 [System design overview page](https://tqhung431.github.io/A-Website-To-Learn/system-design/). See
 [`labs/system-design/README.md`](labs/system-design/README.md) for the lab workflow.
 
+### Business analysis — IT BA for a software project (new)
+
+One case runs through the track: the learner is the BA in the IT team of a coffee chain, working
+with an outsourced Scrum team on a pre-order app. Most labs are written deliverables checked
+against a rubric and a model answer; Lab 7.3 is SQL with an automatic check.
+
+| Module | Folder | Labs |
+| --- | --- | --- |
+| 0 | `business-analysis/00-foundations` | What an IT BA does, the SDLC and the documents · 0.1 a problem statement |
+| 1 | `business-analysis/01-stakeholders` | 1.1 a stakeholder map · 1.2 an interview plan |
+| 2 | `business-analysis/02-elicitation` | 2.1 interview notes · 2.2 root cause analysis |
+| 3 | `business-analysis/03-process` | 3.1 an AS-IS process · 3.2 a TO-BE process |
+| 4 | `business-analysis/04-requirements` | 4.1 user stories · 4.2 acceptance criteria · 4.3 a use case and an SRS outline |
+| 5 | `business-analysis/05-prioritisation` | 5.1 a story map and MVP cut · 5.2 a sprint backlog with DoR/DoD |
+| 6 | `business-analysis/06-data-ui` | 6.1 a data model · 6.2 a wireframe · 6.3 an API spec for a payment gateway |
+| 7 | `business-analysis/07-validation` | 7.1 UAT · 7.2 change requests · 7.3 SQL on pilot data (`labs/business-analysis/00-sql-pilot`) |
+| 8 | `business-analysis/08-capstone` | 8.1 a BRD · 8.2 a presentation |
+
 ## Project layout
 
 ```
@@ -107,7 +126,8 @@ src/
 │   ├── bsp/NN-topic/NN-lesson.mdx
 │   ├── dsa/NN-topic/NN-lesson.mdx
 │   ├── rtos/NN-topic/NN-lesson.mdx
-│   └── system-design/NN-topic/NN-lesson.mdx
+│   ├── system-design/NN-topic/NN-lesson.mdx
+│   └── business-analysis/NN-topic/NN-lesson.mdx
 ├── components/              # Quiz, Checkpoint, LabPageTitle (lab info strip), diagrams/ (themed SVG figures)
 ├── styles/                  # tokens.css (design tokens), docs.css (Starlight theme)
 ├── langs/                   # syntax highlighting for BitBake and device tree
@@ -115,6 +135,7 @@ src/
 labs/dsa/                    # starter code, tests and solutions for the DSA labs
 labs/rtos/                   # Cortex-M firmware, expected output and solutions for the RTOS labs
 labs/system-design/          # Python starter code, tests and solutions for the system design labs
+labs/business-analysis/      # data, starter queries and a checker for the BA SQL lab
 labs/ci.sh                   # CI check: every solution passes, every starter fails (see below)
 astro.config.mjs             # site config and sidebar
 ```
@@ -123,12 +144,12 @@ astro.config.mjs             # site config and sidebar
 
 `.github/workflows/labs.yml` runs on every change under `labs/`. For each lab it checks that the
 reference solution passes its tests **and** that the untouched starter code fails them (a starter
-that passes would mean the tests check nothing). Eight jobs: DSA in C, DSA in C++ (C++17, built
+that passes would mean the tests check nothing). Nine jobs: DSA in C, DSA in C++ (C++17, built
 with g++ and again with clang++; both languages with ASan/UBSan, plus ThreadSanitizer for the ring buffer), DSA in Rust (plus clippy), DSA in Python, the FreeRTOS labs and the Zephyr labs under
-QEMU, and the system design labs. The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
+QEMU, the system design labs, and the business analysis SQL lab. The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
 
 ```bash
-labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr, system-design
+labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr, system-design, business-analysis
 ```
 
 ## Development

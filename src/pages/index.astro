@@ -232,8 +232,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Embedded Lab — Học BSP, Yocto, DSA, RTOS và system design theo dạng lab</title>
-    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, và system design cho hệ thống web, viết bằng tiếng Việt. Mỗi bài là một lab chạy được, có test tự chấm." />
+    <title>Tech Lab — Học BSP, DSA, RTOS, system design và IT BA theo dạng lab</title>
+    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, system design cho hệ thống web, và business analysis cho dự án phần mềm, viết bằng tiếng Việt. Mỗi bài là một lab chạy được, có test tự chấm." />
     <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <script is:inline>
       (() => {
@@ -248,9 +248,9 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 
     <header class="nav">
       <div class="wrap nav__inner">
-        <a class="brand" href={`${base}/`} aria-label="Embedded Lab — trang chủ">
+        <a class="brand" href={`${base}/`} aria-label="Tech Lab — trang chủ">
           <span class="brand__mark" set:html={logo} />
-          <span>Embedded Lab</span>
+          <span>Tech Lab</span>
         </a>
         <nav class="nav__links" aria-label="Chính">
           <a href={url('introduction')}>BSP</a>
@@ -314,8 +314,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
             <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design · BA — viết bằng tiếng Việt</p>
             <h1>Hiểu hệ thống bằng cách <em>tự tay dựng</em> nó.</h1>
             <p class="lead">
-              Bốn lộ trình lab: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn ngôn ngữ, RTOS trên
-              Cortex-M, và system design cho hệ thống web. Mọi thứ chạy trên máy của bạn, mọi bài có test tự chấm.
+              Năm lộ trình lab: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn ngôn ngữ, RTOS trên
+              Cortex-M, system design cho hệ thống web, và business analysis cho dự án phần mềm. Mọi thứ chạy trên máy của bạn, mọi bài có test tự chấm.
             </p>
             <div class="cta">
               <a class="btn btn--primary" href={firstLab}>Bắt đầu Lab 0 <span aria-hidden="true">→</span></a>
@@ -359,13 +359,13 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
         </div>
       </section>
 
-      <!-- TRACKS: four cards, each with a picture of what you build -->
+      <!-- TRACKS: five cards, each with a picture of what you build -->
       <section class="tracks" id="ba-lo-trinh">
         <div class="wrap">
           <header class="sec-head" data-reveal>
-            <p class="eyebrow">Bốn lộ trình</p>
-            <h2>Embedded Linux, nền tảng phần mềm, vi điều khiển, và hệ thống web.</h2>
-            <p class="muted">Học riêng từng lộ trình, hoặc đi nhiều lộ trình: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA, system design dùng lại hàng đợi và bảng băm.</p>
+            <p class="eyebrow">Năm lộ trình</p>
+            <h2>Embedded Linux, nền tảng phần mềm, vi điều khiển, hệ thống web, và phân tích nghiệp vụ.</h2>
+            <p class="muted">Học riêng từng lộ trình, hoặc đi nhiều lộ trình: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA, system design dùng lại hàng đợi và bảng băm, IT BA viết đặc tả API và truy vấn SQL cho chính kiểu hệ thống đó.</p>
           </header>
 
           <div class="bento">
@@ -558,7 +558,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 
     <footer class="foot">
       <div class="wrap foot__inner">
-        <span class="brand brand--sm"><span class="brand__mark" set:html={logo} />Embedded Lab</span>
+        <span class="brand brand--sm"><span class="brand__mark" set:html={logo} />Tech Lab</span>
         <nav aria-label="Chân trang">
           <a href={url('introduction')}>Giới thiệu</a>
           <a href={url('contributing')}>Đóng góp</a>
