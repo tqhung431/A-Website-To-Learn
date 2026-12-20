@@ -1,0 +1,194 @@
+---
+title: "Lab 4.2: Mạng nhiều lớp bằng numpy — xuôi, ngược, và ba vòng xoắn ốc"
+description: Viết khởi tạo He, lan truyền xuôi có ReLU, softmax + cross-entropy ổn định, lan truyền ngược bằng ba phép nhân ma trận mỗi lớp, và vòng huấn luyện có mini-batch; kiểm tra gradient bằng sai phân; thấy mô hình tuyến tính đúng 52 % còn một lớp ẩn đúng 99 % trên dữ liệu xoắn ốc.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5–2 giờ
+  level: Trung bình
+  requires: ['Lab 4.1', 'Lab 0.2']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import Network from '../../../../components/diagrams/ai/Network.astro';
+
+## Mục tiêu
+
+- Chuyển backprop của Lab 4.1 từ từng con số sang **cả ma trận**: nhanh hơn hàng trăm lần, và là cách mọi thư viện làm.
+- Tự kiểm tra gradient bằng sai phân trước khi tin vào bất kỳ kết quả huấn luyện nào.
+- Thấy tận mắt lớp ẩn học được biên quyết định cong.
+
+## Lý thuyết cần biết
+
+Đọc bài "Mạng nơ-ron", phần công thức cho một lớp ma trận. Dữ liệu (`data.py`, cho sẵn) là ba vòng xoắn ốc lồng nhau trên
+mặt phẳng, 100 điểm mỗi lớp, có nhiễu. Không đường thẳng nào tách được chúng.
+
+`sizes = [2, 64, 3]` nghĩa là 2 đầu vào, một lớp ẩn 64 nơ-ron ReLU, 3 đầu ra (logit cho mỗi lớp). Tham số là một danh
+sách các cặp `(W, b)`.
+
+<Network />
+
+```text
+xuôi, lớp i:   Z = A @ W + b;   A_sau = max(Z, 0)    (lớp cuối: A_sau = Z, tức logit)
+mất mát:       P = softmax(logit);   loss = −mean(log P[hàng, y]);   dlogit = (P − one_hot(y)) / n
+ngược, lớp i:  dW = Aᵀ @ dZ;   db = dZ.sum(axis=0);   dA = dZ @ Wᵀ
+trước lớp i:   dZ = dA * (Z_trước > 0)
+```
+
+Vì vậy lúc chạy xuôi phải nhớ (`cache`) đầu vào `A` và `Z` của từng lớp.
+
+Giao diện bạn viết (`mlp.py`):
+
+```python
+init_params(sizes, rng) -> [(W, b), ...]
+forward(params, X) -> (logits, cache)
+softmax_cross_entropy(logits, y) -> (loss, dlogits)
+backward(params, cache, dlogits) -> [(dW, db), ...]
+train(X, y, sizes, lr=1.0, epochs=500, batch_size=None, seed=0) -> (params, losses)
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/08-mlp
+   make
+   ```
+
+   ```text
+   NotImplementedError: init_params
+   ...
+   FAILED (errors=6)
+   ```
+
+2. **Khởi tạo.** `W` lấy từ `normal(0, sqrt(2 / fan_in))`, `b` bằng 0. Test kiểm tra hình dạng và độ lệch chuẩn của một
+   ma trận 400 × 300.
+
+3. **Lan truyền xuôi.** Một vòng qua các lớp; ReLU cho mọi lớp trừ lớp cuối; thêm `(A, Z)` vào `cache` trước khi đổi `A`.
+
+4. **Softmax và cross-entropy.** Trừ giá trị lớn nhất của mỗi hàng trước `exp` (softmax không đổi, nhưng `exp(1000)` thì
+   tràn). Gradient là `P` trừ 1 ở cột đúng, chia `n`.
+
+5. **Lan truyền ngược.** Đi `i` từ lớp cuối về 0; lấy `dW`, `db`; nếu chưa tới lớp đầu, tính `dA = dZ @ W.T` rồi nhân với
+   mặt nạ ReLU của lớp **trước** (`cache[i - 1]`).
+
+6. **Huấn luyện.** Mỗi epoch: nếu có `batch_size` thì xáo thứ tự bằng `rng.permutation`, cắt thành từng lô, mỗi lô một
+   bước gradient. Ghi mất mát trên cả tập sau mỗi epoch.
+
+7. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+
+     model         params  train acc  test acc  final loss
+     2-3               9      54.0%     52.0%       0.733
+     2-16-3           99      98.3%     99.0%       0.073
+     2-64-3          387      99.3%     99.0%       0.051
+     2-64-64-3      4547      99.3%     99.0%       0.029
+
+   what 2-64-3 predicts over the plane (· + o = class A B C; letters = training points):
+     ooooooooooooooooo+++++++++++++++++++++++++++++++
+     ooooooooooooooCoo+++++++++++++++++++++++++++++++
+     ooooooooooCCooooo+++++++++++++++++++++++++++++++
+     ooooooooCCCooooo++++++++++B+++++B+++++++++++++++
+     ooooooCoCoooooo++++++B+B+B+B+BB++B+++B++++++++++
+     oooooCoooooooo++++BBBBB+B++++++++BBBB+B++B++++++
+     oooooCooooooo+++++BB+++++++++++++++++++BBBBB++++
+     ooooCCoCooooo+++B+BB++++··········+++++++B+B++++
+     ooooCCCoCooo+++++BBB+++·············+++++++BB+B+
+     oooooCoooooo+++B+BB++++·AAAAAAAA······+++++++BB+
+     ooooooCCoooo+++++BBBB++·C···A··AAA·····+++++B+B+
+     oooooCooooCoo+++++B+BBBBCCCoo···A·A····++++++B+B
+     ooooCoCCCoooo++++++++ooooCCCCo··AAAAA···++++++++
+     oooooooCCoCoooCoooooooooCCCCooo··AA······+++++B+
+     oooooooooCCCCCCooCoCooCCoCCoCo··AAAA········+B++
+     ooooooooooooCCCCCCoCCCCoCoooo···AAA············+
+     oooooo·····ooooooooooooooo·····AAA·A············
+     o·····AAA·················A·A···················
+     ········AA·A···A····A···A·AAAAA·················
+     ·········A·A·AAA·····AAAA·······················
+     ··················A·····························
+     ················································
+   ```
+
+   Mô hình không có lớp ẩn (`2-3`) là softmax regression: nó chỉ chia mặt phẳng bằng các đường thẳng, nên chỉ đúng 52 %.
+   Một lớp ẩn 16 nơ-ron đã đủ: 99 % trên một bộ xoắn ốc mới (`seed=1`) mà mạng chưa thấy. Mạng 4 547 tham số có mất mát
+   huấn luyện thấp nhất nhưng **không** tốt hơn trên dữ liệu mới. Hình bên dưới vẽ dự đoán của mạng 2–64–3 cho mọi điểm
+   của mặt phẳng: các vùng cong theo vòng xoắn.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ mặt nạ ReLU trong `backward` (`dZ = dA`) | `test_gradient_check` hỏng (0,206 thay vì −0,170); mạng chỉ đúng 72 % trên xoắn ốc — gradient sai vẫn "học được gì đó", nên luôn kiểm tra gradient |
+   | Không trừ giá trị lớn nhất trong softmax | `test_softmax_ce` hỏng: mất mát là `nan` với logit 1 000 |
+   | Quên chia `n` trong `dlogits` | Gradient lớn gấp `n` lần: với `lr = 1.0` mạng hỏng hẳn, chỉ đúng 33 % (đoán một lớp cho mọi điểm) |
+   | Khởi tạo `W` bằng 0 | Đúng 33 %: mọi nơ-ron ẩn ra 0, ReLU chặn gradient, không gì học được |
+
+</Steps>
+
+<Aside type="tip" title="Kiểm tra gradient là thói quen, không phải bài tập">
+Dòng đầu tiên của bảng trên là lý do: một backward sai một chỗ vẫn làm mất mát giảm và vẫn cho 72 %. Không có test so với
+sai phân, bạn sẽ nghĩ mạng "chỉ cần thêm epoch". Kiểm tra trên mạng nhỏ (`[3, 5, 6, 4]` trong test), vài phần tử mỗi ma
+trận, là đủ.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 6 test.
+- Bạn đếm tay được 387 tham số của mạng 2–64–3.
+- Bạn giải thích được vì sao `backward` dùng `Z` của lớp trước, không phải của lớp hiện tại, cho mặt nạ ReLU.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ValueError: matmul: ... mismatch` trong backward | Nhầm `A @ dZ` với `A.T @ dZ`, hoặc `dZ @ W` với `dZ @ W.T` | Viết hình dạng ra giấy: `A` (n, vào), `dZ` (n, ra), `W` (vào, ra) |
+| `db` có hình dạng (n, ra) | Quên cộng theo hàng | `dZ.sum(axis=0)` |
+| Mất mát giảm rồi kẹt ở khoảng 1,1 (= log 3) | Gradient bằng 0 khắp nơi: khởi tạo bằng 0, hoặc mặt nạ ReLU lấy sai lớp | Chạy `test_gradient_check` riêng: `python3 -m unittest tests.test_mlp.TestPieces` |
+| Mini-batch cho kết quả khác mỗi lần chạy | Dùng `np.random` toàn cục | Dùng `rng` tạo từ `seed` trong `train` |
+
+## Bài tập mở rộng
+
+1. **Quá khớp có chủ đích.** Huấn luyện `[2, 256, 256, 3]` trên chỉ 30 điểm mỗi lớp. So độ chính xác huấn luyện và kiểm
+   tra. Thêm L2 (`dW + l2 * W`) — khoảng cách thu hẹp không?
+2. **Momentum.** Thay bước gradient bằng momentum của Lab 1.1. Cần bao nhiêu epoch để đạt 95 %, so với không có momentum?
+3. **Nhìn vào lớp ẩn.** Với mạng `[2, 4, 3]`, in mặt phẳng theo từng nơ-ron ẩn (bật hay tắt). Mỗi nơ-ron vẽ một đường
+   thẳng; lớp cuối ghép các nửa mặt phẳng đó lại.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn quên mặt nạ ReLU trong backward, nhưng mạng vẫn đạt 72 %. Điều đó nói gì?"
+  options={[
+    'Mặt nạ ReLU không quan trọng',
+    'Gradient sai thường vẫn trỏ về một hướng tạm được, nên mất mát vẫn giảm — kết quả huấn luyện không chứng minh backward đúng; chỉ kiểm tra gradient mới chứng minh được',
+    'Mạng cần nhiều epoch hơn',
+  ]}
+  answer={1}
+>
+Lỗi backprop là lỗi lặng lẽ: không báo lỗi, chỉ cho mô hình tệ hơn đáng lẽ. So với sai phân trên mạng nhỏ bắt được ngay.
+</Quiz>
+
+<Quiz
+  q="Mạng 2–64–64–3 có mất mát huấn luyện 0,029, thấp hơn 0,051 của mạng 2–64–3, nhưng cùng 99 % trên tập kiểm tra. Nên chọn mạng nào?"
+  options={[
+    'Mạng 2–64–64–3, vì mất mát thấp hơn',
+    'Mạng nhỏ hơn: cùng kết quả trên dữ liệu mới, ít tham số hơn 12 lần, chạy nhanh hơn, và mất mát huấn luyện thấp hơn chỉ là nhớ dữ liệu tốt hơn',
+    'Không mạng nào, vì 99 % là quá khớp',
+  ]}
+  answer={1}
+>
+Vẫn bài học của Module 2: chọn bằng dữ liệu mô hình chưa thấy. Khi hai mô hình ngang nhau ở đó, mô hình đơn giản hơn thắng.
+</Quiz>

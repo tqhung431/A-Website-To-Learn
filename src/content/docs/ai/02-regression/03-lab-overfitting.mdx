@@ -1,0 +1,188 @@
+---
+title: "Lab 2.2: Quá khớp, tập kiểm định và ridge"
+description: Khớp đa thức bậc 1 tới 12 qua 21 điểm có nhiễu, thấy lỗi huấn luyện chỉ giảm còn lỗi kiểm định giảm rồi tăng, chọn bậc bằng tập kiểm định, kiểm lại trên 200 điểm mới, rồi dùng ridge để một mô hình quá linh hoạt bớt học thuộc.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Cơ bản
+  requires: ['Lab 2.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import ValCurve from '../../../../components/diagrams/ai/ValCurve.astro';
+
+## Mục tiêu
+
+- Tạo ra quá khớp **có chủ đích** và đo nó.
+- Dùng tập kiểm định để chọn độ phức tạp của mô hình, và biết vì sao không chọn bằng tập kiểm tra.
+- Viết ridge regression và thấy nó "kéo" một mô hình quá linh hoạt về lại hợp lý.
+
+## Lý thuyết cần biết
+
+Đọc phần "Quá khớp" và "Regularisation" của bài "Hồi quy". Dữ liệu (`data.py`, cho sẵn) là 30 điểm từ đường cong
+`y = 1,5x³ − x + 0,3` cộng nhiễu, `x` trong khoảng −1 tới 1, và 200 điểm "mới" từ cùng đường cong để kiểm tra lựa chọn.
+
+**Đặc trưng đa thức**: hồi quy tuyến tính học được đường cong nếu ta đưa cho nó các cột `x, x², x³, …`. Mô hình vẫn là
+**tuyến tính theo trọng số** — chỉ đặc trưng là cong. Bậc càng cao, mô hình càng linh hoạt.
+
+**Ridge** giải bài toán có phạt bằng một công thức trực tiếp:
+
+```text
+(Xbᵀ Xb + λ·P) w = Xbᵀ y        P = ma trận đơn vị, trừ P[0, 0] = 0 (không phạt bias)
+```
+
+Giao diện bạn viết (`selection.py`):
+
+```python
+poly_features(x, degree) -> (n, degree)            # x, x², …, x^degree
+train_val_split(n, val_fraction, rng) -> (train_idx, val_idx)
+fit_ridge(X, y, lam) -> w                          # w[0] là bias
+validation_curve(x, y, degrees, lam, train_idx, val_idx) -> [(degree, train_mse, val_mse)]
+choose(rows) -> degree                             # val_mse nhỏ nhất
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/04-overfitting
+   make
+   ```
+
+   ```text
+   NotImplementedError: train_val_split
+   ...
+   FAILED (errors=7)
+   ```
+
+2. **Đặc trưng đa thức.** `np.column_stack([x**p for p in range(1, degree + 1)])`. Vì `x` nằm trong −1 … 1, mọi luỹ
+   thừa cũng nằm trong −1 … 1 — nếu `x` là nhiệt độ 22 … 37, `x¹²` sẽ là 10¹⁸ và bài toán vỡ về số học. Luôn đưa `x` về
+   khoảng nhỏ trước khi lấy luỹ thừa.
+
+3. **Chia tập.** Hoán vị chỉ số bằng `rng`, lấy `round(n · val_fraction)` chỉ số đầu làm tập kiểm định.
+
+4. **Ridge.** Thêm cột 1, dựng `P`, rồi `np.linalg.solve`. Với `λ = 0` phải ra đúng bình phương nhỏ nhất — test
+   `test_ridge_zero_is_least_squares` so với `lstsq`.
+
+   ```python
+   Xb = np.column_stack([np.ones(len(X)), X])
+   P = np.eye(Xb.shape[1])
+   P[0, 0] = 0.0
+   return np.linalg.solve(Xb.T @ Xb + lam * P, Xb.T @ y)
+   ```
+
+5. **Đường cong kiểm định.** Với mỗi bậc: tạo đặc trưng, học trên hàng huấn luyện, đo MSE trên cả hai tập. `choose` lấy
+   bậc có lỗi kiểm định nhỏ nhất.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   21 points to train, 9 to validate, 200 fresh points to check the choice
+
+     degree   train mse   val mse   fresh mse
+          1      0.0710    0.1354      0.0931
+          2      0.0710    0.1354      0.0931
+          3      0.0119    0.0380      0.0306
+          4      0.0118    0.0401      0.0307
+          5      0.0118    0.0416      0.0306
+          6      0.0116    0.0398      0.0308
+          7      0.0098    0.0534      0.0344
+          8      0.0097    0.0611      0.0342
+          9      0.0096    0.0736      0.0380
+         10      0.0067    0.0878      0.1273
+         11      0.0063    0.1932      0.1842
+         12      0.0055    0.1295      0.1110
+
+   validation picks degree 3  (the curve behind the data is a cubic)
+
+   degree 12 with ridge:
+        lambda   val mse   largest |w|
+         0e+00    0.1295        1298.0
+         1e-04    0.0591           3.6
+         1e-03    0.0529           2.5
+         1e-02    0.0450           1.1
+         1e-01    0.0526           0.6
+         1e+00    0.0706           0.3
+   ```
+
+   <ValCurve />
+
+   Cột "train mse" chỉ đi xuống; nếu chọn theo nó, bạn chọn bậc 12. Cột "val mse" chọn bậc 3, và cột "fresh mse" (dữ
+   liệu thật sự mới) xác nhận lựa chọn đó: 0,031 so với 0,111 của bậc 12. Lỗi 0,03 ≈ 0,15² là phương sai của nhiễu —
+   giới hạn dưới của mọi mô hình. Bậc 1 và 2 có cùng lỗi vì đường cong thật không có thành phần `x²`.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `choose` theo `train_mse` thay vì `val_mse` | chọn bậc 12; `test_shape_of_the_curve` hỏng |
+   | Phạt cả bias (`P[0, 0] = 1`) | `test_ridge_shrinks_weights_but_not_the_bias` hỏng: với λ lớn, bias bị kéo về 0 thay vì trung bình 5 |
+   | Đổi seed chia tập trong demo (`default_rng(3)`, `(4)`) | chọn bậc 6, rồi bậc 10: với 9 điểm kiểm định, lựa chọn **không ổn định** |
+   | `validation_curve(..., lam=1e-2, ...)` | lỗi kiểm định của bậc 7–12 chỉ còn 0,044–0,045: ridge làm mô hình gần như không còn nhạy với bậc |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 7 test.
+- Bạn giải thích được vì sao lỗi huấn luyện **không bao giờ** tăng khi tăng bậc (mô hình bậc d+1 có thể đặt trọng số
+  mới bằng 0 để thành mô hình bậc d).
+- Bạn nói được hai cách chữa quá khớp ở lab này, và cái giá của mỗi cách.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `LinAlgError: Singular matrix` với λ = 0 | Hai cột đặc trưng gần như trùng nhau (bậc cao trên quá ít điểm) | Bình thường với bậc rất cao; thêm λ nhỏ (10⁻⁸) hoặc dùng `lstsq` |
+| Lỗi huấn luyện tăng khi tăng bậc | Học trên cả tập thay vì chỉ hàng huấn luyện, hoặc lẫn chỉ số | Kiểm tra `F[train_idx]` và `y[train_idx]` đi cùng nhau |
+| Ridge với λ lớn không ép trọng số về 0 | Cộng `lam` vào `Xb.T @ y` thay vì vào ma trận | `Xb.T @ Xb + lam * P` |
+
+## Bài tập mở rộng
+
+1. **k-fold.** Viết `kfold_curve(x, y, degrees, lam, k=5)`: chia 30 điểm thành 5 phần, mỗi phần làm tập kiểm định một
+   lần, lấy trung bình lỗi. Lựa chọn còn đổi theo seed nhiều như ở bước 7 không?
+2. **Chọn λ.** Với bậc 12, thử λ từ 10⁻⁶ tới 10 (thang log). Vẽ (bằng chữ) lỗi kiểm định theo λ: hình dạng giống đường
+   cong theo bậc không? Vì sao?
+3. **Thêm dữ liệu.** Lấy 300 điểm thay vì 30 (`points(300, seed=5)`). Bậc 12 không ridge còn quá khớp nặng không? Đây là
+   lý do mô hình lớn cần dữ liệu lớn.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Với 9 điểm kiểm định, đổi seed chia tập làm bậc được chọn nhảy giữa 3, 6 và 10. Điều này nói gì?"
+  options={[
+    'Thuật toán chia tập có lỗi',
+    'Lỗi đo trên 9 điểm có nhiều nhiễu, nên lựa chọn phụ thuộc vào việc 9 điểm nào rơi vào tập kiểm định; cần nhiều điểm hơn hoặc k-fold',
+    'Đường cong thật không phải bậc 3',
+  ]}
+  answer={1}
+>
+Một con số đo trên ít ví dụ là một con số ồn. k-fold dùng mọi điểm để kiểm định (mỗi điểm một lần) và lấy trung bình, nên
+lựa chọn ổn định hơn — cái giá là phải huấn luyện k lần.
+</Quiz>
+
+<Quiz
+  q="Đa thức bậc 12 không ridge có trọng số lớn nhất khoảng 1 298, còn với λ = 0,01 chỉ còn 1,1. Vì sao trọng số lớn là dấu hiệu quá khớp?"
+  options={[
+    'Vì trọng số lớn làm máy tính chạy chậm',
+    'Vì để đi qua từng điểm nhiễu, mô hình phải dùng các số hạng khổng lồ triệt tiêu nhau; giữa các điểm, chúng không triệt tiêu nữa và đường cong dao động mạnh',
+    'Vì trọng số luôn phải nhỏ hơn 1',
+  ]}
+  answer={1}
+>
+Một đường cong trơn, hợp lý không cần các hệ số kiểu +1 298x¹¹ − 1 150x¹². Ridge phạt đúng điều đó: nó chấp nhận khớp kém
+hơn một chút trên tập huấn luyện để có đường cong trơn hơn.
+</Quiz>

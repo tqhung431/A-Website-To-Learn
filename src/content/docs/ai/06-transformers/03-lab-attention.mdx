@@ -1,0 +1,176 @@
+---
+title: "Lab 6.2: Attention và một khối transformer bằng numpy"
+description: Viết mặt nạ nhân quả, scaled dot-product attention (kiểm tra với bản vòng lặp), tách và ghép nhiều đầu, multi-head attention, mã hoá vị trí sin/cos, layer norm và một khối transformer pre-norm; dựng tay ví dụ 'nó → trà_đào' và chứng minh sửa token cuối không đổi gì ở các token trước.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5–2 giờ
+  level: Nâng cao
+  requires: ['Lab 6.1', 'Lab 4.2']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import AttentionMap from '../../../../components/diagrams/ai/AttentionMap.astro';
+import TransformerBlock from '../../../../components/diagrams/ai/TransformerBlock.astro';
+
+## Mục tiêu
+
+- Viết phần cốt lõi của mọi LLM — attention — trong vài dòng numpy, và chứng minh nó đúng bằng một bản vòng lặp chậm.
+- Hiểu "nhiều đầu" chỉ là đổi hình dạng mảng.
+- Lắp một khối transformer đầy đủ (chỉ lan truyền xuôi) và kiểm tra tính nhân quả của nó.
+
+## Lý thuyết cần biết
+
+Đọc bài "Attention và transformer". Lab chỉ viết **lan truyền xuôi** với trọng số ngẫu nhiên hoặc đặt tay; huấn luyện
+một transformer cần autograd cho ma trận (bạn đã có ý tưởng từ Lab 4.1–4.2) và nhiều giờ GPU.
+
+Hình dạng: một chuỗi là `X` cỡ `(T, d)`. Với nhiều đầu, `Q`, `K`, `V` có cỡ `(h, T, d/h)`; phép `@` của numpy tự lặp qua
+chiều đầu tiên.
+
+```text
+attention:      scores = Q Kᵀ / √d_k;  nơi mask False: −∞;  w = softmax(scores);  out = w V
+tách đầu:       (T, d) → (h, T, d/h): đầu i lấy cột i·(d/h) … (i+1)·(d/h) − 1
+vị trí:         PE[p, 2i] = sin(p / 10000^(2i/d)),   PE[p, 2i+1] = cos(cùng góc)
+layer norm:     (x − trung bình) / √(phương sai + eps) · gain + bias,   theo từng hàng
+khối pre-norm:  X = X + MHA(LN₁(X));   X = X + MLP(LN₂(X)),   MLP(Z) = relu(Z W₁ + b₁) W₂ + b₂
+```
+
+`softmax` và `random_block_params` cho sẵn. Giao diện bạn viết (`attention.py`):
+
+```python
+causal_mask(T)                                  # (T, T) bool, True khi j <= i
+attention(Q, K, V, mask=None) -> (out, weights)
+split_heads(X, h)      merge_heads(H)
+multi_head_attention(X, Wq, Wk, Wv, Wo, h, causal=True) -> (out, weights)
+positional_encoding(T, d)
+layer_norm(X, gain, bias, eps=1e-5)
+block(X, p, h)
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/12-attention
+   make
+   ```
+
+   ```text
+   NotImplementedError: attention
+   ...
+   FAILED (errors=8)
+   ```
+
+2. **Mặt nạ và attention.** `np.tril(np.ones((T, T), dtype=bool))`. Trong `attention`, dùng `np.swapaxes(K, -1, -2)` thay
+   vì `K.T` để chạy được cả với mảng 3 chiều; đặt `−inf` bằng `np.where(mask, scores, -np.inf)`. Test so kết quả với một
+   bản viết bằng vòng lặp Python thuần.
+
+3. **Tách và ghép đầu.** `X.reshape(T, h, d // h).transpose(1, 0, 2)` và phép ngược của nó. Chỉ `reshape` thẳng thành
+   `(h, T, d // h)` là sai: nó trộn các token vào nhau.
+
+4. **Multi-head attention.** Chiếu `X` bằng `Wq`, `Wk`, `Wv`, tách đầu, gọi `attention` một lần với mặt nạ, ghép, nhân `Wo`.
+
+5. **Vị trí và layer norm.** Tạo lưới góc `p / 10000 ** (2 * i / d)` bằng broadcasting; gán sin vào cột chẵn, cos vào cột
+   lẻ. Layer norm theo `axis=-1`, `eps` nằm **trong** căn.
+
+6. **Khối transformer.** Hai dòng residual như trên, đúng thứ tự.
+
+7. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   attention weights of 'nó' over the words it can see (causal: only the past):
+     khách     1.7%
+     gọi       1.7%
+     trà_đào  91.6%  ####################################
+     rồi       1.7%
+     nói       1.7%
+     nó        1.7%
+   new vector of 'nó': [0.92 0.02 0.02 0.05]  (it now carries 'drink')
+
+   one random block, 8 tokens, d = 16, 4 heads; change only the last token:
+     largest change in tokens 0-6: 0.0e+00
+     change in token 7:           3.32
+   ```
+
+   <AttentionMap />
+
+   Phần đầu: mỗi từ là một vector 4 số đặt tay — [đồ uống, người, đại từ, khác]. `Wq` biến "đại từ" thành câu hỏi "đồ
+   uống ở đâu?", `Wk` để mỗi từ trả lời "tôi là gì". "nó" đặt 91,6 % vào "trà_đào" và vector mới của nó mang chiều "đồ
+   uống" (0,92). Chú ý "rất" và "thơm" không có trong danh sách: chúng đứng **sau** "nó", nên mặt nạ che chúng.
+
+   Phần sau là một khối ngẫu nhiên: đổi token cuối làm token cuối đổi 3,32, còn mọi token trước đó đổi **đúng 0**. Mặt nạ
+   nhân quả không chỉ làm ảnh hưởng nhỏ đi — nó loại bỏ hoàn toàn.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ `/ np.sqrt(d_k)` | `test_matches_loops` và `test_mha_heads_are_independent_attentions` hỏng: trọng số nhọn hơn bản tham chiếu |
+   | Mặt nạ đặt điểm bằng 0 thay vì `−inf` | 3 test hỏng, kể cả `test_causal_block_ignores_the_future`: điểm 0 vẫn cho `e⁰ = 1`, nên tương lai vẫn rò vào |
+   | `split_heads` chỉ `reshape(h, T, d // h)` | 3 test hỏng: mỗi "đầu" nhận các mảnh của nhiều token khác nhau, và tính nhân quả cũng vỡ |
+
+</Steps>
+
+<TransformerBlock />
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 8 test.
+- Bạn giải thích được vì sao điểm `0` trong mặt nạ không che được tương lai, còn `−∞` thì có.
+- Bạn vẽ được hình dạng của mọi mảng trong `multi_head_attention` với T = 8, d = 16, h = 4.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ValueError: matmul` với Q 3 chiều | Dùng `K.T`, đảo cả ba trục | `np.swapaxes(K, -1, -2)` |
+| Một hàng trọng số toàn `nan` | Cả hàng bị che (mọi điểm `−inf`) | Mặt nạ nhân quả không gây ra vì token luôn thấy chính nó; mặt nạ tự viết khác phải có ít nhất một `True` mỗi hàng |
+| `test_positional_encoding` sai ở cột lẻ | Dùng `2 * i + 1` trong số mũ cho cột cos | Cột `2i` và `2i + 1` dùng **cùng** góc |
+| `layer_norm` lệch nhỏ so với test | Dùng `X.std() + eps` thay vì `sqrt(var + eps)` | `np.sqrt(var + eps)` |
+
+## Bài tập mở rộng
+
+1. **Không chia √d.** Với `Q`, `K` ngẫu nhiên chuẩn, d_k = 4, 64, 1024, in entropy của một hàng trọng số có và không chia
+   `√d_k`. Bạn thấy gì khi d_k lớn?
+2. **Vị trí quan trọng.** Đảo thứ tự các từ trong ví dụ "nó" (không dùng mặt nạ), tính lại trọng số. Thêm
+   `positional_encoding` vào `X` rồi làm lại. Lần nào trọng số đổi?
+3. **Đếm tham số.** Một khối với d = 768, d_ff = 3 072 có bao nhiêu tham số? Nhân 12 khối, cộng embedding cho 50 257 token:
+   gần với 124 triệu của GPT-2 nhỏ không?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn đặt điểm của các ô tương lai bằng 0 thay vì −∞ trước softmax. Vì sao đó là lỗi?"
+  options={[
+    'Vì 0 làm softmax chậm hơn',
+    'Vì e⁰ = 1: ô tương lai vẫn có trọng số dương sau softmax, và có thể lớn hơn ô quá khứ có điểm âm — thông tin tương lai rò vào',
+    'Vì 0 không phải số thực',
+  ]}
+  answer={1}
+>
+Chỉ `−∞` (hay một số âm rất lớn) cho `e^−∞ = 0`. Test `test_causal_block_ignores_the_future` bắt đúng lỗi này.
+</Quiz>
+
+<Quiz
+  q="Trong khối transformer, phần nào để các token trao đổi thông tin với nhau?"
+  options={[
+    'MLP',
+    'Multi-head attention; MLP xử lý từng token riêng, layer norm và residual giữ cho mạng sâu ổn định',
+    'Layer norm',
+  ]}
+  answer={1}
+>
+MLP áp cùng một hàm cho từng hàng của `X`, độc lập với các hàng khác. Chỉ attention trộn các hàng.
+</Quiz>

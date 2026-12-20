@@ -1,0 +1,164 @@
+---
+title: Mạng nơ-ron — xếp chồng những mô hình tuyến tính
+description: Nơ-ron là hồi quy logistic thu nhỏ; vì sao cần hàm kích hoạt phi tuyến; lan truyền xuôi; đồ thị tính toán và quy tắc chuỗi; backpropagation; softmax và cross-entropy nhiều lớp; khởi tạo, tốc độ học, mini-batch; mạng to hơn không phải lúc nào cũng tốt hơn.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import Network from '../../../../components/diagrams/ai/Network.astro';
+import CompGraph from '../../../../components/diagrams/ai/CompGraph.astro';
+
+## Khi một đường thẳng không đủ
+
+Mọi mô hình tới giờ đều **tuyến tính** bên trong: một tổng có trọng số của các đặc trưng, có thể qua một sigmoid. Biên
+quyết định của logistic regression luôn là một đường thẳng (hay mặt phẳng). Nhiều bài toán không như vậy. Ví dụ nhỏ nhất
+là **XOR**: kết quả là 1 khi đúng một trong hai đầu vào là 1.
+
+```text
+x₁ x₂ → y
+0  0  → 0
+0  1  → 1
+1  0  → 1
+1  1  → 0
+```
+
+Thử vẽ một đường thẳng tách hai điểm `(0, 1)` và `(1, 0)` khỏi `(0, 0)` và `(1, 1)` — không có. Lab 4.1 cho thấy một nơ-ron
+đơn lẻ kẹt ở mất mát 1,0 với XOR, còn một mạng nhỏ 17 tham số giải được hoàn toàn.
+
+Có hai cách thoát:
+
+1. **Tự chế đặc trưng**: thêm cột `x₁·x₂` thì XOR thành tuyến tính. Đây là cách Module 2 làm với đa thức — nhưng phải
+   biết trước nên chế đặc trưng nào.
+2. **Để mô hình tự học đặc trưng**: xếp nhiều lớp mô hình tuyến tính, với một hàm phi tuyến xen giữa. Đó là mạng nơ-ron.
+
+## Một nơ-ron, rồi một lớp, rồi nhiều lớp
+
+Một **nơ-ron** là thứ bạn đã biết: `a = f(w · x + b)` — tổng có trọng số cộng bias, qua một **hàm kích hoạt** `f`. Với
+`f` là sigmoid, đó chính là logistic regression.
+
+Một **lớp** là nhiều nơ-ron cùng nhìn một đầu vào, mỗi nơ-ron có trọng số riêng. Viết gọn bằng ma trận: `A = f(X W + b)`,
+với `W` có một cột cho mỗi nơ-ron. Đầu ra của lớp này là đầu vào của lớp sau.
+
+<Network />
+
+Các lớp ở giữa gọi là **lớp ẩn** — không ai nói cho chúng nên tính gì. Huấn luyện tự tìm ra: mỗi nơ-ron ẩn học một đặc
+trưng có ích cho lớp cuối. Với XOR, một nơ-ron ẩn có thể học "ít nhất một đầu vào bật", một nơ-ron khác học "cả hai cùng
+bật", và lớp cuối lấy hiệu của chúng.
+
+<AlgoCard name="Hàm kích hoạt" gist="Phần phi tuyến nhỏ xíu làm cho xếp chồng có ý nghĩa."
+  facts={[
+    ['ReLU', '`max(0, z)`. Rẻ, gradient là 0 hoặc 1. Mặc định cho lớp ẩn hiện nay (Lab 4.2).'],
+    ['tanh', 'Chữ S từ −1 tới 1. Lab 4.1 dùng nó; đạo hàm là `1 − tanh²`.'],
+    ['sigmoid', 'Chữ S từ 0 tới 1. Ở lớp ẩn ít dùng; ở đầu ra cho xác suất có/không.'],
+    ['Không có kích hoạt', 'Hai lớp tuyến tính `(X W₁) W₂ = X (W₁ W₂)` vẫn chỉ là một lớp tuyến tính. Bao nhiêu lớp cũng vậy.'],
+  ]} />
+
+Lớp cuối không có kích hoạt ẩn: nó ra các **logit**, mỗi lớp (class) một số. Softmax biến chúng thành xác suất, và mất mát
+là cross-entropy — đúng như logistic regression, chỉ với nhiều hơn hai lớp:
+
+```text
+p = softmax(logits)        loss = −log p[lớp đúng]
+gradient theo logits:      p − one_hot(y)
+```
+
+Dòng cuối gọn đến bất ngờ, giống `p − y` của Lab 3.1. Đây cũng chính là đầu ra và mất mát của một LLM: logit cho mỗi token
+trong từ vựng, cross-entropy với token đúng tiếp theo.
+
+## Đạo hàm của cả một mạng: đồ thị tính toán
+
+Huấn luyện vẫn là gradient descent của Module 1. Nhưng giờ mất mát phụ thuộc vào hàng nghìn trọng số qua nhiều lớp. Đạo
+hàm từng cái bằng sai phân (như Lab 1.1 kiểm tra) sẽ cần hai lần chạy mạng **cho mỗi trọng số** — quá chậm.
+
+Mẹo: chia phép tính lớn thành các bước nhỏ, mỗi bước biết đạo hàm của riêng nó, rồi nối lại bằng **quy tắc chuỗi**:
+
+```text
+nếu y = f(z) và z = g(w)  thì  dy/dw = dy/dz · dz/dw
+```
+
+<CompGraph />
+
+Thuật toán **backpropagation** (lan truyền ngược):
+
+1. **Xuôi**: tính từ đầu vào tới mất mát, mỗi nút ghi nhớ giá trị của mình.
+2. **Ngược**: đặt `dloss/dloss = 1`, rồi đi từ mất mát về đầu vào. Mỗi nút nhận gradient từ nút sau nó, nhân với đạo hàm
+   cục bộ, và **cộng dồn** vào các nút trước.
+
+Chi phí của bước ngược chỉ cỡ một lần chạy xuôi, dù có bao nhiêu trọng số. Đó là lý do huấn luyện mạng tỉ tham số khả thi.
+Mọi thư viện học sâu (PyTorch, JAX…) làm đúng điều này, gọi là **tự động lấy đạo hàm** (autograd). Lab 4.1 viết một bản
+cho từng con số; Lab 4.2 viết cho cả ma trận.
+
+<Aside type="caution" title="Cộng dồn, không gán">
+Nếu một giá trị được dùng hai lần (`b = a·a + a`), gradient về nó đến từ **hai** đường, và phải cộng lại: `db/da = 2a + 1`.
+Viết `a.grad = …` thay vì `a.grad += …` là lỗi backprop phổ biến nhất, và Lab 4.1 có test bắt đúng lỗi đó.
+</Aside>
+
+Cho một lớp ma trận `Z = A W + b`, quy tắc chuỗi cho ra ba công thức — tất cả các bạn cần cho Lab 4.2:
+
+```text
+dW = Aᵀ · dZ        db = tổng các hàng của dZ        dA = dZ · Wᵀ
+qua ReLU:           dZ = dA · (Z > 0)
+```
+
+## Huấn luyện trong thực tế
+
+<AlgoCard name="Những núm vặn khi huấn luyện mạng" gist="Ít lý thuyết, nhiều kinh nghiệm — đây là những cái bạn sẽ chạm vào."
+  facts={[
+    ['Khởi tạo', 'Không khởi tạo bằng 0 (mọi nơ-ron giống nhau mãi mãi). He: `normal(0, √(2/n_vào))` giữ độ lớn tín hiệu qua các lớp ReLU.'],
+    ['Tốc độ học', 'Vẫn là núm quan trọng nhất. Quá lớn: mất mát nhảy lên NaN. Quá nhỏ: học mãi không xong.'],
+    ['Mini-batch', 'Mỗi bước dùng 32–512 mẫu thay vì cả tập: rẻ hơn, nhiễu hơn, thường tổng quát hoá tốt hơn.'],
+    ['Epoch', 'Một lượt qua toàn bộ dữ liệu huấn luyện.'],
+    ['Kiểm tra gradient', 'So backprop với sai phân trên mạng nhỏ. Lab 4.2 làm điều này trước khi tin vào bất cứ kết quả nào.'],
+  ]} />
+
+Mạng nơ-ron vẫn **quá khớp** như đa thức ở Module 2: nhiều tham số hơn nghĩa là nhớ được nhiều hơn, kể cả nhiễu. Lab 4.2
+chia dữ liệu xoắn ốc 3 lớp và cho thấy: mạng không có lớp ẩn (9 tham số) chỉ đúng 52 %; thêm một lớp ẩn 16 nơ-ron (99 tham
+số) đã đúng 99 % trên tập kiểm tra; mạng 4 547 tham số giảm thêm mất mát huấn luyện nhưng không tốt hơn trên dữ liệu mới.
+Vẫn quy tắc cũ: chọn bằng tập kiểm định, không bằng tập huấn luyện.
+
+## Từ đây tới LLM
+
+Một LLM là một mạng nơ-ron rất lớn: đầu vào là vector của các token (Module 5), các lớp ở giữa là các khối attention và
+MLP (Module 6), đầu ra là softmax trên từ vựng, mất mát là cross-entropy, và huấn luyện là backprop với mini-batch. Không
+có nguyên lý nào mới ngoài attention — chỉ nhiều dữ liệu và nhiều tham số hơn rất nhiều.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một mạng có ba lớp tuyến tính nối tiếp nhưng không có hàm kích hoạt nào. Nó học được XOR không?"
+  options={[
+    'Có, vì ba lớp đủ sâu',
+    'Không: tích của các ma trận vẫn là một ma trận, nên cả mạng vẫn chỉ là một mô hình tuyến tính',
+    'Có, nếu huấn luyện đủ lâu',
+  ]}
+  answer={1}
+>
+`((X W₁) W₂) W₃ = X (W₁ W₂ W₃)`. Hàm kích hoạt phi tuyến là thứ duy nhất làm cho nhiều lớp mạnh hơn một lớp.
+</Quiz>
+
+<Quiz
+  q="Vì sao huấn luyện mạng dùng backpropagation thay vì tính đạo hàm bằng sai phân cho từng trọng số?"
+  options={[
+    'Sai phân cho kết quả sai',
+    'Sai phân cần chạy mạng hai lần cho mỗi trọng số — hàng triệu lần chạy cho mỗi bước; backprop cho mọi gradient với chi phí cỡ một lần chạy xuôi',
+    'Backprop không cần dữ liệu huấn luyện',
+  ]}
+  answer={1}
+>
+Sai phân vẫn có ích — để **kiểm tra** backprop trên một mạng nhỏ, như test của Lab 4.1 và 4.2 làm.
+</Quiz>
+
+<Quiz
+  q="Bạn khởi tạo mọi trọng số của lớp ẩn bằng 0. Chuyện gì xảy ra?"
+  options={[
+    'Mạng học bình thường, chỉ chậm hơn',
+    'Mọi nơ-ron ẩn tính cùng một thứ và nhận cùng một gradient, nên mãi mãi giống nhau — như thể lớp ẩn chỉ có một nơ-ron',
+    'Mất mát lập tức thành NaN',
+  ]}
+  answer={1}
+>
+Khởi tạo ngẫu nhiên phá thế đối xứng, để mỗi nơ-ron học một đặc trưng khác. Độ lớn ngẫu nhiên (He, Xavier) giữ cho tín
+hiệu không teo đi hay phình ra qua các lớp.
+</Quiz>

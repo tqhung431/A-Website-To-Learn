@@ -1,0 +1,179 @@
+---
+title: "Lab 7.1: Giải mã — nhiệt độ, top-k, top-p"
+description: Viết softmax có nhiệt độ (kể cả T = 0 là tham lam), top-k, top-p, entropy và hàm chọn token tiếp; giải mã cùng một prompt năm cách trên một mô hình ngôn ngữ đồ chơi và thấy tham lam lặp vòng, nhiệt độ cao nói nhảm.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Cơ bản
+  requires: ['Bài "LLM trong thực tế"', 'Lab 6.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết phần của một LLM mà bạn điều khiển lúc chạy: biến logit thành token tiếp theo.
+- Đo bằng **entropy** xem mỗi cài đặt làm mô hình "chắc chắn" tới đâu.
+- Hiểu vì sao cùng một mô hình có thể lặp vòng, trả lời ổn, hay nói nhảm — chỉ do bộ giải mã.
+
+## Lý thuyết cần biết
+
+Đọc phần "Giải mã" của bài "LLM trong thực tế". `toy_model.py` (cho sẵn) là một "mô hình ngôn ngữ" theo từ học từ 10 câu
+của quán. Nó có đúng giao diện của một LLM thật: danh sách token vào, một logit cho mỗi từ trong từ vựng ra. `<s>` mở
+đầu câu trả lời, `</s>` kết thúc. Mọi cặp từ chưa gặp có một xác suất rất nhỏ (làm trơn 0,002), nên ở nhiệt độ cao chúng
+bắt đầu được chọn.
+
+```text
+nhiệt độ:   p = softmax(logit / T);   T = 0: xác suất 1 cho argmax (hoà: chỉ số nhỏ nhất)
+top-k:      giữ k mục lớn nhất (hoà: chỉ số nhỏ trước), đặt 0 phần còn lại, chuẩn hoá lại
+top-p:      sắp giảm dần, giữ tới và kể cả mục đầu tiên làm tổng cộng dồn ≥ p, chuẩn hoá lại
+entropy:    −Σ p·log₂ p trên các p > 0  (bit; 0 = chắc chắn; log₂ n = đều trên n mục)
+next_token: nhiệt độ → top-k → top-p → một lần rút bằng rng
+```
+
+`generate` cho sẵn. Giao diện bạn viết (`sampling.py`):
+
+```python
+probs_with_temperature(logits, temperature)
+top_k(probs, k)          top_p(probs, p)          entropy(probs)
+next_token(logits, rng, temperature=1.0, k=None, p=None) -> int
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/13-sampling
+   make
+   ```
+
+   ```text
+   NotImplementedError: probs_with_temperature
+   ...
+   FAILED (errors=6)
+   ```
+
+2. **Nhiệt độ.** Trường hợp `T == 0` riêng (không chia cho 0): mảng 0, đặt 1 tại `np.argmax`. Còn lại: chia, trừ max, `exp`,
+   chuẩn hoá. Test gọi với logit 1 000 và T = 0,1 trong `np.errstate(over="raise")`.
+
+3. **Top-k và top-p.** Sắp bằng `np.argsort(-probs, kind="stable")`. Với top-p: `np.cumsum` trên các xác suất đã sắp, rồi
+   `np.searchsorted(csum, p - 1e-12) + 1` là số mục cần giữ (`1e-12` vì `0.7 + 0.1` là `0.7999999999999999`, chưa "đạt" 0,8 nếu so thẳng).
+
+4. **Entropy và chọn token.** Lọc `p > 0` trước khi lấy log. `next_token` áp ba bước theo thứ tự, rồi `rng.choice`.
+
+5. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   next word after 'bạn có thể':
+     T=0.5: huỷ 33%, đặt 33%, đổi 33%   entropy 1.59 bits, 3 words in top-p 0.9
+     T=1.0: huỷ 32%, đặt 32%, đổi 32%   entropy 1.98 bits, 3 words in top-p 0.9
+     T=2.0: huỷ 18%, đặt 18%, đổi 18%   entropy 4.59 bits, 50 words in top-p 0.9
+
+   greedy:
+     bạn có thể huỷ đơn trong app trước giờ lấy mười giờ lấy mười giờ lấy mười
+     bạn có thể huỷ đơn trong app trước giờ lấy mười giờ lấy mười giờ lấy mười
+     bạn có thể huỷ đơn trong app trước giờ lấy mười giờ lấy mười giờ lấy mười
+
+   T 0.7:
+     bạn có thể đặt trước giờ lấy tại quầy mười phút
+     bạn có thể đặt trước giờ tối
+     bạn có thể huỷ đơn trong app và đến lấy mười giờ trước khi quán mở cửa
+
+   T 1.0:
+     bạn có thể đặt trước giờ lấy tại quầy mười phút
+     bạn có thể đặt trước giờ tối
+     bạn có thể huỷ đơn trong app và đến lấy mười giờ trước khi quán làm món
+
+   T 1.0 top-p 0.9:
+     bạn có thể đặt trước giờ lấy tại quầy mười phút
+     bạn có thể đặt trước giờ tối
+     bạn có thể huỷ đơn trong app và đến lấy mười giờ trước khi quán làm món
+
+   T 2.0:
+     bạn có thể đặt làm bán
+     bạn có thể thích đặt có được giữ qua trước khi quán
+     bạn có thể huỷ lại trà cam sả sáu cửa bạn có thể tại có thích phút
+   ```
+
+   Ba từ "huỷ", "đặt", "đổi" có xác suất bằng nhau sau "bạn có thể"; 59 từ còn lại của từ vựng có xác suất rất nhỏ. Ở T = 2,
+   cái đuôi đó phình ra: entropy tăng lên 4,59 bit, top-p 0,9 phải giữ 50 từ.
+
+   **Tham lam** luôn chọn cùng một từ, và mô hình này chỉ nhìn một từ trước, nên rơi vào vòng "giờ lấy mười giờ lấy mười".
+   LLM thật cũng lặp như vậy, chỉ với vòng dài hơn.
+
+   Mỗi dòng dùng một seed (0, 1, 2), giống nhau giữa các cài đặt. Vì vậy T = 0,7, T = 1,0 và T = 1,0 với top-p cho gần như
+   cùng câu: các phân phối này đủ gần để cùng một số ngẫu nhiên rơi vào cùng một từ. Ở T = 2 thì không còn: câu trả lời
+   ghép từ bừa bãi. Đó là cái giá của "sáng tạo" khi không có top-p.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ nhánh `T == 0` | `test_temperature` hỏng, và hai test khác báo `ValueError: Probabilities contain NaN`: chia cho 0 |
+   | `top_k` không chuẩn hoá lại | `test_top_k` hỏng, và `rng.choice` báo `Probabilities do not sum to 1` |
+   | `top_p` giữ ít hơn một mục (bỏ `+ 1`) | `test_top_p` hỏng: mục làm tổng vượt p bị cắt mất |
+   | `entropy` không lọc `p > 0` | `test_entropy` hỏng: `0 · log 0` cho `nan` |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 6 test.
+- Bạn giải thích được vì sao tham lam lặp vòng trên mô hình này.
+- Bạn chọn được nhiệt độ và top-p cho hai tính năng: trích đơn, và gợi ý tên món mới — và nói lý do.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `FloatingPointError: overflow` ở T nhỏ | `exp(logit / T)` không trừ max | Trừ `z.max()` trước `exp` |
+| Với xác suất `[0.7, 0.1, 0.08, 0.07, 0.05]`, `top_p(..., 0.8)` giữ 3 mục thay vì 2 | So sánh `csum >= p` không có dung sai: `0.7 + 0.1` là `0.7999999999999999` | `searchsorted(csum, p - 1e-12)` |
+| Cùng seed mà ra câu khác | Tạo `rng` mới mỗi token, hoặc dùng `np.random` toàn cục | Một `rng` cho cả câu, truyền vào `next_token` |
+
+## Bài tập mở rộng
+
+1. **Phạt lặp lại.** Trừ một lượng `r` vào logit của mọi từ đã xuất hiện trong câu. Với `r = 2`, tham lam còn lặp vòng
+   không? Nó sinh ra câu gì?
+2. **Min-p.** Một biến thể mới: giữ các từ có xác suất ≥ `m ×` xác suất lớn nhất. Viết nó và so với top-p ở T = 2.
+3. **Entropy theo vị trí.** In entropy của phân phối ở mỗi bước khi sinh một câu với T = 1. Ở đâu mô hình chắc chắn, ở đâu
+   nó phân vân?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Tính năng trích đơn thỉnh thoảng trả về JSON hỏng. Một đồng nghiệp đề xuất tăng nhiệt độ lên 1,2 'để mô hình linh hoạt hơn'. Bạn nói gì?"
+  options={[
+    'Đồng ý, nhiệt độ cao hơn giúp mô hình sửa lỗi',
+    'Ngược lại: nhiệt độ cao làm phân phối phẳng hơn, tăng khả năng chọn token hiếm và làm hỏng định dạng; việc cần đúng nên dùng nhiệt độ thấp, và code vẫn phải kiểm tra JSON',
+    'Nhiệt độ không ảnh hưởng tới định dạng',
+  ]}
+  answer={1}
+>
+Ở T = 2 mô hình đồ chơi ghép từ bừa bãi; một token sai trong JSON là đủ làm hỏng cả đối tượng.
+</Quiz>
+
+<Quiz
+  q="Top-p = 0,9 ở T = 0,5 giữ 3 từ, ở T = 2 giữ 50 từ. Điều này nói gì về top-p?"
+  options={[
+    'Top-p bị lỗi ở nhiệt độ cao',
+    'Top-p tự thích nghi với độ chắc chắn của mô hình: khi mô hình chắc, nó giữ ít từ; khi phân phối phẳng, nó giữ nhiều — khác với top-k luôn giữ đúng k',
+    'Top-p luôn giữ 10 % số từ',
+  ]}
+  answer={1}
+>
+Đó là lý do top-p phổ biến hơn top-k. Nhưng nó không cứu được một phân phối đã bị nhiệt độ làm quá phẳng: 90 % khối xác
+suất lúc đó nằm rải trên rất nhiều từ.
+</Quiz>

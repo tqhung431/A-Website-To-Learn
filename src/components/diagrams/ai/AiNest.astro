@@ -1,0 +1,24 @@
+---
+// Module 0: AI contains machine learning, which contains deep learning, which contains LLMs.
+import Figure from '../Figure.astro';
+const rings = [
+  { x: 4, y: 4, w: 712, h: 286, cls: 'bx', name: 'Trí tuệ nhân tạo (AI)', ex: 'mọi cách làm máy tính "có vẻ thông minh": luật viết tay, tìm đường, chơi cờ', mod: '' },
+  { x: 36, y: 58, w: 648, h: 224, cls: 'bx', name: 'Học máy (machine learning)', ex: 'quy luật học từ dữ liệu thay vì viết tay: hồi quy, k-NN, naive Bayes, cây quyết định', mod: 'Module 0–3' },
+  { x: 68, y: 112, w: 584, h: 162, cls: 'bx-acc', name: 'Học sâu (deep learning)', ex: 'mạng nơ-ron nhiều lớp, tự học đặc trưng: nhận ảnh, giọng nói, dịch máy', mod: 'Module 4' },
+  { x: 100, y: 166, w: 520, h: 100, cls: 'bx-ok', name: 'Mô hình ngôn ngữ lớn (LLM)', ex: 'transformer học đoán token tiếp theo trên hàng nghìn tỉ token: ChatGPT, Claude, Gemini', mod: 'Module 5–8' },
+];
+---
+<Figure id="ai-nest" w={720} h={294} minWidth={620}
+  title="AI, học máy, học sâu và LLM lồng nhau"
+  desc="Bốn vùng lồng nhau. Ngoài cùng là trí tuệ nhân tạo: mọi cách làm máy tính có vẻ thông minh, kể cả luật viết tay. Bên trong là học máy: quy luật học từ dữ liệu, như hồi quy, k-NN, naive Bayes, học ở Module 0 đến 3. Bên trong nữa là học sâu: mạng nơ-ron nhiều lớp, học ở Module 4. Trong cùng là mô hình ngôn ngữ lớn: transformer đoán token tiếp theo, học ở Module 5 đến 8."
+  caption="Mỗi vòng trong là một cách làm cụ thể của vòng ngoài. LLM là học sâu, học sâu là học máy — nên muốn hiểu LLM, ta đi từ vòng ngoài vào, đúng thứ tự các module.">
+  {rings.map((r) => (
+    <>
+      <rect class={r.cls} x={r.x} y={r.y} width={r.w} height={r.h} rx="14" />
+      <text class="t-b" x={r.x + 16} y={r.y + 24}>{r.name}</text>
+      <text class="t-sm t-muted" x={r.x + 16} y={r.y + 42}>{r.ex}</text>
+      {r.mod && <text class="t-sm t-acc t-end t-b" x={r.x + r.w - 16} y={r.y + 24}>{r.mod}</text>}
+    </>
+  ))}
+  <text class="t-sm t-mid" x="360" y="244">"Cà phê ngon, sẽ quay lại" → [mô hình] → 92 % tích cực</text>
+</Figure>

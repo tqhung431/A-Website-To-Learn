@@ -1,0 +1,145 @@
+---
+title: LLM trong thực tế — từ mô hình tới tính năng
+description: Tiền huấn luyện, tinh chỉnh theo chỉ dẫn, học từ phản hồi; mô hình nền và mô hình trò chuyện; prompt là đầu vào duy nhất; giải mã bằng nhiệt độ, top-k, top-p; ảo giác và vì sao nó xảy ra; đầu ra có cấu trúc; chi phí và độ trễ theo token; eval là unit test của tính năng AI.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import LlmStages from '../../../../components/diagrams/ai/LlmStages.astro';
+
+## Một LLM được làm ra thế nào
+
+Module 6 dựng xong kiến trúc. Biến nó thành một trợ lý trả lời được "quán mở cửa mấy giờ?" qua ba giai đoạn:
+
+1. **Tiền huấn luyện** (pre-training). Đoán token tiếp theo trên hàng nghìn tỉ token văn bản: web, sách, code. Kết quả là
+   **mô hình nền**: rất giỏi viết tiếp văn bản, nhưng hỏi "quán mở cửa mấy giờ?" thì nó có thể viết tiếp thành một danh
+   sách câu hỏi khác, vì trên web câu hỏi hay đi cùng câu hỏi.
+2. **Tinh chỉnh theo chỉ dẫn** (instruction tuning). Huấn luyện tiếp, cùng mất mát, trên vài chục nghìn tới vài triệu cặp
+   "chỉ dẫn → câu trả lời tốt" do người viết. Mô hình học **định dạng** của một cuộc trò chuyện.
+3. **Học từ phản hồi** (RLHF và các biến thể). Người (hoặc một mô hình khác) so sánh hai câu trả lời và chọn câu tốt hơn;
+   mô hình được đẩy về phía câu được chọn. Đây là nơi mô hình học từ chối, học thừa nhận không chắc, học giọng điệu.
+
+<LlmStages />
+
+Hai giai đoạn đầu tốn tiền triệu đô và vài công ty làm. **Đội sản phẩm làm việc ở hàng dưới của hình**: viết prompt, chọn
+cách giải mã, đưa đúng dữ liệu vào, và đo. Đó là nội dung của Module 7–8.
+
+## Prompt là đầu vào duy nhất
+
+Trọng số cố định khi dùng. Mọi thứ mô hình "biết" về cuộc trò chuyện này nằm trong **cửa sổ ngữ cảnh**: hướng dẫn hệ
+thống, lịch sử hội thoại, tài liệu bạn đưa vào, và câu hỏi. Mô hình không nhớ gì giữa hai lần gọi API, trừ khi bạn gửi
+lại.
+
+<AlgoCard name="Một prompt tốt cho tính năng sản phẩm" gist="Viết như giao việc cho một người mới, thông minh, chưa biết gì về quán."
+  facts={[
+    ['Vai trò và phạm vi', '"Bạn là trợ lý của Cà phê Mây, chỉ trả lời về menu, giờ mở cửa, đặt trước, thanh toán."'],
+    ['Dữ kiện', 'Đưa thẳng quy định vào prompt (hoặc qua RAG), đừng hi vọng mô hình tự biết giờ mở cửa của quán.'],
+    ['Khi không biết', '"Nếu thông tin không có ở trên, nói bạn không chắc và mời khách hỏi nhân viên." — phải viết ra.'],
+    ['Định dạng', 'Câu ngắn; hoặc JSON với đúng các khoá cần, kèm một ví dụ.'],
+    ['Ví dụ (few-shot)', 'Hai ba cặp hỏi–đáp mẫu dạy giọng điệu và định dạng nhanh hơn mọi mô tả.'],
+  ]} />
+
+## Giải mã: từ logit tới chữ
+
+Mô hình cho ra logit trên từ vựng. **Bộ giải mã** chọn token, và nó là núm bạn vặn được lúc chạy:
+
+- **Tham lam** (greedy, nhiệt độ 0): luôn lấy token xác suất cao nhất. Tất định, nhưng dễ **lặp vòng**: Lab 7.1 cho câu
+  "bạn có thể huỷ đơn trong app trước giờ lấy mười giờ lấy mười giờ…".
+- **Nhiệt độ** T: chia logit cho T trước softmax. T &lt; 1 làm phân phối nhọn hơn (an toàn, lặp lại); T &gt; 1 làm phẳng hơn
+  (đa dạng, dễ nói bậy). Lab 7.1 đo bằng entropy: 1,59 bit ở T = 0,5, 4,59 bit ở T = 2.
+- **Top-k**: chỉ giữ k token cao nhất. **Top-p** (nucleus): giữ tập nhỏ nhất có tổng xác suất ≥ p. Cả hai cắt bỏ cái
+  "đuôi dài" các token gần như không thể mà nhiệt độ cao làm phình ra.
+
+Cho tính năng cần đúng (trích đơn, trả lời quy định): nhiệt độ thấp. Cho tính năng cần đa dạng (gợi ý tên món mới): cao
+hơn, kèm top-p.
+
+## Ảo giác
+
+Mô hình được huấn luyện để viết tiếp **văn bản hợp lý**, không phải văn bản **đúng**. Hỏi "quán Cà phê Mây ở Lê Lợi mở cửa
+mấy giờ?" mà không cho thông tin, câu trả lời hợp lý nhất về mặt ngôn ngữ là một giờ cụ thể, viết tự tin. Đó là **ảo
+giác** (hallucination): không phải lỗi hiếm, mà là hành vi mặc định khi thiếu dữ kiện.
+
+Cách giảm, theo thứ tự hiệu quả:
+
+1. **Đưa dữ kiện vào ngữ cảnh** (RAG, Module 8), và dặn chỉ trả lời từ đó.
+2. **Cho phép và yêu cầu từ chối** khi không có dữ kiện.
+3. **Bắt trích dẫn nguồn**, để người và máy kiểm tra được.
+4. **Đo** — vì không cách nào ở trên đưa tỉ lệ về 0.
+
+<Aside type="caution" title="Không bao giờ để LLM tự quyết việc không đảo ngược được">
+Huỷ đơn, hoàn tiền, đổi giá: LLM đề xuất, code kiểm tra và thực hiện theo quy tắc nghiệp vụ. Một câu trả lời sai có thể
+xin lỗi được; một lệnh hoàn tiền sai thì khó hơn nhiều.
+</Aside>
+
+## Đầu ra có cấu trúc
+
+Khi code của bạn cần đọc câu trả lời (trích đơn thành `{"items": [...], "pickup": "07:30"}`), yêu cầu JSON, đưa ví dụ, và
+**luôn kiểm tra** kết quả: phân tích được không, có đủ khoá không, giá trị có hợp lệ không. Mô hình đôi khi bọc JSON trong
+khối code markdown, thêm một câu dẫn, hay quên một khoá. Nhiều API có chế độ ép đầu ra theo schema, nhưng code vẫn
+phải kiểm tra giá trị (giờ lấy có trong giờ mở cửa không?).
+
+## Chi phí và độ trễ
+
+Tất cả tính theo **token**: giá tính theo token vào và token ra (token ra thường đắt hơn vài lần), độ trễ gồm thời gian đọc
+prompt cộng thời gian sinh từng token. Hệ quả thực tế:
+
+- Prompt hệ thống dài được gửi lại **mỗi lần gọi**. Nhiều API có cache cho phần đầu prompt lặp lại.
+- Câu trả lời dài vừa đắt vừa chậm. Dặn "trả lời trong hai câu" là tối ưu hiệu năng.
+- Mô hình nhỏ hơn thường đủ cho việc hẹp (phân loại, trích đơn), nhanh hơn và rẻ hơn nhiều lần. Chọn bằng eval, không
+  bằng cảm giác.
+
+## Eval: unit test của tính năng AI
+
+Câu trả lời của LLM không bao giờ giống hệt nhau hai lần, nên `assertEqual` không dùng được. Thay vào đó, một **bộ eval**
+gồm các case cố định, mỗi case nói câu trả lời tốt **phải có** gì, **không được có** gì, và (với JSON) phải có khoá nào.
+Mỗi lần đổi prompt, đổi mô hình hay đổi tài liệu, chạy lại cả bộ và so:
+
+- Điểm theo **nhóm** (giờ mở cửa, thanh toán, an toàn…), không chỉ một con số tổng.
+- **Hồi quy**: case nào trước đúng giờ sai. Lab 7.2 cho thấy bản v2 tăng điểm tổng từ 64 % lên 79 % nhưng làm hỏng hai
+  case an toàn — trong đó có đưa số điện thoại của nhân viên. Điểm tổng tăng, nhưng không được phát hành.
+- **Quy tắc phát hành** viết trước: tốt hơn, không hồi quy ở nhóm an toàn.
+
+Kiểm tra bằng chuỗi con (Lab 7.2) đơn giản và tất định, nhưng thô. Thực tế người ta kết hợp thêm **LLM chấm điểm**
+(LLM-as-judge) theo một thang điểm viết rõ, và luôn đọc tay một mẫu câu trả lời. Người viết case giỏi nhất thường là BA và
+người làm nghiệp vụ, không phải kỹ sư ML — đây là chỗ track BA gặp track AI.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trợ lý trả lời 'Quán mở cửa đến 23 giờ' trong khi quán đóng lúc 22 giờ, và giờ mở cửa không có trong prompt. Nguyên nhân gốc là gì?"
+  options={[
+    'Nhiệt độ quá cao',
+    'Mô hình không có dữ kiện trong ngữ cảnh nên viết ra câu hợp lý nhất về mặt ngôn ngữ — ảo giác; cách sửa là đưa dữ kiện vào prompt và cho phép từ chối',
+    'Mô hình bị lỗi, cần huấn luyện lại',
+  ]}
+  answer={1}
+>
+Hạ nhiệt độ chỉ làm câu trả lời sai **ổn định hơn**. Dữ kiện phải có trong ngữ cảnh.
+</Quiz>
+
+<Quiz
+  q="Bản prompt mới tăng điểm eval tổng từ 64 % lên 79 %. Điều gì cần kiểm tra trước khi phát hành?"
+  options={[
+    'Không cần gì, điểm đã tăng',
+    'Danh sách hồi quy: case nào trước đúng giờ sai, đặc biệt trong nhóm an toàn; điểm tổng có thể tăng trong khi một lỗi nghiêm trọng mới xuất hiện',
+    'Chạy lại eval cho tới khi điểm cao hơn nữa',
+  ]}
+  answer={1}
+>
+Giống unit test: một test đỏ mới không được bù bằng ba test xanh mới. Lab 7.2 viết đúng quy tắc này thành code.
+</Quiz>
+
+<Quiz
+  q="Tính năng trích đơn từ tin nhắn khách thành JSON. Cấu hình nào hợp lý nhất?"
+  options={[
+    'Nhiệt độ 1,5 để mô hình sáng tạo hơn',
+    'Nhiệt độ thấp, prompt có ví dụ JSON, và code luôn phân tích và kiểm tra khoá, giá trị trước khi tạo đơn',
+    'Tin JSON mô hình trả về và tạo đơn ngay',
+  ]}
+  answer={1}
+>
+Đầu ra có cấu trúc là đầu vào của code khác. Mọi đầu vào từ bên ngoài đều phải được kiểm tra — đầu ra của LLM cũng vậy.
+</Quiz>

@@ -1,0 +1,45 @@
+---
+// Module 2: daily cups against temperature, the least squares line and its residuals.
+import Figure from '../Figure.astro';
+import { lin, vi } from '../chart';
+// A small deterministic generator, so the picture is the same at every build.
+let s = 12345;
+const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+const gauss = () => Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+const pts = Array.from({ length: 70 }, (_, i) => {
+  const t = 22 + rnd() * 15, wk = i % 7 >= 5 ? 1 : 0, rain = rnd() < 0.3 ? 1 : 0;
+  return { t, wk, c: 120 + 6 * t - 25 * rain + 40 * wk + 12 * gauss() };
+});
+const n = pts.length, mt = pts.reduce((a, p) => a + p.t, 0) / n, mc = pts.reduce((a, p) => a + p.c, 0) / n;
+const slope = pts.reduce((a, p) => a + (p.t - mt) * (p.c - mc), 0) / pts.reduce((a, p) => a + (p.t - mt) ** 2, 0);
+const icpt = mc - slope * mt;
+const X0 = 60, X1 = 470, Y0 = 16, Y1 = 250;
+const x = lin(21, 38, X0, X1), y = lin(220, 420, Y1, Y0);
+const show = [3, 11, 25, 40, 58];
+---
+<Figure id="ai-reg" w={720} h={290} minWidth={620}
+  title="Số ly bán theo nhiệt độ và đường hồi quy"
+  desc={`70 ngày: trục ngang là nhiệt độ từ 22 đến 37 độ, trục dọc là số ly bán, khoảng 250 đến 400. Các điểm cuối tuần nằm cao hơn. Đường hồi quy bình phương nhỏ nhất theo nhiệt độ có độ dốc khoảng ${vi(slope, 1)} ly mỗi độ. Vài đoạn nét đứt nối điểm với đường: đó là phần dư, chênh lệch giữa thực tế và dự đoán; hồi quy chọn đường làm tổng bình phương phần dư nhỏ nhất.`}
+  caption="Mô hình chỉ có hai con số: độ dốc và hệ số chặn. Thêm đặc trưng (mưa, cuối tuần, khuyến mãi) là thêm số, không đổi cách học — Lab 2.1 học cả năm con số cùng lúc.">
+  <line class="axis" x1={X0} y1={Y1} x2={X1} y2={Y1} />
+  <line class="axis" x1={X0} y1={Y0} x2={X0} y2={Y1} />
+  {[22, 26, 30, 34, 37].map((t) => <text class="t-sm t-muted t-mid" x={x(t)} y={Y1 + 18}>{t} °C</text>)}
+  {[250, 300, 350, 400].map((c) => (
+    <>
+      <line class="grid" x1={X0} y1={y(c)} x2={X1} y2={y(c)} />
+      <text class="t-sm t-muted t-end" x={X0 - 6} y={y(c) + 4}>{c}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={X0 + 6} y={Y0 + 4}>ly/ngày</text>
+  {show.map((i) => <line class="ln-bad dash" x1={x(pts[i].t)} y1={y(pts[i].c)} x2={x(pts[i].t)} y2={y(icpt + slope * pts[i].t)} />)}
+  {pts.map((p) => <circle class={`dot ${p.wk ? 'f3' : 'f2'}`} cx={x(p.t)} cy={y(p.c)} r="4" />)}
+  <line class="ln-acc" x1={x(21.5)} y1={y(icpt + slope * 21.5)} x2={x(37.5)} y2={y(icpt + slope * 37.5)} />
+  <circle class="f2" cx="494" cy="40" r="5" /><text class="t-sm" x="506" y="44">ngày thường</text>
+  <circle class="f3" cx="494" cy="62" r="5" /><text class="t-sm" x="506" y="66">cuối tuần (+40 ly)</text>
+  <line class="ln-acc" x1="486" y1="88" x2="504" y2="88" /><text class="t-sm" x="510" y="92">ŷ = {vi(icpt, 0)} + {vi(slope, 1)} · nhiệt độ</text>
+  <line class="ln-bad dash" x1="494" y1="104" x2="494" y2="122" /><text class="t-sm" x="506" y="117">phần dư y − ŷ</text>
+  <text class="t-b" x="486" y="160">Học = chọn hai số</text>
+  <text class="t-sm t-muted" x="486" y="180">sao cho trung bình bình phương</text>
+  <text class="t-sm t-muted" x="486" y="196">phần dư (MSE) nhỏ nhất:</text>
+  <text class="t-sm t-mono" x="486" y="220">MSE = mean((ŷ − y)²)</text>
+</Figure>

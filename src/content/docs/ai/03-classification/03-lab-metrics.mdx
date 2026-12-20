@@ -1,0 +1,175 @@
+---
+title: "Lab 3.2: Đo đúng cách khi một lớp hiếm — precision, recall, ngưỡng, ROC AUC"
+description: Viết ma trận nhầm lẫn, precision/recall/F1, hàm tìm ngưỡng cao nhất đạt recall mục tiêu, và ROC AUC bằng thứ hạng (có xử lý điểm bằng nhau); áp lên 2 000 đơn có điểm của một mô hình, và thấy một "mô hình" không làm gì đạt accuracy cao hơn.
+sidebar:
+  order: 3
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: ['Lab 3.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import Confusion from '../../../../components/diagrams/ai/Confusion.astro';
+
+## Mục tiêu
+
+- Viết bộ đo mà mọi bài toán phân loại thật cần, và không bao giờ báo cáo accuracy một mình nữa.
+- Biến một yêu cầu nghiệp vụ ("bắt được 80 % đơn bỏ") thành một ngưỡng cụ thể, và nói rõ cái giá của nó.
+- Tính ROC AUC trong `O(n log n)` bằng thứ hạng, thay vì so mọi cặp.
+
+## Lý thuyết cần biết
+
+Đọc phần "Khi một lớp hiếm" của bài "Phân loại". Dữ liệu (`data.py`, cho sẵn) là 2 000 đơn kiểm tra: nhãn thật và xác suất
+bỏ đơn một mô hình kiểu Lab 3.1 đã chấm cho từng đơn.
+
+**ROC AUC bằng thứ hạng.** AUC là xác suất một đơn bỏ (dương) ngẫu nhiên có điểm **cao hơn** một đơn tới lấy (âm) ngẫu
+nhiên, hoà tính nửa. So mọi cặp mất `P × N` phép (112 × 1 888 ≈ 211 000 — được, nhưng với một triệu đơn thì không).
+Cách nhanh: xếp mọi điểm từ nhỏ tới lớn, gán thứ hạng 1, 2, 3…; các điểm bằng nhau chia đều thứ hạng trung bình của
+nhóm. Khi đó
+
+```text
+AUC = (tổng thứ hạng của các đơn dương − P(P + 1)/2) / (P · N)
+```
+
+`P(P + 1)/2` là tổng thứ hạng nhỏ nhất có thể của P đơn dương (nếu chúng đứng cuối bảng xếp hạng); phần còn lại đếm đúng
+số cặp (dương, âm) mà đơn dương đứng trên.
+
+Giao diện bạn viết (`metrics.py`):
+
+```python
+confusion(y_true, y_pred) -> (tp, fp, fn, tn)
+precision_recall_f1(y_true, y_pred) -> (p, r, f1)       # mẫu số 0 thì kết quả 0.0
+threshold_for_recall(y_true, scores, target) -> float   # ngưỡng cao nhất đạt recall >= target
+roc_auc(y_true, scores) -> float
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/06-metrics
+   make
+   ```
+
+   ```text
+   NotImplementedError: confusion
+   ...
+   FAILED (errors=5)
+   ```
+
+2. **Ma trận nhầm lẫn.** Đổi hai mảng sang `bool`, rồi đếm bốn tổ hợp bằng `&` và `~`:
+
+   ```python
+   t, p = np.asarray(y_true).astype(bool), np.asarray(y_pred).astype(bool)
+   return int((p & t).sum()), int((p & ~t).sum()), int((~p & t).sum()), int((~p & ~t).sum())
+   ```
+
+3. **Precision, recall, F1.** Ba phân số; mẫu số 0 (chưa gắn cờ đơn nào, hoặc không có đơn dương nào) trả về `0.0` thay
+   vì `ZeroDivisionError`.
+
+4. **Ngưỡng cho recall mục tiêu.** Cần ít nhất `k = ⌈target · P⌉` đơn dương có điểm ≥ ngưỡng. Xếp điểm của các đơn dương
+   giảm dần; ngưỡng cao nhất thoả mãn là phần tử thứ `k`. Cẩn thận với số thực: `0.07 * 100` là `7.000000000000001`, và
+   `ceil` của nó là 8 — đòi thêm một đơn dương không cần thiết. `round(target * P, 9)` trước khi `ceil` tránh điều đó.
+
+5. **ROC AUC.** Thứ hạng có xử lý hoà: sắp xếp ổn định (`kind="mergesort"`), đi qua từng nhóm điểm bằng nhau, gán thứ
+   hạng trung bình của nhóm. Test so kết quả với cách đếm mọi cặp trên dữ liệu có rất nhiều điểm bằng nhau.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   2000 orders, 112 no-shows (5.6%), ROC AUC of the model 0.912
+
+     threshold  flagged  accuracy  precision  recall    f1
+          0.50        8     94.6%      75.0%    5.4%   0.10
+          0.30       56     95.2%      64.3%   32.1%   0.43
+          0.20      140     93.2%      41.4%   51.8%   0.46
+          0.10      427     82.3%      21.8%   83.0%   0.35
+          0.05      864     62.1%      12.6%   97.3%   0.22
+         never        0     94.4%       0.0%    0.0%   0.00
+
+   to catch 80 % of no-shows: threshold 0.1084, flags 384 orders, 90 of them real (precision 23%)
+   random scores: ROC AUC 0.474
+   ```
+
+   <Confusion />
+
+   Bảng này là thứ nên mang tới cuộc họp, không phải một con số accuracy. Đi từ trên xuống: hạ ngưỡng, recall tăng,
+   precision giảm. Accuracy tốt nhất (95,2 %) bắt được chưa tới một phần ba số đơn bỏ. F1 tốt nhất ở 0,2 — nhưng F1 không
+   biết một ly bỏ đắt gấp 80 lần một tin nhắn thừa. Yêu cầu "bắt 80 %" cho một câu trả lời cụ thể: ngưỡng 0,108, gắn
+   cờ 384 đơn mỗi 2 000, 90 trong số đó là thật.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `math.ceil(target * len(pos))` không có `round` | Test vẫn qua (0,6 · 5 ra đúng 3,0), nhưng với 100 đơn dương và target 0,07 hàm đòi 8 đơn thay vì 7 — lỗi chỉ hiện ra với dữ liệu khác |
+   | Thứ hạng không xử lý hoà (`ranks[order] = arange(1, n + 1)`) | `test_auc_matches_all_pairs` hỏng: với điểm làm tròn tới 0,1, AUC ra 0,687 thay vì 0,708 |
+   | Đảo dấu điểm (`roc_auc(y, -s)`) | AUC = 0,088 = 1 − 0,912: mô hình "ngược" vẫn chứa thông tin, chỉ cần lật lại |
+   | Thử `roc_auc` với điểm ngẫu nhiên | ≈ 0,5 (demo: 0,474): đoán bừa |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 5 test.
+- Từ bảng demo, bạn tính lại được precision và recall ở ngưỡng 0,1 từ bốn ô của ma trận nhầm lẫn.
+- Bạn viết được một câu cho chị Hạnh: "để bắt 80 % đơn bỏ, mỗi 2 000 đơn ta nhắn nhắc khoảng … khách, và … trong số đó
+  thật sự sẽ bỏ".
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `confusion` đếm sai khi nhãn là float | `~` trên mảng float báo lỗi hoặc ra số lạ | `.astype(bool)` trước |
+| AUC lớn hơn 1 | Thứ hạng bắt đầu từ 0 thay vì 1 | `(i + j) / 2 + 1` |
+| Ngưỡng cho recall 100 % lớn hơn điểm nhỏ nhất của các đơn dương | Lấy phần tử `k` thay vì `k − 1` (đếm từ 0) | `pos[k - 1]` |
+
+## Bài tập mở rộng
+
+1. **Ngưỡng theo chi phí.** Với chi phí bỏ sót 25 000 đồng và báo nhầm 300 đồng, tìm ngưỡng làm **tổng chi phí** nhỏ
+   nhất. Nó gần ngưỡng nào trong bảng?
+2. **Đường cong precision–recall.** In precision và recall cho 50 ngưỡng; tính diện tích dưới đường (average precision).
+   Vì sao với lớp hiếm người ta hay dùng nó thay cho ROC AUC?
+3. **Khoảng tin cậy.** Bootstrap: lấy mẫu lại 2 000 đơn có hoàn lại 1 000 lần, tính recall ở ngưỡng 0,1 mỗi lần. Recall
+   "83 %" thật ra nằm trong khoảng nào?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Ở ngưỡng 0,3 accuracy là 95,2 %, cao hơn mọi ngưỡng khác. Vì sao đó không phải là ngưỡng tốt nhất cho Cà phê Mây?"
+  options={[
+    'Vì accuracy bị lớp "tới lấy" (94 % số đơn) chi phối; ở ngưỡng đó mô hình chỉ bắt được 32 % số đơn bỏ, trong khi bỏ sót một ly đắt hơn nhiều so với một tin nhắn nhắc thừa',
+    'Vì 95,2 % là quá khớp',
+    'Vì ngưỡng luôn phải là 0,5',
+  ]}
+  answer={0}
+>
+Accuracy đếm mỗi sai như nhau và bị lớp đông lấn át. Ngưỡng đúng đến từ chi phí của từng loại sai — câu hỏi nghiệp vụ, không
+phải câu hỏi thống kê.
+</Quiz>
+
+<Quiz
+  q="ROC AUC của mô hình là 0,912. Câu nào diễn đạt đúng nhất?"
+  options={[
+    'Mô hình đúng 91,2 % số đơn',
+    'Chọn ngẫu nhiên một đơn bị bỏ và một đơn được lấy: 91,2 % khả năng mô hình chấm đơn bị bỏ cao điểm hơn',
+    'Ở ngưỡng 0,5, recall là 91,2 %',
+  ]}
+  answer={1}
+>
+AUC đo khả năng **xếp hạng**, không phụ thuộc ngưỡng. Một mô hình có AUC cao vẫn có thể có precision thấp ở mọi ngưỡng
+nếu lớp dương rất hiếm — đúng như ở đây.
+</Quiz>

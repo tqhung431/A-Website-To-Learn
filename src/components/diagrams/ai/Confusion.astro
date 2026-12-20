@@ -1,0 +1,39 @@
+---
+// Module 3: the confusion matrix at threshold 0.1 (numbers from Lab 3.2's demo).
+import Figure from '../Figure.astro';
+const tp = 93, fp = 334, fn = 19, tn = 1554;
+const C = [
+  { x: 190, y: 46, v: tp, k: 'TP — bắt đúng', d: 'bỏ đơn, đã gắn cờ', cls: 'bx-ok' },
+  { x: 370, y: 46, v: fp, k: 'FP — báo nhầm', d: 'đến lấy, nhưng bị gắn cờ', cls: 'bx-bad' },
+  { x: 190, y: 136, v: fn, k: 'FN — bỏ sót', d: 'bỏ đơn, không gắn cờ', cls: 'bx-bad' },
+  { x: 370, y: 136, v: tn, k: 'TN — đúng là ổn', d: 'đến lấy, không gắn cờ', cls: 'bx' },
+];
+const W = 170, H = 80;
+---
+<Figure id="ai-cm" w={720} h={280} minWidth={620}
+  title="Ma trận nhầm lẫn của mô hình dự đoán bỏ đơn, ngưỡng 0,1"
+  desc="2 000 đơn, 112 đơn bỏ. Hàng là dự đoán, cột là thực tế. Gắn cờ và thực sự bỏ: 93 (true positive). Gắn cờ nhưng khách vẫn đến: 334 (false positive). Không gắn cờ nhưng khách bỏ: 19 (false negative). Không gắn cờ và khách đến: 1 554 (true negative). Precision bằng 93 chia 427, khoảng 22 phần trăm. Recall bằng 93 chia 112, khoảng 83 phần trăm. Accuracy khoảng 82 phần trăm, thấp hơn mô hình luôn đoán khách sẽ đến (94 phần trăm), dù mô hình đó không bắt được đơn bỏ nào."
+  caption="Accuracy cộng cả bốn ô nên bị ô TN khổng lồ lấn át. Precision và recall chỉ nhìn lớp hiếm — thứ ta thật sự quan tâm.">
+  <text class="t-b t-mid" x={190 + W} y="18">Thực tế</text>
+  <text class="t-sm t-mid" x={190 + W / 2} y="38">bỏ đơn (112)</text>
+  <text class="t-sm t-mid" x={370 + W / 2} y="38">đến lấy (1 888)</text>
+  <text class="t-b t-end" x="150" y="140">Dự đoán</text>
+  <text class="t-sm t-end" x="180" y="90">gắn cờ (427)</text>
+  <text class="t-sm t-end" x="180" y="180">không (1 573)</text>
+  {C.map((c) => (
+    <>
+      <rect class={c.cls} x={c.x} y={c.y} width={W} height={H} rx="8" />
+      <text class="t-lg t-mid" x={c.x + W / 2} y={c.y + 30}>{String(c.v).replace(/\B(?=(\d{3})+$)/g, ' ')}</text>
+      <text class="t-sm t-b t-mid" x={c.x + W / 2} y={c.y + 50}>{c.k}</text>
+      <text class="t-sm t-muted t-mid" x={c.x + W / 2} y={c.y + 66}>{c.d}</text>
+    </>
+  ))}
+  <text class="t-b" x="560" y="62">precision</text>
+  <text class="t-sm t-mono" x="560" y="82">TP / (TP + FP)</text>
+  <text class="t-sm" x="560" y="100">= 93 / 427 ≈ 22 %</text>
+  <text class="t-b" x="560" y="142">recall</text>
+  <text class="t-sm t-mono" x="560" y="162">TP / (TP + FN)</text>
+  <text class="t-sm" x="560" y="180">= 93 / 112 ≈ 83 %</text>
+  <text class="t-sm t-muted t-mid" x="360" y="246">accuracy = (93 + 1 554) / 2 000 ≈ 82 %  ·  "không ai bỏ đơn": 94 %, nhưng recall 0 %</text>
+  <text class="t-sm t-muted t-mid" x="360" y="268">Hạ ngưỡng: FN giảm, FP tăng. Nhân viên gọi 427 khách để giữ 93 đơn — có đáng không là câu hỏi nghiệp vụ.</text>
+</Figure>

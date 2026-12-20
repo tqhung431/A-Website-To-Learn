@@ -1,0 +1,46 @@
+---
+// Module 7: how an LLM is made (three training stages) and how it is used (prompt, decode, evaluate).
+import Figure from '../Figure.astro';
+const S = [
+  { x: 4, t: '1. Pretraining', a: 'đoán token tiếp theo', b: 'trên hàng nghìn tỉ token', c: 'web, sách, code' },
+  { x: 184, t: '2. Instruction tuning', a: 'học từ ví dụ', b: 'câu hỏi → câu trả lời tốt', c: 'do người viết' },
+  { x: 364, t: '3. Preference tuning', a: 'người chấm câu nào tốt hơn', b: '(RLHF và các cách khác)', c: 'hữu ích, trung thực, an toàn' },
+];
+const W = 170;
+---
+<Figure id="ai-llm" w={720} h={290} minWidth={640}
+  title="Một LLM được làm ra thế nào và được dùng thế nào"
+  desc="Hàng trên, ba giai đoạn huấn luyện. Một: pretraining, đoán token tiếp theo trên hàng nghìn tỉ token từ web, sách và code; ra mô hình biết ngôn ngữ nhưng chỉ viết tiếp văn bản. Hai: instruction tuning, học từ ví dụ câu hỏi và câu trả lời tốt do người viết. Ba: preference tuning, học từ việc người chấm câu trả lời nào tốt hơn. Hàng dưới, khi dùng: prompt gồm hướng dẫn, ví dụ và dữ liệu đi vào mô hình; bộ giải mã chọn token với temperature và top-p; ra câu trả lời; eval chấm câu trả lời và phản hồi để sửa prompt."
+  caption="Đội sản phẩm hầu như không huấn luyện lại mô hình. Thứ trong tay họ là hàng dưới: prompt, cách giải mã (Lab 7.1), dữ liệu đưa vào (RAG, Module 8) và bộ eval để biết thay đổi nào tốt hơn (Lab 7.2).">
+  {S.map((s, i) => (
+    <>
+      <rect class="bx" x={s.x} y="14" width={W} height="96" rx="10" />
+      <text class="t-b t-mid" x={s.x + W / 2} y="38">{s.t}</text>
+      <text class="t-sm t-mid" x={s.x + W / 2} y="60">{s.a}</text>
+      <text class="t-sm t-mid" x={s.x + W / 2} y="78">{s.b}</text>
+      <text class="t-sm t-muted t-mid" x={s.x + W / 2} y="96">{s.c}</text>
+      {i < 2 && <line class="ln" x1={s.x + W} y1="62" x2={S[i + 1].x - 2} y2="62" marker-end="url(#ai-llm-arr)" />}
+    </>
+  ))}
+  <line class="ln" x1="534" y1="62" x2="560" y2="62" marker-end="url(#ai-llm-arr)" />
+  <rect class="bx-acc" x="562" y="34" width="154" height="56" rx="10" />
+  <text class="t-b t-mid" x="639" y="58">mô hình (trọng số</text>
+  <text class="t-b t-mid" x="639" y="76">cố định khi dùng)</text>
+  <text class="t-sm t-muted" x="4" y="138">tốn hàng triệu đô, vài công ty làm ↑ · ↓ việc hằng ngày của đội sản phẩm</text>
+  <rect class="bx-ok" x="4" y="160" width="190" height="66" rx="10" />
+  <text class="t-b t-mid" x="99" y="184">prompt</text>
+  <text class="t-sm t-mid" x="99" y="204">hướng dẫn, ví dụ, dữ liệu</text>
+  <rect class="bx-acc" x="232" y="160" width="140" height="66" rx="10" />
+  <text class="t-b t-mid" x="302" y="184">mô hình</text>
+  <text class="t-sm t-mid" x="302" y="204">logit token tiếp</text>
+  <rect class="bx-ok" x="410" y="160" width="140" height="66" rx="10" />
+  <text class="t-b t-mid" x="480" y="184">giải mã</text>
+  <text class="t-sm t-mid" x="480" y="204">temperature, top-p</text>
+  <rect class="bx" x="588" y="160" width="128" height="66" rx="10" />
+  <text class="t-b t-mid" x="652" y="184">câu trả lời</text>
+  <line class="ln" x1="194" y1="193" x2="230" y2="193" marker-end="url(#ai-llm-arr)" />
+  <line class="ln" x1="372" y1="193" x2="408" y2="193" marker-end="url(#ai-llm-arr)" />
+  <line class="ln" x1="550" y1="193" x2="586" y2="193" marker-end="url(#ai-llm-arr)" />
+  <path class="ln-acc dash" d="M 652 228 L 652 262 L 99 262 L 99 230" marker-end="url(#ai-llm-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x="376" y="280">eval: chấm câu trả lời trên bộ case cố định → sửa prompt → chấm lại</text>
+</Figure>

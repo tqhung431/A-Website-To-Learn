@@ -1,0 +1,46 @@
+---
+// Module 8: retrieval-augmented generation, offline indexing and the online path, with where to measure.
+import Figure from '../Figure.astro';
+---
+<Figure id="ai-rag" w={720} h={300} minWidth={640}
+  title="RAG: tìm tài liệu liên quan rồi mới trả lời"
+  desc="Hàng trên, làm trước một lần: tài liệu của quán được cắt thành đoạn khoảng 40 từ có gối đầu, rồi đánh chỉ mục bằng BM25 hoặc embedding. Hàng dưới, mỗi câu hỏi: tìm k đoạn liên quan nhất từ chỉ mục; ghép prompt gồm hướng dẫn chỉ trả lời từ nguồn, các nguồn đánh số và câu hỏi; LLM trả lời có ghi nguồn, hoặc nói không tìm thấy. Hai điểm đo: recall ở k ở bước tìm, và câu trả lời đúng và bám nguồn ở bước cuối."
+  caption="Mô hình không cần biết giờ mở cửa của quán: nó đọc lúc trả lời. Khi RAG trả lời sai, hãy đo bước tìm trước — nếu đoạn đúng không có trong k đoạn, không prompt nào cứu được.">
+  <text class="t-sm t-b t-muted" x="4" y="16">LÀM TRƯỚC (khi tài liệu đổi)</text>
+  <rect class="bx" x="4" y="28" width="150" height="56" rx="10" />
+  <text class="t-b t-mid" x="79" y="52">tài liệu</text>
+  <text class="t-sm t-mid t-muted" x="79" y="70">giờ mở cửa, hoàn tiền…</text>
+  <rect class="bx" x="214" y="28" width="150" height="56" rx="10" />
+  <text class="t-b t-mid" x="289" y="52">cắt đoạn</text>
+  <text class="t-sm t-mid t-muted" x="289" y="70">≈ 40 từ, gối 1 câu</text>
+  <rect class="bx-acc" x="424" y="28" width="150" height="56" rx="10" />
+  <text class="t-b t-mid" x="499" y="52">chỉ mục</text>
+  <text class="t-sm t-mid t-muted" x="499" y="70">BM25 / embedding</text>
+  <line class="ln" x1="154" y1="56" x2="212" y2="56" marker-end="url(#ai-rag-arr)" />
+  <line class="ln" x1="364" y1="56" x2="422" y2="56" marker-end="url(#ai-rag-arr)" />
+  <text class="t-sm t-b t-muted" x="4" y="130">MỖI CÂU HỎI</text>
+  <rect class="bx" x="4" y="142" width="130" height="64" rx="10" />
+  <text class="t-b t-mid" x="69" y="168">câu hỏi</text>
+  <text class="t-sm t-mid t-muted" x="69" y="188">"giữ món bao lâu?"</text>
+  <rect class="bx-acc" x="174" y="142" width="130" height="64" rx="10" />
+  <text class="t-b t-mid" x="239" y="168">tìm k đoạn</text>
+  <text class="t-sm t-mid t-muted" x="239" y="188">top-3 theo điểm</text>
+  <rect class="bx" x="344" y="142" width="170" height="64" rx="10" />
+  <text class="t-b t-mid" x="429" y="164">prompt có nguồn</text>
+  <text class="t-sm t-mid t-muted" x="429" y="182">"chỉ trả lời từ [1] [2] [3]</text>
+  <text class="t-sm t-mid t-muted" x="429" y="198">không có thì nói không biết"</text>
+  <rect class="bx-ok" x="554" y="142" width="162" height="64" rx="10" />
+  <text class="t-b t-mid" x="635" y="164">LLM trả lời</text>
+  <text class="t-sm t-mid" x="635" y="182">"giữ 10 phút [1]"</text>
+  <text class="t-sm t-mid t-muted" x="635" y="198">hoặc từ chối</text>
+  <line class="ln" x1="134" y1="174" x2="172" y2="174" marker-end="url(#ai-rag-arr)" />
+  <line class="ln" x1="304" y1="174" x2="342" y2="174" marker-end="url(#ai-rag-arr)" />
+  <line class="ln" x1="514" y1="174" x2="552" y2="174" marker-end="url(#ai-rag-arr)" />
+  <path class="ln dash" d="M 499 84 L 499 112 L 239 112 L 239 140" marker-end="url(#ai-rag-arr)" />
+  <line class="ln-acc dash" x1="239" y1="208" x2="239" y2="240" />
+  <text class="t-sm t-acc t-mid" x="239" y="256">đo 1: recall@k</text>
+  <text class="t-sm t-acc t-mid" x="239" y="272">đoạn đúng có trong k đoạn?</text>
+  <line class="ln-acc dash" x1="635" y1="208" x2="635" y2="240" />
+  <text class="t-sm t-acc t-mid" x="635" y="256">đo 2: đúng, bám nguồn,</text>
+  <text class="t-sm t-acc t-mid" x="635" y="272">biết từ chối</text>
+</Figure>

@@ -1,0 +1,151 @@
+---
+title: AI là gì, máy "học" thế nào
+description: AI, học máy, học sâu và LLM khác nhau ra sao; viết luật bằng tay và học luật từ dữ liệu; học có giám sát, không giám sát và tăng cường; bốn mảnh của mọi mô hình — dữ liệu, mô hình, hàm mất mát, tối ưu; huấn luyện và suy luận; tập huấn luyện và tập kiểm tra; numpy đủ dùng.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import AiNest from '../../../../components/diagrams/ai/AiNest.astro';
+import TrainLoop from '../../../../components/diagrams/ai/TrainLoop.astro';
+
+## Một câu hỏi để bắt đầu
+
+Cà phê Mây nhận vài trăm đánh giá mỗi tuần trên app. Chị Hạnh (quản lý vận hành) muốn biết mỗi ngày **bao nhiêu đánh
+giá là chê**, để đọc kỹ những cái đó trước. Có hai cách làm cho máy tính trả lời:
+
+1. **Viết luật bằng tay.** Một người ngồi nghĩ: có chữ "dở", "nhạt", "chậm" thì là chê; có "ngon", "nhanh" thì là khen;
+   "không ngon" thì đảo lại. Nhanh, dễ hiểu, và… hỏng ngay với *"đợi gần nửa tiếng"* hay *"sẽ quay lại"*: không có chữ
+   nào trong danh sách.
+2. **Học luật từ dữ liệu.** Cho máy 600 đánh giá đã có nhãn khen/chê, và để nó **tự đếm** xem chữ nào hay xuất hiện ở
+   đánh giá chê hơn ở đánh giá khen. "đợi" xuất hiện ở đánh giá chê nhiều gấp mười lần — máy tự học được điều mà không
+   ai viết ra.
+
+Cách thứ hai là **học máy** (machine learning). Lab 0.1 làm cả hai cách trên cùng dữ liệu: luật viết tay đúng 78 %, bộ
+phân loại học bằng cách đếm đúng gần 90 % — và không ai phải nghĩ ra từ "đợi".
+
+<AiNest />
+
+<Aside type="note" title="Vậy AI có phải luôn là học máy?">
+Không. Một chương trình chơi cờ tìm nước đi bằng cách thử hết các khả năng là AI nhưng không học gì. Ngày nay khi người ta
+nói "AI" thường là học máy, và khi nói "AI tạo sinh" (generative AI) thường là LLM — vòng trong cùng của hình trên.
+</Aside>
+
+## Ba kiểu học
+
+| Kiểu | Dữ liệu có gì | Học để làm gì | Ví dụ ở Cà phê Mây |
+| --- | --- | --- | --- |
+| **Có giám sát** (supervised) | Đầu vào **và** đáp án đúng (nhãn) | Đoán đáp án cho đầu vào mới | Đánh giá → khen/chê; nhiệt độ → số ly bán; đơn đặt trước → có bỏ đơn không |
+| **Không giám sát** (unsupervised) | Chỉ có đầu vào | Tìm cấu trúc: nhóm, chiều quan trọng | Chia khách thành nhóm theo thói quen; đặt các món gần nhau theo nghĩa (Module 5) |
+| **Tăng cường** (reinforcement) | Phần thưởng sau mỗi hành động | Chọn hành động để được nhiều thưởng | Ít gặp ở quán; ở LLM dùng để học theo đánh giá của người (Module 7) |
+
+Hầu hết track này là học có giám sát, vì nó dễ đo nhất: có đáp án thì biết mô hình sai bao nhiêu. LLM là một trường hợp
+khéo: nhãn của mỗi vị trí trong văn bản chính là **token tiếp theo**, nên có thể học từ mọi văn bản mà không cần ai gắn
+nhãn (người ta gọi là *self-supervised*).
+
+Học có giám sát lại chia hai, theo kiểu đáp án:
+
+- **Hồi quy** (regression): đáp án là một **con số** — số ly bán ngày mai, thời gian chờ. Module 2.
+- **Phân loại** (classification): đáp án là một **lớp** trong vài lớp — khen/chê, bỏ đơn/không, cà phê/trà/bánh.
+  Module 3.
+
+## Bốn mảnh của mọi mô hình
+
+Từ đường thẳng ở Module 2 tới transformer ở Module 6, mọi mô hình học có giám sát đều gồm bốn mảnh:
+
+1. **Dữ liệu**: các cặp (đầu vào `x`, nhãn `y`). Đầu vào là các **đặc trưng** (feature) — con số mô tả một ví dụ: nhiệt
+   độ, có mưa không, khách đặt trước bao nhiêu phút.
+2. **Mô hình**: một hàm `ŷ = f(x; w)` có các **tham số** `w` (còn gọi trọng số, weight) chưa biết. Đường thẳng có 2 tham
+   số; GPT-4 được cho là có hàng nghìn tỉ.
+3. **Hàm mất mát** (loss): một con số đo **dự đoán sai bao nhiêu** so với nhãn. Học là tìm `w` làm con số này nhỏ nhất.
+4. **Tối ưu** (optimizer): cách sửa `w` để mất mát giảm. Gần như luôn là **gradient descent**: tính xem mỗi tham số nên
+   tăng hay giảm (gradient), rồi nhích một bước nhỏ theo hướng đó (Module 1).
+
+<TrainLoop />
+
+Hai chữ hay gặp:
+
+- **Huấn luyện** (training): chạy cả vòng ở trên, hàng nghìn tới hàng triệu lần, để tìm `w`. Tốn thời gian, làm một lần.
+- **Suy luận** (inference): dùng `w` đã học để dự đoán cho dữ liệu mới. Chỉ chạy bước 1. Khi bạn chat với một LLM, đó là
+  suy luận.
+
+## Đừng tự lừa mình: tập huấn luyện và tập kiểm tra
+
+Một mô hình đạt 100 % trên chính dữ liệu nó đã học có thể chỉ là **học thuộc**. Câu hỏi thật là: nó đúng bao nhiêu trên
+dữ liệu **chưa thấy bao giờ**? Vì thế luôn tách dữ liệu ra:
+
+- **Tập huấn luyện** (train): mô hình được học từ đây.
+- **Tập kiểm tra** (test): chỉ dùng để **đo**, ở cuối. Lab 0.1 học trên 600 đánh giá và đo trên 300 đánh giá khác.
+- Module 2 thêm **tập kiểm định** (validation) để chọn giữa các mô hình mà không chạm vào tập kiểm tra.
+
+<Aside type="caution" title="Rò rỉ dữ liệu (data leakage)">
+Mọi thông tin từ tập kiểm tra lọt vào lúc huấn luyện — kể cả gián tiếp, như tính trung bình để chuẩn hoá trên **cả hai**
+tập — làm con số đo được đẹp hơn thực tế. Ngoài đời, lỗi này phổ biến hơn mọi lỗi code.
+</Aside>
+
+## numpy đủ dùng
+
+Mọi lab dùng **numpy**: một mảng số nhiều chiều với phép tính trên cả mảng cùng lúc. Bạn sẽ cần đúng mấy ý dưới đây; Lab
+0.2 luyện từng ý.
+
+<AlgoCard name="numpy trong 6 dòng" gist="Mảng, hình dạng, tính trên cả mảng, broadcasting."
+  facts={[
+    ['Mảng', '`X = np.array([[22.5, 0], [31.0, 1]])` — 2 hàng (ví dụ), 2 cột (đặc trưng). `X.shape` là `(2, 2)`.'],
+    ['Theo cột', '`X.mean(axis=0)`: trung bình mỗi cột, hình dạng `(2,)`. `axis=1`: mỗi hàng.'],
+    ['Cả mảng', '`X * 2`, `np.exp(X)`, `X > 30`: áp cho từng phần tử, không cần vòng lặp — nhanh hơn 50–500 lần.'],
+    ['Nhân ma trận', '`X @ w`: mỗi hàng của X nhân vô hướng với w. `(n, d) @ (d,)` cho `(n,)`.'],
+    ['Broadcasting', '`X - X.mean(axis=0)`: `(n, d) - (d,)` tự trừ từng hàng. `a[:, None] + b[None, :]` cho mọi cặp (a_i, b_j).'],
+    ['Ngẫu nhiên có seed', '`rng = np.random.default_rng(0)`; `rng.normal(0, 1, size=5)` ra cùng kết quả mỗi lần chạy.'],
+  ]} />
+
+## Tự kiểm tra
+
+<Quiz
+  q="Chương trình nào dưới đây là học máy?"
+  options={[
+    'Một bộ lọc chặn mọi tin nhắn chứa chữ "trúng thưởng", do một kỹ sư viết',
+    'Một mô hình đếm trong 10 000 tin nhắn đã gắn nhãn xem chữ nào hay xuất hiện ở tin rác, rồi dùng các con số đó để chấm tin mới',
+    'Một chương trình tìm đường ngắn nhất giữa hai cửa hàng bằng thuật toán Dijkstra',
+  ]}
+  answer={1}
+>
+Học máy là khi **quy luật đến từ dữ liệu**. Bộ lọc từ khoá có luật do người viết; Dijkstra là thuật toán tìm kiếm chính
+xác. Cả hai vẫn có thể gọi là AI theo nghĩa rộng, nhưng không học gì từ ví dụ.
+</Quiz>
+
+<Quiz
+  q="Dự đoán số ly trà đào bán được vào thứ bảy tới là bài toán gì?"
+  options={['Phân loại', 'Hồi quy', 'Học không giám sát']}
+  answer={1}
+>
+Đáp án là một con số liên tục, nên là hồi quy. Nếu câu hỏi là "thứ bảy tới bán **nhiều hay ít** hơn 200 ly", nó thành
+phân loại hai lớp.
+</Quiz>
+
+<Quiz
+  q="Một mô hình đạt 99 % trên tập huấn luyện và 71 % trên tập kiểm tra. Điều đáng lo nhất là gì?"
+  options={[
+    'Tập kiểm tra quá nhỏ nên con số 71 % chắc chắn sai',
+    'Mô hình đã học thuộc dữ liệu huấn luyện thay vì học quy luật: nó sẽ đúng khoảng 71 % với dữ liệu thật',
+    'Cần huấn luyện thêm nhiều vòng để tập huấn luyện lên 100 %',
+  ]}
+  answer={1}
+>
+Khoảng cách lớn giữa hai con số là dấu hiệu **quá khớp** (overfitting), Module 2 học cách phát hiện và chữa. Huấn luyện
+thêm thường làm khoảng cách rộng hơn. Con số đáng tin để báo cáo là con số trên dữ liệu chưa thấy.
+</Quiz>
+
+<Quiz
+  q="Khi bạn gõ một câu hỏi cho chatbot và nhận câu trả lời, mô hình đang làm gì?"
+  options={[
+    'Huấn luyện: nó học từ câu hỏi của bạn và sửa trọng số',
+    'Suy luận: trọng số cố định, mô hình chỉ tính dự đoán cho đầu vào mới',
+    'Cả hai cùng lúc',
+  ]}
+  answer={1}
+>
+Lúc trả lời, trọng số không đổi. Một số công ty có thể dùng hội thoại để huấn luyện phiên bản **sau** (nếu điều khoản cho
+phép), nhưng đó là một lần huấn luyện riêng, không xảy ra trong lúc chat.
+</Quiz>

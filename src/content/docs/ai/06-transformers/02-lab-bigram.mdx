@@ -1,0 +1,168 @@
+---
+title: "Lab 6.1: Mô hình ngôn ngữ nhỏ nhất — bigram trên tên đồ uống"
+description: Đếm cặp ký tự liền kề, làm trơn add-alpha, đo negative log-likelihood và perplexity trên tập kiểm tra, rồi sinh tên đồ uống mới với nhiệt độ; thấy vì sao một ký tự ngữ cảnh là không đủ.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Cơ bản
+  requires: ['Bài "Attention và transformer"', 'Lab 3.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết trọn vẹn một mô hình ngôn ngữ: huấn luyện, đo, sinh — chỉ bằng đếm.
+- Hiểu **negative log-likelihood** và **perplexity**, hai con số mọi bài báo về LLM đều báo cáo.
+- Thấy nhiệt độ thay đổi văn bản sinh ra thế nào — chuẩn bị cho Lab 7.1.
+
+## Lý thuyết cần biết
+
+Đọc phần "Mô hình nhỏ nhất: bigram" của bài "Attention và transformer". Dữ liệu (`names.py`, cho sẵn) là 400 tên đồ uống
+ghép từ các từ thật trên menu ("trà sữa khoai môn trân châu", "sinh tố bơ dừa"), chia 360 để huấn luyện và 40 để đo.
+
+Mỗi tên được bọc bằng ký hiệu biên `.` ở hai đầu, nên mô hình cũng học tên thường **bắt đầu** bằng gì (`. → c`, `. → t`)
+và **kết thúc** thế nào (`a → .`). `build_vocab` (cho sẵn) cho `itos` (chỉ số → ký tự, `.` ở vị trí 0) và `stoi`.
+
+```text
+huấn luyện:   N[i, j] = số lần ký tự j đứng ngay sau ký tự i
+xác suất:     P[i, j] = (N[i, j] + α) / tổng hàng i          (làm trơn add-α)
+đo:           nll = − trung bình log P[trước, sau] trên mọi cặp, kể cả cặp cuối (ký tự cuối, .)
+              perplexity = e^nll
+sinh:         bắt đầu ở '.', rút ký tự tiếp từ hàng của ký tự hiện tại, dừng khi gặp lại '.'
+nhiệt độ T:   hàng ← hàng^(1/T), chuẩn hoá lại
+```
+
+Giao diện bạn viết (`bigram.py`):
+
+```python
+count_bigrams(lines, stoi) -> (V, V) int
+to_probs(N, alpha=1.0) -> (V, V)
+nll(lines, P, stoi) -> float
+sample(P, itos, rng, temperature=1.0, max_len=40) -> str
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/11-bigram
+   make
+   ```
+
+   ```text
+   NotImplementedError: count_bigrams
+   ...
+   FAILED (errors=4)
+   ```
+
+2. **Đếm.** Với mỗi tên, `seq = "." + tên + "."`, cộng 1 cho mọi cặp `zip(seq, seq[1:])`. Tên "ab" cho ba cặp:
+   `(., a)`, `(a, b)`, `(b, .)`.
+
+3. **Xác suất.** Cộng `alpha` vào mọi ô, chia cho tổng hàng (`keepdims=True`).
+
+4. **Đo.** Đi qua đúng các cặp như lúc đếm, cộng `−log P`, chia cho số cặp.
+
+5. **Sinh.** Bắt đầu ở chỉ số 0, lặp: lấy hàng, áp nhiệt độ, `rng.choice(len(row), p=row)`; gặp 0 thì dừng, ngược lại
+   nối ký tự.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   360 names to train, 40 to test, 49 symbols (characters + '.')
+     uniform model:  nll 3.89  perplexity 49
+     bigram a=0.01: nll train 1.48, test 1.54, perplexity 4.7
+     bigram a=0.5 : nll train 1.62, test 1.67, perplexity 5.3
+     bigram a=5.0 : nll train 2.18, test 2.24, perplexity 9.4
+     after 't': 'r' 33%, ' ' 32%, 'ố' 12%, 'c' 10%
+
+   temperature 0.3:
+     si chạtrà đà ch đá | se | sữa đường | cha trà t t trà chê đá | chê ch ch t đá | sữa t tối vi đá trà đướchạchạtrà đá trà
+
+   temperature 1.0:
+     sen | trứnóng | trà đá | maing | nónướchê nướchê m t tố ítchesữa ítrào dừ | trứnhạcanh nườn si
+
+   temperature 1.5:
+     trdệớca t sảơ | nóng | seesiệtố c íth tchemônh épổiệthê tố ép ổ | thesenóngvi nh n | sữaoàôp ổớchạesữaph m p nh đơ đá | sảikhố dây
+   ```
+
+   Đoán đều trên 49 ký hiệu cho perplexity 49. Chỉ đếm cặp đã xuống 4,7: sau "t", gần như chắc là "r" (trà), dấu cách
+   (cuối "việt", "hạt"), "ố" (sinh tố) hay "c" (matcha). Làm trơn mạnh (α = 5) làm mô hình tệ đi: nó cho quá nhiều
+   xác suất cho những cặp chưa bao giờ gặp.
+
+   Tên sinh ra cho thấy giới hạn: từng cặp ký tự hợp lý ("trà đá", "sữa đường" còn ra đúng), nhưng mô hình không nhớ
+   được nó đang ở đâu trong một tên. Nhiệt độ thấp lặp lại các cụm hay gặp ("trà", "ch"); nhiệt độ cao ghép ký tự gần như
+   ngẫu nhiên.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `alpha = 0` (không làm trơn) | `test_smoothing_keeps_unseen_pairs_finite` hỏng: một tên chứa một cặp chưa từng gặp có nll vô cùng |
+   | Không thêm `.` ở cuối tên khi đếm | `test_counts_by_hand` và `test_nll` hỏng: hàng của các ký tự cuối tên toàn 0, xác suất thành `nan`, và mô hình không bao giờ học được cách dừng |
+   | Nhiệt độ áp sai chiều (`row ** T`) | `test_sampling` hỏng: với T = 0,05, mô hình "lạnh" lại rút gần như đều |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 6 test.
+- Bạn giải thích được vì sao perplexity của mô hình đoán đều bằng đúng số ký hiệu.
+- Bạn nói được vì sao α = 5 cho nll kiểm tra **tệ hơn** α = 0,01 trên dữ liệu này.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ValueError: probabilities do not sum to 1` | Quên chuẩn hoá lại sau khi áp nhiệt độ | `row = row / row.sum()` |
+| `KeyError` trong `nll` | Ký tự của tập kiểm tra không có trong `stoi` | `build_vocab` nhận cả hai tập (đã làm trong demo và test) |
+| Tên sinh ra không bao giờ dừng | Hàng nào đó không có xác suất về `.`, hoặc so `i == "."` thay vì `i == 0` | Dừng khi chỉ số là 0 |
+| nll trên tập huấn luyện bằng 0 | Chia cho số tên thay vì số cặp, hoặc ngược lại cộng sai | Đếm `n` cùng chỗ cộng `−log P` |
+
+## Bài tập mở rộng
+
+1. **Trigram.** Dùng hai ký tự trước làm ngữ cảnh (`N` thành `(V, V, V)`). nll kiểm tra giảm bao nhiêu? Bao nhiêu ô của
+   `N` là 0?
+2. **Chọn α bằng tập kiểm định.** Thử α từ 0,001 tới 1 trên thang log, chọn theo nll kiểm tra. Kết quả gần 0,01 không?
+3. **Mạng nơ-ron thay cho bảng đếm.** Huấn luyện một lớp tuyến tính `logits = one_hot(x) @ W` với softmax cross-entropy
+   (Lab 4.2). Sau khi hội tụ, `softmax(W)` gần bằng `P` của bạn. Đây là bigram "học được" — bước đầu tiên của một LLM.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Mô hình bigram có perplexity 4,7 trên tập kiểm tra. Diễn đạt nào đúng?"
+  options={[
+    'Mô hình đúng 4,7 % số ký tự',
+    'Trung bình, mô hình phân vân như đang chọn đều giữa khoảng 4,7 ký tự cho mỗi bước — tốt hơn nhiều so với 49 của đoán đều',
+    'Mô hình cần 4,7 ký tự ngữ cảnh',
+  ]}
+  answer={1}
+>
+Perplexity là `e^nll`. Nó cho phép so sánh mô hình trên cùng dữ liệu và cùng tokenizer — nhưng không so được hai mô hình
+dùng tokenizer khác nhau, vì "một bước" khác nghĩa.
+</Quiz>
+
+<Quiz
+  q="Vì sao ký hiệu biên '.' ở cuối mỗi tên quan trọng khi sinh văn bản?"
+  options={[
+    'Để in ra đẹp hơn',
+    'Vì đó là cách duy nhất mô hình học được khi nào nên dừng; không có nó, mô hình không bao giờ chọn "kết thúc"',
+    'Để làm trơn hoạt động',
+  ]}
+  answer={1}
+>
+LLM cũng có token "kết thúc" tương tự. Mô hình dừng khi nó rút được token đó, hoặc khi chạm giới hạn độ dài.
+</Quiz>

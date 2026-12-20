@@ -1,0 +1,203 @@
+---
+title: "Lab 0.2: numpy không vòng lặp, và thuật toán học máy đầu tiên (k-NN)"
+description: Luyện numpy trên đúng những phép các lab sau cần — chuẩn hoá cột, khoảng cách giữa mọi cặp điểm, softmax không tràn số, one-hot, mini-batch — rồi ghép thành k-láng giềng gần nhất để đoán món khách hay gọi.
+sidebar:
+  order: 3
+lab:
+  duration: 1–1,5 giờ
+  level: Cơ bản
+  requires: ['Lab 0.1', 'numpy']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+
+## Mục tiêu
+
+- Viết code numpy **trên cả mảng**, không vòng lặp Python, và thấy nó nhanh hơn bao nhiêu.
+- Hiểu **broadcasting** đủ để đọc mọi công thức ma trận ở các module sau.
+- Viết **k-NN**, thuật toán học máy đơn giản nhất — và thấy vì sao phải **chuẩn hoá đặc trưng**.
+
+## Lý thuyết cần biết
+
+**k-láng giềng gần nhất** (k-nearest neighbours) không có bước học nào: nó giữ nguyên toàn bộ dữ liệu huấn luyện. Muốn
+đoán cho một khách mới, nó tìm `k` khách cũ **gần nhất** và lấy nhãn phổ biến nhất trong số đó. "Gần" là khoảng cách
+Euclid giữa hai vector đặc trưng.
+
+Dữ liệu (`data.py`, cho sẵn): mỗi khách có hai đặc trưng — **giờ hay ghé** (6 tới 21) và **hoá đơn trung bình** tính bằng
+đồng (khoảng 20 000 tới 130 000) — và nhãn là nhóm món hay gọi: 0 cà phê, 1 trà, 2 bánh kèm nước.
+
+Ngay đây có một cái bẫy: khoảng cách giữa hai khách gần như chỉ do **hoá đơn** quyết định. Chênh 5 000 đồng lớn hơn chênh
+10 tiếng tới 500 lần. **Chuẩn hoá** đưa mỗi cột về trung bình 0, độ lệch chuẩn 1, để mỗi đặc trưng có tiếng nói ngang
+nhau.
+
+<AlgoCard name="Trung bình, độ lệch chuẩn, chuẩn hoá" gist="z = (x − trung bình) / độ lệch chuẩn."
+  facts={[
+    ['Trung bình', '`mean = tổng / n`. numpy: `X.mean(axis=0)` cho trung bình từng cột.'],
+    ['Độ lệch chuẩn', 'Căn của trung bình bình phương độ lệch: `sqrt(mean((x − mean)²))`. Đo dữ liệu "toả" rộng bao nhiêu. `X.std(axis=0)`.'],
+    ['Chuẩn hoá', '`z = (x − mean) / std`: z = 1,5 nghĩa là cao hơn trung bình 1,5 lần độ lệch chuẩn — cùng thang đo cho mọi cột.'],
+    ['Quy tắc vàng', 'Tính mean và std trên **tập huấn luyện**, rồi dùng đúng hai số đó cho tập kiểm tra và dữ liệu mới.'],
+  ]} />
+
+<AlgoCard name="Broadcasting" gist="Hai mảng khác hình dạng vẫn tính được với nhau, nếu các chiều khớp từ phải sang."
+  facts={[
+    ['Quy tắc', 'So chiều từ phải sang trái: hai chiều khớp nếu bằng nhau hoặc một trong hai là 1. Chiều 1 được "kéo dài".'],
+    ['(n, d) − (d,)', 'Trừ cùng một vector cho mọi hàng: chuẩn hoá cột.'],
+    ['(n, 1) + (1, m)', 'Cho ma trận (n, m) của mọi cặp: `a[:, None] + b[None, :]`. Đây là mẹo của khoảng cách mọi cặp.'],
+    ['keepdims=True', '`Z.max(axis=1, keepdims=True)` giữ hình dạng (n, 1) thay vì (n,), để trừ lại cho từng hàng.'],
+  ]} />
+
+Khoảng cách giữa mọi hàng của `A` và mọi hàng của `B` không cần vòng lặp, nhờ khai triển bình phương:
+
+```text
+‖a − b‖² = ‖a‖² + ‖b‖² − 2 a·b
+```
+
+`‖a‖²` của mọi hàng là một cột, `‖b‖²` là một hàng, và `a·b` của mọi cặp là **một** phép nhân ma trận `A @ B.T`.
+
+Giao diện bạn viết (`arrays.py`):
+
+```python
+standardize(X) -> (Z, mean, std)
+pairwise_sq_dists(A, B) -> (n, m)
+softmax(Z, axis=-1)
+one_hot(y, k) -> (n, k)
+minibatches(n, batch_size, rng) -> list of index arrays
+knn_predict(X_train, y_train, X, k) -> labels
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/01-numpy-basics
+   make
+   ```
+
+   ```text
+   NotImplementedError: standardize
+   ...
+   FAILED (errors=7)
+   ```
+
+2. **Chuẩn hoá.** Một cột hằng số (độ lệch chuẩn 0) sẽ cho phép chia cho 0: thay độ lệch chuẩn 0 bằng 1 trước khi chia,
+   để cột đó thành toàn số 0.
+
+   ```python
+   mean = X.mean(axis=0)
+   std = X.std(axis=0)
+   std = np.where(std == 0, 1.0, std)
+   return (X - mean) / std, mean, std
+   ```
+
+3. **Khoảng cách mọi cặp.** Ba mảnh theo công thức trên; cuối cùng `np.maximum(..., 0)`, vì sai số làm tròn có thể cho
+   `−1e-15` ở đường chéo, và căn của số âm là `nan`.
+
+   ```python
+   a2 = (A**2).sum(axis=1)[:, None]      # (n, 1)
+   b2 = (B**2).sum(axis=1)[None, :]      # (1, m)
+   return np.maximum(a2 + b2 - 2 * A @ B.T, 0.0)
+   ```
+
+4. **Softmax không tràn số.** `exp(1000)` là vô cùng. Trừ giá trị lớn nhất của mỗi hàng trước: kết quả không đổi (tử và
+   mẫu cùng nhân với `exp(−c)`), nhưng `exp` không bao giờ thấy số dương lớn. Softmax sẽ xuất hiện ở Module 3, 4, 6, 7.
+
+5. **One-hot và mini-batch.** `np.eye(k)[y]` chọn hàng `y[i]` của ma trận đơn vị cho mỗi `i`. Mini-batch: hoán vị chỉ số
+   bằng `rng.permutation(n)` rồi cắt thành từng đoạn — Lab 4.2 dùng đúng hàm này để huấn luyện theo lô.
+
+6. **k-NN.** Khoảng cách từ mỗi điểm cần đoán tới mọi điểm huấn luyện, lấy `k` cột nhỏ nhất bằng `np.argsort`, rồi bầu
+   chọn bằng `np.bincount(...).argmax()` (khi hoà, `argmax` trả về nhãn nhỏ nhất).
+
+7. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   k-NN, k = 7, 300 customers to test
+     raw features            accuracy 68.3%   (distances are almost only the bill: dong dwarf hours)
+     standardized features   accuracy 97.7%
+     k =  1                  accuracy 96.3%
+     k =  3                  accuracy 97.0%
+     k = 15                  accuracy 97.7%
+     k = 51                  accuracy 98.0%
+     a customer at 7h spending 40,000 dong: probably cà phê
+     a customer at 16h spending 100,000 dong: probably bánh + nước
+
+   400 x 400 distances: numpy 2.0 ms, Python loops 175 ms
+   ```
+
+   Hai dòng đầu là bài học của lab: **cùng thuật toán, cùng dữ liệu**, chỉ khác thang đo, chênh gần 30 điểm phần trăm.
+   (Thời gian ở dòng cuối tuỳ máy; tỉ lệ thường từ 50 tới 100 lần.)
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ dòng trừ max trong `softmax` | `test_softmax` hỏng: `exp(1000)` tràn số, kết quả `nan` |
+   | Bỏ `np.maximum(..., 0)` | test vẫn qua với dữ liệu nhỏ; thử `A = rng.normal(1e6, 1, size=(50, 4))`: một số khoảng cách thành số âm vì sai số làm tròn, và `np.sqrt` cho `nan` |
+   | Chuẩn hoá tập kiểm tra bằng mean và std **của chính nó** | 98,0 %, gần như không đổi vì hai tập được sinh giống nhau; ngoài đời dữ liệu mới thường lệch, và một khách lẻ không có "trung bình của chính nó" |
+   | `k = 1` | 96,3 %: một láng giềng là một lá phiếu, dễ bị điểm nhiễu đánh lừa |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 7 test.
+- Bạn nói được hình dạng của `A @ B.T`, `(A**2).sum(axis=1)[:, None]` và tổng của chúng khi A là (400, 16) và B là
+  (300, 16).
+- Bạn giải thích được vì sao k-NN trên đặc trưng thô chỉ đạt khoảng 68 %.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ValueError: operands could not be broadcast together` | Hình dạng không khớp, ví dụ (n,) với (n, d) | In `.shape` của từng mảng; dùng `[:, None]` hoặc `keepdims=True` |
+| `softmax` trả về sai khi `axis=0` | Lấy max theo trục cố định | Dùng cùng `axis` cho `max` và `sum`, với `keepdims=True` |
+| k-NN trả về kiểu `float` | `y_train` là float | `np.bincount` cần số nguyên: `y_train.astype(int)` |
+| `minibatches` mất phần tử cuối | `range(0, n - batch_size, ...)` | `range(0, n, batch_size)`; lô cuối được phép nhỏ hơn |
+
+## Bài tập mở rộng
+
+1. **Chọn k bằng dữ liệu.** Tách 20 % tập huấn luyện ra làm tập kiểm định, thử `k` từ 1 tới 51 và chọn `k` tốt nhất —
+   không nhìn tập kiểm tra. Đây là ý tưởng của Module 2.
+2. **Giá của k-NN.** Đo thời gian `knn_predict` khi tập huấn luyện có 1 000, 10 000, 100 000 điểm. Vì sao k-NN gần như
+   không bao giờ được dùng cho dữ liệu lớn nếu không có chỉ mục (k-d tree, HNSW)?
+3. **Khoảng cách khác.** Đổi sang khoảng cách cosin (Module 1). Với dữ liệu này nó tốt hơn hay tệ hơn, và vì sao?
+
+## Tự kiểm tra
+
+<Quiz
+  q="X có hình dạng (500, 3). Kết quả của X - X.mean(axis=0) có hình dạng gì, và làm gì?"
+  options={[
+    '(500, 3): trừ trung bình của từng cột cho mọi hàng',
+    '(3,): trung bình của từng cột',
+    'Báo lỗi vì (500, 3) và (3,) khác hình dạng',
+  ]}
+  answer={0}
+>
+`X.mean(axis=0)` có hình dạng (3,); broadcasting so từ phải sang: 3 khớp 3, chiều 500 không có bên kia nên được kéo dài.
+Mỗi hàng bị trừ đi cùng vector trung bình.
+</Quiz>
+
+<Quiz
+  q="Vì sao k-NN không chuẩn hoá chỉ đạt 68 % trên dữ liệu này?"
+  options={[
+    'Vì k = 7 quá lớn',
+    'Vì hoá đơn tính bằng đồng (hàng chục nghìn) còn giờ chỉ từ 6 tới 21, nên khoảng cách gần như chỉ phản ánh hoá đơn, mà hoá đơn của khách cà phê và khách trà lại gần nhau',
+    'Vì k-NN không dùng được cho ba lớp',
+  ]}
+  answer={1}
+>
+Giờ ghé là đặc trưng tách cà phê (buổi sáng) với trà (buổi chiều), nhưng nó gần như không đóng góp vào khoảng cách. Chuẩn
+hoá trả lại cho nó tiếng nói, và độ chính xác lên 97,7 %.
+</Quiz>

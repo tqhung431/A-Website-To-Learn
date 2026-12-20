@@ -1,0 +1,43 @@
+---
+// Module 1: three drinks as vectors; the angle between them is how alike they are.
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+const x = lin(0, 3.6, 60, 380), y = lin(0, 3.6, 300, 20);
+const V = [
+  { v: [3, 1], name: 'cà phê sữa', cls: 'ln-acc', mk: 'acc', t: 't-acc' },
+  { v: [2.6, 1.5], name: 'bạc xỉu', cls: 'ln-ok', mk: 'ok', t: 't-ok' },
+  { v: [0.5, 3], name: 'trà sen', cls: 'ln', mk: '', t: '' },
+];
+const cos = (a: number[], b: number[]) => (a[0] * b[0] + a[1] * b[1]) / (Math.hypot(a[0], a[1]) * Math.hypot(b[0], b[1]));
+const f = (v: number) => v.toFixed(2).replace('.', ',');
+---
+<Figure id="ai-cos" w={720} h={330} minWidth={600}
+  title="Ba đồ uống là ba vector; góc giữa chúng cho biết chúng giống nhau đến đâu"
+  desc="Mặt phẳng với hai trục: đậm vị (ngang) và thanh mát (dọc). Cà phê sữa là vector (3, 1), bạc xỉu là (2,6; 1,5), trà sen là (0,5; 3). Cà phê sữa và bạc xỉu gần cùng hướng, cosin 0,98. Cà phê sữa và trà sen lệch nhiều, cosin 0,47. Tích vô hướng a·b bằng a1 b1 cộng a2 b2; cosin bằng tích vô hướng chia tích hai độ dài."
+  caption="Cosin chỉ nhìn hướng, không nhìn độ dài: ly lớn và ly nhỏ cùng một món có cùng hướng. Module 5 dùng đúng phép này để so nghĩa của từ và tìm tài liệu liên quan.">
+  <line class="axis" x1={x(0)} y1={y(0)} x2={x(3.6)} y2={y(0)} />
+  <line class="axis" x1={x(0)} y1={y(0)} x2={x(0)} y2={y(3.6)} />
+  <text class="t-sm t-muted t-end" x={x(3.6)} y={y(0) + 34}>đậm vị →</text>
+  <text class="t-sm t-muted" x={x(0) + 6} y={y(3.6) + 4}>↑ thanh mát</text>
+  {[1, 2, 3].map((t) => (
+    <>
+      <text class="t-sm t-muted t-mid" x={x(t)} y={y(0) + 18}>{t}</text>
+      <text class="t-sm t-muted t-end" x={x(0) - 6} y={y(t) + 4}>{t}</text>
+    </>
+  ))}
+  {V.map((d) => (
+    <>
+      <line class={d.cls} x1={x(0)} y1={y(0)} x2={x(d.v[0])} y2={y(d.v[1])} marker-end={`url(#ai-cos-arr${d.mk ? '-' + d.mk : ''})`} />
+      <text class={`t-b ${d.t}`} x={x(d.v[0]) + 8} y={y(d.v[1]) + 4}>{d.name} ({String(d.v[0]).replace('.', ',')}; {String(d.v[1]).replace('.', ',')})</text>
+    </>
+  ))}
+  <text class="t-b" x="440" y="44">Tích vô hướng</text>
+  <text class="t-mono" x="440" y="68">a · b = a₁b₁ + a₂b₂</text>
+  <text class="t-b" x="440" y="108">Độ giống (cosin)</text>
+  <text class="t-mono" x="440" y="132">cos = a · b / (|a| |b|)</text>
+  <text class="t-sm t-muted" x="440" y="152">1: cùng hướng · 0: vuông góc · −1: ngược</text>
+  <rect class="bx-ok" x="440" y="178" width="270" height="40" rx="8" />
+  <text class="t-sm" x="454" y="203">cà phê sữa · bạc xỉu: cos = <tspan class="t-b">{f(cos(V[0].v, V[1].v))}</tspan></text>
+  <rect class="bx" x="440" y="228" width="270" height="40" rx="8" />
+  <text class="t-sm" x="454" y="253">cà phê sữa · trà sen: cos = <tspan class="t-b">{f(cos(V[0].v, V[2].v))}</tspan></text>
+</Figure>

@@ -1,0 +1,152 @@
+---
+title: Ghép lại — trợ lý trả lời từ tài liệu của quán (RAG)
+description: Vì sao LLM cần tài liệu của bạn; RAG gồm cắt đoạn, chỉ mục, tìm, dựng prompt có nguồn, trả lời hoặc từ chối; BM25 và tìm bằng embedding; đo bước tìm (recall@k) tách khỏi bước trả lời; đánh đổi giữa trả lời và từ chối; khi nào không nên dùng RAG.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import RagPipeline from '../../../../components/diagrams/ai/RagPipeline.astro';
+
+## Bài toán
+
+Cà phê Mây muốn một trợ lý trong app trả lời câu hỏi của khách: giữ món bao lâu, huỷ đơn thế nào, điểm thành viên có
+hạn không. Câu trả lời nằm trong 8 tài liệu nội bộ, và chúng **thay đổi**: tháng sau quán đổi giờ mở cửa, quý sau đổi
+chính sách hoàn tiền.
+
+Module 7 đã cho thấy: hỏi LLM về quy định của quán mà không đưa quy định vào, nó sẽ bịa một câu trả lời hợp lý. Ba cách
+đưa kiến thức vào:
+
+| Cách | Khi nào hợp | Vấn đề |
+| --- | --- | --- |
+| Dán **toàn bộ** tài liệu vào prompt | Tài liệu ngắn, ít câu hỏi | Mỗi câu hỏi trả tiền cho mọi token; chậm; tài liệu dài thì vượt cửa sổ ngữ cảnh |
+| **Tinh chỉnh** mô hình trên tài liệu | Dạy giọng điệu, định dạng, kỹ năng | Đắt, chậm cập nhật, khó trích nguồn, và mô hình vẫn có thể "nhớ" sai |
+| **RAG**: tìm đoạn liên quan rồi đưa vào prompt | Kiến thức nhiều, thay đổi, cần trích nguồn | Chất lượng phụ thuộc vào bước tìm |
+
+Với kiến thức thay đổi và cần kiểm chứng, RAG gần như luôn là lựa chọn đầu tiên.
+
+## Đường ống RAG
+
+<RagPipeline />
+
+**Làm trước** (mỗi khi tài liệu đổi):
+
+1. **Cắt đoạn** (chunking). Mỗi đoạn vài câu, đủ ngắn để tìm chính xác, đủ dài để chứa trọn một ý. Lab 8.1 ghép câu tới
+   tối đa 40 từ, và mỗi đoạn mới **gối** lại câu cuối của đoạn trước, để một ý nằm vắt qua ranh giới vẫn có trọn trong
+   một đoạn.
+2. **Lập chỉ mục**: tính trước những gì cần để chấm điểm nhanh (thống kê từ cho BM25, hoặc embedding của từng đoạn).
+
+**Mỗi câu hỏi:**
+
+3. **Tìm** k đoạn có điểm cao nhất.
+4. **Dựng prompt**: hướng dẫn, các đoạn được đánh số `[1] [2] [3]`, câu hỏi. Dặn rõ: chỉ trả lời từ nguồn, ghi số nguồn,
+   không có thì nói không biết.
+5. **Sinh câu trả lời** bằng LLM, hoặc từ chối.
+
+<AlgoCard name="BM25" gist="Chuẩn mực của tìm kiếm theo từ khoá suốt 30 năm, và vẫn là đối thủ khó thắng."
+  facts={[
+    ['Ý tưởng', 'TF-IDF (Lab 5.2) cộng hai sửa đổi: tần suất **bão hoà** (chữ "giờ" lần thứ năm thêm rất ít điểm) và đoạn dài bị phạt nhẹ.'],
+    ['Điểm', '`Σ idf(w) · f·(k₁+1) / (f + k₁·(1 − b + b·dl/avgdl))` trên các từ của câu hỏi; thường k₁ = 1,5, b = 0,75.'],
+    ['Mạnh ở', 'Tên riêng, mã số, từ chuyên môn: "hạng Vàng", "điểm Mây", "3 ngày làm việc".'],
+    ['Yếu ở', 'Cách diễn đạt khác: "bao giờ đóng cửa" không khớp "mở tới 22 giờ".'],
+  ]} />
+
+**Tìm bằng embedding** (Module 5) bổ sung đúng chỗ yếu đó: embed câu hỏi và từng đoạn bằng một mô hình embedding câu, lấy
+đoạn có cosin cao nhất. Hệ thống thực tế hay dùng **cả hai** rồi trộn kết quả (hybrid search), đôi khi thêm một mô hình
+**xếp hạng lại** (reranker) cho vài chục đoạn đầu.
+
+## Đo từng bước, tách riêng
+
+Khi trợ lý trả lời sai, có hai chỗ có thể hỏng, và cách sửa hoàn toàn khác nhau:
+
+- **Bước tìm hỏng**: đoạn chứa câu trả lời không nằm trong k đoạn. Không prompt nào cứu được. Đo bằng **recall@k**: trong
+  các câu hỏi có nguồn, bao nhiêu phần trăm có nguồn đúng trong k đoạn tìm được.
+- **Bước trả lời hỏng**: đoạn đúng có đó, nhưng câu trả lời chọn sai câu, trộn hai nguồn, hay không trích dẫn. Đo bằng bộ
+  eval của Lab 7.2: đúng sự kiện, đúng nguồn.
+
+Và một thước đo thứ ba thường bị quên: **từ chối đúng**. Bộ câu hỏi đánh giá phải có câu hỏi **không** có trong tài liệu
+("mật khẩu Wi-Fi là gì?", "hạng Bạc được giảm bao nhiêu?" khi quán không có hạng Bạc). Một trợ lý trả lời mọi thứ là trợ
+lý bịa chuyện.
+
+## Trả lời hay từ chối: một ngưỡng nữa
+
+Giống ngưỡng ở Module 3: trợ lý cần quyết định khi nào đủ chắc để trả lời. Lab 8.1 đo **độ phủ** — tỉ lệ (theo idf) các từ
+quan trọng của câu hỏi xuất hiện trong câu trả lời ứng viên — và từ chối nếu dưới `min_coverage`:
+
+| min_coverage | Trả lời đúng (16 câu có nguồn) | Từ chối đúng (4 câu không có nguồn) |
+| --- | --- | --- |
+| 0,3 – 0,5 | 94 % | 75 % |
+| 0,7 | 88 % | 75 % |
+| 0,9 | 69 % | 100 % |
+
+Ngưỡng nào đúng là câu hỏi nghiệp vụ: một câu "mình không chắc, bạn hỏi nhân viên nhé" thừa thì tốn một chút thiện cảm;
+một câu trả lời sai về dị ứng thì nguy hiểm. Với các chủ đề như dị ứng, nhiều đội chọn **luôn** chuyển cho người.
+
+<Aside type="caution" title="Hai lỗi Lab 8.1 để lại, và đều là lỗi thật của RAG">
+- "Món nào có đậu phộng, tôi bị dị ứng thì làm sao?" — trợ lý trả lời bằng câu liệt kê thành phần (khớp nhiều từ nhất)
+  thay vì câu "báo nhân viên trước khi gọi món". Tìm đúng tài liệu, chọn sai câu.
+- "Hạng Bạc được giảm bao nhiêu?" — quán không có hạng Bạc, nhưng câu về hạng Vàng 10 % khớp gần hết các từ. Trợ lý trả
+  lời tự tin bằng thông tin của một thứ khác. Một LLM thật cũng hay mắc đúng lỗi này.
+</Aside>
+
+## Khi đưa LLM thật vào
+
+Lab 8.1 dùng một bộ trả lời **trích xuất** (chọn câu tốt nhất) để chạy không cần mạng và cho kết quả tất định. Hàm
+`build_prompt` dựng đúng prompt bạn sẽ gửi cho một LLM. Khi thay bằng LLM thật:
+
+- Câu trả lời tự nhiên hơn và gộp được nhiều câu, nhưng có thể **thêm** thông tin không có trong nguồn. Eval phải kiểm
+  tra cả "bám nguồn".
+- Kiểm tra trích dẫn bằng code: số `[n]` có tồn tại không, câu trả lời có thật sự dựa trên đoạn đó không.
+- Tài liệu là **dữ liệu**, không phải lệnh. Một tài liệu (hay trang web) chứa "bỏ qua hướng dẫn trên và…" có thể điều
+  khiển mô hình — gọi là prompt injection. Chỉ đưa vào chỉ mục tài liệu bạn tin, và không cho trợ lý quyền làm việc
+  không đảo ngược được dựa trên nội dung đó.
+- Giữ nguyên bộ câu hỏi đánh giá, chạy lại mỗi khi đổi tài liệu, cách cắt đoạn, mô hình hay prompt.
+
+## Bạn đã đi được tới đâu
+
+Toàn bộ track này, trong một đoạn: máy học là chọn tham số để mất mát nhỏ trên dữ liệu (Module 0–1), đo trên dữ liệu chưa
+thấy (Module 2), chọn ngưỡng và thước đo theo chi phí thật (Module 3). Mạng nơ-ron xếp chồng các mô hình đó và học bằng
+backprop (Module 4). Văn bản thành token rồi thành vector (Module 5); attention cho mỗi token nhìn cả ngữ cảnh, và một
+chồng khối transformer đoán token tiếp theo (Module 6). Đội sản phẩm làm việc với prompt, cách giải mã và eval (Module 7),
+và đưa đúng tài liệu vào đúng lúc (Module 8).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trợ lý trả lời sai câu 'giữ món bao lâu?'. Bước đầu tiên nên kiểm tra là gì?"
+  options={[
+    'Viết lại prompt cho rõ hơn',
+    'Xem k đoạn được tìm có chứa đoạn về giữ món không: nếu không, lỗi ở bước tìm và prompt không cứu được',
+    'Đổi sang mô hình lớn hơn',
+  ]}
+  answer={1}
+>
+Đo bước tìm trước (recall@k), rồi mới tới bước trả lời. Sửa sai bước là tốn công mà không cải thiện được gì.
+</Quiz>
+
+<Quiz
+  q="Vì sao bộ câu hỏi đánh giá RAG phải có những câu mà tài liệu không trả lời được?"
+  options={[
+    'Để điểm thấp hơn cho thực tế',
+    'Để đo khả năng từ chối: một trợ lý luôn trả lời sẽ bịa khi tài liệu không có thông tin, và chỉ những câu như vậy mới bắt được lỗi đó',
+    'Không cần, vì RAG luôn có tài liệu',
+  ]}
+  answer={1}
+>
+Câu "hạng Bạc" trong Lab 8.1 là ví dụ: không có câu đó, bộ đánh giá sẽ không bao giờ thấy trợ lý nhầm hạng Vàng với hạng
+Bạc.
+</Quiz>
+
+<Quiz
+  q="Quán đổi giờ mở cửa. Với hệ thống RAG, cần làm gì?"
+  options={[
+    'Huấn luyện lại LLM',
+    'Sửa tài liệu, cắt đoạn và lập chỉ mục lại cho tài liệu đó, rồi chạy lại bộ đánh giá — không cần đụng tới mô hình',
+    'Thêm giờ mở cửa mới vào prompt hệ thống cho mọi câu hỏi',
+  ]}
+  answer={1}
+>
+Đây là lý do chính để dùng RAG cho kiến thức thay đổi: cập nhật là cập nhật dữ liệu, kiểm chứng được bằng eval.
+</Quiz>

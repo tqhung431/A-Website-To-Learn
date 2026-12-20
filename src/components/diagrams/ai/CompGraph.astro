@@ -1,0 +1,35 @@
+---
+// Module 4: y = tanh(w x + b) as a graph, with forward values and backward gradients (Lab 4.1's demo).
+import Figure from '../Figure.astro';
+const N = [
+  { id: 'x', x: 60, y: 60, v: 'x = 2', g: '∂y/∂x = −0,32' },
+  { id: 'w', x: 60, y: 170, v: 'w = −0,5', g: '∂y/∂w = 1,27' },
+  { id: 'mul', x: 250, y: 115, v: '× → −1', g: '' , op: true },
+  { id: 'b', x: 250, y: 230, v: 'b = 0,3', g: '∂y/∂b = 0,63' },
+  { id: 'add', x: 420, y: 160, v: '+ → z = −0,7', g: '∂y/∂z = 0,63', op: true },
+  { id: 'tanh', x: 600, y: 160, v: 'tanh → y = −0,60', g: '∂y/∂y = 1', op: true },
+];
+const W = 130, H = 46;
+const c = (id: string) => N.find((n) => n.id === id)!;
+const E = [['x', 'mul'], ['w', 'mul'], ['mul', 'add'], ['b', 'add'], ['add', 'tanh']];
+---
+<Figure id="ai-graph" w={720} h={290} minWidth={640}
+  title="Đồ thị tính toán của y = tanh(w·x + b)"
+  desc="Đi xuôi: x bằng 2 nhân w bằng âm 0,5 được âm 1; cộng b bằng 0,3 được z bằng âm 0,7; tanh cho y bằng âm 0,604. Đi ngược: đạo hàm của y theo y là 1; qua tanh, nhân với 1 trừ tanh bình phương, được 0,63 là đạo hàm theo z; phép cộng chuyển nguyên 0,63 cho b và cho tích; phép nhân gửi cho w giá trị 0,63 nhân x bằng 1,27 và cho x giá trị 0,63 nhân w bằng âm 0,32."
+  caption="Mỗi nút chỉ cần biết đạo hàm của chính nó (cộng: 1; nhân: số còn lại; tanh: 1 − tanh²). Đi ngược từ y và nhân dồn theo quy tắc chuỗi là có gradient cho mọi đầu vào — đó là backpropagation, và Lab 4.1 viết nó trong khoảng 40 dòng.">
+  {E.map(([a, b]) => (
+    <line class="ln" x1={c(a).x + W / 2} y1={c(a).y} x2={c(b).x - W / 2 - 2} y2={c(b).y} marker-end="url(#ai-graph-arr)" />
+  ))}
+  {N.map((n) => (
+    <>
+      <rect class={n.op ? 'bx-acc' : 'bx'} x={n.x - W / 2} y={n.y - H / 2} width={W} height={H} rx="10" />
+      <text class="t-sm t-b t-mid" x={n.x} y={n.y - 2}>{n.v}</text>
+      {n.g && <text class="t-sm t-ok t-mid" x={n.x} y={n.y + 15}>{n.g}</text>}
+    </>
+  ))}
+  <text class="t-sm t-b" x="20" y="20">xuôi: giá trị (đen)</text>
+  <text class="t-sm t-b t-ok" x="190" y="20">ngược: gradient (xanh), từ phải sang trái</text>
+  <text class="t-sm t-muted" x="500" y="236">0,63 = 1 − tanh(−0,7)²</text>
+  <text class="t-sm t-muted" x="500" y="254">1,27 = 0,63 · x</text>
+  <text class="t-sm t-muted" x="500" y="272">−0,32 = 0,63 · w</text>
+</Figure>

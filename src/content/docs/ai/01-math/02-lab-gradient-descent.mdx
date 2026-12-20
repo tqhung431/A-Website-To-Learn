@@ -1,0 +1,170 @@
+---
+title: "Lab 1.1: Đi xuống dốc — vector, đạo hàm số và gradient descent"
+description: Viết độ giống cosin, đạo hàm số bằng sai phân trung tâm, gradient descent dừng khi phân kỳ, và momentum; rồi đi xuống một thung lũng hẹp với năm learning rate khác nhau để thấy vì sao 0,1 là ranh giới.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Cơ bản
+  requires: ['Bài "Toán vừa đủ"', 'Lab 0.2']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết bốn hàm mà mọi lab sau dùng lại ý tưởng: cosin, đạo hàm số, gradient descent, momentum.
+- Tự tay thấy learning rate quá nhỏ, vừa, quá lớn khác nhau thế nào — bằng con số, không chỉ bằng hình.
+- Biết cách **kiểm tra** một đạo hàm viết tay bằng đạo hàm số (gradient check).
+
+## Lý thuyết cần biết
+
+Đọc bài "Toán vừa đủ". Hai "mặt đất" để đi xuống (`bowls.py`, cho sẵn), cả hai có đáy ở `(0, 0)`:
+
+```text
+round(x)  = x₀² + x₁²          cái bát tròn: gradient chỉ thẳng vào đáy
+narrow(x) = x₀² + 10·x₁²       thung lũng hẹp: dốc gấp 10 theo chiều x₁
+```
+
+Gradient đúng của `narrow` là `(2·x₀, 20·x₁)`. Đạo hàm số ước lượng nó bằng **sai phân trung tâm**: thử `+ε` và `−ε` cho
+từng thành phần. Vì sao không chỉ thử `+ε`? Sai phân một phía có sai số tỉ lệ với `ε`; sai phân trung tâm có sai số tỉ lệ
+với `ε²` — với `ε = 10⁻⁵`, chính xác hơn khoảng 100 000 lần.
+
+Giao diện bạn viết (`descent.py`):
+
+```python
+cosine_similarity(a, b) -> float
+numerical_grad(f, x, eps=1e-5) -> array          # cùng hình dạng với x
+gradient_descent(grad, x0, lr, steps) -> path    # (steps + 1, d), dừng sớm khi x không còn hữu hạn
+momentum_descent(grad, x0, lr, beta, steps) -> path
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/02-gradient-descent
+   make
+   ```
+
+   ```text
+   NotImplementedError: cosine_similarity
+   ...
+   FAILED (errors=6)
+   ```
+
+2. **Cosin.** `np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))`. Vector toàn số 0 không có hướng: báo
+   `ValueError` thay vì trả về `nan` một cách im lặng.
+
+3. **Đạo hàm số.** Một vòng qua các thành phần; làm việc trên **bản sao** để không sửa `x` của người gọi.
+
+   ```python
+   g = np.zeros_like(x)
+   for i in range(x.size):
+       xp, xm = x.copy(), x.copy()
+       xp.flat[i] += eps
+       xm.flat[i] -= eps
+       g.flat[i] = (f(xp) - f(xm)) / (2 * eps)
+   ```
+
+   `.flat[i]` cho phép cùng code chạy với `x` một chiều hay nhiều chiều (Lab 4.2 kiểm tra cả ma trận trọng số).
+
+4. **Gradient descent.** Lưu mọi điểm đã đi qua; sau mỗi bước, nếu `np.isfinite(x).all()` sai thì dừng. Bước quá lớn sẽ
+   làm `x` thành `inf` rồi `nan` sau vài trăm bước, và chạy tiếp 10 000 bước với `nan` là phí thời gian.
+
+5. **Momentum.** Thêm một vận tốc `v` bắt đầu từ 0: `v ← beta·v + grad(x)`, rồi `x ← x − lr·v`. Với `beta = 0` nó phải
+   cho đúng đường đi của gradient descent thường — một test kiểm tra điều đó.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   f(x) = x0^2 + 10 x1^2, start [-4.0, 1.5]  f = 38.5
+   gradient at the start: exact [-8.0, 30.0]  numerical [-8.0, 30.0]
+
+      lr      after 10 steps   after 60 steps
+     0.01            10.94            1.417
+     0.05            1.945        5.167e-05
+     0.09           0.5617        7.803e-10
+     0.1             22.68             22.5
+     0.11            862.7        7.144e+10
+
+   lr 0.02, 60 steps: plain 0.119, with momentum 0.8 4.32e-05
+   ```
+
+   Đọc bảng theo hàng: `0,01` quá chậm; `0,05` và `0,09` tốt (bước càng lớn càng nhanh, **cho tới ranh giới**); đúng
+   `0,1` thì `x₁` nhảy qua lại giữa `1,5` và `−1,5` mãi mãi (`1 − 20·0,1 = −1`), nên mất mát kẹt ở 22,5; `0,11` thì
+   bùng nổ. Momentum với bước nhỏ `0,02` tốt hơn gradient descent thường khoảng 3 000 lần sau 60 bước.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Sai phân một phía `(f(x + ε) − f(x)) / ε` | `test_numerical_grad` hỏng: ra `−39,9999` thay vì `−40` (sai 3·10⁻⁶ tương đối, vượt ngưỡng 10⁻⁶) |
+   | Sửa trực tiếp `x` thay vì bản sao | test kiểm tra `x` sau khi gọi có thể hỏng; tệ hơn, mọi lab sau dùng hàm này sẽ có lỗi khó tìm |
+   | Bỏ điều kiện dừng khi không hữu hạn | `test_too_large_a_step_diverges` hỏng: chạy đủ 10 000 bước với `nan` |
+   | `beta = 0.95` trong demo momentum | mất mát 0,57 sau 60 bước, tệ hơn `beta = 0.8` (4·10⁻⁵): đà quá lớn thì lao quá đáy và lắc lâu |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 6 test.
+- Bạn tính tay được learning rate lớn nhất không phân kỳ cho `f = 3·x²` (đáp án: bước nhân x với `1 − 6·lr`, nên
+  `lr < 1/3`).
+- Bạn giải thích được vì sao `lr = 0,1` không phân kỳ nhưng cũng không bao giờ tới đáy.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `numerical_grad` trả về toàn số 0 | `x` là mảng số nguyên, `+= 1e-5` bị làm tròn | `x = np.asarray(x, dtype=float)` trước khi sao chép |
+| Đường đi chỉ có 1 hàng | `path.append(x)` rồi sửa `x` tại chỗ: mọi phần tử trỏ cùng một mảng | `path.append(x.copy())` |
+| `RuntimeWarning: overflow` in ra màn hình | Bước phân kỳ | Bình thường với lr lớn; bọc phép tính trong `np.errstate(over="ignore", invalid="ignore")` |
+| Momentum với `beta = 0` khác gradient descent | Cập nhật `x` trước rồi mới tính `v` | Thứ tự: `v` trước, rồi `x ← x − lr·v` |
+
+## Bài tập mở rộng
+
+1. **Learning rate giảm dần.** Dùng `lr_t = lr₀ / (1 + t/50)`. Với `lr₀ = 0,099`, sau 200 bước so với `lr` cố định.
+2. **Đáy không phải ở gốc.** Thử `f(x) = (x₀ − 3)² + 10·(x₁ + 1)²`. Code của bạn có cần sửa gì không? Vì sao không?
+3. **Adam.** Đọc công thức Adam (hai trung bình động: của gradient và của bình phương gradient) và viết nó trong 10 dòng.
+   Trên thung lũng hẹp, Adam có cần chọn lr cẩn thận như gradient descent không?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Với f = x₀² + 10x₁², vì sao learning rate tối đa bị quyết định bởi chiều x₁ chứ không phải x₀?"
+  options={[
+    'Vì x₁ bắt đầu gần 0 hơn',
+    'Vì chiều x₁ dốc hơn (đạo hàm 20x₁ so với 2x₀): mỗi bước nhân x₁ với 1 − 20·lr, nên chiều này vượt qua đáy trước',
+    'Vì gradient descent luôn xử lý chiều cuối cùng trước',
+  ]}
+  answer={1}
+>
+Chiều dốc nhất đặt giới hạn trên cho bước (`lr < 2/20 = 0,1`); chiều thoải nhất quyết định số bước cần đi (mỗi bước chỉ
+nhân x₀ với `1 − 2·lr ≥ 0,8`). Tỉ lệ giữa hai độ dốc càng lớn, gradient descent càng chậm.
+</Quiz>
+
+<Quiz
+  q="Đạo hàm viết tay của bạn cho kết quả (3,0; −40,1), còn đạo hàm số cho (3,0; −40,0). Nên kết luận gì?"
+  options={[
+    'Đạo hàm số sai vì nó chỉ là ước lượng',
+    'Đạo hàm viết tay có lỗi ở thành phần thứ hai: sai phân trung tâm với ε = 10⁻⁵ chính xác hơn 0,1 rất nhiều',
+    'Hai kết quả đủ gần, không cần làm gì',
+  ]}
+  answer={1}
+>
+Sai số của sai phân trung tâm cỡ `ε²` nhân đạo hàm bậc ba — ở đây gần như bằng 0. Chênh 0,1 trên 40 (0,25 %) là lỗi thật.
+Gradient check như vậy bắt được phần lớn lỗi của backpropagation viết tay (Lab 4.2).
+</Quiz>

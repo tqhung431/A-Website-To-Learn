@@ -1,0 +1,41 @@
+---
+// Module 6: causal attention weights for a short sentence; row = the token that looks.
+import Figure from '../Figure.astro';
+const w = ['khách', 'gọi', 'trà_đào', 'rồi', 'nói', 'nó'];
+const A = [
+  [1],
+  [0.45, 0.55],
+  [0.2, 0.5, 0.3],
+  [0.1, 0.2, 0.3, 0.4],
+  [0.35, 0.15, 0.15, 0.1, 0.25],
+  [0.02, 0.02, 0.9, 0.02, 0.02, 0.02],
+];
+const X0 = 120, Y0 = 50, S = 46;
+---
+<Figure id="ai-att" w={720} h={354} minWidth={640}
+  title="Trọng số attention có che tương lai"
+  desc="Ma trận 6 nhân 6 cho câu khách gọi trà đào rồi nói nó. Mỗi hàng là một token đang nhìn, mỗi cột là token được nhìn; ô đậm là trọng số lớn. Tam giác phía trên đường chéo bị che vì đó là tương lai. Hàng của nó dồn 90 phần trăm vào trà đào: đại từ tìm về danh từ nó thay thế. Mỗi hàng cộng lại bằng 1."
+  caption="Mỗi token hỏi một câu (query), mỗi token trước đó trả lời 'tôi là gì' (key); điểm khớp qua softmax thành trọng số, và token lấy trung bình có trọng số các value. Lab 6.2 dựng ví dụ 'nó → trà_đào' này bằng tay rồi kiểm tra rằng sửa token cuối không làm đổi kết quả của các token trước.">
+  {w.map((t, j) => <text class="t-sm t-mid" x={X0 + j * S + S / 2} y={Y0 - 10}>{t}</text>)}
+  {w.map((t, i) => <text class="t-sm t-end" x={X0 - 10} y={Y0 + i * S + S / 2 + 4}>{t}</text>)}
+  {w.map((_, i) => w.map((_, j) => j <= i ? (
+    <>
+      <rect class="bx-acc" x={X0 + j * S} y={Y0 + i * S} width={S - 3} height={S - 3} rx="4" opacity={0.15 + A[i][j] * 0.85} />
+      <text class="t-sm t-mid" x={X0 + j * S + S / 2 - 1} y={Y0 + i * S + S / 2 + 3}>{Math.round(A[i][j] * 100)}</text>
+    </>
+  ) : (
+    <rect class="bx-ghost" x={X0 + j * S} y={Y0 + i * S} width={S - 3} height={S - 3} rx="4" />
+  )))}
+  <text class="t-sm t-muted t-mid" x={X0 + 3.5 * S} y={Y0 + S / 2 + 4}>tương lai: bị che</text>
+  <text class="t-sm t-muted" x={X0 - 10} y={Y0 + 6 * S + 20} text-anchor="end">nhìn ↓</text>
+  <text class="t-sm t-muted" x={X0} y={Y0 + 6 * S + 20}>được nhìn → (số là %; mỗi hàng cộng = 100)</text>
+  <text class="t-b" x="438" y="70">Attention(Q, K, V)</text>
+  <text class="t-mono t-sm" x="438" y="94">= softmax(Q Kᵀ / √d) · V</text>
+  <text class="t-sm t-muted" x="438" y="124">Q = X Wq: "tôi đang tìm gì?"</text>
+  <text class="t-sm t-muted" x="438" y="142">K = X Wk: "tôi là gì?"</text>
+  <text class="t-sm t-muted" x="438" y="160">V = X Wv: "tôi mang thông tin gì"</text>
+  <text class="t-sm t-muted" x="438" y="190">che: điểm = −∞ ở tương lai</text>
+  <text class="t-sm t-muted" x="438" y="208">→ softmax cho trọng số 0</text>
+  <text class="t-sm t-muted" x="438" y="238">nhiều head = nhiều câu hỏi</text>
+  <text class="t-sm t-muted" x="438" y="256">khác nhau cùng một lúc</text>
+</Figure>

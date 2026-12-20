@@ -1,0 +1,173 @@
+---
+title: "Lab 2.1: Dự đoán số ly bán mỗi ngày bằng hồi quy tuyến tính"
+description: Học năm trọng số (nhiệt độ, mưa, cuối tuần, khuyến mãi và hệ số chặn) từ một năm số liệu bán hàng mô phỏng, hai cách — gradient descent và bình phương nhỏ nhất — đo bằng MSE và R², và thấy vì sao gradient descent cần chuẩn hoá đặc trưng.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Cơ bản
+  requires: ['Bài "Hồi quy"', 'Lab 1.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết từng mảnh của một mô hình học máy hoàn chỉnh: dự đoán, mất mát, gradient, vòng huấn luyện.
+- So hai cách huấn luyện và thấy chúng tới **cùng một đáp án**.
+- Đọc trọng số như một câu trả lời nghiệp vụ: "mỗi độ C thêm bao nhiêu ly?"
+
+## Lý thuyết cần biết
+
+Đọc bài "Hồi quy". Dữ liệu (`data.py`, cho sẵn) là 365 ngày của một cửa hàng. Bốn cột của `X`: nhiệt độ (°C), mưa
+(0/1), cuối tuần (0/1), khuyến mãi (0/1); `y` là số ly bán. Dữ liệu được mô phỏng bằng
+
+```text
+số ly = 120 + 6·nhiệt độ − 25·mưa + 40·cuối tuần + 30·khuyến mãi + nhiễu (độ lệch chuẩn 12)
+```
+
+nên ta biết đáp án đúng — điều không bao giờ có với dữ liệu thật. Một mô hình tốt phải tìm ra các con số gần như thế.
+
+Giao diện bạn viết (`linreg.py`):
+
+```python
+add_bias(X) -> Xb                       # thêm cột 1 ở đầu
+predict(Xb, w) -> y_hat
+mse(y_hat, y) -> float
+mse_grad(Xb, y, w) -> gradient          # (2/n) Xbᵀ (Xb w − y)
+fit_gd(Xb, y, lr, steps) -> (w, losses)
+fit_closed_form(Xb, y) -> w             # np.linalg.lstsq
+r2(y_hat, y) -> float
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/03-linear-regression
+   make
+   ```
+
+   ```text
+   NotImplementedError: add_bias
+   ...
+   FAILED (errors=6)
+   ```
+
+2. **Cột bias, dự đoán, MSE.** Ba hàm một dòng: `np.column_stack([np.ones(len(X)), X])`, `Xb @ w`,
+   `np.mean((y_hat - y) ** 2)`.
+
+3. **Gradient.** Đúng công thức; test `test_grad_matches_numerical` so nó với đạo hàm số của Lab 1.1 trên dữ liệu ngẫu
+   nhiên — nếu bạn quên số 2 hay chia nhầm cho `d` thay vì `n`, test này nói ngay.
+
+   ```python
+   return (2.0 / len(y)) * Xb.T @ (Xb @ w - y)
+   ```
+
+4. **Vòng huấn luyện.** Bắt đầu từ `w = 0`; mỗi bước ghi lại MSE rồi đi một bước. Danh sách mất mát là thứ đầu tiên cần
+   nhìn khi một mô hình không học: nó phải **giảm**.
+
+5. **Bình phương nhỏ nhất.** `np.linalg.lstsq(Xb, y, rcond=None)[0]`. Một dòng, không có learning rate.
+
+6. **R².** `1 − Σ(y − ŷ)² / Σ(y − ȳ)²`.
+
+7. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   365 days, 212 to 394 cups a day, mean 301
+
+     feature              learned   (simulation)
+     bias                  119.1   (120)
+     nhiệt độ (°C)          +6.0   (+6)
+     mưa                   -25.5   (-25)
+     cuối tuần             +40.3   (+40)
+     khuyến mãi            +27.7   (+30)
+
+     R^2 0.902   RMSE 11.7 cups
+     a hot (34 °C) rainy Saturday with a promotion: 366 cups
+
+   gradient descent, mse after 1, 10, 50 steps:
+     raw features, lr 0.001        5.8e+04, 1.94e+03, 1.07e+03
+     standardized features, lr 0.1 5.89e+04, 1.2e+03, 136
+     standardized, after 200 steps 135.8 (closed form 135.8)
+   ```
+
+   Ba điều để đọc ra. (1) Mô hình tìm lại gần đúng các con số mô phỏng; "khuyến mãi" lệch nhiều nhất (27,7 so với 30) vì
+   chỉ 15 % số ngày có khuyến mãi — ít dữ liệu thì ước lượng kém chắc. (2) RMSE 11,7 gần đúng bằng độ lệch chuẩn của
+   nhiễu (12): phần còn lại là ngẫu nhiên, không mô hình nào đoán được. (3) Với đặc trưng thô, sau 50 bước gradient
+   descent vẫn còn MSE 1 070; đã chuẩn hoá thì 136, và sau 200 bước trùng với lời giải trực tiếp.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `fit_gd` trên đặc trưng thô với `lr = 0.003` | MSE sau 50 bước khoảng 6·10⁶⁷: phân kỳ, thung lũng hẹp của Lab 1.1 |
+   | Đặc trưng chuẩn hoá, `lr = 1.1` | phân kỳ (khoảng 8·10²¹); `lr = 0.5` vẫn tới đáy |
+   | Bỏ cột mưa (`X[:, [0, 2, 3]]`) | R² còn 0,79; các trọng số khác đổi chút ít để bù |
+   | Chỉ giữ nhiệt độ | R² còn 0,51: mỗi độ C vẫn ≈ 5,7 ly, nhưng một nửa biến động không giải thích được |
+   | Quên số 2 trong `mse_grad` | `test_grad_matches_numerical` hỏng; huấn luyện vẫn chạy nhưng như với lr nhỏ đi một nửa |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 6 test.
+- Bạn dự đoán bằng tay được số ly cho một ngày 28 °C, mưa, thứ hai, không khuyến mãi (đáp án: khoảng 262).
+- Bạn giải thích được vì sao RMSE không thể xuống dưới khoảng 12 ly, dù mô hình hoàn hảo.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ValueError: matmul: ... mismatch` | Quên `add_bias`, nên `w` có 5 phần tử còn `X` có 4 cột | Luôn dùng `Xb` khi dự đoán; in `Xb.shape` và `w.shape` |
+| Mất mát là `nan` sau vài bước | Phân kỳ | Chuẩn hoá đặc trưng, hoặc giảm lr 10 lần |
+| GD và lời giải trực tiếp lệch nhau nhiều | Chưa đủ bước, hoặc so trên hai thang đo khác nhau | So **dự đoán**, không so trọng số giữa dữ liệu thô và chuẩn hoá |
+| R² âm | Dự đoán tệ hơn đoán trung bình — thường là lỗi dấu trong gradient | Kiểm tra `losses` có giảm không |
+
+## Bài tập mở rộng
+
+1. **Trọng số theo đơn vị gốc.** Huấn luyện bằng GD trên đặc trưng chuẩn hoá, rồi đổi trọng số về đơn vị gốc
+   (`w_gốc = w_chuẩn / std`, và sửa bias). So với lời giải trực tiếp trên dữ liệu thô.
+2. **Tương tác.** Có lẽ trời nóng **và** cuối tuần bán thêm nhiều hơn tổng hai thứ. Thêm cột `nhiệt độ × cuối tuần`, học
+   lại, và kiểm tra trên dữ liệu mô phỏng (không có tương tác) — trọng số mới có gần 0 không?
+3. **Mùa.** Thêm hai cột `sin(2π·ngày/365)` và `cos(2π·ngày/365)`. Chúng giúp được gì khi đã có nhiệt độ?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trọng số 'khuyến mãi' học được là 27,7 trong khi dữ liệu được mô phỏng với 30. Vì sao lệch nhiều hơn các trọng số khác?"
+  options={[
+    'Vì code có lỗi',
+    'Vì chỉ khoảng 15 % số ngày có khuyến mãi, nên có ít dữ liệu để ước lượng con số này, và nhiễu ảnh hưởng nhiều hơn',
+    'Vì khuyến mãi là biến 0/1 nên mô hình tuyến tính không học được',
+  ]}
+  answer={1}
+>
+Độ không chắc của một trọng số giảm theo căn của số ví dụ "nói" về nó. Mưa và cuối tuần có mặt ở khoảng 30 % số ngày;
+khuyến mãi chỉ 15 %. Biến 0/1 hoàn toàn học được — "cuối tuần" cũng là 0/1 và được 40,3.
+</Quiz>
+
+<Quiz
+  q="Với cùng learning rate 0,1, GD hội tụ trên đặc trưng chuẩn hoá nhưng phân kỳ trên đặc trưng thô. Chuẩn hoá đã thay đổi điều gì?"
+  options={[
+    'Nó đổi mô hình tốt nhất thành một mô hình khác',
+    'Nó đổi hình dạng của hàm mất mát: các chiều có độ dốc gần như nhau, nên một learning rate hợp cho mọi chiều cùng lúc',
+    'Nó loại bỏ nhiễu trong dữ liệu',
+  ]}
+  answer={1}
+>
+Dự đoán tốt nhất vẫn y hệt (R² và MSE cuối cùng bằng nhau); chỉ thang đo của trọng số đổi. Thung lũng hẹp thành gần như
+cái bát tròn — đúng bài học của Lab 1.1.
+</Quiz>

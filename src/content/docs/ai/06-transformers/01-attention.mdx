@@ -1,0 +1,152 @@
+---
+title: Attention và transformer — mô hình nhìn lại cả câu
+description: Mô hình ngôn ngữ là đoán token tiếp theo; vì sao n-gram không đủ; attention bằng query, key, value; chia cho căn d; mặt nạ nhân quả; nhiều đầu; vị trí; khối transformer với residual và layer norm; huấn luyện song song; chi phí theo độ dài ngữ cảnh.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import AttentionMap from '../../../../components/diagrams/ai/AttentionMap.astro';
+import TransformerBlock from '../../../../components/diagrams/ai/TransformerBlock.astro';
+
+## Mô hình ngôn ngữ: đoán token tiếp theo
+
+Một **mô hình ngôn ngữ** chỉ làm một việc: cho một đoạn token, đưa ra **phân phối xác suất** cho token tiếp theo.
+
+```text
+"khách gọi một ly trà"  →  đào 31 %,  sữa 22 %,  sen 9 %,  đá 7 %,  ...
+```
+
+Sinh văn bản là lặp lại việc đó: chọn một token từ phân phối, nối vào, đoán tiếp. Huấn luyện là phân loại nhiều lớp
+(Module 3–4) với mỗi token trong từ vựng là một lớp, mất mát là cross-entropy với token đúng. Dữ liệu huấn luyện thì có
+sẵn vô hạn: mọi văn bản đã viết đều là ví dụ "đoạn trước → token sau". Không cần ai gán nhãn.
+
+Mất mát này có một tên quen trong mô hình ngôn ngữ: **perplexity** = `e^loss`. Perplexity 5 nghĩa là mô hình phân vân như
+khi chọn đều giữa 5 khả năng. Đoán bừa trên 49 ký tự có perplexity 49.
+
+## Mô hình nhỏ nhất: bigram
+
+Mô hình đơn giản nhất chỉ nhìn **một** token trước: đếm xem sau mỗi ký tự thì ký tự nào hay đến, rồi chuẩn hoá thành xác
+suất. Lab 6.1 làm đúng điều đó trên tên đồ uống: từ perplexity 49 (đoán đều) xuống 4,7. Nhưng tên nó sinh ra trông như
+"trứnhạcanh nườn si": từng cặp ký tự đều hợp lý, cả chuỗi thì không, vì nó quên mọi thứ trước ký tự vừa rồi.
+
+Nhìn xa hơn bằng cách đếm? Mô hình nhìn 2 token trước cần bảng `V³` ô, nhìn 10 token cần `V¹¹`. Với từ vựng 50 000 token
+thì bảng lớn hơn số nguyên tử trong vũ trụ, và gần như mọi ô đều trống. Cần một cách nhìn **cả ngữ cảnh** mà không đếm.
+
+## Attention: mỗi token tự chọn nhìn vào đâu
+
+Xét câu "khách gọi trà_đào rồi nói nó rất thơm". Để hiểu "nó", mô hình cần biết "nó" là trà đào, không phải khách. Một
+cửa sổ cố định (như Lab 5.2) không biết nên nhìn bao xa. **Attention** để mỗi token tự hỏi và tự chọn:
+
+<AlgoCard name="Query, key, value" gist="Ba phép chiếu tuyến tính của cùng một vector token, mỗi cái một vai trò."
+  facts={[
+    ['Query (q)', '"Tôi đang tìm gì?" — "nó" tìm một danh từ chỉ vật ở phía trước.'],
+    ['Key (k)', '"Tôi là gì?" — "trà_đào" quảng cáo "tôi là đồ uống".'],
+    ['Value (v)', '"Nếu được chọn, tôi đóng góp gì?" — thông tin mà token mang sang cho token đang hỏi.'],
+    ['Điểm khớp', '`q · k`: cao khi câu hỏi khớp câu trả lời. Softmax trên các điểm thành trọng số, tổng bằng 1.'],
+    ['Kết quả', 'Vector mới của token = trung bình có trọng số của các `v`.'],
+  ]} />
+
+Viết cho cả chuỗi `X` (T token, mỗi token d số), với các ma trận học được `Wq`, `Wk`, `Wv`:
+
+```text
+Q = X Wq      K = X Wk      V = X Wv
+Attention(Q, K, V) = softmax(Q Kᵀ / √d_k) V
+```
+
+`Q Kᵀ` là bảng `T × T`: điểm khớp của mọi token với mọi token. Chia `√d_k` vì tích vô hướng của hai vector ngẫu nhiên
+dài `d_k` có độ lớn cỡ `√d_k`; không chia thì với `d_k` lớn, softmax gần như chọn một token duy nhất và gradient biến mất.
+
+<AttentionMap />
+
+Lab 6.2 dựng ví dụ này bằng tay với vector 4 số: query của "nó" tìm hướng "đồ uống", và nó đặt **91,6 %** trọng số vào
+"trà_đào". Không có quy tắc ngữ pháp nào được viết ra; trong mô hình thật, `Wq` và `Wk` được học bằng backprop.
+
+**Mặt nạ nhân quả.** Khi đoán token tiếp theo, mô hình không được nhìn trước đáp án. Trước softmax, mọi ô "token i nhìn
+token j > i" được đặt `−∞`, nên trọng số đúng bằng 0. Đó là tam giác trống trong hình. Hệ quả Lab 6.2 kiểm tra được: sửa
+token cuối không làm thay đổi kết quả của bất kỳ token nào trước nó — đúng 0, không chỉ nhỏ.
+
+## Nhiều đầu, và vị trí
+
+**Nhiều đầu (multi-head).** Một token cần hỏi nhiều câu cùng lúc: "chủ ngữ là ai?", "từ trước là gì?", "đang nói về món
+nào?". Thay vì một attention với vector d số, chia thành `h` đầu, mỗi đầu `d / h` số, chạy song song, nối kết quả lại rồi
+nhân với `Wo`. Chi phí như một attention lớn.
+
+**Vị trí.** Attention tự nó không biết thứ tự: xáo trộn các token thì mỗi token vẫn thấy cùng một tập hợp. "khách gọi
+trà" và "trà gọi khách" sẽ như nhau. Cách sửa: cộng vào mỗi vector token một vector **vị trí**. Bản gốc của transformer
+dùng các sóng sin và cos với tần số khác nhau (Lab 6.2 viết nó); mô hình hiện đại hay dùng biến thể như RoPE, xoay query
+và key theo vị trí.
+
+## Khối transformer
+
+<TransformerBlock />
+
+Một khối gồm hai phần, mỗi phần bọc trong **residual** (cộng đầu vào trở lại) và **layer norm** (đưa mỗi vector về trung
+bình 0, phương sai 1):
+
+```text
+X = X + MultiHeadAttention(LayerNorm(X))     token trao đổi thông tin với nhau
+X = X + MLP(LayerNorm(X))                    mỗi token tự xử lý, như Module 4
+```
+
+- **Residual** giữ cho gradient chảy thẳng từ đầu ra về các lớp đầu qua phép cộng: chồng 100 khối vẫn huấn luyện được.
+- **Layer norm** giữ độ lớn các vector ổn định qua nhiều khối.
+- **MLP** (thường rộng gấp 4 lần d) là nơi phần lớn tham số nằm, và được cho là nơi lưu nhiều "kiến thức".
+
+Một LLM là: bảng embedding → cộng vị trí → N khối như trên → layer norm → nhân với ma trận ra từ vựng → softmax. GPT-2
+nhỏ có 12 khối, d = 768, 12 đầu, khoảng 124 triệu tham số. Mô hình lớn hiện nay có hàng trăm tỉ.
+
+## Vì sao transformer thắng, và cái giá
+
+- **Huấn luyện song song.** Với mặt nạ nhân quả, một lần chạy trên chuỗi T token cho ra T dự đoán cùng lúc (mỗi vị trí
+  đoán token sau nó). Mô hình tuần tự cũ (RNN) phải đi từng token một. Song song là thứ GPU làm giỏi.
+- **Khoảng cách không quan trọng.** Token 1 và token 1 000 cách nhau đúng một bước attention.
+- **Cái giá:** bảng điểm là `T × T`. Gấp đôi ngữ cảnh là gấp bốn chi phí attention. Đó là lý do **cửa sổ ngữ cảnh** có
+  giới hạn, và lý do đưa cả kho tài liệu vào prompt vừa đắt vừa chậm — động lực cho RAG ở Module 8.
+
+<Aside type="note" title="KV cache">
+Khi sinh từng token, key và value của các token cũ không đổi (nhờ mặt nạ nhân quả). Hệ thống chạy LLM lưu chúng lại thay
+vì tính lại, gọi là **KV cache**. Vì vậy "đọc" prompt dài thì chậm một lần, còn sinh mỗi token sau đó thì nhanh hơn nhiều.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bỏ mặt nạ nhân quả khi huấn luyện mô hình đoán token tiếp theo. Chuyện gì xảy ra?"
+  options={[
+    'Mô hình học tốt hơn vì thấy nhiều ngữ cảnh hơn',
+    'Mất mát huấn luyện tụt rất thấp vì mỗi vị trí nhìn thấy đúng token nó cần đoán, nhưng khi sinh văn bản thì không có token tương lai để nhìn, nên mô hình vô dụng',
+    'Không có gì khác',
+  ]}
+  answer={1}
+>
+Đây là một dạng rò rỉ dữ liệu, như dùng tập kiểm tra để huấn luyện ở Module 2: điểm số đẹp, kết quả thật thì không.
+</Quiz>
+
+<Quiz
+  q="Vì sao attention chia điểm khớp cho √d_k?"
+  options={[
+    'Để trọng số tổng bằng 1',
+    'Vì tích vô hướng lớn dần theo √d_k; không chia thì softmax quá nhọn, gần như chọn một token, và gradient qua softmax gần 0',
+    'Để tiết kiệm bộ nhớ',
+  ]}
+  answer={1}
+>
+Softmax đã làm trọng số tổng bằng 1. Chia `√d_k` giữ các điểm ở thang đo vừa phải bất kể `d_k`, giống lý do chuẩn hoá đặc
+trưng ở Module 1.
+</Quiz>
+
+<Quiz
+  q="Một sản phẩm muốn đưa 200 trang tài liệu vào mỗi prompt. Dựa trên cách attention hoạt động, lo ngại chính là gì?"
+  options={[
+    'Mô hình không đọc được tiếng Việt',
+    'Chi phí attention tăng theo bình phương độ dài, và mọi token đều tính tiền: mỗi câu hỏi sẽ chậm và đắt, có thể vượt cửa sổ ngữ cảnh — nên tìm đoạn liên quan trước (RAG) thường tốt hơn',
+    'Attention chỉ nhìn được 10 token trước',
+  ]}
+  answer={1}
+>
+Cửa sổ ngữ cảnh lớn có ích, nhưng "nhét hết vào prompt" vẫn trả giá bằng tiền, độ trễ, và mô hình dễ bỏ sót chi tiết giữa
+một đoạn rất dài.
+</Quiz>

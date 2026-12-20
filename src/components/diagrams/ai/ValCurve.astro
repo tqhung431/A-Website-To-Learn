@@ -1,0 +1,36 @@
+---
+// Module 2: train and validation error by polynomial degree (numbers from Lab 2.2's demo).
+import Figure from '../Figure.astro';
+import { lin, path } from '../chart';
+const train = [0.071, 0.071, 0.0119, 0.0118, 0.0118, 0.0116, 0.0098, 0.0097, 0.0096, 0.0067, 0.0063, 0.0055];
+const val = [0.1354, 0.1354, 0.038, 0.0401, 0.0416, 0.0398, 0.0534, 0.0611, 0.0736, 0.0878, 0.1932, 0.1295];
+const X0 = 60, X1 = 520, Y0 = 20, Y1 = 230;
+const x = lin(1, 12, X0, X1), y = lin(0, 0.2, Y1, Y0);
+---
+<Figure id="ai-val" w={720} h={286} minWidth={620}
+  title="Lỗi trên tập huấn luyện và tập kiểm định theo bậc đa thức"
+  desc="Trục ngang là bậc đa thức từ 1 đến 12, trục dọc là MSE từ 0 đến 0,2. Lỗi huấn luyện chỉ giảm: 0,071 ở bậc 1, 0,012 ở bậc 3, 0,0055 ở bậc 12. Lỗi kiểm định giảm rồi tăng: 0,135 ở bậc 1, thấp nhất 0,038 ở bậc 3, rồi tăng lên 0,13 tới 0,19 ở bậc 11 và 12. Bên trái là thiếu khớp, bên phải là quá khớp; bậc 3 là lựa chọn của tập kiểm định."
+  caption="Lỗi huấn luyện luôn giảm khi mô hình linh hoạt hơn, nên nó không chọn được mô hình. Tập kiểm định — dữ liệu mô hình chưa thấy — mới cho thấy lúc mô hình bắt đầu học thuộc nhiễu.">
+  <rect class="zone-bad" x={x(1)} y={Y0} width={x(2.5) - x(1)} height={Y1 - Y0} />
+  <rect class="zone" x={x(2.5)} y={Y0} width={x(6.5) - x(2.5)} height={Y1 - Y0} />
+  <rect class="zone-bad" x={x(6.5)} y={Y0} width={x(12) - x(6.5)} height={Y1 - Y0} />
+  <text class="t-sm t-b t-mid" x={x(1.75)} y={Y0 + 16}>thiếu khớp</text>
+  <text class="t-sm t-b t-mid" x={x(4.5)} y={Y0 + 16}>vừa</text>
+  <text class="t-sm t-b t-mid" x={x(9.25)} y={Y0 + 16}>quá khớp</text>
+  <line class="axis" x1={X0} y1={Y1} x2={X1} y2={Y1} />
+  <line class="axis" x1={X0} y1={Y0} x2={X0} y2={Y1} />
+  {[0, 0.05, 0.1, 0.15, 0.2].map((v) => <text class="t-sm t-muted t-end" x={X0 - 6} y={y(v) + 4}>{v.toFixed(2).replace('.', ',')}</text>)}
+  {train.map((_, i) => <text class="t-sm t-muted t-mid" x={x(i + 1)} y={Y1 + 18}>{i + 1}</text>)}
+  <text class="t-sm t-muted t-mid" x={(X0 + X1) / 2} y={Y1 + 38}>bậc đa thức</text>
+  <path class="series s1" d={path(train.map((v, i) => [x(i + 1), y(v)]))} />
+  <path class="series s2" d={path(val.map((v, i) => [x(i + 1), y(v)]))} />
+  {train.map((v, i) => <circle class="dot f1" cx={x(i + 1)} cy={y(v)} r="4" />)}
+  {val.map((v, i) => <circle class="dot f2" cx={x(i + 1)} cy={y(v)} r="4" />)}
+  <circle class="ln-ok" cx={x(3)} cy={y(0.038)} r="8" />
+  <text class="t-sm t-b t-ok" x={x(3) + 4} y={y(0.038) - 12}>chọn bậc 3</text>
+  <circle class="f1" cx="546" cy="60" r="5" /><text class="t-sm" x="558" y="64">lỗi huấn luyện</text>
+  <circle class="f2" cx="546" cy="84" r="5" /><text class="t-sm" x="558" y="88">lỗi kiểm định</text>
+  <text class="t-sm t-muted" x="540" y="130">21 điểm để học,</text>
+  <text class="t-sm t-muted" x="540" y="146">9 điểm để kiểm định;</text>
+  <text class="t-sm t-muted" x="540" y="162">đường thật là bậc 3</text>
+</Figure>

@@ -1,0 +1,177 @@
+---
+title: "Lab 3.1: Dự đoán khách bỏ đơn đặt trước bằng logistic regression"
+description: Viết sigmoid không tràn số, binary cross-entropy, gradient của nó (có L2), vòng huấn luyện và dự đoán theo ngưỡng; học trên 3 000 đơn mô phỏng, đọc trọng số như odds, và thấy accuracy 94 % chẳng nói lên gì khi chỉ 6 % đơn bị bỏ.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: ['Bài "Phân loại"', 'Lab 2.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết logistic regression từ đầu, và thấy nó gần như là code của Lab 2.1.
+- Làm sigmoid và log **ổn định số học**: không `overflow`, không `log(0)`.
+- Đọc trọng số theo ngôn ngữ nghiệp vụ, và hiểu vì sao ngưỡng 0,5 gần như không bắt được đơn bỏ nào.
+
+## Lý thuyết cần biết
+
+Đọc bài "Phân loại". Dữ liệu (`data.py`, cho sẵn) là đơn đặt trước mô phỏng với bốn đặc trưng: đặt trước bao nhiêu phút,
+có phải đơn đầu tiên của khách không, trả qua app hay trả tại quầy, khoảng cách từ khách tới quán (km). Nhãn `1` là không
+ai tới lấy. Dữ liệu này có thêm đơn trả tại quầy, nên tỉ lệ bỏ đơn (khoảng 6 %) cao hơn số liệu chạy thử của track BA,
+nơi mọi đơn đều trả trước.
+
+`scaling.py` (cho sẵn) chuẩn hoá bằng trung bình và độ lệch chuẩn **của tập huấn luyện** và thêm cột bias.
+
+**Sigmoid ổn định**: `1 / (1 + exp(−z))` với `z = −1000` tính `exp(1000)` — tràn số. Viết hai nhánh trên `|z|`, để `exp`
+chỉ bao giờ nhận số âm:
+
+```text
+e = exp(−|z|)                  luôn trong (0, 1]
+z ≥ 0:  σ(z) = 1 / (1 + e)
+z < 0:  σ(z) = e / (1 + e)     (cùng giá trị, nhân tử và mẫu với exp(z))
+```
+
+Giao diện bạn viết (`logreg.py`):
+
+```python
+sigmoid(z)
+bce(p, y, eps=1e-12) -> float             # cắt p vào [eps, 1 − eps] trước khi lấy log
+bce_grad(Xb, y, w, l2=0.0) -> gradient    # Xbᵀ(p − y)/n + l2·w (trừ w[0])
+fit(Xb, y, lr=0.5, steps=3000, l2=0.0) -> (w, losses)
+predict_proba(Xb, w)
+predict(Xb, w, threshold=0.5)
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/05-logistic-regression
+   make
+   ```
+
+   ```text
+   NotImplementedError: sigmoid
+   ...
+   FAILED (errors=4)
+   ```
+
+2. **Sigmoid.** Hai nhánh như trên, gộp bằng `np.where`:
+
+   ```python
+   e = np.exp(-np.abs(z))
+   return np.where(z >= 0, 1 / (1 + e), e / (1 + e))
+   ```
+
+   Test `test_sigmoid` gọi nó với ±1 000 trong `np.errstate(over="raise")`: một `exp(1000)` ở bất cứ đâu là lỗi.
+
+3. **Cross-entropy.** Cắt `p` vào `[eps, 1 − eps]` rồi tính trung bình. Không cắt thì một dự đoán `p = 0` cho một đơn bị
+   bỏ cho `log(0) = −∞`, và cả mất mát thành vô cùng.
+
+4. **Gradient có L2.** Phần cross-entropy giống hệt Lab 2.1 (không có số 2); phần L2 cộng `l2 · w` cho mọi trọng số **trừ
+   bias**. Test so cả hai trường hợp `l2 = 0` và `l2 = 0,3` với đạo hàm số.
+
+5. **Huấn luyện và dự đoán.** Vòng lặp như Lab 2.1; `predict` so `predict_proba` với ngưỡng và trả về `0.0`/`1.0`.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   train: 3000 orders, 6.2% no-shows   test: 2000 orders, 5.5% no-shows
+   loss (bce): 0.693 at the start, 0.192 after 3000 steps
+
+     feature (standardized)  weight   odds x per 1 sd
+     đặt trước (phút)        +0.36    1.44
+     đơn đầu tiên            +0.43    1.54
+     trả qua app             -0.90    0.41
+     khoảng cách (km)        +0.49    1.63
+
+   test bce 0.194   always the base rate 0.215
+   threshold  0.5: accuracy 94.4%, flags    5 orders, catches 2 of 111 no-shows
+   threshold  0.3: accuracy 93.3%, flags   52 orders, catches 15 of 111 no-shows
+   threshold 0.15: accuracy 88.2%, flags  197 orders, catches 36 of 111 no-shows
+   'nobody is a no-show': accuracy 94.5%, catches 0
+   ```
+
+   Mất mát bắt đầu ở 0,693 = log 2: với `w = 0`, mọi đơn có `p = 0,5`. Mọi trọng số có dấu hợp lý: trả qua app nhân odds
+   bỏ đơn với 0,41 (giảm hơn một nửa). Nhưng nhìn ba dòng cuối: **accuracy cao nhất thuộc về "mô hình" không làm gì cả**.
+   Ngưỡng 0,5 chỉ bắt được 2 trên 111 đơn bỏ; ngưỡng 0,15 bắt 36, với accuracy thấp hơn. Lab 3.2 học cách đo cho đúng.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | `sigmoid = 1 / (1 + np.exp(-z))` | `test_sigmoid` hỏng: `FloatingPointError: overflow encountered in exp` |
+   | Bỏ cắt `p` trong `bce` | `test_bce` hỏng: mất mát là `inf` với `p = 0` cho nhãn 1 |
+   | Huấn luyện trên đặc trưng chưa chuẩn hoá (`lr = 0.5`, 300 bước) | mất mát 1,70 — **cao hơn** lúc bắt đầu: phút đặt trước (5 tới 180) làm bước quá lớn |
+   | `l2 = 0.1` | trọng số co lại 2–3 lần (trả qua app −0,90 → −0,33, khoảng cách +0,49 → +0,18), mất mát huấn luyện 0,207 |
+   | Chỉ 100 bước | mất mát kiểm tra 0,194 — đã gần như hội tụ; 3 000 bước là dư cho bài toán nhỏ này |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 6 test.
+- Bạn giải thích được vì sao mất mát ban đầu đúng bằng 0,693.
+- Bạn nói được bằng lời trọng số −0,90 của "trả qua app" nghĩa là gì cho chị Hạnh.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `RuntimeWarning: overflow encountered in exp` | Sigmoid một nhánh | Hai nhánh trên `np.abs(z)` |
+| Mất mát đứng yên ở 0,693 | `w` không được cập nhật: viết `w - lr * g` mà không gán lại | `w = w - lr * bce_grad(...)` |
+| `ValueError: shapes ... not aligned` hoặc bộ nhớ tăng vọt | `y` có hình dạng (n, 1), nên `p - y` thành ma trận (n, n) | In `.shape`; `y` phải là (n,) |
+| Trọng số đúng độ lớn nhưng sai dấu | Gradient `y - p` thay vì `p - y` | `Xb.T @ (p - y) / n` |
+| `test_grad_matches_numerical` hỏng chỉ khi `l2 > 0` | Phạt cả bias, hoặc sửa `w` tại chỗ (`w[0] = 0`) | Tạo mảng mới `reg = l2 * w` rồi `reg[0] = 0` |
+
+## Bài tập mở rộng
+
+1. **Đặc trưng mới.** Thêm "giờ lấy món là giờ cao điểm" (dữ liệu mô phỏng không dùng nó). Trọng số học được có gần 0
+   không? Đây là cách kiểm tra mô hình không bịa ra quy luật.
+2. **Hiệu chỉnh (calibration).** Chia các đơn kiểm tra theo `p` (0–0,05, 0,05–0,1, …) và so trung bình `p` với tỉ lệ bỏ
+   thật trong mỗi nhóm. Một mô hình hiệu chỉnh tốt nói "10 %" thì đúng khoảng 10 % số lần.
+3. **Mini-batch.** Huấn luyện bằng `minibatches` của Lab 0.2 với lô 64. Mất mát dao động thế nào so với cả tập mỗi bước?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trọng số đã chuẩn hoá của 'khoảng cách' là +0,49. Câu nào đúng?"
+  options={[
+    'Mỗi km xa hơn làm xác suất bỏ đơn tăng 49 %',
+    'Xa hơn một độ lệch chuẩn (khoảng 1,65 km trong dữ liệu này) thì odds bỏ đơn nhân với khoảng 1,63',
+    'Khoảng cách không ảnh hưởng vì trọng số nhỏ hơn 1',
+  ]}
+  answer={1}
+>
+Trọng số tác động lên **log-odds** theo đơn vị **đã chuẩn hoá**: e^0,49 ≈ 1,63. Đổi ra km cần chia cho độ lệch chuẩn của
+cột đó. Ảnh hưởng lên xác suất thì phụ thuộc vào xác suất ban đầu, nên không có một con số "49 %" cố định.
+</Quiz>
+
+<Quiz
+  q="Mô hình có test BCE 0,194, còn đoán tỉ lệ nền 6,2 % cho mọi đơn có BCE 0,215. Điều này nói gì?"
+  options={[
+    'Mô hình gần như vô dụng vì chỉ hơn 0,02',
+    'Mô hình có xếp hạng được đơn nào rủi ro hơn — điều tỉ lệ nền không làm được — dù đa số đơn vẫn có p thấp; mức hơn thua của BCE phụ thuộc vào bài toán, nên cần thêm precision/recall và AUC để đánh giá',
+    'Mô hình quá khớp',
+  ]}
+  answer={1}
+>
+Khi lớp dương hiếm, BCE của mọi mô hình đều nhỏ, nên chênh lệch tuyệt đối trông nhỏ. Lab 3.2 cho thấy một mô hình như vậy
+có ROC AUC khoảng 0,9: nó xếp hạng khá tốt, chỉ là không tự tin cho từng đơn.
+</Quiz>

@@ -1,0 +1,137 @@
+---
+title: Toán vừa đủ — vector, độ dốc và đi xuống dốc
+description: Đủ toán để đọc mọi bài sau — vector và tích vô hướng, cosin như độ giống, ma trận là nhiều tích vô hướng cùng lúc; đạo hàm là độ dốc, gradient là hướng dốc nhất, quy tắc chuỗi; gradient descent, learning rate, vì sao bước quá lớn thì phân kỳ, momentum.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import Cosine from '../../../../components/diagrams/ai/Cosine.astro';
+import Descent from '../../../../components/diagrams/ai/Descent.astro';
+
+Bài này chỉ có **hai ý**, và cả track dựa trên chúng: (1) dữ liệu là **vector**, và độ giống giữa hai thứ là góc giữa
+hai vector; (2) học là **đi xuống dốc** của hàm mất mát, và đạo hàm cho biết dốc ở đâu. Mỗi phần có thẻ **Nhắc nhanh**
+nếu bạn cần ôn lại toán phổ thông.
+
+## Vector: một danh sách số có hướng
+
+Một ly đồ uống có thể mô tả bằng vài con số: độ đậm vị, độ thanh mát, độ ngọt. `cà phê sữa = (3, 1)` nghĩa là đậm 3,
+thanh 1. Danh sách số như vậy là một **vector**; số phần tử là **số chiều**. Một khách hàng (giờ ghé, hoá đơn) là vector
+2 chiều; một đánh giá biểu diễn bằng số lần xuất hiện của 5 000 chữ là vector 5 000 chiều; một token trong GPT là vector
+vài nghìn chiều. Hình vẽ chỉ được 2 chiều, nhưng mọi phép tính dưới đây chạy y hệt với 5 000 chiều.
+
+**Tích vô hướng** (dot product) nhân từng cặp phần tử rồi cộng lại:
+
+```text
+a · b = a₁b₁ + a₂b₂ + … + a_d b_d
+```
+
+Nó lớn khi hai vector **cùng hướng** và lớn. Chia cho hai độ dài thì chỉ còn hướng: đó là **độ giống cosin**.
+
+<Cosine />
+
+<AlgoCard name="Vector và tích vô hướng" gist="Độ dài, tích vô hướng, cosin — ba công thức dùng suốt track."
+  facts={[
+    ['Độ dài', '`|a| = √(a₁² + a₂² + …)` (định lý Pytago). numpy: `np.linalg.norm(a)`.'],
+    ['Tích vô hướng', '`a · b = Σ aᵢbᵢ`. numpy: `a @ b` hoặc `np.dot(a, b)`.'],
+    ['Cosin', '`cos = a·b / (|a| |b|)`, từ −1 tới 1. Cosin 1: cùng hướng; 0: không liên quan (vuông góc); −1: ngược.'],
+    ['Khoảng cách', '`|a − b|` — Lab 0.2 dùng cho k-NN. Cosin bỏ qua độ dài, khoảng cách thì không.'],
+  ]} />
+
+**Ma trận** là nhiều vector xếp thành hàng. Nhân ma trận `X @ w` là **tính tích vô hướng của mọi hàng với `w` cùng lúc**:
+nếu `X` là 365 ngày × 4 đặc trưng và `w` là 4 trọng số, `X @ w` là 365 dự đoán. Một lớp của mạng nơ-ron (Module 4) là
+`X @ W` với `W` là ma trận: mỗi cột của `W` là một "câu hỏi" khác nhau đặt cho dữ liệu. Phần lớn công việc của GPU khi
+chạy LLM là đúng phép nhân này.
+
+## Đạo hàm: độ dốc tại một điểm
+
+Mất mát là một hàm của tham số: `L(w)`. Đạo hàm `L'(w)` trả lời: **nhích `w` lên một chút thì `L` tăng hay giảm, nhanh
+cỡ nào?** Dương: tăng `w` làm sai thêm, nên giảm `w`. Âm: tăng `w` có lợi. Bằng 0: đang ở đáy (hoặc đỉnh).
+
+Không cần nhớ quy tắc đạo hàm để hiểu điều này: có thể **đo** độ dốc bằng cách thử một bước rất nhỏ.
+
+```text
+L'(w) ≈ (L(w + ε) − L(w − ε)) / (2ε)        ε = 0,00001
+```
+
+Đó là **đạo hàm số** (numerical gradient), Lab 1.1 viết nó. Nó chậm (mỗi tham số cần hai lần tính `L`) nhưng không bao
+giờ nói dối, nên mọi lab sau dùng nó để **kiểm tra** đạo hàm viết tay.
+
+Khi có nhiều tham số, đạo hàm theo từng tham số xếp lại thành một vector: **gradient** `∇L`. Nó chỉ về hướng **dốc lên
+nhanh nhất**; đi ngược nó là xuống dốc nhanh nhất.
+
+<AlgoCard name="Đạo hàm cần biết" gist="Năm quy tắc đủ cho cả track (Module 4 để máy tự làm)."
+  facts={[
+    ['Luỹ thừa', '`(xⁿ)′ = n·xⁿ⁻¹`: `(x²)′ = 2x`. Đạo hàm của `(ŷ − y)²` theo ŷ là `2(ŷ − y)`.'],
+    ['Hằng số', 'Hằng số có đạo hàm 0; `(c·f)′ = c·f′`; `(f + g)′ = f′ + g′`.'],
+    ['Mũ và log', '`(eˣ)′ = eˣ`; `(log x)′ = 1/x`.'],
+    ['Quy tắc chuỗi', '`f(g(x))′ = f′(g(x)) · g′(x)`: đạo hàm của hàm lồng nhau là tích các đạo hàm từng lớp. Đây là toàn bộ ý tưởng của backpropagation.'],
+    ['Đạo hàm riêng', '`∂L/∂w₁`: đạo hàm theo w₁ khi giữ mọi tham số khác cố định. Gradient = vector các đạo hàm riêng.'],
+  ]} />
+
+## Gradient descent: đi xuống dốc từng bước nhỏ
+
+Hãy tưởng tượng bạn đứng trên sườn đồi trong sương mù, muốn xuống thung lũng. Bạn không thấy đáy, nhưng cảm được dưới
+chân dốc về phía nào. Bước một bước nhỏ theo hướng đó, cảm lại, bước tiếp. Đó là **gradient descent**:
+
+```text
+lặp lại:
+    w ← w − lr · ∇L(w)
+```
+
+`lr` (learning rate, tốc độ học) là độ dài bước. Đây là **siêu tham số** (hyperparameter) quan trọng nhất của mọi mô hình:
+
+- **Quá nhỏ**: đúng hướng nhưng mất rất nhiều bước.
+- **Vừa**: tới đáy nhanh, có thể hơi lắc qua lại.
+- **Quá lớn**: mỗi bước vượt qua đáy sang sườn bên kia **cao hơn** chỗ cũ — mất mát tăng dần tới vô cùng (phân kỳ).
+
+<Descent />
+
+Vì sao 0,1 là ranh giới trong hình? Theo chiều dọc, `f = 10·x₁²` có đạo hàm `20·x₁`, nên một bước biến `x₁` thành
+`x₁ − lr·20·x₁ = (1 − 20·lr)·x₁`. Khi `|1 − 20·lr| > 1`, tức `lr > 0,1`, mỗi bước nhân `x₁` với một số lớn hơn 1 về độ
+lớn. Chiều **dốc nhất** quyết định bước lớn nhất dùng được — và chiều thoải thì đi rất chậm với bước đó. Hai cách chữa:
+
+- **Chuẩn hoá đặc trưng** (Module 2): làm thung lũng tròn hơn, mọi chiều dốc gần như nhau.
+- **Momentum**: nhớ hướng của các bước trước. Lắc qua lại thì triệt tiêu nhau; đi thẳng một hướng thì cộng dồn, nên
+  tăng tốc dọc theo thung lũng. Các trình tối ưu thật (Adam, dùng để huấn luyện hầu hết LLM) là momentum cộng thêm một
+  bước tự điều chỉnh độ dài cho từng tham số.
+
+<Aside type="note" title="Không phải hàm nào cũng là một cái bát">
+Hàm mất mát của hồi quy tuyến tính (Module 2) và logistic regression (Module 3) là một "cái bát" (hàm lồi): chỉ có một
+đáy, và gradient descent luôn tới đó. Hàm mất mát của mạng nơ-ron có rất nhiều chỗ trũng và yên ngựa; gradient descent
+không đảm bảo tìm được đáy thấp nhất, nhưng trong thực tế các đáy nó tìm được thường đủ tốt.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Hai đánh giá biểu diễn bằng vector đếm chữ: một cái dài gấp đôi cái kia nhưng nói đúng những điều đó (mỗi chữ xuất hiện gấp đôi). Cosin giữa chúng là bao nhiêu?"
+  options={['0,5', '1', '2']}
+  answer={1}
+>
+Nhân đôi một vector không đổi hướng của nó, nên cosin là 1. Khoảng cách Euclid giữa chúng thì lớn — đó là lý do cosin
+hay được dùng cho văn bản, nơi độ dài phụ thuộc vào việc người viết dài dòng hay không.
+</Quiz>
+
+<Quiz
+  q="Tại w = 3, đạo hàm của mất mát là +8. Bước gradient descent với lr = 0,1 đưa w tới đâu?"
+  options={['w = 3,8', 'w = 2,2', 'w = 11']}
+  answer={1}
+>
+`w ← w − lr · L′(w) = 3 − 0,1 · 8 = 2,2`. Đạo hàm dương nghĩa là tăng w làm mất mát tăng, nên ta đi về phía giảm.
+</Quiz>
+
+<Quiz
+  q="Mất mát sau mỗi vòng huấn luyện là 2,1; 3,5; 9,8; 41; 380… Điều gì có khả năng nhất?"
+  options={[
+    'Learning rate quá lớn: mỗi bước vượt qua đáy và mất mát phân kỳ',
+    'Learning rate quá nhỏ',
+    'Dữ liệu có nhãn sai',
+  ]}
+  answer={0}
+>
+Mất mát tăng theo cấp số nhân là dấu hiệu kinh điển của bước quá lớn. Giảm lr đi 3 tới 10 lần, hoặc chuẩn hoá đặc trưng.
+Nhãn sai làm mất mát không xuống thấp được, chứ không làm nó bùng nổ.
+</Quiz>

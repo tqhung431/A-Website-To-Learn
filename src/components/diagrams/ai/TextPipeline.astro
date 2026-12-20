@@ -1,0 +1,45 @@
+---
+// Module 5: text -> tokens -> ids -> vectors, the input side of every language model.
+import Figure from '../Figure.astro';
+const toks = ['cà_', 'phê_', 'sữa_', 'đá_'];
+const ids = [312, 87, 954, 41];
+const vec = [
+  [0.8, -0.2, 0.5, 0.1, -0.6, 0.3],
+  [0.7, -0.1, 0.4, 0.2, -0.5, 0.2],
+  [0.1, 0.6, -0.3, 0.5, 0.2, -0.4],
+  [-0.4, 0.2, 0.1, -0.7, 0.5, 0.6],
+];
+const C = [20, 190, 330, 470];
+const rowY = (i: number) => 74 + i * 44;
+---
+<Figure id="ai-text" w={720} h={300} minWidth={640}
+  title="Từ chữ tới vector: tách token, đổi thành số, tra bảng embedding"
+  desc="Câu cà phê sữa đá được tách thành bốn token: cà, phê, sữa, đá, mỗi token kèm dấu kết thúc từ. Mỗi token có một số thứ tự trong từ điển: 312, 87, 954, 41. Mỗi số chọn một hàng trong bảng embedding, ví dụ 6 con số cho mỗi token; mô hình thật dùng hàng trăm tới hàng nghìn số. Các vector này là đầu vào của mô hình."
+  caption="Mô hình không bao giờ thấy chữ, chỉ thấy các vector. Tách token (Lab 5.1) quyết định có bao nhiêu vector; bảng embedding (Lab 5.2 học một bảng như vậy) quyết định mỗi vector mang nghĩa gì.">
+  <text class="t-b" x={C[0]} y="24">văn bản</text>
+  <text class="t-b" x={C[1]} y="24">token (BPE)</text>
+  <text class="t-b" x={C[2]} y="24">id</text>
+  <text class="t-b" x={C[3]} y="24">vector embedding (6 số)</text>
+  <rect class="bx" x={C[0]} y="116" width="130" height="44" rx="8" />
+  <text class="t-mid" x={C[0] + 65} y="143">cà phê sữa đá</text>
+  {toks.map((t, i) => (
+    <>
+      <path class="ln" d={`M ${C[0] + 130} 138 C ${C[0] + 150} 138 ${C[1] - 24} ${rowY(i) + 16} ${C[1] - 4} ${rowY(i) + 16}`} marker-end="url(#ai-text-arr)" />
+      <rect class="bx-acc" x={C[1]} y={rowY(i)} width="100" height="32" rx="6" />
+      <text class="t-mono t-mid" x={C[1] + 50} y={rowY(i) + 21}>{t}</text>
+      <line class="ln" x1={C[1] + 100} y1={rowY(i) + 16} x2={C[2] - 4} y2={rowY(i) + 16} marker-end="url(#ai-text-arr)" />
+      <text class="t-mono" x={C[2] + 6} y={rowY(i) + 21}>{ids[i]}</text>
+      <line class="ln" x1={C[2] + 48} y1={rowY(i) + 16} x2={C[3] - 4} y2={rowY(i) + 16} marker-end="url(#ai-text-arr)" />
+      {vec[i].map((v, j) => (
+        <>
+          <rect class={v >= 0 ? 'bx-ok' : 'bx-bad'} x={C[3] + j * 40} y={rowY(i)} width="36" height="32" rx="4" opacity={0.35 + Math.abs(v) * 0.8} />
+          <text class="t-sm t-mid" x={C[3] + j * 40 + 18} y={rowY(i) + 21}>{v.toFixed(1).replace('.', ',')}</text>
+        </>
+      ))}
+    </>
+  ))}
+  <text class="t-sm t-muted" x={C[3]} y="268">"cà", "phê" hay đi cùng nhau</text>
+  <text class="t-sm t-muted" x={C[3]} y="286">→ vector gần nhau</text>
+  <text class="t-sm t-muted" x={C[1]} y="268">từ điển ≈ 50 000–200 000 token</text>
+  <text class="t-sm t-muted" x={C[1]} y="286">ở LLM thật</text>
+</Figure>

@@ -1,0 +1,175 @@
+---
+title: "Lab 5.1: Tokenizer BPE cho tiếng Việt"
+description: Viết đếm cặp ký hiệu liền kề, gộp một cặp, vòng huấn luyện BPE có quy tắc phá hoà, mã hoá một từ theo thứ tự các phép gộp, và giải mã; huấn luyện trên kho văn bản của Cà phê Mây và xem số token giảm từ 872 xuống 349.
+sidebar:
+  order: 2
+lab:
+  duration: 1–1,5 giờ
+  level: Trung bình
+  requires: ['Bài "Văn bản thành số"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết đúng thuật toán tokenizer mà các mô hình kiểu GPT dùng, trên ký tự thay vì byte.
+- Thấy vì sao **thứ tự** các phép gộp là một phần của tokenizer.
+- Đo được tokenizer giỏi ở đâu và dở ở đâu trên chính dữ liệu của nó.
+
+## Lý thuyết cần biết
+
+Đọc phần BPE của bài "Văn bản thành số". Ví dụ kinh điển (Sennrich và cộng sự, 2016), dùng trong test:
+
+```text
+kho văn bản: low ×5, lower ×2, newest ×6, widest ×3      (</w> đánh dấu cuối từ)
+đếm cặp:     e+s 9, s+t 9, t+</w> 9, w+e 8, l+o 7, o+w 7, ...
+gộp 1:  e+s    → es       (9; hoà với s+t và t+</w>, lấy cặp nhỏ nhất theo thứ tự Python)
+gộp 2:  es+t   → est
+gộp 3:  est+</w> → est</w>
+gộp 4:  l+o, gộp 5: lo+w, gộp 6: e+w   (hoà 6–6 với n+e: ("e", "w") < ("n", "e"))
+```
+
+Dấu cuối từ `</w>` (`END` trong code) cho phép token phân biệt "est" ở cuối từ ("newest") với "est" ở giữa từ ("estate").
+Trong demo nó hiện ra là `_`.
+
+**Mã hoá một từ mới**: cắt thành ký tự cộng `END`; trong khi còn một cặp liền kề nằm trong danh sách gộp, gộp cặp có
+**thứ hạng thấp nhất** (học sớm nhất). Không phải cặp xuất hiện trước trong từ, không phải cặp dài nhất.
+
+`word_counts` và `encode` (cả câu) cho sẵn. Giao diện bạn viết (`bpe.py`):
+
+```python
+pair_counts(words) -> Counter       # {(a, b): số lần}, mỗi từ tính bằng số lần nó xuất hiện
+merge_pair(words, pair) -> Counter  # gộp mọi lần xuất hiện, trái sang phải, không chồng lấn
+train(text, num_merges) -> [pair, ...]
+encode_word(word, merges) -> [token, ...]
+decode(tokens) -> str
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/09-bpe-tokenizer
+   make
+   ```
+
+   ```text
+   NotImplementedError: train
+   ...
+   FAILED (errors=7)
+   ```
+
+2. **Đếm cặp.** Với mỗi từ `w` xuất hiện `c` lần, cộng `c` cho mọi cặp `zip(w, w[1:])`.
+
+3. **Gộp một cặp.** Đi qua từng từ bằng chỉ số `i`: nếu `w[i], w[i + 1]` là cặp cần gộp, thêm `a + b` và **nhảy 2**;
+   ngược lại thêm `w[i]` và nhảy 1. Test có trường hợp `a a a`: kết quả phải là `aa a`, không phải `aa aa`.
+
+4. **Huấn luyện.** Lặp: đếm cặp, chọn cặp nhiều nhất (hoà thì cặp nhỏ nhất: `min(counts, key=lambda p: (-counts[p], p))`),
+   dừng nếu không còn cặp nào xuất hiện ít nhất 2 lần, gộp, ghi lại.
+
+5. **Mã hoá và giải mã.** Mã hoá như mô tả ở trên (một từ điển `rank` từ cặp sang thứ tự). Giải mã: nối mọi token, đổi
+   `END` thành dấu cách, bỏ dấu cách cuối.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   corpus: 191 words, 689 characters (without spaces)
+
+     merges  vocabulary  tokens for the corpus
+          0          70        872
+         25          95        581
+        100         170        365
+        108         178        349
+        108         178        349
+
+   first 12 merges: n+g, .+</w>, n+</w>, ng+</w>, à+</w>, i+</w>, a+</w>, t+r, n+h, t+h, ng+.</w>, p+h
+     'cà phê sữa đá'            -> cà_ | phê_ | sữa_ | đá_
+     'thanh toán thành công'    -> thanh_ | toán_ | thành_ | cô | ng_
+     'bánh mì phô mai'          -> b | á | nh_ | m | ì | _ | ph | ô | _ | m | a | i_
+     'Cà Phê'                   -> C | à_ | P | h | ê_
+   ```
+
+   Không phép gộp nào, mỗi ký tự (cộng `END`) là một token: 872. Chỉ 25 phép gộp đã giảm 33 %. Demo hỏi 200 rồi 400 phép
+   gộp, nhưng huấn luyện **dừng ở 108**: kho văn bản nhỏ, không còn cặp nào gặp hai lần. Các phép gộp đầu tiên là thứ
+   tiếng Việt hay có: "ng", dấu chấm cuối câu, "tr", "nh", "th", "ph".
+
+   Bốn dòng cuối là bài học thật: thứ kho văn bản nói nhiều ("cà phê", "thanh toán") thành một token mỗi âm tiết. Thứ ít
+   gặp ("bánh mì phô mai") vẫn bị cắt vụn. Chữ hoa là ký hiệu khác hẳn.
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Phá hoà theo cặp lớn nhất (sắp `p` ngược) | `test_train_toy` hỏng (gộp đầu tiên là `t+</w>`) và `test_merge_order_matters` hỏng: "newer" thành `ne w e r` |
+   | `pair_counts` cộng 1 thay vì `c` cho mỗi từ | 4 test hỏng: "low ×5" chỉ được tính một lần, và "cà" không còn là một token |
+   | `merge_pair` nhảy 1 thay vì 2 sau khi gộp | 5 test hỏng; "từng" giải mã ra "từngggggg…" — mỗi ký tự được dùng hai lần |
+
+</Steps>
+
+<Aside type="note" title="Byte thay vì ký tự">
+Tokenizer của GPT và nhiều LLM khác chạy BPE trên **byte UTF-8**, không phải ký tự. Bảng ký hiệu ban đầu luôn là 256 byte,
+nên không bao giờ gặp ký hiệu lạ — kể cả emoji. Cái giá: một chữ tiếng Việt có dấu như "ữ" là 3 byte, nên văn bản tiếng
+Việt cần nhiều phép gộp hơn mới gọn bằng tiếng Anh.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 7 test.
+- Bạn làm tay được 6 phép gộp đầu của ví dụ "low lower newest widest".
+- Bạn giải thích được vì sao "bánh mì phô mai" bị cắt vụn còn "thanh toán" thì không.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `test_train_toy` đúng 5 cặp đầu, sai cặp thứ 6 | Phá hoà không theo thứ tự cặp (ví dụ theo thứ tự gặp trong dict) | `min(counts, key=lambda p: (-counts[p], p))` |
+| `TypeError: unhashable type: 'list'` | Từ mới là list, không dùng làm khoá Counter được | `out[tuple(new)] += c` |
+| `encode_word` lặp mãi | Không gộp gì mà vẫn lặp, hoặc gộp xong không cập nhật `symbols` | Trả về khi không còn cặp ứng viên |
+| Giải mã ra thừa dấu cách cuối | Mỗi từ kết thúc bằng `END` | `.strip()` |
+
+## Bài tập mở rộng
+
+1. **Kho văn bản lớn hơn.** Ghép thêm 50 câu về bánh mì và chạy lại. "bánh mì phô mai" còn bao nhiêu mảnh?
+2. **Chữ hoa.** Hạ chữ thường trước khi huấn luyện và mã hoá. Đổi lại được gì, mất gì (tên riêng, đầu câu)?
+3. **Chuẩn hoá Unicode.** `unicodedata.normalize("NFD", "cà")` tách dấu ra khỏi chữ. Huấn luyện trên văn bản NFD: từ điển
+   ban đầu nhỏ đi bao nhiêu, và cần bao nhiêu phép gộp để có lại token "cà_"?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Với ví dụ đồ chơi, 'newer' mã hoá thành n, ew, e, r, </w> — dù 'ne' cũng có trong kho văn bản. Vì sao?"
+  options={[
+    'Vì "ne" không bao giờ xuất hiện trong kho',
+    'Vì chỉ có 6 phép gộp và e+w là phép thứ 6; n+e không được học, và mã hoá chỉ dùng các phép gộp đã học, theo thứ tự học',
+    'Vì mã hoá luôn gộp cặp ở cuối từ trước',
+  ]}
+  answer={1}
+>
+Tokenizer **là** danh sách phép gộp có thứ tự. Thêm phép gộp hay đổi thứ tự là ra một tokenizer khác — vì vậy một mô hình
+phải luôn dùng đúng tokenizer nó được huấn luyện cùng.
+</Quiz>
+
+<Quiz
+  q="Bạn đổi tokenizer của một ứng dụng sang bản học trên văn bản tiếng Việt. Thay đổi nào chắc chắn xảy ra?"
+  options={[
+    'Mô hình hiện có vẫn chạy như cũ',
+    'Văn bản tiếng Việt cần ít token hơn, nhưng mọi mã số token đổi nghĩa, nên mô hình cũ không dùng được với tokenizer mới mà phải huấn luyện lại',
+    'Mô hình tự hiểu tiếng Việt tốt hơn',
+  ]}
+  answer={1}
+>
+Bảng embedding của mô hình được đánh chỉ số theo mã số token. Đổi tokenizer là đổi nghĩa của mọi hàng trong bảng đó.
+</Quiz>

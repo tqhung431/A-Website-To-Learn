@@ -1,0 +1,151 @@
+---
+title: Hồi quy — dự đoán một con số, và đừng học thuộc
+description: Mô hình tuyến tính và ý nghĩa từng trọng số; MSE và vì sao bình phương; hai cách huấn luyện — gradient descent và bình phương nhỏ nhất; chuẩn hoá đặc trưng; R²; quá khớp và thiếu khớp; tập huấn luyện, kiểm định, kiểm tra; đặc trưng đa thức; regularisation (ridge).
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import RegressionFit from '../../../../components/diagrams/ai/RegressionFit.astro';
+import ValCurve from '../../../../components/diagrams/ai/ValCurve.astro';
+
+## Câu hỏi: ngày mai bán bao nhiêu ly?
+
+Cửa hàng Lê Lợi cần biết mỗi ngày nên chuẩn bị bao nhiêu đá, sữa, bao nhiêu barista. Số ly bán phụ thuộc vào trời nóng
+hay mát, có mưa không, có phải cuối tuần không, có khuyến mãi không. **Hồi quy tuyến tính** giả sử mỗi yếu tố **cộng
+thêm** một lượng cố định:
+
+```text
+số ly ≈ w₀ + w₁·nhiệt độ + w₂·mưa + w₃·cuối tuần + w₄·khuyến mãi
+```
+
+Mỗi trọng số có nghĩa đọc được: `w₁ = 6` là "mỗi độ C thêm khoảng 6 ly"; `w₂ = −25` là "ngày mưa bán ít hơn khoảng 25
+ly". `w₀` là hệ số chặn (bias): dự đoán khi mọi đặc trưng bằng 0. Lab 2.1 học năm con số này từ một năm số liệu, và tìm ra
+đúng những gì đã dùng để mô phỏng dữ liệu.
+
+<RegressionFit />
+
+Viết gọn bằng vector: thêm một cột toàn số 1 vào đầu `X` (để `w₀` cũng là một trọng số như mọi trọng số khác), thì mọi
+dự đoán là `ŷ = X @ w`.
+
+## Đo sai: MSE
+
+**Sai số bình phương trung bình** (mean squared error):
+
+```text
+MSE = trung bình của (ŷ − y)²
+```
+
+Vì sao bình phương? Để sai âm và sai dương không triệt tiêu nhau; để sai lớn bị phạt nặng hơn sai nhỏ (sai 20 ly tệ gấp
+4 lần sai 10 ly, không phải gấp 2); và vì bình phương có đạo hàm đẹp. Căn của MSE (RMSE) có cùng đơn vị với `y`: "trung
+bình lệch khoảng 12 ly".
+
+**R²** cho biết mô hình giải thích được bao nhiêu phần sự biến động: `R² = 1 − SS_res / SS_tot`. R² = 0 nghĩa là không
+hơn gì đoán trung bình mỗi ngày; R² = 0,9 nghĩa là còn lại 10 % biến động mô hình không giải thích được (nhiễu, hoặc yếu tố
+không có trong dữ liệu).
+
+## Hai cách tìm trọng số
+
+**Gradient descent** (Module 1): đạo hàm của MSE theo `w` là
+
+```text
+∇MSE = (2/n) · Xᵀ (X w − y)
+```
+
+— một phép nhân ma trận của phần dư với dữ liệu. Lặp `w ← w − lr · ∇MSE` cho tới khi MSE thôi giảm.
+
+**Bình phương nhỏ nhất** (least squares): với mô hình tuyến tính và MSE, đáy của "cái bát" tính được **trực tiếp** bằng
+đại số tuyến tính (`np.linalg.lstsq`). Không cần learning rate, không cần lặp. Vậy sao còn học gradient descent? Vì công
+thức trực tiếp chỉ có cho vài mô hình đơn giản; mạng nơ-ron và LLM chỉ có gradient descent.
+
+<AlgoCard name="Gradient của MSE" gist="Vì sao ∇MSE = (2/n) Xᵀ(Xw − y)."
+  facts={[
+    ['Một ví dụ', 'Mất mát `(ŷ − y)²` với `ŷ = x·w`. Quy tắc chuỗi: `2(ŷ − y) · ∂ŷ/∂wⱼ = 2(ŷ − y) · xⱼ`.'],
+    ['Đọc nghĩa', 'Dự đoán cao quá (ŷ > y) và đặc trưng xⱼ dương → gradient dương → giảm wⱼ. Hợp lý.'],
+    ['Cả tập', 'Trung bình trên n ví dụ; viết bằng ma trận: `(2/n) · Xᵀ @ (X @ w − y)`.'],
+    ['Phương trình chuẩn', 'Đáy là nơi gradient bằng 0: `XᵀX w = Xᵀy`. lstsq giải nó một cách ổn định số học.'],
+  ]} />
+
+## Chuẩn hoá đặc trưng: làm tròn cái bát
+
+Nhiệt độ từ 22 tới 37, còn "mưa" chỉ là 0 hoặc 1. Gradient theo trọng số nhiệt độ lớn hơn hàng chục lần gradient theo
+trọng số mưa: đó đúng là **thung lũng hẹp** của Module 1. Với đặc trưng thô, learning rate 0,001 bò rất chậm, còn 0,003
+đã phân kỳ. Sau khi chuẩn hoá (mỗi cột trung bình 0, độ lệch chuẩn 1), learning rate 0,1 tới đáy trong vài trăm bước.
+
+Chuẩn hoá **không đổi dự đoán** của mô hình tốt nhất; nó chỉ đổi thang đo của trọng số và làm việc tìm kiếm dễ hơn.
+
+## Quá khớp: khi mô hình học cả nhiễu
+
+Mô hình càng **linh hoạt** (nhiều tham số) càng khớp dữ liệu huấn luyện tốt hơn. Một đa thức bậc 12 có thể đi qua gần
+như mọi điểm trong 21 điểm — kể cả nhiễu ngẫu nhiên của từng điểm. Với dữ liệu mới, nó dao động lung tung giữa các điểm
+và dự đoán tệ. Đó là **quá khớp** (overfitting). Ngược lại, một đường thẳng cho dữ liệu cong là **thiếu khớp**
+(underfitting): sai cả trên dữ liệu huấn luyện.
+
+<ValCurve />
+
+Cách phát hiện: chia dữ liệu thành **ba** phần với ba vai trò khác nhau.
+
+| Tập | Dùng để | Lab 2.2 |
+| --- | --- | --- |
+| Huấn luyện (train) | Tìm trọng số | 21 điểm |
+| Kiểm định (validation) | **Chọn** mô hình: bậc đa thức, λ, learning rate… | 9 điểm |
+| Kiểm tra (test) | Đo **một lần** ở cuối, báo cáo con số này | 200 điểm "của ngày mai" |
+
+Nếu chọn mô hình theo tập kiểm tra, tập kiểm tra trở thành một phần của huấn luyện, và con số báo cáo lại đẹp hơn thực
+tế. Khi dữ liệu ít, **k-fold cross-validation** chia dữ liệu thành k phần và lần lượt dùng mỗi phần làm tập kiểm định.
+
+## Regularisation: phạt trọng số lớn
+
+Đa thức bậc 12 quá khớp có những trọng số khổng lồ (hơn 1 000) triệt tiêu nhau một cách mong manh. **Ridge**
+(regularisation L2) thêm vào mất mát một khoản phạt:
+
+```text
+mất mát = MSE + λ · (w₁² + w₂² + … )        (không phạt w₀)
+```
+
+λ = 0 là hồi quy thường; λ lớn ép mọi trọng số về gần 0 (thiếu khớp). Ở giữa, mô hình vẫn linh hoạt nhưng không được
+"uốn" quá mạnh. Trong Lab 2.2, λ = 0,01 kéo trọng số lớn nhất từ 1 298 xuống 1,1, và lỗi kiểm định của bậc 12 giảm gần
+ba lần. Cùng ý tưởng có mặt trong mọi mô hình lớn dưới tên *weight decay*.
+
+<Aside type="tip" title="Ba câu hỏi trước khi tin một mô hình hồi quy">
+(1) Nó tốt hơn đoán trung bình bao nhiêu (R², RMSE so với độ lệch chuẩn của y)? (2) Con số đó đo trên dữ liệu **chưa
+thấy** không? (3) Các trọng số có hợp lý không — "mưa làm **tăng** 25 ly" thì có lẽ dữ liệu hoặc code có vấn đề.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Mô hình học được w = (119; 6,0; −25,5; 40,3; 27,7) cho (bias, nhiệt độ, mưa, cuối tuần, khuyến mãi). Dự đoán cho một thứ ba 30 °C, không mưa, có khuyến mãi là bao nhiêu?"
+  options={['Khoảng 327 ly', 'Khoảng 367 ly', 'Khoảng 299 ly']}
+  answer={0}
+>
+`119 + 6,0·30 + 27,7 ≈ 327`. Thứ ba không phải cuối tuần (0) và không mưa (0), nên hai trọng số đó không đóng góp.
+</Quiz>
+
+<Quiz
+  q="Lỗi huấn luyện giảm đều khi tăng bậc đa thức từ 1 tới 12, còn lỗi kiểm định thấp nhất ở bậc 3 rồi tăng. Nên chọn bậc nào, và báo cáo con số nào?"
+  options={[
+    'Bậc 12, vì lỗi huấn luyện thấp nhất; báo cáo lỗi huấn luyện',
+    'Bậc 3, vì lỗi kiểm định thấp nhất; báo cáo lỗi trên tập kiểm tra, đo một lần sau khi đã chọn',
+    'Bậc 3; báo cáo lỗi kiểm định vì nó đã là dữ liệu chưa thấy',
+  ]}
+  answer={1}
+>
+Lỗi kiểm định đã được dùng để **chọn**, nên nó hơi lạc quan (ta chọn đúng cấu hình may mắn nhất trên 9 điểm đó). Con số
+trung thực là con số trên tập kiểm tra, chưa từng ảnh hưởng tới quyết định nào.
+</Quiz>
+
+<Quiz
+  q="Tăng λ của ridge từ 0 lên rất lớn (ví dụ 10⁶). Mô hình sẽ thế nào?"
+  options={[
+    'Khớp dữ liệu huấn luyện tốt hơn',
+    'Mọi trọng số (trừ bias) bị ép về gần 0, nên mô hình gần như chỉ dự đoán trung bình của y: thiếu khớp',
+    'Không đổi, vì λ chỉ ảnh hưởng tốc độ huấn luyện',
+  ]}
+  answer={1}
+>
+Khi khoản phạt lớn hơn hẳn MSE, cách rẻ nhất để giảm mất mát là đặt mọi trọng số bằng 0. Bias không bị phạt nên nó về
+trung bình của y — đúng điều test `test_ridge_shrinks_weights_but_not_the_bias` kiểm tra.
+</Quiz>

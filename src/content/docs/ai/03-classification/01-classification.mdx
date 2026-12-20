@@ -1,0 +1,134 @@
+---
+title: Phân loại — trả lời có/không, và đo cho đúng
+description: Logistic regression là hồi quy tuyến tính cộng sigmoid; xác suất và odds; cross-entropy và vì sao không dùng MSE; ngưỡng quyết định; lớp hiếm và vì sao accuracy nói dối; ma trận nhầm lẫn, precision, recall, F1; chọn ngưỡng theo chi phí; ROC AUC; nhiều lớp với softmax.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import Sigmoid from '../../../../components/diagrams/ai/Sigmoid.astro';
+import Confusion from '../../../../components/diagrams/ai/Confusion.astro';
+
+## Câu hỏi: khách này có tới lấy món không?
+
+Với app đặt trước, một ly đã pha mà không ai tới lấy là mất tiền nguyên liệu và công pha. Nếu biết trước đơn nào **có khả
+năng bị bỏ**, cửa hàng có thể nhắn nhắc khách, hoặc chờ khách tới gần mới pha. Câu hỏi có hai đáp án (bỏ / không bỏ):
+đây là bài toán **phân loại nhị phân**.
+
+Thay vì đoán thẳng "có/không", mô hình tốt đoán một **xác suất**: "đơn này 23 % sẽ bị bỏ". Quyết định làm gì với 23 % là
+việc của nghiệp vụ, không phải của mô hình.
+
+## Logistic regression: hồi quy tuyến tính cộng một đường cong chữ S
+
+Bắt đầu như hồi quy: một tổng có trọng số của các đặc trưng, `z = w₀ + w₁·x₁ + … `. Nhưng `z` có thể là −7 hay +12, còn
+xác suất phải nằm trong 0 … 1. **Hàm sigmoid** ép mọi số thực vào khoảng đó:
+
+<Sigmoid />
+
+Trọng số vẫn đọc được: `w = +0,49` cho "khoảng cách" (đã chuẩn hoá) nghĩa là xa thêm một độ lệch chuẩn thì **odds**
+(tỉ lệ bỏ/không bỏ) nhân với `e^0,49 ≈ 1,63`. Dấu của trọng số là thứ đầu tiên nên kiểm tra: "trả qua app" phải làm
+**giảm** khả năng bỏ đơn — đã trả tiền thì ai cũng tới lấy.
+
+<AlgoCard name="Xác suất, odds, log-odds" gist="Ba cách nói cùng một điều; logistic regression tuyến tính theo cái thứ ba."
+  facts={[
+    ['Xác suất', '`p` từ 0 tới 1. p = 0,2: cứ 5 đơn thì 1 đơn bị bỏ.'],
+    ['Odds', '`p / (1 − p)`: 0,2 / 0,8 = 0,25, tức "1 bỏ trên 4 tới lấy". Từ 0 tới vô cùng.'],
+    ['Log-odds', '`z = log(p / (1 − p))`, từ −∞ tới +∞. Sigmoid là hàm ngược: `p = 1 / (1 + e⁻ᶻ)`.'],
+    ['Trọng số', 'Tăng xⱼ thêm 1 thì z tăng wⱼ, tức odds nhân với e^wⱼ. w = 0 là "không ảnh hưởng".'],
+  ]} />
+
+## Mất mát cho xác suất: cross-entropy
+
+MSE không hợp với xác suất: nếu đơn thật sự bị bỏ (`y = 1`) mà mô hình nói `p = 0,01`, MSE chỉ phạt `0,98`. **Binary
+cross-entropy** phạt theo log:
+
+```text
+BCE = −[ y·log(p) + (1 − y)·log(1 − p) ]
+```
+
+Với `y = 1` chỉ còn `−log(p)`: `p = 0,9` mất 0,105; `p = 0,5` mất 0,69; `p = 0,01` mất 4,6. **Tự tin mà sai** bị phạt rất
+nặng. Đây cũng là mất mát dùng để huấn luyện mọi LLM: `−log` xác suất mô hình gán cho token đúng tiếp theo (Module 6).
+
+Và gradient của nó gọn đến bất ngờ — cùng dạng với hồi quy tuyến tính:
+
+```text
+∇BCE = Xᵀ (p − y) / n
+```
+
+## Khi một lớp hiếm: accuracy nói dối
+
+Chỉ khoảng 6 % đơn bị bỏ. Một "mô hình" luôn nói "khách sẽ tới" đúng **94 %** — và vô dụng hoàn toàn. Với lớp hiếm, cần
+nhìn riêng lớp hiếm đó:
+
+<Confusion />
+
+- **Precision** (độ chính xác của cảnh báo): trong các đơn bị gắn cờ, bao nhiêu thật sự bị bỏ? Thấp nghĩa là nhân viên
+  phí công gọi khách không cần gọi.
+- **Recall** (độ phủ): trong các đơn thật sự bị bỏ, bắt được bao nhiêu? Thấp nghĩa là vẫn mất nhiều ly.
+- **F1**: trung bình điều hoà của hai cái trên, `2PR / (P + R)` — một con số khi cần một con số, nhưng che mất đánh đổi.
+
+## Ngưỡng là quyết định nghiệp vụ
+
+Hạ ngưỡng từ 0,5 xuống 0,1: recall tăng từ 5 % lên 83 %, precision giảm từ 75 % xuống 22 %. Ngưỡng nào đúng phụ thuộc
+vào **chi phí** của mỗi loại sai:
+
+| Sai | Chi phí ở Cà phê Mây (giả định) |
+| --- | --- |
+| Bỏ sót (FN): ly đã pha, không ai lấy | ≈ 25 000 đồng nguyên liệu + công |
+| Báo nhầm (FP): nhắn nhắc một khách vốn sẽ tới | ≈ 300 đồng tin nhắn, một chút phiền |
+
+Với tỉ lệ chi phí 80 lần như vậy, một ngưỡng thấp là hợp lý dù precision chỉ 22 %. Nếu hành động là **huỷ đơn** thay vì
+nhắn nhắc, chi phí của báo nhầm (mất khách) tăng vọt và ngưỡng phải cao hơn nhiều. Đây là chỗ BA và đội dữ liệu cần ngồi
+cùng nhau: mô hình cho xác suất, nghiệp vụ cho ngưỡng.
+
+**ROC AUC** đo mô hình **không phụ thuộc ngưỡng**: xác suất một đơn bị bỏ ngẫu nhiên được chấm điểm cao hơn một đơn tới
+lấy ngẫu nhiên. 0,5 là đoán bừa; 1 là xếp hạng hoàn hảo. Hữu ích để so hai mô hình trước khi bàn ngưỡng.
+
+<Aside type="note" title="Nhiều hơn hai lớp">
+Với k lớp (cà phê / trà / bánh), mô hình đưa ra k điểm (logit) và **softmax** (Lab 0.2) biến chúng thành k xác suất cộng
+lại bằng 1. Mất mát là `−log` của xác suất lớp đúng. Sigmoid chính là softmax với hai lớp. Lab 4.2 dùng softmax cho ba lớp,
+và LLM dùng softmax cho hàng chục nghìn "lớp" — mỗi token trong từ điển là một lớp.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Mô hình gán p = 0,02 cho một đơn và đơn đó thật sự bị bỏ. Cross-entropy của ví dụ này khoảng bao nhiêu, và vì sao lớn?"
+  options={[
+    'Khoảng 3,9, vì −log(0,02) ≈ 3,9: mô hình gần như chắc chắn khách sẽ tới, và sai',
+    'Khoảng 0,96, vì (1 − 0,02)² ≈ 0,96',
+    'Khoảng 0,02, vì đó là xác suất mô hình đưa ra',
+  ]}
+  answer={0}
+>
+Cross-entropy chỉ nhìn xác suất gán cho đáp án đúng: `−log(0,02) ≈ 3,9`. 0,96 là sai số bình phương — đúng là MSE phạt
+nhẹ hơn nhiều cho cùng một lỗi tự tin.
+</Quiz>
+
+<Quiz
+  q="Mô hình A: precision 70 %, recall 20 %. Mô hình B: precision 25 %, recall 80 %. Hành động khi gắn cờ là nhắn nhắc khách (rẻ). Nên chọn mô hình nào?"
+  options={[
+    'A, vì precision cao hơn nghĩa là chính xác hơn',
+    'B, vì bỏ sót một ly đắt hơn nhiều so với một tin nhắn thừa; B bắt được 4 lần nhiều đơn bỏ hơn',
+    'Không so được nếu không biết accuracy',
+  ]}
+  answer={1}
+>
+Khi báo nhầm rẻ và bỏ sót đắt, recall quan trọng hơn. Câu trả lời sẽ đảo lại nếu hành động là huỷ đơn. Accuracy không giúp
+gì ở đây: cả hai mô hình đều có thể có accuracy trên 90 % chỉ nhờ lớp đông.
+</Quiz>
+
+<Quiz
+  q="Trọng số của 'trả qua app' học được là +0,9 (dương). Nên nghĩ gì?"
+  options={[
+    'Khách trả qua app hay bỏ đơn hơn — một phát hiện thú vị',
+    'Ngược với hiểu biết nghiệp vụ (đã trả tiền thì thường tới lấy): kiểm tra lại dữ liệu và code trước khi tin, ví dụ cột có bị đảo nghĩa 0/1 không',
+    'Trọng số logistic regression không có nghĩa nên không cần quan tâm dấu',
+  ]}
+  answer={1}
+>
+Một trọng số trái trực giác có thể là phát hiện thật, nhưng thường là lỗi: cột bị mã hoá ngược, rò rỉ dữ liệu, hay hai cột
+gần trùng nhau làm trọng số "giành" nhau. Ở Lab 3.1, trọng số này là −0,9 như mong đợi.
+</Quiz>

@@ -3,7 +3,7 @@
 A lab-first website for learning **BSP / embedded Linux with Yocto**, **data structures &
 algorithms** (for any software engineer, with many embedded examples), **RTOS on
 microcontrollers** (FreeRTOS on Cortex-M), **system design** for web services that stay fast
-and available under load, and **IT business analysis** for software projects. The lessons are written in **Vietnamese**; the repository
+and available under load, **IT business analysis** for software projects, and **AI fundamentals** from regression to LLMs and RAG. The lessons are written in **Vietnamese**; the repository
 (folder names, code, comments and docs) is in English.
 
 **Live site:** <https://tqhung431.github.io/A-Website-To-Learn/>
@@ -15,8 +15,9 @@ Every lesson follows the same rhythm: just enough theory, numbered steps with re
 a *checkpoint* with the expected output, a troubleshooting table, and self-check questions.
 No board is needed to start: the BSP labs run on QEMU (`qemuarm64`), the DSA labs run on any
 Linux host, the RTOS labs run on an emulated Cortex-M3 (QEMU `mps2-an385`), and the system design
-labs run on one machine with Python 3.11+, and the business analysis labs need only a text editor
-(plus Python with sqlite3 for the SQL lab).
+labs run on one machine with Python 3.11+, the business analysis labs need only a text editor
+(plus Python with sqlite3 for the SQL lab), and the AI labs need Python 3.11+ with numpy and run on a
+laptop CPU in seconds.
 
 ## Tracks
 
@@ -116,6 +117,24 @@ against a rubric and a model answer; Lab 7.3 is SQL with an automatic check.
 | 7 | `business-analysis/07-validation` | 7.1 UAT · 7.2 change requests · 7.3 SQL on pilot data (`labs/business-analysis/00-sql-pilot`) |
 | 8 | `business-analysis/08-capstone` | 8.1 a BRD · 8.2 a presentation |
 
+### AI fundamentals — from regression to LLMs and RAG (new)
+
+For learners new to AI. Every idea is rebuilt from scratch in Python and numpy on small, seeded
+data from the same coffee chain as the BA track; no GPU, no paid API. See
+[`labs/ai/README.md`](labs/ai/README.md) for the lab workflow.
+
+| Module | Folder | Labs (`labs/ai/`) |
+| --- | --- | --- |
+| 0 | `ai/00-foundations` | 0.1 hand-written rules vs naive Bayes (`00-rules-vs-learning`) · 0.2 numpy and k-NN (`01-numpy-basics`) |
+| 1 | `ai/01-math` | 1.1 gradient descent and momentum (`02-gradient-descent`) |
+| 2 | `ai/02-regression` | 2.1 linear regression (`03-linear-regression`) · 2.2 overfitting and ridge (`04-overfitting`) |
+| 3 | `ai/03-classification` | 3.1 logistic regression (`05-logistic-regression`) · 3.2 precision, recall, ROC AUC (`06-metrics`) |
+| 4 | `ai/04-neural-networks` | 4.1 scalar autograd (`07-autograd`) · 4.2 an MLP in numpy (`08-mlp`) |
+| 5 | `ai/05-text` | 5.1 a BPE tokenizer (`09-bpe-tokenizer`) · 5.2 TF-IDF and PPMI embeddings (`10-embeddings`) |
+| 6 | `ai/06-transformers` | 6.1 a bigram language model (`11-bigram`) · 6.2 attention and a transformer block (`12-attention`) |
+| 7 | `ai/07-llms` | 7.1 decoding: temperature, top-k, top-p (`13-sampling`) · 7.2 an eval harness (`14-eval-harness`) |
+| 8 | `ai/08-capstone` | 8.1 RAG with BM25, citations and refusals (`15-rag`) |
+
 ## Project layout
 
 ```
@@ -127,7 +146,8 @@ src/
 │   ├── dsa/NN-topic/NN-lesson.mdx
 │   ├── rtos/NN-topic/NN-lesson.mdx
 │   ├── system-design/NN-topic/NN-lesson.mdx
-│   └── business-analysis/NN-topic/NN-lesson.mdx
+│   ├── business-analysis/NN-topic/NN-lesson.mdx
+│   └── ai/NN-topic/NN-lesson.mdx
 ├── components/              # Quiz, Checkpoint, LabPageTitle (lab info strip), diagrams/ (themed SVG figures)
 ├── styles/                  # tokens.css (design tokens), docs.css (Starlight theme)
 ├── langs/                   # syntax highlighting for BitBake and device tree
@@ -136,6 +156,7 @@ labs/dsa/                    # starter code, tests and solutions for the DSA lab
 labs/rtos/                   # Cortex-M firmware, expected output and solutions for the RTOS labs
 labs/system-design/          # Python starter code, tests and solutions for the system design labs
 labs/business-analysis/      # data, starter queries and a checker for the BA SQL lab
+labs/ai/                     # Python + numpy starter code, tests and solutions for the AI labs
 labs/ci.sh                   # CI check: every solution passes, every starter fails (see below)
 astro.config.mjs             # site config and sidebar
 ```
@@ -144,12 +165,12 @@ astro.config.mjs             # site config and sidebar
 
 `.github/workflows/labs.yml` runs on every change under `labs/`. For each lab it checks that the
 reference solution passes its tests **and** that the untouched starter code fails them (a starter
-that passes would mean the tests check nothing). Nine jobs: DSA in C, DSA in C++ (C++17, built
+that passes would mean the tests check nothing). Ten jobs: DSA in C, DSA in C++ (C++17, built
 with g++ and again with clang++; both languages with ASan/UBSan, plus ThreadSanitizer for the ring buffer), DSA in Rust (plus clippy), DSA in Python, the FreeRTOS labs and the Zephyr labs under
-QEMU, the system design labs, and the business analysis SQL lab. The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
+QEMU, the system design labs, the business analysis SQL lab, and the AI labs. The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
 
 ```bash
-labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr, system-design, business-analysis
+labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr, system-design, business-analysis, ai
 ```
 
 ## Development

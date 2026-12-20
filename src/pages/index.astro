@@ -85,6 +85,17 @@ const ba: Mod[] = [
   { n: '07', dir: 'business-analysis/07-validation', title: 'Kiểm chứng & SQL', note: 'UAT, change request, SQL' },
   { n: '08', dir: 'business-analysis/08-capstone', title: 'Ghép lại', note: 'BRD một trang, trình bày' },
 ];
+const ai: Mod[] = [
+  { n: '00', dir: 'ai/00-foundations', title: 'AI là gì', note: 'Luật viết tay và luật học được, numpy' },
+  { n: '01', dir: 'ai/01-math', title: 'Toán vừa đủ', note: 'Vector, đạo hàm, gradient descent' },
+  { n: '02', dir: 'ai/02-regression', title: 'Hồi quy & quá khớp', note: 'MSE, chuẩn hoá, tập kiểm định' },
+  { n: '03', dir: 'ai/03-classification', title: 'Phân loại & đánh giá', note: 'Cross-entropy, precision, recall, AUC' },
+  { n: '04', dir: 'ai/04-neural-networks', title: 'Mạng nơ-ron', note: 'Tự viết autograd, MLP bằng numpy' },
+  { n: '05', dir: 'ai/05-text', title: 'Văn bản thành số', note: 'Tokenizer BPE, embedding' },
+  { n: '06', dir: 'ai/06-transformers', title: 'Attention & transformer', note: 'Bigram, attention, một khối transformer' },
+  { n: '07', dir: 'ai/07-llms', title: 'LLM trong thực tế', note: 'Nhiệt độ, top-p, bộ eval' },
+  { n: '08', dir: 'ai/08-capstone', title: 'Ghép lại: RAG', note: 'Tìm, trích nguồn, biết từ chối' },
+];
 const withLinks = (mods: Mod[]) =>
   mods
     .map((m) => {
@@ -99,8 +110,9 @@ const tracks = [
   { key: 'rtos', mods: withLinks(rtos) },
   { key: 'sysd', mods: withLinks(sysd) },
   { key: 'ba', mods: withLinks(ba) },
+  { key: 'ai', mods: withLinks(ai) },
 ].map((t) => ({ ...t, labIds: t.mods.flatMap((m) => m.labIds), pages: t.mods.reduce((s, m) => s + m.count, 0) }));
-const [bspT, dsaT, rtosT, sysdT, baT] = tracks;
+const [bspT, dsaT, rtosT, sysdT, baT, aiT] = tracks;
 const totalLabs = tracks.reduce((s, t) => s + t.labIds.length, 0);
 const totalPages = docs.length;
 const firstPage = (dir: string) => url(pagesIn(dir)[0]?.id ?? dir);
@@ -167,6 +179,28 @@ const sessions: { key: string; label: string; title: string; lines: Line[]; capt
       { t: 'hash ring moves 16% of keys, hash % n moves 83%', cls: 'ok' },
     ],
   },
+  {
+    key: 'ai',
+    label: 'AI',
+    title: 'labs/ai/12-attention',
+    caption: 'Tự viết attention bằng numpy, rồi xem "nó" nhìn vào đâu.',
+    lines: [
+      { t: '$ make demo', cls: 'cmd', tag: 'M6 · Attention', href: 'ai/06-transformers' },
+      { t: "attention weights of 'nó' (causal: only the past):", cls: 'dim' },
+      { t: '  khách     1.7%', cls: 'dim' },
+      { t: '  trà_đào  91.6%  ####################################', cls: 'g' },
+      { t: '  nói       1.7%', cls: 'dim' },
+      { t: '  largest change in tokens 0-6: 0.0e+00', cls: 'ok', tag: 'Python · numpy', href: 'ai' },
+    ],
+  },
+];
+
+/* AI card: the next-word distribution of Lab 7.1 at two temperatures. */
+const aiNext = [
+  { w: 'huỷ', t1: 32, t2: 18 },
+  { w: 'đặt', t1: 32, t2: 18 },
+  { w: 'đổi', t1: 32, t2: 18 },
+  { w: '59 từ khác', t1: 4, t2: 46 },
 ];
 
 /* BA card: one request walked down the ladder, from the Lab 0.1 case. */
@@ -232,8 +266,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tech Lab — Học BSP, DSA, RTOS, system design và IT BA theo dạng lab</title>
-    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, system design cho hệ thống web, và business analysis cho dự án phần mềm, viết bằng tiếng Việt. Mỗi bài là một lab chạy được, có test tự chấm." />
+    <title>Tech Lab — Học BSP, DSA, RTOS, system design, IT BA và AI theo dạng lab</title>
+    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, system design cho hệ thống web, business analysis cho dự án phần mềm, và AI nền tảng từ hồi quy tới LLM và RAG, viết bằng tiếng Việt. Mỗi bài là một lab chạy được, có test tự chấm." />
     <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <script is:inline>
       (() => {
@@ -258,6 +292,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
           <a href={url('rtos')}>RTOS</a>
           <a href={url('system-design')}>System design</a>
           <a href={url('business-analysis')}>BA</a>
+          <a href={url('ai')}>AI</a>
           <a href="#lo-trinh">Lộ trình</a>
           <a href="https://github.com/tqhung431/A-Website-To-Learn" rel="noopener">GitHub</a>
           <button class="theme" type="button" aria-label="Đổi giao diện sáng/tối">
@@ -311,11 +346,11 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 
         <div class="wrap hero__grid">
           <div class="hero__copy" data-reveal>
-            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design · BA — viết bằng tiếng Việt</p>
+            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design · BA · AI — viết bằng tiếng Việt</p>
             <h1>Hiểu hệ thống bằng cách <em>tự tay dựng</em> nó.</h1>
             <p class="lead">
-              Năm lộ trình lab: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn ngôn ngữ, RTOS trên
-              Cortex-M, system design cho hệ thống web, và business analysis cho dự án phần mềm. Mọi thứ chạy trên máy của bạn, mọi bài có test tự chấm.
+              Sáu lộ trình lab: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn ngôn ngữ, RTOS trên
+              Cortex-M, system design cho hệ thống web, business analysis cho dự án phần mềm, và AI nền tảng từ hồi quy tới RAG. Mọi thứ chạy trên máy của bạn, mọi bài có test tự chấm.
             </p>
             <div class="cta">
               <a class="btn btn--primary" href={firstLab}>Bắt đầu Lab 0 <span aria-hidden="true">→</span></a>
@@ -329,7 +364,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
             </dl>
           </div>
 
-          <figure class="term" data-reveal aria-label="Output thật của bốn lab mẫu">
+          <figure class="term" data-reveal aria-label="Output thật của năm lab mẫu">
             <div class="term__bar">
               <span class="term__dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <div class="term__tabs" role="tablist" aria-label="Phiên mẫu">
@@ -363,9 +398,9 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
       <section class="tracks" id="ba-lo-trinh">
         <div class="wrap">
           <header class="sec-head" data-reveal>
-            <p class="eyebrow">Năm lộ trình</p>
-            <h2>Embedded Linux, nền tảng phần mềm, vi điều khiển, hệ thống web, và phân tích nghiệp vụ.</h2>
-            <p class="muted">Học riêng từng lộ trình, hoặc đi nhiều lộ trình: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA, system design dùng lại hàng đợi và bảng băm, IT BA viết đặc tả API và truy vấn SQL cho chính kiểu hệ thống đó.</p>
+            <p class="eyebrow">Sáu lộ trình</p>
+            <h2>Embedded Linux, nền tảng phần mềm, vi điều khiển, hệ thống web, phân tích nghiệp vụ, và AI.</h2>
+            <p class="muted">Học riêng từng lộ trình, hoặc đi nhiều lộ trình: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA, system design dùng lại hàng đợi và bảng băm, IT BA viết đặc tả API và truy vấn SQL cho chính kiểu hệ thống đó, và track AI dùng lại công ty của track BA để dựng một trợ lý RAG có bộ eval.</p>
           </header>
 
           <div class="bento">
@@ -482,6 +517,30 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
                 <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
               </div>
             </a>
+            <a class="card card--ai" href={url('ai')} data-reveal data-labs={JSON.stringify(aiT.labIds)}>
+              <div class="card__head">
+                <span class="card__k">Track 06 · {aiT.mods.length} module</span>
+                <h3>AI nền tảng: từ hồi quy tới LLM</h3>
+                <p>
+                  Cho người chưa vững nền tảng: tự viết gradient descent, mạng nơ-ron với autograd, tokenizer BPE, attention, bộ giải mã và bộ eval bằng Python và numpy, rồi ghép thành một trợ lý RAG biết trích nguồn và biết từ chối.
+                </p>
+              </div>
+              <div class="nx" role="img" aria-label="Xác suất từ tiếp theo sau 'bạn có thể' trong Lab 7.1: ở nhiệt độ 1, ba từ huỷ, đặt, đổi mỗi từ 32 phần trăm và 59 từ khác chỉ 4 phần trăm; ở nhiệt độ 2, ba từ đó còn 18 phần trăm mỗi từ và 59 từ khác chiếm 46 phần trăm">
+                <p class="nx__q">“bạn có thể …” <span>→ từ tiếp theo</span></p>
+                {aiNext.map((r) => (
+                  <div class:list={['nx__row', { 'is-tail': r.w.includes('khác') }]}>
+                    <span class="nx__w">{r.w}</span>
+                    <span class="nx__bars"><b style={`--p:${r.t1}`}></b><b class="t2" style={`--p:${r.t2}`}></b></span>
+                    <span class="nx__p">{r.t1} % · {r.t2} %</span>
+                  </div>
+                ))}
+                <p class="nx__cap"><i></i>nhiệt độ 1 <i class="t2"></i>nhiệt độ 2 — đuôi dài phình ra, câu thành vô nghĩa</p>
+              </div>
+              <div class="card__foot">
+                <span class="progress" aria-live="polite"><span class="progress__bar"><i></i></span><span class="progress__txt">{aiT.labIds.length} lab</span></span>
+                <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
           </div>
         </div>
       </section>
@@ -523,6 +582,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
               { t: 'RTOS', track: rtosT },
               { t: 'System design', track: sysdT },
               { t: 'Business analysis', track: baT },
+              { t: 'AI nền tảng', track: aiT },
             ].map(({ t, track }) => (
               <div class="curr__col">
                 <h3 class="list-title">{t}</h3>
@@ -818,6 +878,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
     transition: color var(--el-dur-fast) var(--el-ease-ui), background var(--el-dur-fast) var(--el-ease-ui);
   }
   .term__tabs button:hover { color: var(--el-text); }
+  @media (max-width: 520px) { .term__dots { display: none; } .term__bar { padding-inline: 0.5rem; } .term__tabs { gap: 0; } .term__tabs button { padding-inline: 0.5rem; letter-spacing: 0.02em; } }
   .term__tabs button[aria-selected='true'] { color: var(--el-accent-strong); background: var(--el-accent-soft); border-color: color-mix(in srgb, var(--el-accent) 35%, transparent); }
   .term__timer { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--el-accent); transform: scaleX(0); transform-origin: left; }
   .term__tabs button.is-timing .term__timer { animation: timer 7s linear forwards; }
@@ -855,8 +916,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--el-space-4); }
   .card--bsp { grid-column: span 3; grid-row: span 2; }
   .card--dsa, .card--rtos { grid-column: span 3; }
-  .card--sysd, .card--ba { grid-column: 1 / -1; }
-  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos, .card--sysd, .card--ba { grid-column: auto; grid-row: auto; } }
+  .card--sysd, .card--ba, .card--ai { grid-column: 1 / -1; }
+  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos, .card--sysd, .card--ba, .card--ai { grid-column: auto; grid-row: auto; } }
   .card {
     --mx: 50%; --my: 0%;
     position: relative; isolation: isolate; overflow: hidden;
@@ -977,6 +1038,27 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .ladder li.is-key .ladder__k, .ladder li.is-key .ladder__v { color: var(--el-accent); font-weight: 600; }
   .card--ba:hover .ladder li { transform: translateX(3px); }
   @media (max-width: 520px) { .ladder li { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; padding-left: 0; } }
+  /* AI: next-word probabilities at two temperatures */
+  @media (min-width: 901px) {
+    .card.card--ai { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+    .card--ai .card__foot { grid-column: 1 / -1; }
+  }
+  .nx { display: grid; gap: 0.55rem; padding: 1rem 1.1rem; border: 1px solid var(--el-border); border-radius: var(--el-radius-md); background: var(--el-code-bg); }
+  .nx__q { margin: 0 0 0.2rem; font: 600 var(--el-text-sm) / 1.3 var(--el-font-mono); color: var(--el-text); }
+  .nx__q span { color: var(--el-text-faint); font-weight: 500; }
+  .nx__row { display: grid; grid-template-columns: 6.2rem minmax(0, 1fr) 6.2rem; gap: 0.8rem; align-items: center; }
+  .nx__w, .nx__p { font: 500 var(--el-text-xs) / 1.2 var(--el-font-mono); color: var(--el-text-muted); white-space: nowrap; }
+  .nx__p { text-align: right; }
+  .nx__row.is-tail .nx__w, .nx__row.is-tail .nx__p { color: var(--el-bad); }
+  .nx__bars { display: grid; gap: 3px; }
+  .nx__bars b { display: block; height: 7px; width: calc(var(--p) * 2%); min-width: 3px; border-radius: 0 2px 2px 0; background: var(--el-accent); transform-origin: left; transition: transform var(--el-dur-slow) var(--el-ease-out); }
+  .nx__bars b.t2 { background: var(--el-border-strong); }
+  .nx__row.is-tail .nx__bars b.t2 { background: var(--el-bad); }
+  .card--ai:hover .nx__bars b.t2 { transform: scaleX(1.05); }
+  .nx__cap { margin: 0.2rem 0 0; font-size: var(--el-text-xs); color: var(--el-text-faint) !important; }
+  .nx__cap i { display: inline-block; width: 0.7rem; height: 0.45rem; margin: 0 0.3rem 0 0.1rem; border-radius: 2px; background: var(--el-accent); }
+  .nx__cap i.t2 { margin-left: 0.6rem; background: var(--el-bad); }
+  @media (max-width: 520px) { .nx__row { grid-template-columns: 5.2rem minmax(0, 1fr) 5.4rem; gap: 0.5rem; } }
   .lb__cap { margin: 0; font-size: var(--el-text-xs); color: var(--el-text-faint) !important; }
 
   /* How + quote */

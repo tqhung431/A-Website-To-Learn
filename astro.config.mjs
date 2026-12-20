@@ -23,7 +23,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Tech Lab',
-      description: 'Học BSP, Yocto, firmware, DSA, RTOS, system design và IT business analysis theo dạng lab — bằng tiếng Việt.',
+      description: 'Học BSP, Yocto, firmware, DSA, RTOS, system design, IT business analysis và AI nền tảng theo dạng lab — bằng tiếng Việt.',
       // The site content is Vietnamese; the repository (folders, code, docs) is English.
       defaultLocale: 'root',
       locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },
@@ -149,6 +149,21 @@ export default defineConfig({
             mod('Module 6 — Dữ liệu, giao diện & API', 'business-analysis/06-data-ui'),
             mod('Module 7 — Kiểm chứng, thay đổi & SQL', 'business-analysis/07-validation'),
             mod('Module 8 — Ghép lại: BRD & trình bày', 'business-analysis/08-capstone'),
+          ],
+        },
+        {
+          label: 'AI nền tảng (học máy → LLM)',
+          items: [
+            { label: 'Tổng quan & lộ trình', slug: 'ai' },
+            mod('Module 0 — AI là gì, máy học thế nào', 'ai/00-foundations'),
+            mod('Module 1 — Toán vừa đủ', 'ai/01-math'),
+            mod('Module 2 — Hồi quy & quá khớp', 'ai/02-regression'),
+            mod('Module 3 — Phân loại & đánh giá', 'ai/03-classification'),
+            mod('Module 4 — Mạng nơ-ron', 'ai/04-neural-networks'),
+            mod('Module 5 — Văn bản thành số', 'ai/05-text'),
+            mod('Module 6 — Attention & transformer', 'ai/06-transformers'),
+            mod('Module 7 — LLM trong thực tế', 'ai/07-llms'),
+            mod('Module 8 — Ghép lại: RAG', 'ai/08-capstone'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

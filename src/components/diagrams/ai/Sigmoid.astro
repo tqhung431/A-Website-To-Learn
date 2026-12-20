@@ -1,0 +1,40 @@
+---
+// Module 3: the sigmoid turns a score z into a probability; the threshold turns it into a decision.
+import Figure from '../Figure.astro';
+import { lin, path, steps } from '../chart';
+const X0 = 50, X1 = 470, Y0 = 20, Y1 = 230;
+const x = lin(-6, 6, X0, X1), y = lin(0, 1, Y1, Y0);
+const sig = (z: number) => 1 / (1 + Math.exp(-z));
+const zt = Math.log(0.15 / 0.85);
+---
+<Figure id="ai-sig" w={720} h={276} minWidth={620}
+  title="Hàm sigmoid và ngưỡng quyết định"
+  desc="Đường cong chữ S: trục ngang là điểm z bằng w nhân x cộng b, từ âm 6 tới 6; trục dọc là xác suất p bằng sigmoid của z, từ 0 tới 1. z bằng 0 cho p bằng 0,5. Ngưỡng 0,5 ứng với z bằng 0; ngưỡng 0,15 ứng với z khoảng âm 1,7, nên nhiều đơn bị gắn cờ hơn."
+  caption="Mô hình giống hồi quy tuyến tính (một tổng có trọng số), chỉ thêm sigmoid ở cuối để ra xác suất. Ngưỡng không do mô hình chọn: hạ ngưỡng thì bắt được nhiều đơn bỏ hơn, đổi lại báo nhầm nhiều hơn.">
+  <line class="axis" x1={X0} y1={Y1} x2={X1} y2={Y1} />
+  <line class="axis" x1={x(0)} y1={Y0} x2={x(0)} y2={Y1} />
+  {[0, 0.5, 1].map((p) => (
+    <>
+      <line class="grid" x1={X0} y1={y(p)} x2={X1} y2={y(p)} />
+      <text class="t-sm t-muted t-end" x={X0 - 6} y={y(p) + 4}>{String(p).replace('.', ',')}</text>
+    </>
+  ))}
+  {[-6, -4, -2, 0, 2, 4, 6].map((z) => <text class="t-sm t-muted t-mid" x={x(z)} y={Y1 + 18}>{z}</text>)}
+  <text class="t-sm t-muted t-mid" x={(X0 + X1) / 2} y={Y1 + 38}>z = w · x + b</text>
+  <path class="series s2" d={path(steps(-6, 6, 120).map((z) => [x(z), y(sig(z))]))} />
+  <line class="ln-acc dash" x1={X0} y1={y(0.15)} x2={x(zt)} y2={y(0.15)} />
+  <line class="ln-acc dash" x1={x(zt)} y1={y(0.15)} x2={x(zt)} y2={Y1} />
+  <circle class="dot-acc" cx={x(zt)} cy={y(0.15)} r="5" />
+  <text class="t-sm t-acc" x={x(zt) - 8} y={y(0.15) - 10} text-anchor="end">ngưỡng 0,15</text>
+  <circle class="dot-muted" cx={x(0)} cy={y(0.5)} r="5" />
+  <text class="t-sm t-muted" x={x(0) + 10} y={y(0.5) + 16}>ngưỡng 0,5</text>
+  <text class="t-b" x="496" y="40">p = σ(z) = 1 / (1 + e⁻ᶻ)</text>
+  <text class="t-sm t-muted" x="496" y="62">z rất âm → p gần 0</text>
+  <text class="t-sm t-muted" x="496" y="80">z = 0 → p = 0,5</text>
+  <text class="t-sm t-muted" x="496" y="98">z rất dương → p gần 1</text>
+  <text class="t-b" x="496" y="136">Quyết định</text>
+  <text class="t-sm t-muted" x="496" y="158">p ≥ ngưỡng → "sẽ bỏ đơn"</text>
+  <text class="t-sm t-muted" x="496" y="176">p &lt; ngưỡng → "sẽ đến lấy"</text>
+  <text class="t-b" x="496" y="214">Học bằng cross-entropy</text>
+  <text class="t-sm t-mono" x="496" y="236">−[y log p + (1−y) log(1−p)]</text>
+</Figure>

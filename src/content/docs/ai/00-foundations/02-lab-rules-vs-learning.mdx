@@ -1,0 +1,213 @@
+---
+title: "Lab 0.1: Luật viết tay và luật học từ dữ liệu"
+description: Phân loại đánh giá khen/chê của khách Cà phê Mây hai cách — một luật từ khoá do người viết, và naive Bayes học từ 600 đánh giá có nhãn bằng cách đếm — rồi so trên 300 đánh giá chưa thấy.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Cơ bản
+  requires: ['Bài "AI là gì, máy học thế nào"', 'Python 3.11+']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+
+## Mục tiêu
+
+- Thấy tận mắt vì sao luật viết tay **không đủ**: ngôn ngữ có quá nhiều cách nói cùng một ý.
+- Viết một bộ phân loại **học bằng cách đếm** (naive Bayes) và hiểu mỗi con số nó học được nghĩa là gì.
+- Đo đúng cách: học trên một tập, đo trên **tập khác**.
+
+## Lý thuyết cần biết
+
+Đọc bài "AI là gì, máy học thế nào". Dữ liệu (`data.py`, cho sẵn) là đánh giá mô phỏng của khách, nhãn `1` là khen, `0` là
+chê. Khoảng 4 % nhãn bị lật, như ngoài đời khi khách bấm nhầm số sao — nên không mô hình nào đạt 100 %.
+
+**Luật viết tay** dùng hai danh sách từ (cho sẵn): mỗi từ khen +1, mỗi từ chê −1, và chữ "không" ngay trước một từ thì
+đảo dấu của nó. Tổng ≥ 0 là khen.
+
+**Naive Bayes** hỏi: *chữ này xuất hiện ở đánh giá khen nhiều hơn ở đánh giá chê bao nhiêu lần?* rồi cộng bằng chứng của
+mọi chữ lại. Với mỗi chữ `w`:
+
+```text
+điểm(w) = log P(w | khen) − log P(w | chê)
+
+P(w | lớp) = (số lần w xuất hiện trong các đánh giá của lớp đó + 1)
+             / (tổng số chữ của lớp đó + V)          V = số chữ khác nhau trong toàn bộ dữ liệu
+```
+
+Một đánh giá mới được chấm bằng `prior + tổng điểm các chữ của nó`, với `prior = log(số đánh giá khen / số đánh giá
+chê)`. Dương là khen.
+
+<AlgoCard name="Logarit (log)" gist="Biến nhân thành cộng, và tỉ lệ thành khoảng cách."
+  facts={[
+    ['Định nghĩa', '`log(x)` là số mũ cần cho e ≈ 2,718 để ra x: `log(1) = 0`, `log(e) = 1`. Python: `math.log`.'],
+    ['Nhân thành cộng', '`log(a · b) = log a + log b`. Nhân 30 xác suất nhỏ thì tràn số về 0; cộng 30 log thì không.'],
+    ['Tỉ lệ', '`log(a / b) > 0` khi a > b, `= 0` khi bằng nhau, `< 0` khi a < b. Điểm của một chữ là log của một tỉ lệ.'],
+    ['Đọc điểm', 'Điểm +2,3 nghĩa là chữ đó hay gặp ở đánh giá khen gấp khoảng e^2,3 ≈ 10 lần đánh giá chê.'],
+  ]} />
+
+<AlgoCard name="Vì sao +1 (làm trơn Laplace)" gist="Một chữ chưa từng gặp ở một lớp không được làm xác suất bằng 0."
+  facts={[
+    ['Vấn đề', '"nguội" chưa xuất hiện trong đánh giá khen nào → P(nguội | khen) = 0 → log(0) = −∞: một chữ quyết định tất cả.'],
+    ['Cách chữa', 'Cộng 1 vào mọi số đếm (và V vào mẫu số để tổng vẫn là 1). Chữ hiếm có điểm vừa phải thay vì vô cùng.'],
+    ['Gặp lại ở', 'Lab 6.1 làm đúng điều này cho mô hình ngôn ngữ bigram (add-alpha smoothing).'],
+  ]} />
+
+"Naive" (ngây thơ) vì mô hình coi mỗi chữ là một bằng chứng **độc lập**: nó không biết "quay lại" là một cụm. Dù vậy nó
+chạy tốt đáng ngạc nhiên, và từng là bộ lọc thư rác chuẩn của mọi hộp thư.
+
+Giao diện bạn viết (`classify.py`):
+
+```python
+tokenize(text) -> list[str]                # "Cà phê NGON!" -> ["cà", "phê", "ngon"]
+rule_classify(text) -> 0 | 1
+accuracy(predictions, labels) -> float
+train_naive_bayes(texts, labels) -> {"scores": {word: float}, "prior": float}
+nb_classify(text, model) -> 0 | 1
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/00-rules-vs-learning
+   make
+   ```
+
+   ```text
+   NotImplementedError: tokenize
+   ...
+   Ran 6 tests in 0.009s
+
+   FAILED (errors=6)
+   ```
+
+2. **Tách chữ.** `re.findall(r"\w+", text.lower())`. `\w` trong Python khớp cả chữ có dấu, nên "đợi" là một chữ, còn
+   dấu phẩy, chấm than và ":)" biến mất. Tiếng Việt tách theo **âm tiết**: "cà phê" thành hai chữ — đủ dùng ở đây; Module
+   5 bàn cách tách tốt hơn.
+
+3. **Luật viết tay.** Đi qua các chữ kèm chỉ số; cộng +1 hoặc −1, đảo dấu khi chữ trước là "không".
+
+   ```python
+   for i, w in enumerate(words):
+       s = 1 if w in POSITIVE_WORDS else -1 if w in NEGATIVE_WORDS else 0
+       if s and i > 0 and words[i - 1] == "không":
+           s = -s
+       score += s
+   ```
+
+   Test `test_rule` có một ví dụ cố ý: "Đợi gần nửa tiếng" ra **khen** (không có chữ nào trong danh sách, hoà 0 tính là
+   khen). Luật không sai về code — nó chỉ không biết.
+
+4. **Độ chính xác.** Đếm số dự đoán trùng nhãn rồi chia cho số nhãn; báo `ValueError` nếu hai danh sách lệch độ dài hoặc
+   rỗng (một con số đo trên 0 ví dụ thì vô nghĩa).
+
+5. **Học bằng cách đếm.** Dùng `collections.Counter` cho mỗi lớp, rồi điền công thức ở trên cho từng chữ trong từ điển.
+
+   ```python
+   counts = {0: Counter(), 1: Counter()}
+   for text, y in zip(texts, labels):
+       counts[y].update(tokenize(text))
+   ```
+
+   Test `test_scores_by_hand` dùng ba đánh giá một chữ để bạn đối chiếu từng con số bằng tay.
+
+6. **Chấm một đánh giá.** `prior + sum(scores.get(w, 0.0) for w in tokenize(text))`: chữ chưa thấy bao giờ không đóng góp
+   gì.
+
+7. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   reviews: 600 to learn from, 300 to test on
+     hand-written rule  accuracy 78.3%
+     naive Bayes        accuracy 89.7%
+     most negative words: tan (-3.1), đá (-3.1), khó (-3.0), dở (-3.0), bị (-2.6), đổ (-2.6)
+     most positive words: tiện (+3.2), sẽ (+2.9), rất (+2.7), sạch (+2.7), trước (+2.7), thân (+2.4)
+
+   reviews the rule gets wrong and the learned model gets right:
+     [0] Hôm nay trời nóng, nhân viên khó chịu!
+     [0] Hết món mà vẫn cho đặt, đặt qua app lúc sáng
+     [0] Không quay lại nữa
+     [0] Hết món mà vẫn cho đặt, không đáng tiền
+   ```
+
+   Nhìn danh sách chữ: không ai dạy mô hình rằng "đá tan" hay "sẽ quay lại", nhưng nó tự tìm ra. Nó cũng học những thứ
+   ngớ ngẩn: "trước" là chữ khen (vì "đặt trước rồi ghé lấy liền" chỉ có trong đánh giá khen). Mô hình học **mọi** quy
+   luật có trong dữ liệu, kể cả quy luật tình cờ.
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ `+ 1` và `+ V` trong công thức | `ValueError: math domain error`: log(0) với chữ chỉ có ở một lớp |
+   | Bỏ xử lý "không" trong luật | `test_rule` hỏng: "Cà phê không ngon" thành khen |
+   | Học trên 20 đánh giá thay vì 600 (`make_reviews(20, seed=1)`) | độ chính xác trên tập kiểm tra còn 66,7 %; 60 → 82 %; 3 000 → 92 % |
+   | Đo trên chính tập huấn luyện | 93,7 % thay vì 89,7 %: đo trên dữ liệu đã thấy luôn đẹp hơn thực tế |
+   | Đặt `prior = 0` | 90,0 %: dữ liệu không lệch nhiều (60 % khen), nên prior ít ảnh hưởng ở đây |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 6 test; `make demo` cho naive Bayes cao hơn luật ít nhất 8 điểm phần trăm.
+- Bạn giải thích được điểm +3,2 của chữ "tiện" nghĩa là gì (gặp ở đánh giá khen nhiều gấp khoảng e^3,2 ≈ 25 lần).
+- Bạn nói được một quy luật **tình cờ** mà mô hình học được, và vì sao nó nguy hiểm khi dữ liệu thật đổi.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `tokenize` giữ lại "ngon," có dấu phẩy | Dùng `text.split()` | `re.findall(r"\w+", ...)` |
+| `KeyError` trong `nb_classify` | `scores[w]` với chữ chưa thấy | `scores.get(w, 0.0)` |
+| Điểm của "ngon" sai ở test tay | V tính riêng cho từng lớp | V là số chữ khác nhau của **cả hai** lớp gộp lại |
+| Độ chính xác rất thấp | Đảo ngược hai log (lấy chê trừ khen) | Điểm = log xác suất theo lớp khen trừ log xác suất theo lớp chê: dương nghĩa là khen |
+
+## Bài tập mở rộng
+
+1. **Cặp chữ.** Thêm bigram vào `tokenize` (`"quay_lại"`, `"không_ngon"`) bên cạnh chữ đơn. Độ chính xác đổi thế nào?
+   Chữ "không" còn cần không?
+2. **Đánh giá trộn.** Khoảng 10 % đánh giá có cả khen lẫn chê. Lọc chúng ra (gợi ý: có một chữ điểm > 2 và một chữ điểm
+   < −2) và đo riêng: mô hình đúng bao nhiêu trên nhóm này?
+3. **Tin chắc đến đâu.** Trả về tổng điểm thay vì 0/1. Chỉ gửi cho chị Hạnh những đánh giá có tổng < −3: đọc ít hơn bao
+   nhiêu, bỏ sót bao nhiêu? (Đây là ý tưởng của ngưỡng ở Module 3.)
+
+## Tự kiểm tra
+
+<Quiz
+  q="Mô hình học được điểm của chữ 'trước' là +2,7 (khen). Vì sao, và nên làm gì?"
+  options={[
+    'Vì khách thích đặt trước; nên giữ nguyên vì đó là quy luật thật',
+    'Vì trong dữ liệu, cụm "đặt trước rồi ghé lấy liền" chỉ xuất hiện ở đánh giá khen; đây có thể là quy luật tình cờ của tập dữ liệu, nên kiểm tra trên dữ liệu thật trước khi tin',
+    'Vì code tính sai log; phải sửa công thức',
+  ]}
+  answer={1}
+>
+Mô hình không phân biệt được quy luật thật và tình cờ: nó chỉ thấy số đếm. "Khung giờ đặt trước đã đầy" là một lời chê có
+chữ "trước"; nếu dữ liệu thật có nhiều câu như thế, điểm này sẽ đánh lừa mô hình.
+</Quiz>
+
+<Quiz
+  q="Vì sao phải đo trên 300 đánh giá khác thay vì trên 600 đánh giá đã dùng để học?"
+  options={[
+    'Vì 300 đánh giá chạy nhanh hơn',
+    'Vì mô hình đã thấy 600 đánh giá kia, nên con số đo trên chúng (93,7 %) cao hơn con số trên dữ liệu mới (89,7 %) — thứ mà chị Hạnh sẽ gặp',
+    'Vì tập huấn luyện có nhãn sai còn tập kiểm tra thì không',
+  ]}
+  answer={1}
+>
+Cả hai tập đều có khoảng 4 % nhãn lật. Điểm khác duy nhất là mô hình **đã thấy** một tập. Đo trên dữ liệu chưa thấy là
+quy tắc đầu tiên của học máy.
+</Quiz>

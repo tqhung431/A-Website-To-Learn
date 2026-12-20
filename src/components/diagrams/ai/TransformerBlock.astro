@@ -1,0 +1,34 @@
+---
+// Module 6: a decoder-only transformer, bottom to top, with the two halves of one block.
+import Figure from '../Figure.astro';
+const L = 40, W = 300;
+const box = (y: number, h: number, t: string, cls = 'bx', sub = '') => ({ y, h, t, cls, sub });
+const B = [
+  box(306, 34, 'token id: "cà_ phê_ sữa_"'),
+  box(258, 34, 'embedding + vị trí', 'bx', 'tra bảng (Lab 5.2) + positional encoding'),
+  box(196, 34, 'LayerNorm → Multi-head attention (có che)', 'bx-acc', 'token trao đổi thông tin'),
+  box(134, 34, 'LayerNorm → MLP', 'bx-acc', 'từng token tự "suy nghĩ"'),
+  box(72, 34, 'LayerNorm → Linear → softmax', 'bx', 'một xác suất cho mỗi token trong từ điển'),
+  box(14, 34, 'token tiếp theo: "đá_" 41 % · "nóng_" 22 % · …', 'bx-ok'),
+];
+---
+<Figure id="ai-tf" w={720} h={346} minWidth={640}
+  title="Kiến trúc transformer chỉ có decoder, từ dưới lên"
+  desc="Từ dưới lên: các id token đi vào bảng embedding cộng mã vị trí. Sau đó là một khối transformer gồm hai phần, mỗi phần có đường tắt cộng thẳng đầu vào vào đầu ra: LayerNorm rồi attention nhiều head có che tương lai, nơi các token trao đổi thông tin; LayerNorm rồi MLP, nơi từng token xử lý riêng. Khối được lặp lại N lần, từ 12 tới hơn 100 lần ở mô hình thật. Cuối cùng LayerNorm, một lớp tuyến tính và softmax cho xác suất của token tiếp theo, ví dụ đá 41 phần trăm, nóng 22 phần trăm."
+  caption="Toàn bộ LLM là chồng này: một khối lặp lại N lần, ở mỗi khối attention trộn thông tin giữa các token, MLP xử lý từng token. Huấn luyện vẫn là vòng ở Module 0 — đoán token tiếp theo, đo cross-entropy, backprop — chỉ với hàng tỉ tham số.">
+  {B.map((b) => (
+    <>
+      <rect class={b.cls} x={L} y={b.y} width={W} height={b.h} rx="8" />
+      <text class="t-sm t-b t-mid" x={L + W / 2} y={b.y + 22}>{b.t}</text>
+      {b.sub && <text class="t-sm t-muted" x={L + W + 18} y={b.y + 22}>{b.sub}</text>}
+    </>
+  ))}
+  {[[306, 292], [258, 230], [196, 168], [134, 106], [72, 48]].map(([a, b]) => (
+    <line class="ln" x1={L + W / 2} y1={a} x2={L + W / 2} y2={b + 2} marker-end="url(#ai-tf-arr)" />
+  ))}
+  <path class="ln-ok" d={`M ${L + W - 20} 244 L ${L + W + 8} 244 L ${L + W + 8} 184 L ${L + W - 2} 184`} marker-end="url(#ai-tf-arr-ok)" />
+  <path class="ln-ok" d={`M ${L + W - 20} 182 L ${L + W + 4} 182 L ${L + W + 4} 122 L ${L + W - 2} 122`} marker-end="url(#ai-tf-arr-ok)" />
+  <rect class="bx-ghost" x={L - 16} y="126" width={W + 32} height="112" rx="10" />
+  <text class="t-sm t-b t-acc" x={L - 10} y="122">× N khối</text>
+  <text class="t-sm t-ok" x={L + W + 18} y="246">↱ đường tắt (residual): cộng đầu vào vào đầu ra</text>
+</Figure>

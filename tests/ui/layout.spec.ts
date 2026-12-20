@@ -15,6 +15,9 @@ const PAGES = [
   'business-analysis/05-prioritisation/03-lab-sprint-backlog/', // ticket and sprint tables
   'business-analysis/06-data-ui/05-lab-api-spec/', // field mapping and behaviour tables
   'business-analysis/08-capstone/03-lab-presentation/', // options table, pilot chart
+  'ai/03-classification/03-lab-metrics/', // wide demo output, metrics table
+  'ai/08-capstone/02-lab-rag/', // long prompt lines in the demo output
+  'ai/06-transformers/01-attention/', // attention and transformer diagrams
 ];
 
 for (const width of WIDTHS) {

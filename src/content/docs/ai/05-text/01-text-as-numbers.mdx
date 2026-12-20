@@ -1,0 +1,144 @@
+---
+title: Văn bản thành số — token và embedding
+description: Mô hình chỉ thấy số; tách văn bản thành token (từ, ký tự, hay mảnh từ); BPE; những điều riêng của tiếng Việt; mã số token và bảng embedding; one-hot, TF-IDF và vector dày; giả thuyết phân bố; cosin và tìm kiếm theo nghĩa.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import TextPipeline from '../../../../components/diagrams/ai/TextPipeline.astro';
+import EmbedSpace from '../../../../components/diagrams/ai/EmbedSpace.astro';
+
+## Mô hình không đọc chữ
+
+Mọi thứ ở Module 0–4 đều nhận vào một ma trận số. Văn bản thì không phải số. Trước khi một mô hình làm được gì với câu
+"cho mình một ly bạc xỉu ít đá", phải trả lời hai câu hỏi:
+
+1. Cắt câu thành những **đơn vị** nào? (token)
+2. Mỗi đơn vị thành **vector** nào? (embedding)
+
+<TextPipeline />
+
+## Cắt thành gì: từ, ký tự, hay mảnh từ
+
+| Cách cắt | Ưu | Nhược |
+| --- | --- | --- |
+| Theo **từ** | Mỗi token có nghĩa | Từ điển khổng lồ; từ mới ("matcha", tên món mới, lỗi gõ) thành "không biết" |
+| Theo **ký tự** | Từ điển nhỏ, không bao giờ "không biết" | Chuỗi rất dài; mô hình phải tự học lại chữ "phê" từ p, h, ê |
+| Theo **mảnh từ** (subword) | Từ hay gặp là một token, từ hiếm là vài mảnh | Mảnh cắt không theo nghĩa, phụ thuộc dữ liệu huấn luyện tokenizer |
+
+Mọi LLM hiện nay dùng cách thứ ba. Thuật toán phổ biến nhất là **BPE** (byte-pair encoding):
+
+<AlgoCard name="BPE" gist="Bắt đầu từ ký tự; lặp lại: gộp cặp liền kề hay gặp nhất thành một ký hiệu mới."
+  facts={[
+    ['Huấn luyện', 'Đếm mọi cặp ký hiệu liền kề trong kho văn bản, gộp cặp nhiều nhất, lặp lại K lần. Danh sách K phép gộp, theo thứ tự, **là** tokenizer.'],
+    ['Mã hoá', 'Cắt một từ thành ký tự, rồi áp các phép gộp theo đúng thứ tự đã học.'],
+    ['Từ điển', 'Số ký tự ban đầu + K. LLM thật: 50 000 – 200 000 token.'],
+    ['Không bao giờ "không biết"', 'Từ chưa thấy vẫn cắt được thành ký tự (hay byte).'],
+  ]} />
+
+Lab 5.1 huấn luyện BPE trên một kho nhỏ về quán cà phê. Sau 108 phép gộp, "cà phê sữa đá" là bốn token — mỗi âm tiết một
+token. Nhưng "bánh mì phô mai" vẫn là 12 mảnh, vì kho văn bản ít nói về bánh mì. Tokenizer giỏi ở thứ nó đã đọc nhiều.
+
+<Aside type="note" title="Tiếng Việt và tokenizer">
+- **Âm tiết cách nhau bởi dấu cách**, nhưng từ thì có thể nhiều âm tiết ("cà phê", "giải nhiệt"). Công cụ tách từ (pyvi,
+  VnCoreNLP) nối chúng thành `cà_phê`. Lab 5.2 dùng văn bản đã tách từ như vậy.
+- **Dấu thanh** làm một âm tiết thành nhiều ký tự Unicode, và cùng một chữ "à" có thể mã hoá hai cách (một ký tự, hay
+  "a" cộng dấu huyền). Nên chuẩn hoá Unicode (NFC) trước khi tách token.
+- Tokenizer của các LLM lớn được huấn luyện phần nhiều trên tiếng Anh, nên **cùng một nội dung tiếng Việt thường tốn nhiều
+  token hơn** — tức đắt hơn và chiếm nhiều chỗ trong cửa sổ ngữ cảnh hơn.
+- Chữ hoa là ký hiệu khác: Lab 5.1 cắt "Cà Phê" thành 5 mảnh vì kho văn bản toàn chữ thường.
+</Aside>
+
+## Từ token tới vector
+
+Sau khi cắt, mỗi token được đổi thành một **mã số** (id) — vị trí của nó trong từ điển. Mã số chưa phải đặc trưng tốt:
+token 812 không "gần" token 813 hơn token 5. Có ba cách biến token thành vector:
+
+**One-hot.** Vector dài bằng từ điển, toàn 0, chỉ một số 1 ở vị trí của token. Mọi cặp token khác nhau đều vuông góc
+(cosin bằng 0): "trà" không giống "matcha" hơn "croissant".
+
+**TF-IDF** (cho cả văn bản). Cộng one-hot của mọi từ trong văn bản, rồi đặt trọng số: từ hay gặp **trong văn bản này** và
+hiếm **trong các văn bản khác** thì nặng. Rất tốt cho tìm kiếm theo từ khoá — và hỏng ngay khi người hỏi dùng từ khác với
+người viết. Lab 5.2 tìm "đồ uống mát không cafein" và nhận về espresso đứng đầu: TF-IDF chỉ thấy chữ "cafein" khớp.
+
+**Embedding** (vector dày). Mỗi token một vector ngắn (vài trăm tới vài nghìn số), **học được**, sao cho các token dùng
+giống nhau có vector gần nhau. Trong một mạng nơ-ron, đó chỉ là một ma trận `E` cỡ `(từ điển, d)`: tra hàng thứ `id` là
+có vector. Ma trận đó được học bằng backprop như mọi trọng số khác.
+
+## Vì sao embedding mang nghĩa
+
+> "You shall know a word by the company it keeps." — J. R. Firth, 1957
+
+Đây là **giả thuyết phân bố**: những từ xuất hiện trong ngữ cảnh giống nhau thì có nghĩa giống nhau. Không ai nói với máy
+rằng matcha là một loại trà. Nhưng "matcha" và "trà sen" cùng hay đứng cạnh "thanh", "mát", "buổi chiều" — nên vector của
+chúng gần nhau.
+
+<EmbedSpace />
+
+Lab 5.2 làm điều này theo cách cổ điển, không cần mạng nơ-ron: đếm từ nào đứng gần từ nào (ma trận đồng xuất hiện), đặt
+lại trọng số bằng PPMI (cặp nào gặp nhau **nhiều hơn ngẫu nhiên**), rồi nén xuống 8 chiều bằng SVD. Kết quả: láng giềng
+của "matcha" là bốn loại trà khác, láng giềng của "tỉnh táo" là "đắng", "đậm", "cafein". word2vec và embedding trong LLM
+làm cùng ý tưởng đó, chỉ học bằng gradient descent trên nhiều dữ liệu hơn.
+
+<AlgoCard name="Đo độ gần: cosin" gist="Góc giữa hai vector, không phải độ dài của chúng."
+  facts={[
+    ['Công thức', '`cos(a, b) = a · b / (|a| |b|)`, từ −1 tới 1. Đã gặp ở Module 1.'],
+    ['Vì sao không dùng khoảng cách', 'Từ hay gặp có vector dài hơn; cosin bỏ qua độ dài, chỉ nhìn hướng.'],
+    ['Chuẩn hoá trước', 'Chia mọi vector cho độ dài của nó một lần, rồi cosin chỉ là tích vô hướng — nhân một ma trận là ra điểm cho mọi cặp.'],
+  ]} />
+
+## Embedding dùng vào việc gì
+
+- **Đầu vào của LLM.** Lớp đầu tiên của mọi transformer là một bảng embedding (Module 6).
+- **Tìm kiếm theo nghĩa.** Embed câu hỏi và mọi đoạn tài liệu, lấy đoạn có cosin cao nhất. Đây là bước "tìm" của RAG
+  (Module 8). Trong thực tế người ta dùng một mô hình embedding cho cả câu, nhưng nguyên lý giống hệt.
+- **Gom nhóm, gợi ý, phát hiện trùng.** Phản hồi của khách nằm gần nhau thì nói về cùng một chuyện.
+
+<Aside type="caution" title="Embedding học cả định kiến">
+Embedding phản ánh dữ liệu huấn luyện, kể cả định kiến trong đó. Nếu dữ liệu luôn viết "bác sĩ … anh ấy", "y tá … cô ấy",
+vector sẽ mang đúng liên tưởng đó. Đây là lý do phải kiểm tra mô hình trên các trường hợp cụ thể (Lab 7.2), không chỉ
+tin vào một con số trung bình.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao LLM dùng token kiểu mảnh từ (BPE) thay vì mỗi từ một token?"
+  options={[
+    'Vì mảnh từ có nghĩa rõ hơn từ',
+    'Vì từ điển theo từ phải rất lớn mà vẫn gặp từ mới; mảnh từ giữ từ hay gặp thành một token và cắt được mọi từ hiếm thành vài mảnh',
+    'Vì mảnh từ làm chuỗi ngắn hơn cắt theo từ',
+  ]}
+  answer={1}
+>
+Cắt theo mảnh từ là thoả hiệp giữa hai đầu: từ điển vừa phải, chuỗi không quá dài, và không có token "không biết".
+</Quiz>
+
+<Quiz
+  q="Khách gõ 'đồ uống thanh mát' nhưng mô tả menu của trà sen viết 'vị nhẹ, giải nhiệt'. Tìm kiếm nào có khả năng tìm ra trà sen?"
+  options={[
+    'TF-IDF, vì nó đặt trọng số cho từ hiếm',
+    'Tìm bằng embedding, vì "thanh mát" và "nhẹ, giải nhiệt" xuất hiện trong ngữ cảnh giống nhau nên vector gần nhau; TF-IDF chỉ khớp được khi có chung từ',
+    'Không cách nào, phải viết lại mô tả',
+  ]}
+  answer={1}
+>
+Đó là giới hạn Lab 5.2 cho thấy với câu hỏi "không cafein". Thực tế người ta thường kết hợp cả hai: từ khoá cho tên riêng
+và mã số, embedding cho cách diễn đạt khác.
+</Quiz>
+
+<Quiz
+  q="Một prompt tiếng Việt tốn nhiều token hơn bản tiếng Anh cùng nội dung. Hệ quả thực tế nào là đúng?"
+  options={[
+    'Mô hình hiểu tiếng Việt tốt hơn',
+    'Gọi API đắt hơn, chậm hơn, và chiếm nhiều chỗ hơn trong cửa sổ ngữ cảnh — cần tính vào khi ước lượng chi phí và độ dài tài liệu đưa vào',
+    'Không có hệ quả gì, vì giá tính theo ký tự',
+  ]}
+  answer={1}
+>
+Giá, độ trễ và giới hạn ngữ cảnh của LLM đều tính theo token. Muốn biết chính xác, đếm token bằng tokenizer của đúng mô
+hình đó trên văn bản thật của bạn.
+</Quiz>

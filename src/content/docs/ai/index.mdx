@@ -1,0 +1,76 @@
+---
+title: AI nền tảng — tổng quan & lộ trình
+description: Học AI từ gốc cho người chưa học bao giờ — học máy là gì, toán vừa đủ, hồi quy, phân loại, mạng nơ-ron, token và embedding, attention và transformer, LLM trong thực tế, RAG — mỗi ý tưởng tự viết lại bằng Python và numpy, chạy trên laptop trong vài giây.
+---
+
+import { Aside, LinkCard, CardGrid, Steps } from '@astrojs/starlight/components';
+import AiNest from '../../../components/diagrams/ai/AiNest.astro';
+
+Track này dành cho người **chưa vững nền tảng AI**: bạn đã nghe về ChatGPT, embedding, RAG, nhưng chưa rõ bên trong
+chúng là gì. Thay vì học thuộc định nghĩa, bạn **tự viết lại từng ý tưởng** — một bộ phân loại học bằng cách đếm, gradient
+descent, hồi quy, một mạng nơ-ron, một tokenizer, attention, bộ chấm điểm cho chatbot, và cuối cùng là một hệ thống RAG
+— rồi chạy nó trên dữ liệu nhỏ của chuỗi **Cà phê Mây** (cùng công ty với track Business analysis).
+
+<AiNest />
+
+## Cách học: dễ nhưng hiệu quả
+
+<Steps>
+
+1. **Trực giác trước, công thức sau.** Mỗi bài bắt đầu bằng một câu hỏi đời thường (*"ngày nóng bán thêm bao nhiêu
+   ly?"*), một hình vẽ, rồi mới tới công thức — và công thức chỉ đúng phần bạn sắp code.
+2. **Toán để trong thẻ gập.** Những đoạn toán cần nhắc (đạo hàm, log, xác suất...) nằm trong thẻ **Nhắc nhanh**: đóng
+   sẵn, mở khi cần. Không cần học lại giải tích trước khi bắt đầu.
+3. **Tự viết, có test chấm.** Mỗi lab có code khởi đầu với `TODO`, bộ test tự động và lời giải mẫu. `make` báo bạn đúng
+   hay sai ngay; `make demo` in ra thứ đáng xem khi code đã chạy.
+4. **Phá có chủ đích.** Mỗi lab có bảng "phá thử": đổi một chỗ và xem test nào hỏng, con số nào đổi. Hiểu vì sao nó hỏng
+   là hiểu vì sao nó chạy.
+5. **Dữ liệu nhỏ, chạy ngay.** Mọi thứ chạy trên CPU của laptop trong vài giây, với seed cố định: không cần GPU, không
+   cần tài khoản cloud, không gọi API trả tiền.
+
+</Steps>
+
+## Lộ trình
+
+| Module | Nội dung | Lab |
+| --- | --- | --- |
+| 0 | AI, học máy, học sâu, LLM khác nhau thế nào; bốn mảnh của mọi mô hình (dữ liệu, mô hình, hàm mất mát, tối ưu); numpy | Lab 0.1 luật viết tay và luật học từ dữ liệu · Lab 0.2 numpy và k-NN |
+| 1 | Toán vừa đủ: vector, tích vô hướng, cosin; đạo hàm là độ dốc; gradient; gradient descent và learning rate | Lab 1.1 đi xuống dốc |
+| 2 | Hồi quy: mô hình tuyến tính, MSE, huấn luyện hai cách; chuẩn hoá đặc trưng; quá khớp, tập kiểm định, ridge | Lab 2.1 dự đoán số ly bán · Lab 2.2 quá khớp và cách chữa |
+| 3 | Phân loại: logistic regression, sigmoid, cross-entropy; đánh giá khi lớp hiếm: precision, recall, ngưỡng, ROC AUC | Lab 3.1 dự đoán khách bỏ đơn · Lab 3.2 đo đúng cách |
+| 4 | Mạng nơ-ron: nơ-ron, ReLU, vì sao cần nhiều lớp; đồ thị tính toán và backpropagation; softmax | Lab 4.1 tự viết autograd · Lab 4.2 mạng nơ-ron bằng numpy |
+| 5 | Văn bản thành số: tách token (BPE), TF-IDF, embedding, độ giống, tìm kiếm theo nghĩa | Lab 5.1 tokenizer BPE · Lab 5.2 embedding và tìm kiếm |
+| 6 | Mô hình ngôn ngữ: đoán token tiếp theo, perplexity; attention, che tương lai, multi-head; khối transformer | Lab 6.1 mô hình bigram · Lab 6.2 attention và một khối transformer |
+| 7 | LLM trong thực tế: pretraining và fine-tuning, giải mã (temperature, top-p), hallucination, prompt, eval | Lab 7.1 giải mã · Lab 7.2 bộ eval cho chatbot |
+| 8 | Ghép lại: RAG — cắt đoạn, chỉ mục, tìm kiếm, prompt có nguồn, biết từ chối, đo từng bước | Lab 8.1 trợ lý trả lời từ tài liệu của quán |
+
+## Bạn cần gì?
+
+- **Python cơ bản**: hàm, list, dict, vòng lặp, class đơn giản. Không cần biết numpy: Lab 0.2 dạy phần cần dùng.
+- **Toán phổ thông**: cộng trừ nhân chia, luỹ thừa, đồ thị hàm số. Phần còn lại (vector, đạo hàm, log) có thẻ nhắc trong
+  bài.
+- Python **3.11 trở lên**, `numpy` và `make` trên Linux, macOS hoặc WSL2:
+
+  ```bash
+  git clone https://github.com/tqhung431/A-Website-To-Learn.git ~/elab
+  python3 -m pip install numpy
+  cd ~/elab/labs/ai/00-rules-vs-learning
+  make SOL=1
+  ```
+
+<Aside type="tip" title="Học cùng các track khác">
+Track **DSA** giúp khi đọc code (bảng băm ở Lab 0.1, sắp xếp ở Lab 3.2, đồ thị và sắp xếp topo ở Lab 4.1). Track
+**Business analysis** dùng cùng công ty Cà phê Mây: Lab 7.2 ở đây là cách một BA viết tiêu chí chấp nhận cho một tính năng
+AI, khi câu trả lời không bao giờ giống nhau hai lần.
+</Aside>
+
+<Aside type="note" title="Sau track này">
+Bạn sẽ đọc được tài liệu của PyTorch và Hugging Face mà không bị ngợp, vì mỗi khái niệm ở đó (`loss.backward()`,
+`nn.Linear`, `tokenizer`, `temperature`, `top_p`, retriever) bạn đã tự viết một lần. Bước tiếp theo tự nhiên là một
+track **AI engineering**: gọi LLM thật, structured output, agent và tool, đo chi phí và độ trễ.
+</Aside>
+
+<CardGrid>
+  <LinkCard title="Bắt đầu: AI là gì, máy học thế nào" href="00-foundations/01-what-is-ai/" />
+  <LinkCard title="Vào thẳng Lab 0.1" href="00-foundations/02-lab-rules-vs-learning/" />
+</CardGrid>

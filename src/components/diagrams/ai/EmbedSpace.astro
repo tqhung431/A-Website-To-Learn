@@ -1,0 +1,36 @@
+---
+// Module 5: words in a 2-D slice of embedding space: three groups found from context alone.
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+const x = lin(-1, 1, 30, 470), y = lin(-1, 1, 270, 20);
+const P: [string, number, number, number][] = [
+  ['cà_phê_muối', -0.85, 0.82, 1], ['espresso', -0.62, 0.62, 1], ['americano', -0.9, 0.45, 1], ['bạc_xỉu', -0.5, 0.3, 1],
+  ['đắng', -0.3, 0.88, 0], ['tỉnh_táo', -0.2, 0.55, 0],
+  ['trà_sen', 0.25, 0.82, 2], ['matcha', 0.2, 0.55, 2], ['trà_vải', 0.6, 0.68, 2], ['trà_đào', 0.45, 0.36, 2],
+  ['thanh', 0.72, 0.9, 0], ['mát', 0.12, 0.28, 0],
+  ['cookie', -0.15, -0.35, 3], ['tiramisu', 0.05, -0.55, 3], ['croissant', -0.3, -0.76, 3], ['bông_lan', 0.2, -0.78, 3],
+  ['ngọt', 0.32, -0.4, 0], ['giòn', -0.45, -0.55, 0],
+];
+const cls = ['dot-muted', 'f1', 'f3', 'f4'];
+---
+<Figure id="ai-emb" w={720} h={290} minWidth={620}
+  title="Không gian embedding: từ dùng trong ngữ cảnh giống nhau thì nằm gần nhau"
+  desc="Một lát cắt hai chiều của không gian embedding học từ câu nói về thực đơn. Nhóm cà phê (espresso, americano, bạc xỉu, cà phê muối) nằm cùng các từ đắng, tỉnh táo ở góc trên trái. Nhóm trà (matcha, trà đào, trà sen, trà vải) nằm cùng thanh, mát ở góc trên phải. Nhóm bánh (tiramisu, croissant, bông lan, cookie) nằm cùng ngọt, giòn ở phía dưới. Không ai gắn nhãn nhóm; vị trí chỉ đến từ việc từ nào hay đứng cạnh từ nào."
+  caption="Đây là lát cắt minh hoạ; Lab 5.2 học vector 8 chiều bằng PPMI và SVD và cho ra đúng các nhóm này: láng giềng gần nhất của matcha là trà vải, trà ô long, trà sen, trà đào.">
+  <rect class="bx-ghost" x="30" y="20" width="440" height="250" rx="8" />
+  {P.map(([w, a, b, c]) => (
+    <>
+      <circle class={`dot ${cls[c]}`} cx={x(a)} cy={y(b)} r={c ? 6 : 4} />
+      <text class={`t-sm ${c ? 't-b' : 't-muted'}`} x={x(a) + 9} y={y(b) + 4}>{w}</text>
+    </>
+  ))}
+  <circle class="f1" cx="500" cy="44" r="6" /><text class="t-sm" x="512" y="48">cà phê</text>
+  <circle class="f3" cx="500" cy="68" r="6" /><text class="t-sm" x="512" y="72">trà</text>
+  <circle class="f4" cx="500" cy="92" r="6" /><text class="t-sm" x="512" y="96">bánh</text>
+  <circle class="dot-muted" cx="500" cy="116" r="4" /><text class="t-sm" x="512" y="120">từ ngữ cảnh</text>
+  <text class="t-b" x="494" y="160">Vì sao gần nhau?</text>
+  <text class="t-sm t-muted" x="494" y="180">"matcha có vị thanh và mát"</text>
+  <text class="t-sm t-muted" x="494" y="196">"trà sen có vị thanh và nhẹ"</text>
+  <text class="t-sm t-muted" x="494" y="220">cùng hàng xóm → cùng hướng</text>
+  <text class="t-sm t-muted" x="494" y="236">→ cosin cao (Module 1)</text>
+</Figure>

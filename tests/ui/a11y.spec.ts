@@ -17,6 +17,9 @@ const PAGES = [
   'business-analysis/06-data-ui/03-lab-wireframe/', // phone wireframes
   'business-analysis/04-requirements/04-lab-use-case/', // use case spec table
   'business-analysis/07-validation/04-lab-sql/', // SQL blocks, download link
+  'ai/',
+  'ai/04-neural-networks/01-neural-networks/', // AI diagrams and cards
+  'ai/07-llms/03-lab-evals/', // eval tables
   LAB,
   'dsa/00-getting-started/03-lab-test-harness/',
   'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',

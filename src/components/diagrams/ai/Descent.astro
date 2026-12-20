@@ -1,0 +1,52 @@
+---
+// Module 1: gradient descent on f = x0^2 + 10 x1^2 from (-4, 1.5) with three learning rates.
+import Figure from '../Figure.astro';
+import { lin, path } from '../chart';
+const X0 = 20, X1 = 460, Y0 = 20, Y1 = 258;
+const x = lin(-5, 5, X0, X1), y = lin(-2.7, 2.7, Y1, Y0);
+const ell = (c: number) => path(Array.from({ length: 73 }, (_, i) => {
+  const t = (i / 72) * 2 * Math.PI;
+  return [x(Math.sqrt(c) * Math.cos(t)), y(Math.sqrt(c / 10) * Math.sin(t))] as [number, number];
+}));
+const run = (lr: number, n: number) => {
+  const pts: [number, number][] = [];
+  let a = -4, b = 1.5;
+  for (let i = 0; i <= n; i++) {
+    pts.push([a, b]);
+    a -= lr * 2 * a;
+    b -= lr * 20 * b;
+  }
+  return pts;
+};
+const series = [
+  { lr: '0,02', pts: run(0.02, 30), cls: 's1', f: 'f1', note: 'chậm: 30 bước vẫn chưa tới' },
+  { lr: '0,09', pts: run(0.09, 30), cls: 's2', f: 'f2', note: 'zigzag qua thung lũng, rồi tới đích' },
+  { lr: '0,11', pts: run(0.11, 3), cls: 's3', f: 'f3', note: 'mỗi bước văng xa hơn: phân kỳ' },
+];
+---
+<Figure id="ai-gd" w={720} h={290} minWidth={620}
+  title="Gradient descent trên một thung lũng hẹp với ba learning rate"
+  desc="Đường đồng mức của f bằng x0 bình phương cộng 10 lần x1 bình phương: những hình elip dẹt, đáy ở gốc toạ độ. Xuất phát từ điểm (âm 4; 1,5). Learning rate 0,02: các bước nhỏ, đi chậm, sau 30 bước vẫn chưa tới đáy. Learning rate 0,09: đi zigzag qua lại thung lũng rồi tới đáy. Learning rate 0,11: mỗi bước theo chiều dọc văng xa hơn bước trước, ra khỏi hình sau ba bước: phân kỳ."
+  caption="Chiều dọc dốc gấp 10 lần chiều ngang, nên learning rate bị giới hạn bởi chiều dốc nhất: trên 0,1 là phân kỳ. Chuẩn hoá đặc trưng (Module 2) và momentum (Lab 1.1) là hai cách chữa.">
+  <rect class="bx-ghost" x={X0} y={Y0} width={X1 - X0} height={Y1 - Y0} rx="6" />
+  {[1, 4, 9, 16, 25].map((c) => <path class="grid" d={ell(c)} fill="none" />)}
+  <circle class="dot-ok" cx={x(0)} cy={y(0)} r="5" />
+  <text class="t-sm t-ok" x={x(0) + 8} y={y(0) + 16}>đáy (0, 0)</text>
+  {series.map((s) => (
+    <>
+      <path class={`series ${s.cls}`} d={path(s.pts.map(([a, b]) => [x(a), y(Math.max(-2.7, Math.min(2.7, b)))]))} />
+      {s.pts.slice(0, 12).map(([a, b]) => Math.abs(b) <= 2.7 && <circle class={`dot ${s.f}`} cx={x(a)} cy={y(b)} r="3" />)}
+    </>
+  ))}
+  <text class="t-sm t-b" x={x(-4) - 2} y={y(1.5) - 10}>xuất phát</text>
+  <text class="t-b" x="484" y="34">learning rate (lr)</text>
+  {series.map((s, i) => (
+    <>
+      <line class={`series ${s.cls}`} x1="484" y1={66 + i * 56} x2="510" y2={66 + i * 56} />
+      <text class="t-b" x="518" y={70 + i * 56}>lr = {s.lr}</text>
+      <text class="t-sm t-muted" x="518" y={88 + i * 56}>{s.note}</text>
+    </>
+  ))}
+  <text class="t-sm t-mono" x="484" y="246">f(x) = x₀² + 10·x₁²</text>
+  <text class="t-sm t-muted" x="484" y="266">bước: x ← x − lr · ∇f(x)</text>
+</Figure>

@@ -1,0 +1,182 @@
+---
+title: "Lab 5.2: Từ từ khoá tới nghĩa — TF-IDF và embedding từ đồng xuất hiện"
+description: Viết TF-IDF và tìm kiếm bằng cosin trên menu, thấy nó hỏng khi câu hỏi dùng từ khác; rồi đếm đồng xuất hiện trên 900 câu, đặt lại trọng số bằng PPMI, nén bằng SVD xuống 8 chiều, và thấy matcha nằm cạnh các loại trà mà không ai nói cho máy biết.
+sidebar:
+  order: 3
+lab:
+  duration: 1,5 giờ
+  level: Trung bình
+  requires: ['Lab 5.1', 'Lab 0.2']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import EmbedSpace from '../../../../components/diagrams/ai/EmbedSpace.astro';
+
+## Mục tiêu
+
+- Viết tìm kiếm từ khoá kiểu cổ điển (TF-IDF + cosin) và thấy cả điểm mạnh lẫn giới hạn của nó.
+- Học vector cho từ **chỉ từ ngữ cảnh**, không nhãn nào — đúng ý tưởng sau word2vec và embedding của LLM.
+- Thấy một bước "đặt lại trọng số" (PPMI) quan trọng thế nào.
+
+## Lý thuyết cần biết
+
+Đọc bài "Văn bản thành số". Dữ liệu (`corpus.py`, cho sẵn):
+
+- `MENU`: mô tả ngắn của 9 món, đã tách từ (`cà_phê` là một từ).
+- `sentences()`: 900 câu mô phỏng khách nói về các món, ví dụ "matcha có vị thanh và mát", "buổi sáng uống espresso cho
+  tỉnh_táo". Mỗi nhóm món (cà phê, trà, bánh) đi với một bộ từ mô tả riêng. **Không chỗ nào nói món nào thuộc nhóm nào.**
+
+```text
+TF-IDF:  tf(w, d) = số lần w trong d / số từ của d
+         idf(w)   = log((1 + N) / (1 + df(w))) + 1        df(w): số văn bản chứa w
+         giá trị  = tf · idf, rồi chuẩn hoá mỗi hàng về độ dài 1
+
+PPMI:    P(i, j) = C[i, j] / tổng C          P(i) = tổng hàng i / tổng C
+         PPMI    = max(0, log(P(i, j) / (P(i) · P(j))))   (0 nơi C bằng 0)
+```
+
+PMI dương nghĩa là hai từ gặp nhau **nhiều hơn** mức ngẫu nhiên nếu chúng độc lập. Không có bước này, các từ hay gặp ở
+mọi nơi ("quán", "có", "vị") lấn át tất cả.
+
+`normalize_rows` cho sẵn. Giao diện bạn viết (`embed.py`):
+
+```python
+build_vocab(docs, min_count=1) -> sorted list
+tfidf(docs, vocab) -> (len(docs), len(vocab))
+search(query_vec, M, k) -> [chỉ số hàng]          # cosin, tốt nhất trước, hoà thì chỉ số nhỏ trước
+cooccurrence(sentences, vocab, window=2) -> (V, V)
+ppmi(C) -> (V, V)
+svd_embeddings(M, dim) -> (V, dim)                 # U[:, :dim] * S[:dim]
+most_similar(word, E, vocab, k=3) -> [từ]
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/10-embeddings
+   make
+   ```
+
+   ```text
+   NotImplementedError: cooccurrence
+   ...
+   FAILED (errors=6)
+   ```
+
+2. **Từ vựng và TF-IDF.** Đếm bằng `Counter`, lọc theo `min_count`, sắp xếp. Với TF-IDF: đếm vào ma trận, chia độ dài văn
+   bản (bỏ qua văn bản rỗng), tính `df` bằng `(M > 0).sum(axis=0)`, nhân `idf`, chuẩn hoá hàng.
+
+3. **Tìm kiếm.** Hàng của `M` đã có độ dài 1, nên cosin là `M @ q / |q|`. Sắp bằng `np.argsort(-scores, kind="stable")`
+   để hoà giữ thứ tự chỉ số.
+
+4. **Đồng xuất hiện.** Với mỗi từ ở vị trí `p` của mỗi câu, cộng 1 cho mọi từ ở vị trí `q` trong `[p − window, p + window]`,
+   `q ≠ p`. Từ không có trong từ vựng thì bỏ qua (nhưng vẫn chiếm chỗ trong cửa sổ).
+
+5. **PPMI, SVD, láng giềng.** PPMI theo công thức, dùng `np.errstate(divide="ignore")` cho `log(0)` rồi đặt 0 nơi `C`
+   bằng 0. SVD: `np.linalg.svd`. Láng giềng: chuẩn hoá hàng, nhân với vector của từ, bỏ chính nó.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   TF-IDF search over 9 menu descriptions
+     'bánh giòn'                  -> cookie, croissant, tiramisu
+     'cà_phê ngọt'                -> bạc_xỉu, tiramisu, cookie
+     'đồ_uống mát không cafein'   -> espresso, trà_đào, bạc_xỉu
+
+   embeddings: 900 sentences, 61 words, co-occurrence (61, 61), PPMI, SVD to 8 dims
+     from raw counts:
+       matcha     -> croissant, cookie, trà_vải, trà_sen
+       espresso   -> bạc_xỉu, cà_phê_muối, mang_đi, croissant
+       tiramisu   -> bánh_chuối, trà_sen, bông_lan, croissant
+       tỉnh_táo   -> giòn, đậm, đắng, kem
+     from PPMI:
+       matcha     -> trà_vải, trà_ô_long, trà_sen, trà_đào
+       espresso   -> cà_phê_muối, americano, cà_phê_sữa, bạc_xỉu
+       tiramisu   -> bánh_chuối, bông_lan, croissant, cookie
+       tỉnh_táo   -> đắng, đậm, cafein, thơm_khói
+   ```
+
+   Hai câu tìm kiếm đầu ổn. Câu thứ ba là thất bại kinh điển của từ khoá: người hỏi muốn đồ **không** có cafein, nhưng
+   chữ "cafein" chỉ khớp với espresso. TF-IDF không hiểu "không", và không biết trà sen hay matcha là "mát".
+
+   Phần embedding: chỉ từ việc từ nào đứng cạnh từ nào, PPMI + SVD xếp đúng mọi loại trà cạnh nhau, mọi loại cà phê cạnh
+   nhau, và "tỉnh táo" cạnh "đắng", "cafein". Dùng thẳng số đếm thì lẫn lộn: các từ chung chung lấn át.
+
+   <EmbedSpace />
+
+7. **Phá có chủ đích** (rồi đổi lại). Cột cuối là tỉ lệ trong 3 láng giềng gần nhất của mỗi món, bao nhiêu cùng nhóm —
+   test đòi trên 80 %:
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ idf (`M = M` thay vì `M * idf`) | `test_by_hand` hỏng: từ hiếm và từ phổ biến nặng như nhau |
+   | `ppmi` không cắt về 0 (giữ PMI âm) | `test_ppmi` hỏng: có giá trị âm |
+   | SVD trên số đếm thô thay vì PPMI | 47 % láng giềng cùng nhóm (PPMI: 100 %) |
+   | `window=1` | 29 %: trong các câu mẫu, từ mô tả luôn cách tên món ít nhất hai từ ("khách thích matcha vì thanh"), nên cửa sổ 1 chỉ thấy những từ chung cho mọi nhóm: "thích", "vì", "có", "uống" |
+   | `window=5` | vẫn 100 % |
+   | SVD xuống 2 chiều | 27 %; 3 chiều 38 %; 8 chiều trở lên 100 % |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 6 test.
+- Bạn giải thích được vì sao TF-IDF trả về espresso cho câu hỏi "không cafein".
+- Bạn nói được PPMI sửa gì so với số đếm thô.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `RuntimeWarning: invalid value encountered in divide` trong `tfidf` | Văn bản rỗng chia cho 0 | Chỉ chia khi `len(d) > 0`; `normalize_rows` đã xử lý hàng toàn 0 |
+| Ma trận đồng xuất hiện không đối xứng | Chỉ nhìn sang phải trong cửa sổ | Duyệt `q` từ `p − window` tới `p + window` |
+| `most_similar` trả về chính từ đó | Quên loại chỉ số của từ hỏi | Lọc `i != index[word]` |
+| Láng giềng đổi mỗi lần chạy | Không đổi — SVD là tất định; nếu đổi, kiểm tra `build_vocab` có sắp xếp không | `sorted(...)` |
+
+## Bài tập mở rộng
+
+1. **Tìm kiếm bằng embedding.** Biểu diễn mỗi món bằng trung bình vector PPMI-SVD của các từ trong mô tả của nó (bỏ từ
+   ngoài từ vựng), làm tương tự với câu hỏi, rồi tìm bằng cosin. "đồ_uống mát" giờ trả về gì?
+2. **Phép tính vector.** `E[espresso] − E[đắng] + E[thanh]` gần từ nào nhất? Với dữ liệu nhỏ như vậy, phép "tương tự" có
+   chạy không?
+3. **Tách từ.** Bỏ dấu `_` (tách "cà_phê" thành "cà", "phê") rồi chạy lại. Láng giềng của "phê" là gì?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Không chỗ nào trong dữ liệu nói matcha là trà. Vì sao embedding vẫn đặt matcha cạnh trà sen?"
+  options={[
+    'Vì cả hai đều có chữ "trà" trong tên',
+    'Vì matcha và trà sen hay đứng gần cùng các từ ("thanh", "mát", "buổi chiều"), nên hàng của chúng trong ma trận đồng xuất hiện giống nhau, và vector sau SVD cùng hướng',
+    'Vì SVD sắp xếp từ theo thứ tự chữ cái',
+  ]}
+  answer={1}
+>
+Đó là giả thuyết phân bố. "matcha" không có chữ "trà" trong tên — cùng ngữ cảnh mới là thứ đặt nó vào nhóm.
+</Quiz>
+
+<Quiz
+  q="Với window=1, chất lượng láng giềng giảm từ 100 % xuống 29 %. Bài học rút ra là gì?"
+  options={[
+    'Cửa sổ càng nhỏ càng tốt',
+    'Ngữ cảnh mô hình nhìn thấy quyết định nó học được gì: nếu từ mang nghĩa nằm ngoài cửa sổ, mô hình chỉ học được từ chức năng ("có", "vì")',
+    'SVD không chạy được với cửa sổ nhỏ',
+  ]}
+  answer={1}
+>
+Đây cũng là động lực cho attention ở Module 6: thay vì một cửa sổ cố định, mỗi token tự chọn nên nhìn token nào, ở bất kỳ
+khoảng cách nào.
+</Quiz>

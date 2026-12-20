@@ -1,0 +1,211 @@
+---
+title: "Lab 8.1: Trợ lý RAG cho Cà phê Mây — tìm, trích dẫn, biết từ chối, và đo"
+description: Viết cắt đoạn có gối câu, chấm điểm BM25, tìm k đoạn, recall@k, dựng prompt có nguồn đánh số, và một bộ trả lời trích xuất có trích dẫn và ngưỡng từ chối; đánh giá trên 20 câu hỏi, trong đó 4 câu tài liệu không trả lời được.
+sidebar:
+  order: 2
+lab:
+  duration: 2 giờ
+  level: Trung bình
+  requires: ['Bài "Ghép lại: RAG"', 'Lab 5.2', 'Lab 7.2']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import RagPipeline from '../../../../components/diagrams/ai/RagPipeline.astro';
+
+## Mục tiêu
+
+- Dựng trọn một đường ống RAG, từ tài liệu thô tới câu trả lời có nguồn.
+- Đo bước tìm và bước trả lời **riêng**, và đo cả khả năng **từ chối**.
+- Đọc từng câu trả lời sai và nói được lỗi nằm ở bước nào.
+
+## Lý thuyết cần biết
+
+Đọc bài "Ghép lại: RAG". Dữ liệu (`docs.py`, cho sẵn):
+
+- `DOCS`: 8 tài liệu nội bộ của quán (giờ mở cửa, đặt trước, huỷ và hoàn tiền, thành viên, dị ứng, giao hàng…).
+- `QUESTIONS`: 20 bộ `(câu hỏi, tài liệu nguồn, sự kiện phải có)`. 4 câu có nguồn là `None`: tài liệu không trả lời được,
+  trợ lý phải từ chối.
+- `STOPWORDS`: các từ quá phổ biến để mang nghĩa khi tìm ("của", "và", "bao", "quán"…).
+
+<RagPipeline />
+
+Lab dùng bộ trả lời **trích xuất**: chọn trong các đoạn tìm được câu có **độ phủ** cao nhất, tức tổng idf của các từ (không
+phải stopword) của câu hỏi có trong câu đó, chia cho tổng idf của mọi từ đó. Không đủ `min_coverage` thì từ chối. Nhờ vậy
+lab chạy không cần mạng, kết quả tất định, và `build_prompt` là đúng thứ bạn sẽ gửi cho một LLM khi thay bộ trả lời.
+
+`tokenize`, `sentences`, `Index` (kể cả `index.idf(w)`) và `evaluate` cho sẵn. Giao diện bạn viết (`rag.py`):
+
+```python
+chunk(text, max_words=40, overlap=1) -> [đoạn]
+bm25(query, index, k1=1.5, b=0.75) -> [điểm cho mỗi đoạn]
+retrieve(query, index, k=3) -> [chỉ số đoạn]          # tốt nhất trước, hoà thì chỉ số nhỏ trước
+recall_at_k(questions, index, k) -> float
+build_prompt(question, index, ids) -> str
+answer(question, index, k=3, min_coverage=0.5) -> (câu trả lời, tài liệu hoặc None)
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/ai/15-rag
+   make
+   ```
+
+   ```text
+   NotImplementedError: chunk
+   ...
+   FAILED (errors=5)
+   ```
+
+2. **Cắt đoạn.** Tách câu bằng `sentences`. Từ câu `start`, thêm câu cho tới khi vượt `max_words` (câu đầu tiên luôn được
+   thêm, kể cả khi một mình nó đã dài hơn giới hạn). Đoạn tiếp theo bắt đầu ở `max(end − overlap, start + 1)` — phần `+ 1`
+   bảo đảm luôn tiến lên. Dừng khi câu cuối đã nằm trong một đoạn. Ví dụ trong test với `max_words = 5`:
+
+   ```text
+   "Một hai ba. Bốn năm. Sáu bảy tám chín. Mười."
+   → "Một hai ba. Bốn năm."   "Bốn năm."   "Sáu bảy tám chín. Mười."
+   ```
+
+   Đoạn giữa chỉ có "Bốn năm." vì câu gối lại cộng câu 4 từ tiếp theo đã vượt 5 từ.
+
+3. **BM25 và tìm.** Đúng công thức trong docstring, chỉ với các từ **khác nhau** của câu hỏi không thuộc `STOPWORDS`.
+   `retrieve` sắp bằng khoá `(−điểm, chỉ số)`.
+
+4. **recall@k.** Bỏ qua câu hỏi không có nguồn; một câu "trúng" nếu ít nhất một trong k đoạn thuộc đúng tài liệu nguồn.
+
+5. **Prompt.** Đúng từng dòng như docstring: hai dòng hướng dẫn, một dòng trống, các nguồn `[n] (tài liệu) đoạn`, một dòng
+   trống, `Câu hỏi: …`. Test kiểm tra từng dòng.
+
+6. **Trả lời.** Duyệt các đoạn tìm được theo thứ tự (`n` từ 1), duyệt từng câu, giữ câu có độ phủ cao nhất (hoà: câu
+   trước). Dưới ngưỡng thì trả về `(REFUSAL, None)`; ngược lại `(câu + " [n]", tài liệu)`.
+
+7. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   8 documents, 24 chunks of at most 40 words
+
+   Q: Món đặt trước được giữ ở kệ bao lâu?
+   A: Món đặt trước được giữ ở kệ lấy món 10 phút sau giờ hẹn; quá 10 phút, món được bỏ và đơn tính là không đến lấy. [1]   (nguồn: dat-truoc)
+
+   Q: Điểm Mây có hạn bao lâu?
+   A: Điểm có hạn 12 tháng kể từ ngày tích. [1]   (nguồn: thanh-vien)
+
+   Q: Wifi của quán mật khẩu là gì?
+   A: Mình không tìm thấy thông tin này trong tài liệu của quán.
+
+   prompt for an LLM:
+   ------------------------------------------------------------
+   Bạn là trợ lý của Cà phê Mây. Chỉ trả lời bằng thông tin trong các nguồn dưới đây và ghi số nguồn, ví dụ [1].
+   Nếu các nguồn không có câu trả lời, hãy nói: "Mình không tìm thấy thông tin này trong tài liệu của quán."
+
+   [1] (huy-hoan-tien) Nếu thanh toán lỗi mà tài khoản vẫn bị trừ tiền, tiền được hoàn tự động trong 3 ngày làm việc. Tiền hoàn trả về đúng ví hoặc thẻ đã dùng để thanh toán.
+   [2] (huy-hoan-tien) Khi barista đã bắt đầu làm món, đơn không huỷ được nữa. Nếu thanh toán lỗi mà tài khoản vẫn bị trừ tiền, tiền được hoàn tự động trong 3 ngày làm việc.
+
+   Câu hỏi: Thanh toán lỗi nhưng bị trừ tiền thì bao lâu được hoàn?
+   ------------------------------------------------------------
+
+   retrieval:  recall@1 100%   recall@2 100%   recall@3 100%   recall@5 100%
+   min_coverage 0.3: answered 94% of 16, refused 75% of 4
+   min_coverage 0.5: answered 94% of 16, refused 75% of 4
+   min_coverage 0.7: answered 88% of 16, refused 75% of 4
+   min_coverage 0.9: answered 69% of 16, refused 100% of 4
+     wrong: Món nào có đậu phộng, tôi bị dị ứng thì làm sao? -> Cửa hàng dùng sữa bò, đậu nành, hạnh nhân và đậu phộng trong một số món. [1]
+     wrong: Thành viên hạng Bạc được giảm bao nhiêu phần trăm? -> Thành viên hạng Vàng, chi tiêu từ 3 triệu đồng mỗi năm, được giảm 10 phần trăm mọi đơn. [1]
+   ```
+
+   Chú ý prompt mẫu: hai nguồn đều chứa câu về hoàn tiền, vì đoạn thứ hai **gối** lại câu đó. Đó là cái giá nhỏ của việc
+   gối câu, đổi lấy việc không ý nào bị cắt đôi.
+
+   Trên tập tài liệu nhỏ này, bước tìm hoàn hảo (recall@1 = 100 %): mọi lỗi còn lại nằm ở **bước trả lời**. Hai câu sai
+   ở ngưỡng mặc định (0,5) là hai kiểu lỗi kinh điển:
+
+   - **Dị ứng**: tìm đúng tài liệu, nhưng câu liệt kê thành phần khớp nhiều từ hơn câu "báo nhân viên". Sai câu, đúng nguồn.
+   - **Hạng Bạc**: không có trong tài liệu, nhưng câu về hạng Vàng khớp gần hết các từ. Trả lời tự tin bằng thông tin của
+     thứ khác.
+
+   Nâng ngưỡng lên 0,9 thì từ chối được hết 4 câu không có nguồn, nhưng cũng từ chối nhầm 4 câu có nguồn (69 % trả lời
+   đúng thay vì 94 %).
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Không gối câu (`start = end`) | `test_chunks_with_overlap` hỏng; còn 19 đoạn thay vì 24. Trên 8 tài liệu ngắn này kết quả đánh giá không đổi — tài liệu dài hơn mới thấy ý bị cắt đôi |
+   | BM25 không bão hoà (`score += idf · f`) | `test_by_hand` hỏng: đoạn lặp "trà trà" được cộng gấp đôi |
+   | Trích dẫn bằng chỉ số đoạn trong chỉ mục thay vì vị trí trong danh sách tìm được | `test_answer_and_cite` hỏng: câu về giữ món kết thúc bằng "[6]", trong khi prompt chỉ có [1] tới [3] |
+   | `min_coverage=0` | Không bao giờ từ chối: chỉ còn 25 % câu không có nguồn được từ chối |
+   | Bỏ `STOPWORDS` (cả khi tìm lẫn khi trả lời) | Trả lời đúng giảm từ 94 % xuống 62,5 %: các từ phổ biến như "có", "bao", "được" làm loãng độ phủ, và câu nào nhiều từ phổ biến nhất thắng |
+   | Mọi từ có idf bằng 1 | Trả lời đúng giảm xuống 87,5 %: "hạn" và "mây" nặng như nhau |
+
+</Steps>
+
+<Aside type="tip" title="Thay bộ trả lời bằng LLM thật">
+Gửi `build_prompt(q, index, retrieve(q, index, 3))` tới API của một LLM, giữ nguyên `evaluate`. Bạn sẽ cần sửa `evaluate`
+ở hai chỗ: tìm số `[n]` trong câu trả lời để biết nguồn, và nhận diện câu từ chối (dặn mô hình dùng đúng câu `REFUSAL`).
+Chạy cả 20 câu, so với bộ trích xuất. Lỗi hạng Bạc có còn không?
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 7 test.
+- Với mỗi câu sai trong demo, bạn nói được lỗi nằm ở bước tìm hay bước trả lời.
+- Bạn chọn được một `min_coverage` cho Cà phê Mây và bảo vệ được lựa chọn đó bằng chi phí của hai loại sai.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `chunk` lặp mãi | Gối câu mà không tiến: `start = end − overlap` có thể bằng `start` | `max(end − overlap, start + 1)` |
+| Mất câu cuối của tài liệu | Dừng khi `end` vượt giới hạn thay vì khi câu cuối đã vào đoạn | `if end == len(sents): break` sau khi thêm đoạn |
+| Điểm BM25 lệch nhỏ so với test | Cộng một từ nhiều lần khi nó lặp trong câu hỏi | Duyệt **tập** từ của câu hỏi |
+| Câu trả lời đúng mà `test_answer_and_cite` hỏng | Thiếu dấu cách trước `[1]`, hoặc `n` đếm từ 0 | `f"{s} [{n}]"`, `enumerate(..., 1)` |
+| Kết quả đổi giữa các lần chạy | Duyệt `set` không theo thứ tự rồi cộng số thực | `sorted(q)` trước khi cộng |
+
+## Bài tập mở rộng
+
+1. **Sửa câu dị ứng.** Thêm một quy tắc: câu hỏi chứa "dị ứng" luôn trả về câu có "nhân viên", hoặc luôn từ chối và chuyển
+   cho người. Cách nào an toàn hơn? Viết thêm một case vào `QUESTIONS` để giữ quy tắc đó.
+2. **Tìm bằng embedding.** Thay `bm25` bằng cosin giữa vector TF-IDF (Lab 5.2) của câu hỏi và của từng đoạn. recall@1 thay
+   đổi thế nào? Thử viết lại vài câu hỏi bằng từ khác ("bao giờ đóng cửa") và so hai cách.
+3. **Câu hỏi khó hơn.** Viết 5 câu hỏi cần **hai** tài liệu ("đơn giao hàng có được giảm giá hạng Vàng và tích điểm
+   không?"). Bộ trả lời một câu làm được không? Đây là lý do cần một LLM thật ở bước cuối.
+
+## Tự kiểm tra
+
+<Quiz
+  q="recall@3 là 100 % nhưng trợ lý vẫn trả lời sai câu về dị ứng. Lỗi nằm ở đâu?"
+  options={[
+    'Ở bước tìm, vì cần k lớn hơn',
+    'Ở bước trả lời: đoạn đúng đã được tìm, nhưng cách chọn câu (độ phủ từ khoá) chọn câu liệt kê thành phần thay vì câu hướng dẫn',
+    'Ở tài liệu, vì tài liệu sai',
+  ]}
+  answer={1}
+>
+Đó là lý do đo hai bước riêng. Tăng k ở đây không giúp gì — chỉ làm prompt dài hơn.
+</Quiz>
+
+<Quiz
+  q="Câu hỏi về hạng Bạc (không tồn tại) được trả lời bằng thông tin hạng Vàng. Cách sửa nào nhắm đúng vào lỗi?"
+  options={[
+    'Tăng k từ 3 lên 10',
+    'Coi các từ phân biệt như tên hạng là bắt buộc: nếu câu trả lời thiếu một từ có idf cao của câu hỏi ("bạc"), từ chối — và thêm những câu hỏi như vậy vào bộ đánh giá',
+    'Bỏ tài liệu thành viên khỏi chỉ mục',
+  ]}
+  answer={1}
+>
+Độ phủ trung bình che mất việc thiếu đúng **một** từ quan trọng nhất. Một LLM thật cũng mắc lỗi này; prompt "chỉ trả lời
+từ nguồn" giảm nhưng không loại bỏ nó, nên bộ đánh giá phải có case để bắt.
+</Quiz>

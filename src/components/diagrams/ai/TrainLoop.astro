@@ -1,0 +1,34 @@
+---
+// Module 0: the four pieces of every training loop and how they turn into a cycle.
+import Figure from '../Figure.astro';
+const B = [
+  { x: 8, y: 100, w: 150, l1: 'Dữ liệu', l2: 'đầu vào x, nhãn y', cls: 'bx' },
+  { x: 230, y: 18, w: 200, l1: '1. Mô hình', l2: 'ŷ = f(x; w)', cls: 'bx-acc' },
+  { x: 506, y: 18, w: 206, l1: '2. Hàm mất mát', l2: 'L(ŷ, y): sai bao nhiêu?', cls: 'bx' },
+  { x: 506, y: 182, w: 206, l1: '3. Gradient', l2: '∂L/∂w: chỉnh w hướng nào?', cls: 'bx' },
+  { x: 230, y: 182, w: 200, l1: '4. Cập nhật', l2: 'w ← w − lr · ∂L/∂w', cls: 'bx-ok' },
+];
+const H = 62;
+---
+<Figure id="ai-loop" w={720} h={262} minWidth={620}
+  title="Vòng huấn luyện: dự đoán, đo sai, tính gradient, cập nhật"
+  desc="Dữ liệu gồm đầu vào x và nhãn y đi vào mô hình. Bước 1: mô hình dự đoán y mũ bằng f của x với tham số w. Bước 2: hàm mất mát đo dự đoán sai bao nhiêu so với nhãn. Bước 3: gradient cho biết chỉnh w theo hướng nào để mất mát giảm. Bước 4: cập nhật w bằng w trừ learning rate nhân gradient, rồi quay lại bước 1. Lặp lại hàng nghìn lần."
+  caption="Mọi mô hình trong track này — từ đường thẳng ở Module 2 tới transformer ở Module 6 — đều học bằng đúng vòng này. Chỉ có bước 1 (hình dạng của f) là khác.">
+  {B.map((b) => (
+    <>
+      <rect class={b.cls} x={b.x} y={b.y} width={b.w} height={H} rx="10" />
+      <text class="t-b t-mid" x={b.x + b.w / 2} y={b.y + 26}>{b.l1}</text>
+      <text class="t-sm t-mid t-mono" x={b.x + b.w / 2} y={b.y + 46}>{b.l2}</text>
+    </>
+  ))}
+  <path class="ln" d="M 158 118 Q 194 49 228 49" marker-end="url(#ai-loop-arr)" />
+  <path class="ln dash" d="M 158 150 Q 330 150 504 70" marker-end="url(#ai-loop-arr)" />
+  <text class="t-sm t-muted" x="200" y="140">nhãn y</text>
+  <line class="ln-acc" x1="430" y1="49" x2="504" y2="49" marker-end="url(#ai-loop-arr-acc)" />
+  <line class="ln-acc" x1="609" y1="80" x2="609" y2="180" marker-end="url(#ai-loop-arr-acc)" />
+  <line class="ln-acc" x1="506" y1="213" x2="432" y2="213" marker-end="url(#ai-loop-arr-acc)" />
+  <line class="ln-acc" x1="330" y1="182" x2="330" y2="82" marker-end="url(#ai-loop-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x="470" y="134">một vòng = một bước</text>
+  <text class="t-sm t-acc t-mid" x="470" y="150">lặp hàng nghìn lần</text>
+  <text class="t-sm t-muted t-mid" x="360" y="258">Dùng mô hình (inference) chỉ chạy bước 1; huấn luyện (training) chạy cả vòng.</text>
+</Figure>

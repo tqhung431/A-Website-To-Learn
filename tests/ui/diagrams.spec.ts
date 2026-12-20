@@ -52,6 +52,17 @@ const THEORY = [
   '08-capstone/01-brd-and-presenting/',
   '08-capstone/03-lab-presentation/',
 ].map((p) => `business-analysis/${p}`), ...[
+  '',
+  '00-foundations/01-what-is-ai/',
+  '01-math/01-just-enough-math/',
+  '02-regression/01-regression/',
+  '03-classification/01-classification/',
+  '04-neural-networks/01-neural-networks/',
+  '05-text/01-text-as-numbers/',
+  '06-transformers/01-attention/',
+  '07-llms/01-llms-in-practice/',
+  '08-capstone/01-rag/',
+].map((p) => `ai/${p}`), ...[
   '00-getting-started/01-what-is-bsp/',
   '01-foundations/01-boot-process/',
   '02-yocto-basics/01-yocto-architecture/',
