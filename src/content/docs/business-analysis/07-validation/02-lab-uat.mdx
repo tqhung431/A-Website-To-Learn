@@ -1,0 +1,198 @@
+---
+title: "Lab 7.1: Kế hoạch UAT, kịch bản và phân loại kết quả"
+description: Lập ma trận truy vết cho lát cắt chạy thử, viết kế hoạch UAT với tiêu chí vào và ra, viết mười kịch bản nghiệm thu từ tiêu chí chấp nhận, rồi phân loại sáu phát hiện sau ngày UAT đầu tiên thành lỗi hay yêu cầu thay đổi và đề xuất có chạy thử ngày 1/2 hay không.
+sidebar:
+  order: 2
+lab:
+  duration: 75 phút
+  level: Nâng cao
+  requires: ['Lab 5.1', 'Bài "Kiểm chứng"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+
+## Mục tiêu
+
+- Lập **ma trận truy vết** từ mục tiêu tới kịch bản UAT, và tìm lỗ hổng.
+- Viết **kế hoạch UAT**: ai, khi nào, ở đâu, thiết bị, dữ liệu, tiêu chí vào và ra.
+- Viết **kịch bản** từ tiêu chí chấp nhận, bằng ngôn ngữ của người dùng.
+- **Phân loại** phát hiện (lỗi, yêu cầu thay đổi, câu hỏi) theo mức độ, và đưa ra đề xuất **có / không** chạy thử.
+
+## Lý thuyết cần biết
+
+Đọc bài "Kiểm chứng". Bạn dùng mục tiêu (Lab 0.1), nguyên nhân gốc (Lab 2.2), story và lát cắt (Lab 4.1, 5.1), tiêu
+chí và quy tắc (Lab 4.2).
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Email" title="Lịch UAT" from="Anh Tuấn, IT">
+
+Bản dựng hoàn chỉnh lên môi trường thử tối thứ Tư 27/1. UAT ở Láng Hạ thứ Năm 28/1, 9:00–11:30 (sau giờ đông), sửa lỗi
+chiều 28 và sáng 29, chạy lại phần lỗi chiều thứ Sáu 29/1. Thanh toán dùng chế độ thử của cổng, không trừ tiền thật.
+Máy tính bảng của quán đã cài màn hình pha chế.
+
+</CaseFile>
+
+<CaseFile kind="Tin nhắn" title="Điều kiện để chị gật đầu" from="Chị Lan, vận hành">
+
+Chị chỉ cho chạy thử nếu: tiền không bao giờ sai, khung giờ không bao giờ nhận quá số ly, và anh Đức với hai bạn tự dùng
+được mà không cần em đứng cạnh. Cái gì xấu xấu một chút thì chạy thử rồi sửa cũng được.
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Ma trận truy vết** cho 11 story của lát cắt: mục tiêu → nguyên nhân gốc → story → tiêu chí → kịch bản UAT. Đánh dấu
+   mọi ô trống. Mục tiêu nào không thể kiểm trong UAT?
+
+2. **Kế hoạch UAT** một trang: người tham gia theo vai trò, lịch, thiết bị, dữ liệu mẫu (món, khung, đơn có sẵn), cách ghi
+   lỗi.
+
+3. **Tiêu chí vào và ra.** Viết tiêu chí ra từ tin nhắn của chị Lan, bằng điều đếm được.
+
+4. **Mười kịch bản** UAT, mỗi kịch bản: mã, người chạy, bước (ngôn ngữ người dùng), kết quả mong đợi, liên kết tiêu chí.
+   Phải có: một đơn trọn vòng đời, đặt vượt chỗ, thanh toán lỗi, huỷ đúng và quá hạn, tạm ngưng, hết món, đơn nhóm.
+
+5. **Mẫu ghi phát hiện**: mã, mô tả, bước tái hiện, mong đợi, thực tế, mức, loại (lỗi / thay đổi / câu hỏi), người nhận.
+
+6. **Phân loại kết quả ngày 28/1** (dưới đây) và viết đề xuất cho chị Lan: chạy thử 1/2 hay hoãn, với điều kiện gì.
+
+</Steps>
+
+<CaseFile kind="Kết quả" title="Phát hiện sau UAT ngày 28/1" from="Ghi bởi BA">
+
+| # | Phát hiện | Ai báo |
+| --- | --- | --- |
+| F1 | Khung 7:30 còn 2 ly, đặt 3 ly vẫn được nhận. | Khoa |
+| F2 | Trên màn hình pha chế, mã đơn hơi nhỏ, đứng ở máy pha khó đọc. | Mai |
+| F3 | Trên iPhone, thông báo "đồ đã xong" không tới nếu khách chưa thêm trang vào màn hình chính. | Khách quen |
+| F4 | Huỷ lúc 7:16 cho khung 7:45 vẫn được hoàn tiền. | BA |
+| F5 | Báo hết Cold brew ở Láng Hạ thì Cold brew cũng biến mất khỏi menu Trần Duy Hưng. | Anh Đức |
+| F6 | "Cho anh nút in danh sách đơn của khung kế tiếp." | Anh Đức |
+
+Các kịch bản khác đạt. Anh Đức, Mai, Khoa tự làm hết các kịch bản của vai trò mình sau 10 phút hướng dẫn.
+
+</CaseFile>
+
+<Aside type="caution" title="Đừng chạy kịch bản thay người dùng">
+Nếu BA cầm máy và bấm, UAT chỉ chứng minh BA dùng được hệ thống. Đưa máy cho anh Đức, đọc nhiệm vụ, và im lặng ghi.
+</Aside>
+
+## Checkpoint
+
+<Rubric pass={8} items={[
+  'Ma trận có đủ 11 story và chỉ ra mục tiêu G-1, G-2 không kiểm được trong UAT (phải đo trong chạy thử).',
+  'Tiêu chí ra có "0 lỗi nặng về tiền hoặc sức chứa" và "người dùng tự làm không cần hỗ trợ".',
+  'Có kịch bản đặt vượt chỗ còn lại, và kịch bản huỷ đúng mốc và quá mốc 30 phút.',
+  'Có kịch bản đơn nhóm (≥ 6 ly) và kịch bản thanh toán lỗi.',
+  'Kịch bản viết bằng ngôn ngữ người dùng ("đặt 3 ly cho khung 7:30"), không phải ngôn ngữ kỹ thuật.',
+  'F1 là lỗi nặng (BR-07), F4 là lỗi nặng về tiền (BR-09).',
+  'F6 là yêu cầu thay đổi; F2 là thay đổi nhỏ hoặc lỗi nhẹ có lý do.',
+  'F5 được nhận ra là yêu cầu thiếu (hết món theo từng cửa hàng), liên hệ bài tập Lab 6.1.',
+  'F3 có cách vòng cho chạy thử.',
+  'Đề xuất có điều kiện rõ: sửa F1, F4 và chạy lại trước khi chạy thử.',
+]} />
+
+<ModelAnswer title="Lab 7.1 — một lời giải tốt">
+
+**1. Ma trận truy vết (rút gọn)**
+
+| Mục tiêu | Nguyên nhân | Story | Tiêu chí | UAT |
+| --- | --- | --- | --- | --- |
+| G-1 | RC-1, RC-3 | S-01 xem menu | AC-1, AC-2 | UAT-01 |
+| G-1 | RC-3 | S-02 chọn khung | AC-1…AC-6 | UAT-01, UAT-02, UAT-03 |
+| G-1 | RC-2 | S-03 gợi ý khung | AC-1 | UAT-02 |
+| G-1 | RC-1 | S-04 trả tiền | AC-1…AC-4 | UAT-01, UAT-04 |
+| G-1 | RC-3 | S-05 báo xong | AC-1, AC-2 | UAT-01 |
+| G-1 | RC-2 | S-06 đặt tối trước | AC-1, AC-2 | UAT-08 |
+| G-1 | RC-3 | S-08 màn hình pha | AC-1…AC-3 | UAT-01, UAT-07 |
+| G-1 | RC-3 | S-11 đánh dấu kệ | AC-1 | UAT-01 |
+| G-2, G | RC-2 | S-12 tạm ngưng | AC-1, AC-2 | UAT-06 |
+| G | — | S-09 hết món | AC-1, AC-2 | UAT-09 |
+| G | — | S-14 không tới lấy | AC-1 | UAT-10 |
+
+Ô trống: G-1 (chờ ≤ 4 phút), G-2 (bỏ về ≤ 5 %) và guardrail (điểm đồ uống) **không kiểm được trong UAT** — chỉ đo được
+khi chạy thử với khách thật. Thêm vào kế hoạch chạy thử: bấm giờ và đếm bỏ về 3 sáng mỗi tuần ở 2 quán.
+
+**2–3. Kế hoạch UAT**
+
+- **Người:** anh Đức (cửa hàng trưởng), Mai và Khoa (pha chế), 3 khách quen (một lớn tuổi, một đặt hộ). BA điều phối và
+  ghi; anh Tuấn hỗ trợ kỹ thuật, không bấm thay.
+- **Khi nào, ở đâu:** Láng Hạ, 28/1 9:00–11:30; chạy lại 29/1 14:00–15:30.
+- **Thiết bị:** máy tính bảng của quán; điện thoại của chính người thử (ít nhất 1 iPhone, 1 Android).
+- **Dữ liệu mẫu:** menu thật 12 món; khung ngày 28/1 với sức chứa thật; một khung đã có 6/8 ly; thanh toán chế độ thử.
+- **Tiêu chí vào:** bản dựng trên môi trường thử từ 27/1; 11 story đã qua kiểm thử của đơn vị phần mềm; không lỗi chặn
+  đã biết.
+- **Tiêu chí ra:** 100 % kịch bản đã chạy; **0 lỗi chặn hoặc nặng** còn mở; mọi lỗi trung bình có cách vòng; anh Đức,
+  Mai, Khoa tự hoàn thành kịch bản của mình **không cần hỗ trợ** sau tối đa 15 phút hướng dẫn.
+
+**4. Kịch bản (rút gọn)**
+
+| Mã | Ai | Nhiệm vụ | Mong đợi | Tiêu chí |
+| --- | --- | --- | --- | --- |
+| UAT-01 | Khách + Khoa | Đặt 2 ly lấy 10:15, trả tiền, chờ, lấy | Đơn hiện lúc 10:10; báo khi lên kệ; mã khớp | S-02, S-04, S-05, S-08, S-11 |
+| UAT-02 | Khách | Đặt 3 ly cho khung còn 2 ly | Bị từ chối, được gợi ý 2 khung khác | S-02 AC-3, S-03 |
+| UAT-03 | Khách | Đặt 2 ly cho khung còn đúng 2 ly | Được nhận; khung hiện "đầy" | S-02 AC-2 |
+| UAT-04 | Khách | Trả tiền với thẻ thử bị từ chối | Đơn không tạo, chỗ không bị giữ | S-04 AC-3 |
+| UAT-05 | Khách | Huỷ đúng 30 phút trước khung, rồi huỷ đơn khác 29 phút trước | Lần 1 hoàn tiền; lần 2 không huỷ được | BR-09 |
+| UAT-06 | Anh Đức | Tạm ngưng nhận đơn tới 11:00 | Khách không chọn được khung trước 11:00; đơn cũ giữ nguyên | S-12 |
+| UAT-07 | Mai | Xem màn pha chế lúc 10:08 với đơn khung 10:15 | Đơn chưa hiện; hiện lúc 10:10 | S-08, BR-10 |
+| UAT-08 | Khách đặt hộ | Tối 27/1 đặt 9 ly cho khung 8:30 sáng 28/1 | Được nhận (khung ngoài cao điểm, sức chứa 20) | S-06, BR-05 |
+| UAT-09 | Khoa | Báo hết Cold brew | Khách không thêm được Cold brew | S-09 |
+| UAT-10 | Anh Đức | Xem đơn không tới lấy của một khung đã quá 30 phút | Đơn hiện trong danh sách | S-14, BR-08 |
+
+**6. Phân loại và đề xuất**
+
+| # | Loại | Mức | Lý do | Xử lý |
+| --- | --- | --- | --- | --- |
+| F1 | Lỗi | Nặng | Trái BR-07; làm vỡ giới hạn công suất | Sửa 28–29/1, chạy lại UAT-02, UAT-03 |
+| F4 | Lỗi | Nặng | Trái BR-09; sai tiền | Sửa, chạy lại UAT-05 |
+| F3 | Giới hạn kỹ thuật | Trung bình | Đã biết từ Lab 5.1 | Cách vòng: màn đơn tự cập nhật trạng thái; hướng dẫn "thêm vào màn hình chính" trên màn đơn |
+| F5 | Yêu cầu thiếu | Trung bình | Yêu cầu không nói "hết món theo cửa hàng" | CR-05; cách vòng cho chạy thử: chỉ báo hết món khi cả hai quán đều hết, quán kia gọi điện báo |
+| F2 | Thay đổi nhỏ | Nhẹ | Không có yêu cầu cỡ chữ; nhưng ghi chép Lab 6.2 nói "chữ to" — có thể coi là lỗi nhẹ | Đề nghị sửa nếu kịp (cấu hình cỡ chữ) |
+| F6 | Yêu cầu thay đổi | — | Tính năng mới | CR-06, phân tích sau chạy thử tuần 1 |
+
+> **Đề xuất cho chị Lan:** chạy thử 1/2 **nếu** F1 và F4 được sửa và chạy lại đạt chiều 29/1. Hai lỗi này đúng là hai điều
+> chị đặt điều kiện (tiền, sức chứa). Người dùng đã tự làm được mọi kịch bản. F3, F5 có cách vòng; F2, F6 ghi nhận. Nếu
+> chiều 29/1 F1 hoặc F4 chưa đạt: hoãn chạy thử sang 17/2 (sau Tết) thay vì chạy khi sai tiền.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Tiêu chí ra "không còn lỗi".** Không bao giờ đạt, nên sẽ bị bỏ qua. Ghi rõ mức lỗi nào được phép còn mở.
+- **Mọi phát hiện đều là "lỗi".** F6 là tính năng mới. Gọi nó là lỗi là đẩy việc mới cho đội phần mềm miễn phí, và làm
+  hỏng ước lượng.
+- **Kịch bản như tài liệu kỹ thuật.** "POST /orders với qty=3" — anh Đức không chạy được. Viết như nhiệm vụ đời thường.
+- **Không có đề xuất.** Bảng phân loại không đủ; chị Lan cần một câu "chạy hay hoãn, với điều kiện gì".
+
+## Bài tập mở rộng
+
+1. Viết lại F5 thành một story có tiêu chí chấp nhận, và đánh giá nó nên vào lát cắt nào.
+2. Thiết kế phiếu đo cho chạy thử để trả lời G-1, G-2 và guardrail: ai đo, khi nào, bằng gì.
+
+## Tự kiểm tra
+
+<Quiz
+  q="F5: báo hết món ở Láng Hạ làm món biến mất ở Trần Duy Hưng. Không yêu cầu nào nói hết món theo cửa hàng. Đây là gì?"
+  options={['Lỗi của đội phần mềm', 'Yêu cầu thiếu — đi qua kiểm soát thay đổi, và là bài học cho BA', 'Không phải vấn đề', 'Lỗi chặn']}
+  answer={1}
+>
+Hệ thống không làm khác yêu cầu nào; yêu cầu đã bỏ ngỏ. Đó là thay đổi. Bài tập mở rộng của Lab 6.1 đã gợi ý đúng câu
+hỏi này — một lý do để làm hết bài tập mở rộng.
+</Quiz>
+
+<Quiz
+  q="Vì sao bài mẫu đề xuất hoãn tới sau Tết nếu F1 hoặc F4 chưa sửa xong, thay vì chạy thử và sửa dần?"
+  options={['Vì Tết là ngày đẹp', 'Vì đó là đúng hai điều chị Lan đặt làm điều kiện: tiền và sức chứa; chạy khi sai tiền làm mất lòng tin của khách và quán', 'Vì đội phần mềm nghỉ Tết', 'Vì UAT chưa xong']}
+  answer={1}
+>
+Tiêu chí ra được viết từ điều kiện của người có quyền. Khi tiêu chí không đạt, đề xuất đi theo tiêu chí — không theo áp
+lực ngày tháng.
+</Quiz>

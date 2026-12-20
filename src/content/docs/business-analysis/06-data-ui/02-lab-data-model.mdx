@@ -1,0 +1,170 @@
+---
+title: "Lab 6.1: Mô hình dữ liệu, từ điển dữ liệu và vòng đời đơn hàng"
+description: Từ story, quy tắc và một email đặt đơn nhóm, tìm thực thể và quan hệ, vẽ ERD khái niệm, viết từ điển dữ liệu cho mười thuộc tính quan trọng, vẽ vòng đời đơn hàng, và trả lời sáu câu hỏi dữ liệu của đội phần mềm — hoặc biết hỏi ai.
+sidebar:
+  order: 2
+lab:
+  duration: 60 phút
+  level: Trung bình
+  requires: ['Lab 4.2', 'Bài "Dữ liệu và giao diện"']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+import Erd from '../../../../components/diagrams/ba/Erd.astro';
+import OrderStates from '../../../../components/diagrams/ba/OrderStates.astro';
+
+## Mục tiêu
+
+- Tìm **thực thể** và **quan hệ** từ story và quy tắc, và đọc chúng thành câu.
+- Vẽ **ERD khái niệm** với bản số một – nhiều.
+- Viết **từ điển dữ liệu** có ý nghĩa, quy tắc và nguồn.
+- Vẽ **vòng đời** của đơn hàng, và trả lời câu hỏi dữ liệu của đội kỹ thuật bằng quyết định nghiệp vụ.
+
+## Lý thuyết cần biết
+
+Đọc bài "Dữ liệu và giao diện". Bạn dùng story (Lab 4.1), quy tắc BR-01…BR-10 (Lab 4.2) và bảng ngoại lệ (Lab 3.2).
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Email" title="Đơn cho phòng mình sáng thứ Hai" from="Chị Thư, người đặt hộ · gửi anh Đức, chuyển cho BA làm ví dụ">
+
+Anh Đức ơi, sáng thứ Hai 1/2 cho phòng em 9 ly lấy lúc 8:15 nhé: 4 cà phê sữa đá (1 ly ít đường), 3 bạc xỉu, 2 trà đào
+(1 ly không đá). Anh xuất hoá đơn tên Công ty Bảo hiểm An Phát giúp em. Nếu Minh nghỉ thì bớt 1 bạc xỉu, em báo trước
+7:30.
+
+</CaseFile>
+
+<CaseFile kind="Tin nhắn" title="Mấy câu hỏi dữ liệu" from="Lập trình viên của đơn vị làm phần mềm · qua anh Tuấn">
+
+1. Khách định danh bằng gì? Email, số điện thoại, hay tài khoản?
+2. Nếu giá món đổi vào ngày 15/2, đơn đặt từ tối 14/2 cho sáng 15/2 tính giá nào?
+3. "Ít đường", "không đá" — là lựa chọn cố định hay ô ghi chú tự do?
+4. Đơn huỷ có trả lại sức chứa cho khung không?
+5. Sửa đơn (bớt 1 ly như email chị Thư) có cho không, hay huỷ đặt lại?
+6. Mã lấy 3 số là duy nhất trong ngày, trong khung, hay toàn hệ thống?
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tìm thực thể**: gạch chân mọi danh từ trong story S-01…S-17 và email của chị Thư. Gom các từ cùng nghĩa ("đơn",
+   "order"), bỏ những từ chỉ là thuộc tính ("giá", "giờ"). Mục tiêu: 6–8 thực thể.
+
+2. **Quan hệ**: với mỗi cặp liên quan, viết một câu "một A có một/nhiều B; một B thuộc một/nhiều A". Có cặp nhiều – nhiều
+   nào không? Thêm thực thể ở giữa.
+
+3. **Vẽ ERD** khái niệm: hộp, thuộc tính chính, khoá, đường nối có "1" và "n".
+
+4. **Từ điển dữ liệu** cho 10 thuộc tính quan trọng nhất, đủ các cột: ý nghĩa, kiểu, bắt buộc, ví dụ, quy tắc, nguồn.
+
+5. **Vòng đời đơn hàng**: các trạng thái và sự kiện chuyển, gồm mọi ngoại lệ của Lab 3.2 có ảnh hưởng tới đơn.
+
+6. **Trả lời sáu câu hỏi** của lập trình viên. Với câu nào bạn không được tự quyết, ghi ai quyết và đề xuất của bạn.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Có thực thể Dòng đơn (hoặc tương đương) giữa Đơn hàng và Món.',
+  'Khung giờ là một thực thể có sức chứa, không chỉ là một thuộc tính "giờ lấy" của đơn.',
+  'Mỗi quan hệ có bản số, và đọc được thành câu.',
+  'Từ điển có cột nguồn, và giá lúc đặt được ghi là lấy từ Món lúc đặt, không đổi sau đó.',
+  'Vòng đời có trạng thái cho thanh toán lỗi, đã huỷ, không tới lấy.',
+  'Câu 2 (giá đổi) được trả lời bằng giá lúc đặt, có lý do.',
+  'Câu 4 (huỷ trả lại sức chứa) được trả lời "có", gắn với BR-07.',
+  'Câu 5 (sửa đơn) được nhận ra là chưa có quy tắc, và chuyển cho chị Lan quyết, có đề xuất.',
+  'Email chị Thư được dùng để phát hiện ít nhất một yêu cầu mới (ghi chú từng ly, tên công ty cho hoá đơn).',
+]} />
+
+<ModelAnswer title="Lab 6.1 — một lời giải tốt">
+
+**1–3. Thực thể, quan hệ, ERD**
+
+<Erd />
+
+Câu kiểm tra: một khách có nhiều đơn; một đơn của đúng một khách. Một khung giờ có nhiều đơn; một đơn thuộc đúng một
+khung (BR-06). Một đơn có một hoặc nhiều dòng; một dòng thuộc một đơn. Một món nằm trong nhiều dòng. Một đơn có thể có
+nhiều lần thanh toán (lần đầu lỗi, lần sau thành công). Một cửa hàng có nhiều khung giờ.
+
+**4. Từ điển dữ liệu (10 dòng)**
+
+| Thuộc tính | Ý nghĩa | Kiểu | Bắt buộc | Ví dụ | Quy tắc | Nguồn |
+| --- | --- | --- | --- | --- | --- | --- |
+| Khách.số điện thoại | Định danh khách | 10 số, bắt đầu 0 | Có | 0912 345 678 | Duy nhất; xác minh bằng mã OTP | Khách nhập |
+| Đơn.mã lấy | Mã khách đọc khi lấy, ghi trên ly | 3 chữ số | Có | 427 | Duy nhất trong một cửa hàng trong một ngày | Hệ thống |
+| Đơn.trạng thái | Vị trí trong vòng đời | Một trong 8 giá trị | Có | Trên kệ | Chỉ đổi theo sơ đồ trạng thái | Hệ thống, pha chế |
+| Đơn.tổng tiền | Số tiền khách trả | Số nguyên, đồng | Có | 67 000 | = tổng (số lượng × giá lúc đặt) | Hệ thống |
+| Đơn.tên xuất hoá đơn | Tên công ty trên hoá đơn | Chữ, ≤ 200 ký tự | Không | Công ty Bảo hiểm An Phát | — | Khách nhập (mới, từ email chị Thư) |
+| Dòng đơn.giá lúc đặt | Giá một ly lúc đặt | Số nguyên, đồng | Có | 35 000 | Không đổi sau khi trả tiền | Món.giá hiện tại lúc đặt |
+| Dòng đơn.tuỳ chọn | Đá, đường | Danh sách chọn | Không | ít đá | Chọn từ: ít / không đá; ít / không đường | Khách chọn |
+| Khung giờ.sức chứa | Số ly đặt trước tối đa | Số nguyên ≥ 0 | Có | 8 | BR-02, BR-03 | Cấu hình, cửa hàng trưởng |
+| Khung giờ.đã đặt | Tổng số ly của đơn đã trả, chưa huỷ | Số nguyên ≥ 0 | Có | 5 | ≤ sức chứa (BR-07) | Hệ thống tính |
+| Thanh toán.mã giao dịch | Mã của cổng thanh toán | Chữ | Có | do cổng cấp | Dùng để đối soát và hoàn tiền | Cổng thanh toán |
+
+Chú ý: "đã đặt" chỉ đếm đơn đã trả tiền và chưa huỷ. Đơn đang "chờ trả tiền" có giữ chỗ không? Đề xuất: giữ tối đa 10
+phút, rồi trả lại — cần chị Lan duyệt.
+
+**5. Vòng đời**
+
+<OrderStates />
+
+**6. Trả lời câu hỏi**
+
+| # | Trả lời | Ai quyết |
+| --- | --- | --- |
+| 1 | Số điện thoại, xác minh bằng OTP: khách văn phòng ai cũng có, không cần mật khẩu. | BA đề xuất, chị Lan duyệt |
+| 2 | Giá lúc đặt. Khách đã trả tiền theo giá đó. | Quy tắc nghiệp vụ, chị Lan xác nhận |
+| 3 | Lựa chọn cố định (ít/không đá, ít/không đường) — dễ đọc cho pha chế, dễ thống kê. Thêm ô ghi chú ngắn sau chạy thử nếu cần. | Chị Lan, anh Đức |
+| 4 | Có: huỷ trả lại số ly cho khung (giữ BR-07 đúng). | Theo BR-07, BR-09 |
+| 5 | **Chưa có quy tắc.** Đề xuất cho chạy thử: không sửa, chỉ huỷ (trước 30 phút) rồi đặt lại; đơn của chị Thư huỷ 1 ly thì hoàn tiền dòng đó. Cần chị Lan quyết. | Chị Lan |
+| 6 | Duy nhất trong một cửa hàng trong một ngày (tối đa 1 000 đơn, đủ cho một quán). | BA, đội phần mềm |
+
+**Yêu cầu mới từ email chị Thư:** tuỳ chọn theo từng ly (không theo đơn), tên xuất hoá đơn, và nhu cầu bớt ly — thêm vào
+danh sách story, đánh giá lại MoSCoW.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **"Giờ lấy" là một cột của Đơn.** Thế thì không có chỗ nào giữ sức chứa và số đã đặt. Khung giờ có thông tin riêng
+  nên là một thực thể.
+- **Từ điển chỉ có tên và kiểu.** Phần có giá trị là ý nghĩa, quy tắc và nguồn — kiểu dữ liệu thì đội kỹ thuật tự biết.
+- **Tự quyết câu 5.** "Có cho sửa đơn không" là chính sách với khách, có ảnh hưởng tới tiền và vận hành. BA đề xuất,
+  người có quyền quyết.
+
+## Bài tập mở rộng
+
+1. Món hết ở Láng Hạ nhưng còn ở Trần Duy Hưng: mô hình hiện tại ghi điều đó ở đâu? Thêm thực thể hay thuộc tính gì?
+2. Vẽ vòng đời của **Thanh toán** (khởi tạo, thành công, lỗi, đã hoàn, hoàn lỗi). Nó liên quan thế nào với vòng đời đơn?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Khung giờ “đã đặt” có nên đếm đơn đang chờ trả tiền không?"
+  options={[
+    'Có, luôn luôn',
+    'Không bao giờ',
+    'Là một câu hỏi nghiệp vụ: giữ chỗ trong một thời gian ngắn rồi trả lại là đề xuất hợp lý, cần người có quyền duyệt',
+    'Để đội phần mềm tự chọn',
+  ]}
+  answer={2}
+>
+Không đếm thì hai khách có thể cùng trả tiền cho chỗ cuối cùng. Đếm mãi thì khách bỏ dở chặn chỗ của người khác. Đây là
+chính sách, nên BA đề xuất và chị Lan duyệt.
+</Quiz>
+
+<Quiz
+  q="Email chị Thư ghi “1 ly ít đường”, “1 ly không đá”. Điều này nói gì về mô hình dữ liệu?"
+  options={['Không ảnh hưởng', 'Tuỳ chọn phải gắn với từng dòng / từng ly, không với cả đơn', 'Cần thêm thực thể Đường', 'Nên bỏ tuỳ chọn']}
+  answer={1}
+>
+Đơn nhóm có nhiều người với khẩu vị khác nhau. Một tài liệu đầu vào thật như email này thường lộ ra yêu cầu mà không story
+nào nhắc tới.
+</Quiz>

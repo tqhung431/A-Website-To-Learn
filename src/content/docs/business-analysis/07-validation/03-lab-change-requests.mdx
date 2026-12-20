@@ -1,0 +1,170 @@
+---
+title: "Lab 7.2: Xử lý yêu cầu thay đổi"
+description: Bốn yêu cầu thay đổi tới cùng một tuần — tích điểm, mở rộng 12 quán ngay, tăng sức chứa giờ cao điểm, tích hợp POS có phí — phân tích tác động của từng cái theo phạm vi, thời gian, chi phí, rủi ro và mục tiêu, dùng số liệu tuần chạy thử đầu tiên, và viết đề xuất quyết định.
+sidebar:
+  order: 3
+lab:
+  duration: 60–75 phút
+  level: Nâng cao
+  requires: ['Lab 7.1']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+
+## Mục tiêu
+
+- Ghi nhận yêu cầu thay đổi đúng cách: ai, gì, **vì sao**.
+- **Phân tích tác động** theo năm chiều, bằng số khi có.
+- Dùng **số liệu chạy thử** để biến một tranh luận thành một quyết định.
+- Viết **đề xuất** mà người có quyền quyết được trong năm phút.
+
+## Lý thuyết cần biết
+
+Đọc phần "Lỗi hay yêu cầu thay đổi?" và "Kiểm soát thay đổi" của bài "Kiểm chứng". Chạy thử đã bắt đầu đúng ngày 1/2
+sau khi F1 và F4 được sửa. Hôm nay là thứ Sáu 5/2, ngày cuối trước Tết.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Bảng tính" title="Số liệu tuần chạy thử đầu tiên (1–5/2)" from="Chị Lan · đo theo phiếu của Lab 7.1, 3 sáng mỗi quán">
+
+| Chỉ số, 7:00–8:30 | Trước (12/2026) | Láng Hạ | Trần Duy Hưng |
+| --- | --- | --- | --- |
+| Chờ trung vị ở quầy (khách tại chỗ) | 9 / 8,5 phút | 5,5 phút | 5 phút |
+| Người bỏ về / người tới quầy | 14,5 % / 13,1 % | 7,4 % | 6,9 % |
+| Đơn đặt trước / tổng đơn | — | 18 % | 15 % |
+| Khung 7:30 và 7:45 đầy lúc | — | trước 7:05 mỗi ngày | trước 7:15 mỗi ngày |
+| Từ lúc đơn hiện tới lúc lên kệ (trung vị) | — | 3 phút 40 giây | 3 phút 10 giây |
+| Đơn không tới lấy | — | 2,1 % | 3,0 % |
+| Điểm đồ uống (1–5) | 4,3 | 4,3 | 4,2 |
+
+</CaseFile>
+
+<CaseFile kind="Nhật ký" title="Yêu cầu thay đổi nhận trong tuần" from="BA">
+
+- **CR-01 · Vy, marketing:** "Thêm tích điểm vào app ngay sau Tết. Khách hỏi nhiều." Đơn vị phần mềm ước lượng 6 ngày công.
+- **CR-02 · Anh Quân:** "Chạy tốt rồi, sau Tết mở luôn 12 quán từ 17/2." (Đối thủ vừa mở app ở 3 quán gần Trần Duy Hưng.)
+- **CR-03 · Chị Lan:** "Tăng sức chứa khung 7:30 và 7:45 từ 8 lên 10 ly, khách đặt không kịp."
+- **CR-04 · Anh Tuấn:** SaoPOS báo giá API: 1 500 đ/đơn + 5 triệu phí kết nối mỗi quán. Đơn vị phần mềm ước lượng 8 ngày công.
+
+Thêm: cách làm tay của Lab 5.1 đang tốn kế toán ≈ 20 phút/ngày cho 2 quán; anh Đức nhập tổng vào POS mất ≈ 5 phút/ngày.
+Năng lực đơn vị phần mềm sau Tết: 20 ngày công cho tới 12/3.
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Ghi nhận.** Với mỗi CR: ai, muốn gì, và *vì sao* (viết lại lý do thành vấn đề, nếu cần hỏi lại thì ghi câu hỏi).
+
+2. **Đọc số liệu.** Ba câu: mục tiêu G-1, G-2 có đang đi đúng hướng không? Guardrail có bị vi phạm không? Điều gì khác giả
+   định của Lab 2.2 (30 % đặt trước)?
+
+3. **Phân tích tác động** từng CR: phạm vi, thời gian (ngày công, mốc), chi phí (một lần và lặp lại), rủi ro, mục tiêu.
+
+4. **CR-02 cần thêm**: với 12 quán, cách làm tay nào của Lab 5.1 sẽ vỡ? Tính thời gian kế toán và cửa hàng trưởng mỗi ngày.
+
+5. **CR-04 cần thêm**: tính chi phí API mỗi tháng cho 2 quán và cho 12 quán (giả sử 60 đơn đặt trước/quán/ngày, 26
+   ngày/tháng), so với chi phí làm tay.
+
+6. **Đề xuất** cho mỗi CR: duyệt / duyệt có điều kiện / hoãn / từ chối, và người quyết. Viết một bản tóm tắt nửa trang cho
+   anh Quân.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Nhận ra G-1 và G-2 cải thiện nhưng **chưa đạt** đích (5–5,5 phút so với ≤ 4; ≈ 7 % so với ≤ 5 %).',
+  'Nhận ra tỉ lệ đặt trước (15–18 %) thấp hơn giả định 30 %, và khung cao điểm đầy rất sớm.',
+  'Guardrail điểm đồ uống được kiểm và ghi là không vi phạm (giảm ≤ 0,1).',
+  'CR-03 được nối với số liệu: khung đầy trước 7:05–7:15, và thời gian pha còn dư so với 5 phút.',
+  'CR-03 được đề xuất thử ở một quán trước, có chỉ số theo dõi.',
+  'CR-02 có tính toán cách làm tay ở 12 quán, và chỉ ra điểm vỡ.',
+  'CR-04 có chi phí tháng ở 2 quán và 12 quán, so với chi phí làm tay.',
+  'CR-01 được hỏi lại "vì sao": tích điểm giải quyết mục tiêu nào.',
+  'Mỗi CR có người quyết đúng theo RACI.',
+]} />
+
+<ModelAnswer title="Lab 7.2 — một lời giải tốt">
+
+**2. Số liệu nói gì**
+
+- **Đi đúng hướng, chưa tới đích.** Chờ 9 → 5–5,5 phút (đích ≤ 4); bỏ về ≈ 14 % → ≈ 7 % (đích ≤ 5 %). Một tuần, 3 sáng mỗi
+  quán: xu hướng rõ, số chưa ổn định.
+- **Guardrail giữ.** Điểm đồ uống 4,3 → 4,3 và 4,2 (giảm ≤ 0,1).
+- **Khác giả định.** Chỉ 15–18 % đơn là đặt trước (giả định 30 %), **và** hai khung đông nhất đầy trước 7:05–7:15. Có thể
+  khách muốn đặt nhiều hơn mà không đặt được. Thời gian pha 3 phút 10 – 3 phút 40 giây cho thấy pha chế chưa bị quá tải ở
+  sức chứa 8.
+
+**3–5. Tác động**
+
+| | CR-01 tích điểm | CR-02 mở 12 quán 17/2 | CR-03 khung cao điểm 8 → 10 ly | CR-04 API SaoPOS |
+| --- | --- | --- | --- | --- |
+| Vì sao (vấn đề) | "Khách hỏi" — chưa rõ vấn đề; có thể là giữ khách quay lại | Đối thủ mở app gần quán | Khung đầy sớm; khách muốn đặt mà không được | Bỏ nhập tay, báo cáo theo món |
+| Phạm vi | Story mới, dữ liệu điểm, màn mới | Cấu hình 10 quán, máy tính bảng, đào tạo | Một số cấu hình (BR-02) | Story S-16 |
+| Thời gian | 6 ngày công | ≈ 3 ngày công cấu hình + 10 buổi đào tạo | ≈ 0 | 8 ngày công |
+| Chi phí lặp lại | — | Làm tay: kế toán ≈ 20 → ≈ 120 phút/ngày; 12 cửa hàng trưởng × 5 phút | — | 2 quán: 2 × 60 × 26 × 1 500 đ ≈ 4,7 triệu/tháng; 12 quán ≈ 28 triệu/tháng; + 5 triệu/quán một lần |
+| Rủi ro | Kéo năng lực khỏi việc gỡ mục tiêu | Mục tiêu chưa đạt ở 2 quán; cách làm tay vỡ; 8/10 quán mới chỉ có 1 máy | Máy thành nút thắt ở 7:30–7:45 | Phụ thuộc nhà cung cấp hết hợp đồng 9/2027 |
+| Mục tiêu | Không gỡ G-1, G-2 | Có thể đạt G-1, G-2 ở nhiều quán hơn — nếu mô hình đúng | Có thể tăng tỉ lệ đặt trước → G-1 | Không trực tiếp; gỡ chi phí làm tay |
+
+**Cách làm tay ở 12 quán:** kế toán đối soát 20 phút cho 2 quán → ≈ 120 phút/ngày cho 12 quán: **vỡ**. Cửa hàng trưởng nhập
+tổng POS 5 phút/quán: chịu được. Viết mã bằng bút: chịu được.
+
+**6. Đề xuất**
+
+| CR | Đề xuất | Người quyết |
+| --- | --- | --- |
+| CR-03 | **Duyệt có điều kiện:** thử 10 ly ở Láng Hạ 17–26/2, theo dõi thời gian pha (≤ 5 phút), chờ ở quầy, điểm đồ uống; giữ 8 ở Trần Duy Hưng để so. | Chị Lan |
+| CR-02 | **Hoãn tới 15/3, mở theo đợt:** đợt 1 thêm 4 quán có 2 máy sau khi 2 quán đầu đạt mục tiêu 3 tuần liền. Làm S-15 (báo cáo đối soát, 3 ngày công) trước khi mở rộng, vì đối soát tay vỡ ở 12 quán. | Anh Quân |
+| CR-04 | **Hoãn:** ở 2 quán, làm tay rẻ hơn (5 phút/ngày so với ≈ 4,7 triệu/tháng). Đưa vào quyết định mở rộng, và vào đàm phán hợp đồng POS tháng 9. | Anh Quân, chị Hà |
+| CR-01 | **Hoãn, hỏi lại vì sao:** đề nghị Vy đặt mục tiêu đo được (tỉ lệ khách quay lại?). Xem xét sau khi G-1, G-2 đạt. | Anh Quân |
+
+Dùng 20 ngày công sau Tết: S-15 báo cáo đối soát (3), CR-05 hết món theo cửa hàng (2), S-07 tự hoàn tiền (4), cấu hình 4
+quán đợt 1 (3) — 12 ngày, còn 8 ngày đệm.
+
+> **Tóm tắt cho anh Quân:** Tuần đầu chạy thử: khách chờ từ 9 xuống ≈ 5 phút, người bỏ về từ 14 % xuống ≈ 7 %, chất lượng
+> giữ nguyên — đúng hướng nhưng chưa tới đích (4 phút, 5 %). Hai khung đông nhất đầy trước 7:15, nên chị Lan sẽ thử tăng
+> sức chứa ở Láng Hạ. Em đề xuất **chưa** mở 12 quán ngày 17/2 mà mở 4 quán có 2 máy từ 15/3 nếu 2 quán đầu đạt mục tiêu
+> 3 tuần liền; trước đó làm báo cáo đối soát tự động vì kế toán không làm tay nổi cho 12 quán. Tích điểm và API POS để sau,
+> kèm số liệu. **Anh cần quyết:** đồng ý mở rộng theo đợt và mốc 15/3.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Đồng ý CR-02 vì CEO yêu cầu.** Anh Quân có quyền quyết, nhưng phải quyết với đủ thông tin. BA đưa con số; nói "không"
+  hay "có" là việc của anh.
+- **Từ chối CR-01 vì "ngoài phạm vi".** Phạm vi là của lần giao trước. Hỏi vì sao, và cho nó một đường đi.
+- **Đọc số liệu một tuần như sự thật.** 3 sáng mỗi quán là rất ít. Nói "xu hướng", và đề nghị đo tiếp.
+- **Bỏ qua tỉ lệ đặt trước thấp.** Đó là phát hiện quan trọng nhất: hoặc khách không muốn đặt, hoặc khung đầy chặn họ. CR-03
+  giúp phân biệt hai trường hợp.
+
+## Bài tập mở rộng
+
+1. Đối thủ mở app ở 3 quán gần Trần Duy Hưng. Thiết kế một chỉ số để biết mình có đang mất khách vì điều đó không.
+2. Viết lại CR-01 thành một đề xuất có mục tiêu SMART, như Vy nên viết.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Khung cao điểm đầy trước 7:15 mỗi ngày, và đặt trước chỉ 15–18 % đơn. Giải thích nào nên được kiểm trước?"
+  options={['Khách không thích app', 'Sức chứa khung đang chặn khách muốn đặt; tăng sức chứa (có đo) sẽ cho biết', 'Do Tết', 'Do giá cao']}
+  answer={1}
+>
+Khung đầy sớm là bằng chứng có cầu bị chặn. Thử tăng sức chứa ở một quán và so với quán kia là cách rẻ để tách hai giải
+thích.
+</Quiz>
+
+<Quiz
+  q="Vì sao bài mẫu đề nghị làm báo cáo đối soát (S-15) trước khi mở rộng?"
+  options={['Vì kế toán yêu cầu', 'Vì cách làm tay của nó vỡ ở 12 quán (≈ 120 phút/ngày), đúng như cột “chịu được tới” của Lab 5.1 cảnh báo', 'Vì nó rẻ nhất', 'Vì nó có trong MVP']}
+  answer={1}
+>
+Cách làm tay là món nợ có hạn. Lab 5.1 ghi giới hạn của từng cách làm tay chính là để lúc này biết món nợ nào phải trả
+trước khi mở rộng.
+</Quiz>

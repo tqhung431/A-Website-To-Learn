@@ -43,6 +43,13 @@ const THEORY = [
   '03-process/01-process-modelling/',
   '03-process/03-lab-to-be/',
   '04-requirements/01-requirements/',
+  '05-prioritisation/01-prioritisation/',
+  '05-prioritisation/02-lab-story-map/',
+  '06-data-ui/01-data-and-ui/',
+  '06-data-ui/03-lab-wireframe/',
+  '07-validation/01-validation/',
+  '08-capstone/01-brd-and-presenting/',
+  '08-capstone/03-lab-presentation/',
 ].map((p) => `business-analysis/${p}`), ...[
   '00-getting-started/01-what-is-bsp/',
   '01-foundations/01-boot-process/',

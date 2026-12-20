@@ -1,0 +1,36 @@
+---
+// Lab 6.2 model answer: the barista tablet screen, orders grouped by pickup slot.
+import Figure from '../Figure.astro';
+const cols: [string, string, [string, string[], boolean][]][] = [
+  ['7:30–7:45', 'đang lấy', [['427', ['1 Cà phê sữa đá', '1 Bạc xỉu · ít đá'], true], ['115', ['3 Cà phê sữa đá'], true]]],
+  ['7:45–8:00', 'pha ngay', [['302', ['2 Trà đào'], false], ['618', ['1 Cold brew', '1 Bạc xỉu'], false], ['940', ['1 Cà phê đen'], false]]],
+  ['8:00–8:15', 'hiện lúc 7:55', []],
+];
+const CX = (i: number) => 20 + i * 236, CW = 222;
+---
+<Figure id="ba-board" w={740} h={330} minWidth={640}
+  title="Màn hình pha chế trên máy tính bảng"
+  desc="Thanh trên: Láng Hạ, 7:47, nút báo hết món, nút tạm ngưng nhận đơn. Ba cột theo khung giờ. Khung 7:30 đến 7:45, đang lấy: đơn 427 và 115 đã lên kệ. Khung 7:45 đến 8:00, pha ngay: đơn 302 hai trà đào, đơn 618 một cold brew một bạc xỉu, đơn 940 một cà phê đen, mỗi đơn có nút lên kệ. Khung 8:00 đến 8:15 trống, ghi hiện lúc 7:55."
+  caption="Pha chế nhìn theo khung, không theo giờ đặt (S-08, BR-10), với chữ to đọc được từ cách một mét. Mỗi đơn chỉ có một nút. Hai việc của cửa hàng trưởng (hết món, tạm ngưng) nằm trên thanh trên, tách khỏi luồng pha để không bấm nhầm.">
+  <rect class="bx" x="4" y="4" width="732" height="320" rx="14" />
+  <text class="t-b" x="22" y="32">Láng Hạ · 7:47</text>
+  <rect class="bx-ghost" x="470" y="14" width="118" height="28" rx="6" /><text class="t-sm t-mid" x="529" y="33">Báo hết món</text>
+  <rect class="bx-bad" x="598" y="14" width="124" height="28" rx="6" /><text class="t-sm t-mid t-b" x="660" y="33">Tạm ngưng đơn</text>
+  {cols.map(([slot, tag, orders], i) => (
+    <>
+      <text class="t-b" x={CX(i)} y="70">{slot}</text>
+      <text class={`t-sm ${i === 1 ? 't-acc t-b' : 't-muted'}`} x={CX(i) + 82} y="70">{tag}</text>
+      {orders.map(([code, items, done], j) => (
+        <>
+          <rect class={done ? 'bx-ghost' : i === 1 ? 'bx-acc' : 'bx'} x={CX(i)} y={82 + j * 76} width={CW} height="68" rx="8" />
+          <text class={`t-b ${done ? 't-muted' : ''}`} x={CX(i) + 12} y={106 + j * 76} style="font-size:20px">{code}</text>
+          {items.map((it, k) => <text class={`t-sm ${done ? 't-muted' : ''}`} x={CX(i) + 64} y={100 + j * 76 + k * 16}>{it}</text>)}
+          {done
+            ? <text class="t-sm t-ok" x={CX(i) + 12} y={138 + j * 76}>✓ trên kệ</text>
+            : (<><rect class="bx-ok" x={CX(i) + CW - 84} y={118 + j * 76} width="74" height="24" rx="6" /><text class="t-sm t-mid t-b" x={CX(i) + CW - 47} y={134 + j * 76}>Lên kệ</text></>)}
+        </>
+      ))}
+      {orders.length === 0 && <text class="t-sm t-muted" x={CX(i)} y="106">chưa hiện</text>}
+    </>
+  ))}
+</Figure>

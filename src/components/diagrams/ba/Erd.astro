@@ -1,0 +1,52 @@
+---
+// Module 6: the pre-order data model — seven entities, key attributes, one-to-many relationships.
+import Figure from '../Figure.astro';
+type E = { name: string; c: number; r: number; attrs: string[]; acc?: boolean };
+const ents: E[] = [
+  { name: 'Khách', c: 0, r: 0, attrs: ['số điện thoại (khoá)', 'tên hiển thị'] },
+  { name: 'Đơn hàng', c: 1, r: 0, attrs: ['mã đơn (khoá)', 'mã lấy 3 số', 'trạng thái', 'tổng tiền'], acc: true },
+  { name: 'Thanh toán', c: 2, r: 0, attrs: ['mã giao dịch (khoá)', 'số tiền', 'kết quả', 'thời điểm'] },
+  { name: 'Khung giờ', c: 0, r: 1, attrs: ['ngày, giờ bắt đầu', 'sức chứa (ly)', 'đã đặt (ly)', 'tạm ngưng?'] },
+  { name: 'Dòng đơn', c: 1, r: 1, attrs: ['số lượng', 'giá lúc đặt', 'ghi chú (ít đá...)'] },
+  { name: 'Món', c: 2, r: 1, attrs: ['mã món (khoá)', 'tên', 'giá hiện tại'] },
+  { name: 'Cửa hàng', c: 0, r: 2, attrs: ['mã cửa hàng (khoá)', 'tên, địa chỉ'] },
+];
+const W = 180, H = 104, X = (c: number) => 10 + c * 270, Y = (r: number) => 8 + r * 136;
+// [from entity, side, to entity, side, label at the "1" end, label at the "n" end]
+const rel = (a: number, b: number) => ({ a: ents[a], b: ents[b] });
+const lines: { x1: number; y1: number; x2: number; y2: number; one: [number, number]; many: [number, number] }[] = [
+  // Khách 1 — n Đơn hàng
+  { x1: X(0) + W, y1: Y(0) + 50, x2: X(1), y2: Y(0) + 50, one: [X(0) + W + 8, Y(0) + 44], many: [X(1) - 14, Y(0) + 44] },
+  // Đơn hàng 1 — n Thanh toán
+  { x1: X(1) + W, y1: Y(0) + 50, x2: X(2), y2: Y(0) + 50, one: [X(1) + W + 8, Y(0) + 44], many: [X(2) - 14, Y(0) + 44] },
+  // Đơn hàng 1 — n Dòng đơn
+  { x1: X(1) + 90, y1: Y(0) + H, x2: X(1) + 90, y2: Y(1), one: [X(1) + 96, Y(0) + H + 14], many: [X(1) + 96, Y(1) - 6] },
+  // Món 1 — n Dòng đơn
+  { x1: X(2), y1: Y(1) + 50, x2: X(1) + W, y2: Y(1) + 50, one: [X(2) - 14, Y(1) + 44], many: [X(1) + W + 8, Y(1) + 44] },
+  // Khung giờ 1 — n Đơn hàng
+  { x1: X(0) + W, y1: Y(1) + 20, x2: X(1), y2: Y(0) + 90, one: [X(0) + W + 6, Y(1) + 34], many: [X(1) - 14, Y(0) + 86] },
+  // Cửa hàng 1 — n Khung giờ
+  { x1: X(0) + 90, y1: Y(2), x2: X(0) + 90, y2: Y(1) + H, one: [X(0) + 96, Y(2) - 6], many: [X(0) + 96, Y(1) + H + 14] },
+];
+void rel;
+---
+<Figure id="ba-erd" w={740} h={352} minWidth={620}
+  title="Mô hình dữ liệu của đặt trước"
+  desc="Bảy thực thể. Khách: số điện thoại là khoá, tên hiển thị. Đơn hàng: mã đơn, mã lấy 3 số, trạng thái, tổng tiền. Thanh toán: mã giao dịch, số tiền, kết quả, thời điểm. Khung giờ: ngày và giờ bắt đầu, sức chứa theo ly, số ly đã đặt, có tạm ngưng không. Dòng đơn: số lượng, giá lúc đặt, ghi chú. Món: mã món, tên, giá hiện tại. Cửa hàng: mã, tên, địa chỉ. Quan hệ một nhiều: một khách nhiều đơn; một đơn nhiều lần thanh toán; một đơn nhiều dòng; một món nằm trong nhiều dòng; một khung giờ nhiều đơn; một cửa hàng nhiều khung giờ."
+  caption="Đọc một quan hệ thành câu để kiểm tra với stakeholder: “một đơn hàng thuộc đúng một khung giờ; một khung giờ có nhiều đơn”. Chú ý “giá lúc đặt” nằm ở Dòng đơn, không ở Món: giá món đổi ngày mai không được làm đổi đơn hôm nay.">
+  {lines.map((l) => (
+    <>
+      <line class="ln" x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
+      <text class="t-sm t-b" x={l.one[0]} y={l.one[1]}>1</text>
+      <text class="t-sm t-b t-acc" x={l.many[0]} y={l.many[1]}>n</text>
+    </>
+  ))}
+  {ents.map((e) => (
+    <>
+      <rect class={e.acc ? 'bx-acc' : 'bx'} x={X(e.c)} y={Y(e.r)} width={W} height={e.r === 2 ? 64 : H} rx="8" />
+      <text class="t-b" x={X(e.c) + 12} y={Y(e.r) + 21}>{e.name}</text>
+      <line class="grid" x1={X(e.c)} y1={Y(e.r) + 30} x2={X(e.c) + W} y2={Y(e.r) + 30} />
+      {e.attrs.map((a, i) => <text class="t-sm" x={X(e.c) + 12} y={Y(e.r) + 47 + i * 16}>{a}</text>)}
+    </>
+  ))}
+</Figure>

@@ -1,0 +1,34 @@
+---
+// Module 8: answer first — the recommendation on top, three reasons, evidence under each.
+import Figure from '../Figure.astro';
+const reasons: [string, string[]][] = [
+  ['Mô hình hiệu quả', ['chờ 9 → 3,8 phút (Láng Hạ)', 'bỏ về 14 % → 4,4 %']],
+  ['Biết điều kiện để hiệu quả', ['sức chứa 10 ly giờ cao điểm', 'đối soát tự động đã sẵn']],
+  ['Rủi ro kiểm soát được', ['mở 4 quán trước, không 12', 'điểm dừng nếu chất lượng giảm']],
+];
+---
+<Figure id="ba-pyramid" w={720} h={270}
+  title="Trả lời trước: kim tự tháp của một bài trình bày"
+  desc="Trên cùng: đề xuất, mở rộng đặt trước sang 4 quán từ 29 tháng 3, có điều kiện. Ba lý do: mô hình hiệu quả, chờ từ 9 xuống 3,8 phút và bỏ về từ 14 xuống 4,4 phần trăm ở Láng Hạ; biết điều kiện để hiệu quả, sức chứa 10 ly giờ cao điểm và đối soát tự động đã sẵn; rủi ro kiểm soát được, mở 4 quán trước không phải 12, có điểm dừng nếu chất lượng giảm."
+  caption="Người nghe bận nhất chỉ đọc tầng trên; người nghi ngờ nhất đọc tới tầng dưới. Mỗi lý do trả lời một câu hỏi mà người quyết định sẽ hỏi: có hiệu quả không, vì sao, và nếu sai thì sao.">
+  <rect class="bx-acc" x="160" y="10" width="400" height="56" rx="10" />
+  <text class="t-b t-mid" x="360" y="34">Mở rộng sang 4 quán từ 29/3, có điều kiện</text>
+  <text class="t-sm t-muted t-mid" x="360" y="54">đề xuất — câu đầu tiên bạn nói</text>
+  {reasons.map(([r, ev], i) => {
+    const x = 10 + i * 240;
+    return (
+      <>
+        <line class="ln" x1="360" y1="66" x2={x + 110} y2="104" />
+        <rect class="bx" x={x} y="104" width="220" height="44" rx="8" />
+        <text class="t-b t-mid" x={x + 110} y="131">{r}</text>
+        {ev.map((e, j) => (
+          <>
+            <line class="grid" x1={x + 110} y1={j ? 202 : 148} x2={x + 110} y2={170 + j * 40} />
+            <rect class="bx-ghost" x={x + 10} y={170 + j * 40} width="200" height="32" rx="6" />
+            <text class="t-sm t-mid" x={x + 110} y={190 + j * 40}>{e}</text>
+          </>
+        ))}
+      </>
+    );
+  })}
+</Figure>

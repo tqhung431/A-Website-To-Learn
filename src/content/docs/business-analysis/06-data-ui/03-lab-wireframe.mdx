@@ -1,0 +1,153 @@
+---
+title: "Lab 6.2: Wireframe và thử nhanh với người dùng"
+description: Vẽ wireframe thô cho bốn màn hình đặt trước và màn hình pha chế, ghi nhãn truy vết tới story và quy tắc, rồi lên kế hoạch và rút kinh nghiệm từ một buổi thử nhanh với năm người dùng thật.
+sidebar:
+  order: 3
+lab:
+  duration: 60–75 phút
+  level: Trung bình
+  requires: ['Lab 6.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+import Wireframe from '../../../../components/diagrams/ba/Wireframe.astro';
+import BaristaBoard from '../../../../components/diagrams/ba/BaristaBoard.astro';
+
+## Mục tiêu
+
+- Vẽ **wireframe thô** cho luồng đặt trước của khách và cho màn hình pha chế.
+- Ghi **nhãn truy vết** từ mỗi phần tới story hoặc quy tắc.
+- Lên kế hoạch một buổi **thử nhanh** (5 người, 15 phút mỗi người) và biến kết quả thành thay đổi cụ thể.
+
+## Lý thuyết cần biết
+
+Đọc phần "Wireframe" của bài "Dữ liệu và giao diện". Vẽ trên giấy là đủ — chụp ảnh lại là có wireframe. Nếu muốn dùng
+công cụ: Excalidraw hoặc draw.io, cả hai miễn phí.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Ghi chép" title="Pha chế muốn gì ở màn hình" from="Anh Đức, Mai, Khoa · 15 phút sau ca, 19/1">
+
+- Khoa: "Chữ to, em đứng cách máy tính bảng một mét. Nhìn là biết đơn nào pha trước."
+- Mai: "Mỗi đơn một nút thôi, tay ướt bấm nhiều nút là bấm nhầm."
+- Anh Đức: "Nút tạm ngưng phải dễ thấy, nhưng đừng để bấm nhầm lúc đang pha."
+- Khoa: "Đơn đã lên kệ thì mờ đi, đừng biến mất, khách hỏi còn tra được."
+
+</CaseFile>
+
+<CaseFile kind="Kết quả" title="Thử nhanh bản giấy với 5 khách quen, Láng Hạ, 21/1" from="Ghi bởi BA · mỗi người 10–15 phút, tự làm nhiệm vụ “đặt 2 ly lấy lúc 7:45”">
+
+| Người | Hoàn thành | Thời gian | Chỗ vấp |
+| --- | --- | --- | --- |
+| P1, nữ ≈ 30 | Có | 70 s | Không thấy món đã hết cho tới khi bấm vào |
+| P2, nam ≈ 45 | Có | 120 s | Tưởng "7:45" là giờ đặt, không phải giờ lấy |
+| P3, nữ ≈ 25 | Có | 55 s | — |
+| P4, nam ≈ 35 | Không | — | Ở màn thanh toán, không biết sau khi trả thì lấy đồ thế nào, bỏ dở |
+| P5, nữ ≈ 50 | Có | 140 s | Muốn biết có huỷ được không trước khi trả tiền |
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Luồng màn hình.** Liệt kê các màn của khách theo thứ tự, từ mở trang tới có mã lấy đồ. Mục tiêu: 4 màn.
+
+2. **Wireframe khách.** Vẽ thô từng màn với chữ thật và số thật. Mỗi màn có một việc chính và một nút chính.
+
+3. **Wireframe pha chế** (máy tính bảng 8 inch, đặt ngang), theo bốn ghi chép ở trên.
+
+4. **Nhãn truy vết.** Dưới mỗi màn ghi các story và quy tắc nó thực hiện. Phần nào không có nhãn: giữ hay bỏ?
+
+5. **Đọc kết quả thử nhanh.** Với từng chỗ vấp: nguyên nhân là gì, sửa trên wireframe thế nào. Chỗ nào nghiêm trọng
+   nhất?
+
+6. **Kế hoạch thử lần hai**: nhiệm vụ, ai, ở đâu, đo gì, bao nhiêu người là đủ, đạt khi nào.
+
+</Steps>
+
+<Aside type="tip" title="Năm người là đủ">
+Thử với khoảng năm người thường lộ ra phần lớn các vấn đề lớn của một luồng. Thử năm người, sửa, rồi thử năm người khác
+có ích hơn nhiều so với thử mười lăm người một lần.
+</Aside>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Có 4 màn khách: menu, giỏ và giờ lấy, thanh toán, đơn của bạn (hoặc tương đương).',
+  'Màn chọn giờ hiện số chỗ còn lại và khung đầy, ghi rõ đây là giờ **lấy**.',
+  'Màn đơn của bạn có mã lấy đồ rất to và trạng thái.',
+  'Điều kiện huỷ hiện **trước** khi trả tiền.',
+  'Màn pha chế nhóm đơn theo khung giờ, mỗi đơn một nút.',
+  'Tạm ngưng tách khỏi luồng pha (khác vị trí, khác màu, hoặc cần xác nhận).',
+  'Mỗi màn có nhãn story / quy tắc.',
+  'P4 (bỏ dở) được xác định là vấn đề nghiêm trọng nhất, có sửa đổi cụ thể.',
+  'Kế hoạch thử lần hai có tiêu chí đạt bằng số.',
+]} />
+
+<ModelAnswer title="Lab 6.2 — một lời giải tốt">
+
+**1–4. Wireframe khách** (đã sửa theo kết quả thử nhanh)
+
+<Wireframe />
+
+**Wireframe pha chế**
+
+<BaristaBoard />
+
+**5. Đọc kết quả thử nhanh**
+
+| Chỗ vấp | Nguyên nhân | Sửa | Mức |
+| --- | --- | --- | --- |
+| P4 bỏ dở ở thanh toán | Không thấy bước sau: lấy đồ ở đâu, thế nào | Màn thanh toán ghi "Láng Hạ · lấy 7:45–8:00"; sau khi trả hiện ngay mã to và "lấy ở kệ đặt trước, cạnh quầy" | Cao — mất đơn |
+| P2 hiểu nhầm giờ | Nhãn chỉ ghi "7:45" | Tiêu đề "Giờ lấy"; ô hiện "7:45" và "còn 3"; màn thanh toán nhắc lại khung | Trung bình |
+| P5 muốn biết huỷ | Điều kiện huỷ chỉ hiện sau khi trả | Ghi "Huỷ được tới 7:15, hoàn đủ tiền" ở màn thanh toán | Trung bình |
+| P1 không thấy món hết | Món hết trông như món thường | Món hết hiện mờ, ghi "hết", không có nút cộng | Thấp |
+
+Thời gian: 4/5 hoàn thành, trung vị 95 giây (55, 70, 120, 140). Mục tiêu NFR "8/10 khách lần đầu ≤ 90 giây" **chưa đạt**.
+
+**6. Thử lần hai**
+
+- **Nhiệm vụ:** "Đặt 2 ly, lấy lúc 7:45, ở Láng Hạ" và "Huỷ đơn vừa đặt".
+- **Ai:** 5 người mới, chưa thấy bản trước: 3 khách văn phòng, 1 khách lớn tuổi, 1 người đặt hộ.
+- **Ở đâu, khi nào:** Láng Hạ, 9:00–10:00 ngày 26/1 (sau giờ đông), trên điện thoại của chính họ nếu bản dựng đã có.
+- **Đo:** hoàn thành không trợ giúp; thời gian; chỗ vấp; một câu "khi nào thì bạn tới lấy?" để kiểm hiểu đúng giờ lấy.
+- **Đạt khi:** 5/5 hoàn thành, ít nhất 4/5 trong ≤ 90 giây, 5/5 trả lời đúng giờ lấy.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Wireframe có màu thương hiệu và ảnh món.** Người xem sẽ góp ý ảnh thay vì góp ý luồng. Giữ xám.
+- **"Lorem ipsum".** Chữ giả che mất câu hỏi thật: "còn 3" hay "còn 3 ly"? "7:45" là giờ gì?
+- **Hỏi "bạn thấy thế nào?" khi thử.** Người ta lịch sự khen. Giao nhiệm vụ, im lặng quan sát, và chỉ hỏi sau khi xong.
+- **Coi P4 là "người dùng kém".** Một người bỏ dở trên năm là 20 % đơn mất. Vấn đề ở thiết kế.
+
+## Bài tập mở rộng
+
+1. Vẽ thêm màn **"Đơn nhóm"** cho chị Thư: 9 ly, mỗi ly một tuỳ chọn, tên xuất hoá đơn. Đơn 9 ly có vừa khung giờ cao
+   điểm không (BR-02)?
+2. Viết kịch bản 3 câu bạn nói với người thử ở đầu buổi, để họ thoải mái mà không bị bạn dẫn dắt.
+
+## Tự kiểm tra
+
+<Quiz
+  q="P2 tưởng “7:45” là giờ đặt. Cách sửa nào tốt nhất?"
+  options={['Hướng dẫn bằng video', 'Ghi rõ “Giờ lấy”, và nhắc lại khung ở màn thanh toán và màn đơn', 'Bỏ chọn giờ', 'Đổi màu ô']}
+  answer={1}
+>
+Chữ thật, rõ nghĩa, lặp lại ở những chỗ khách cần nó. Màu có thể giúp, nhưng không thay được chữ.
+</Quiz>
+
+<Quiz
+  q="Vì sao nút “Tạm ngưng đơn” được đặt riêng trên thanh trên, màu đỏ, xa các nút “Lên kệ”?"
+  options={['Cho đẹp', 'Vì nó là hành động hiếm và có hậu quả lớn; tách ra để tay ướt không bấm nhầm lúc đang pha', 'Vì chỉ có chỗ đó', 'Vì designer muốn']}
+  answer={1}
+>
+Ghi chép của anh Đức và Mai: dễ thấy nhưng không bấm nhầm. Hành động thường xuyên ở chỗ tay hay chạm; hành động hiếm và
+nguy hiểm ở chỗ khác.
+</Quiz>

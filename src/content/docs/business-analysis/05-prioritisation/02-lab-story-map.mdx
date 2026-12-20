@@ -1,0 +1,174 @@
+---
+title: "Lab 5.1: Story map và lát cắt cho chạy thử"
+description: Với ước lượng 50 ngày công và năng lực 30 ngày công trước ngày chạy thử 1/2, xếp 17 story theo MoSCoW, dựng story map, kẻ đường cắt đi trọn hành trình, viết cách làm tay cho mọi story bị cắt, và soạn một trang đề xuất để anh Quân duyệt.
+sidebar:
+  order: 2
+lab:
+  duration: 60 phút
+  level: Trung bình
+  requires: ['Lab 4.1', 'Bài "Ưu tiên — MoSCoW, story map và MVP"']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+import StoryMap from '../../../../components/diagrams/ba/StoryMap.astro';
+
+## Mục tiêu
+
+- Xếp story theo **MoSCoW** cho một lần giao cụ thể, giữ Must quanh 60 % năng lực.
+- Dựng **story map** và kẻ **đường cắt** đi trọn hành trình.
+- Viết **cách làm tay** cho mọi story bị cắt, kèm giới hạn chịu được.
+- Soạn **một trang đề xuất** để nhà tài trợ quyết nhanh.
+
+## Lý thuyết cần biết
+
+Đọc bài "Ưu tiên". Bạn dùng 17 story của Lab 4.1 và các nguyên nhân gốc của Lab 2.2.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Email" title="Báo giá và ước lượng" from="Anh Tuấn, IT · chuyển tiếp từ đơn vị làm phần mềm đã chọn">
+
+Bên họ ước lượng (ngày công, đã gồm kiểm thử của họ):
+
+| Story | Ngày công | Ghi chú của họ |
+| --- | --- | --- |
+| S-01 Xem menu | 2 | |
+| S-02 Chọn khung | 4 | |
+| S-03 Gợi ý khung | 2 | |
+| S-04 Trả QR / ví | 5 | Qua cổng thanh toán họ đã tích hợp nhiều lần |
+| S-05 Báo đã xong | 3 | Thông báo đẩy; cần app hoặc web có cho phép thông báo |
+| S-06 Đặt tối hôm trước | 1 | |
+| S-07 Tự hoàn tiền | 4 | |
+| S-08 Màn hình pha chế | 4 | |
+| S-09 Báo hết món | 1 | |
+| S-10 In tên lên ly | 3 | Cần máy in nhãn, chưa có |
+| S-11 Đánh dấu lên kệ | 1 | |
+| S-12 Tạm ngưng nhận đơn | 1 | |
+| S-13 Sửa sức chứa khung | 2 | Lúc đầu bên họ có thể sửa giúp trong cấu hình |
+| S-14 Danh sách không tới lấy | 1 | |
+| S-15 Báo cáo đối soát | 3 | Cổng thanh toán đã có file xuất hằng ngày |
+| S-16 Ghi vào POS | 8 | Chưa có tài liệu API SaoPOS; ước lượng rất không chắc |
+| S-17 Hoá đơn điện tử | 5 | |
+| **Tổng** | **50** | |
+
+Năng lực trước ngày chạy thử: **3 người × 10 ngày = 30 ngày công**, xong thứ Sáu 29/1. UAT thứ Năm 28/1 và thứ Sáu 29/1.
+Chạy thử ở Láng Hạ và Trần Duy Hưng từ **thứ Hai 1/2**.
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **MoSCoW.** Xếp 17 story cho lần giao "chạy thử 1/2". Với mỗi Must, trả lời được câu: *"thiếu cái này thì có hoãn
+   chạy thử không?"*. Cộng ngày công từng nhóm.
+
+2. **Kiểm 60 %.** Must có vượt ≈ 18 ngày công không? Nếu có, xem lại.
+
+3. **Dựng story map**: xương sống 5–7 hoạt động từ "xem menu" tới "đối soát", story dưới từng cột, rồi kẻ đường cắt.
+   Kiểm tra: mỗi cột trên đường cắt có thứ chạy được hoặc có cách làm tay.
+
+4. **Cách làm tay**: mỗi story dưới đường cắt → làm tay thế nào, ai làm, chịu được tới quy mô nào.
+
+5. **Rủi ro**: chọn hai story rủi ro nhất trong lát cắt và ghi bạn sẽ đề nghị làm chúng vào lúc nào trong 10 ngày.
+
+6. **Một trang đề xuất** cho anh Quân: lát cắt (tổng ngày công, chỗ đệm), những gì *chưa* làm và vì sao, cách làm tay, và
+   một câu "anh cần quyết điều gì".
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={8} items={[
+  'Must nằm trong khoảng 15–19 ngày công.',
+  'Tổng lát cắt chạy thử ≤ 26 ngày công (còn ít nhất ≈ 15 % đệm).',
+  'S-02, S-04, S-08 là Must.',
+  'S-16 (ghi vào POS) **không** nằm trong lát cắt, có cách làm tay.',
+  'S-06 (đặt tối hôm trước) nằm trong lát cắt, với lý do: đơn công ty là nhóm vấn đề A.',
+  'Mỗi cột của story map có thứ chạy được hoặc cách làm tay ở trên đường cắt.',
+  'Mỗi story bị cắt có cách làm tay, người làm, và giới hạn quy mô.',
+  'Story rủi ro trong lát cắt (S-04, S-05 hoặc S-08) được đề nghị làm sớm.',
+  'Trang đề xuất kết thúc bằng một câu hỏi quyết định rõ cho anh Quân.',
+  'Tích điểm được nhắc là Won\'t, có đường quay lại.',
+]} />
+
+<ModelAnswer title="Lab 5.1 — một lời giải tốt">
+
+**1–2. MoSCoW cho chạy thử 1/2**
+
+| Nhóm | Story | Ngày công |
+| --- | --- | --- |
+| Must | S-01, S-02, S-04, S-08, S-11, S-12 | 2 + 4 + 5 + 4 + 1 + 1 = **17** (57 %) |
+| Should | S-05, S-03, S-06 | 3 + 2 + 1 = **6** |
+| Could | S-09, S-14 | 1 + 1 = **2** |
+| Won't (chạy thử) | S-07, S-10, S-13, S-15, S-16, S-17, tích điểm | 25 |
+
+Lát cắt: Must + Should + Could = **25 ngày công**, đệm 5 ngày (17 %). S-12 (tạm ngưng) là Must dù nhỏ: không có nó, một
+sáng máy hỏng sẽ biến thành 40 đơn đã trả tiền mà không pha được.
+
+**3. Story map**
+
+<StoryMap />
+
+**4. Cách làm tay**
+
+| Story | Làm tay | Ai | Chịu được tới |
+| --- | --- | --- | --- |
+| S-07 Tự hoàn tiền | Hoàn trên trang quản trị cổng thanh toán trong 24 giờ | Chị Hà | ≈ 30 đơn hoàn/tuần |
+| S-10 Tên trên ly | Viết mã 3 số bằng bút | Pha chế | 2 quán; rủi ro nhầm khi > 10 ly/khung |
+| S-13 Sửa sức chứa | Gửi tin cho đơn vị phần mềm sửa cấu hình, trước 18:00 hôm trước | Cửa hàng trưởng | Đổi ít hơn 1 lần/tuần |
+| S-15 Báo cáo đối soát | Tải file xuất hằng ngày của cổng thanh toán, so với tổng nhập POS | Kế toán | 2 quán, ≈ 15 phút/ngày |
+| S-16 Ghi vào POS | Cuối ngày nhập một dòng "Đặt trước — tổng tiền" vào POS | Cửa hàng trưởng | 2 quán; không có số theo món |
+| S-17 Hoá đơn điện tử | Kế toán xuất tay theo yêu cầu qua email | Kế toán | ≈ 10 đơn công ty/tuần |
+
+**5. Rủi ro:** S-04 (thanh toán — phụ thuộc cổng bên ngoài) làm **ngày 1–3**, để có thời gian xử lý giấy tờ với cổng.
+S-05 (thông báo đẩy — phụ thuộc trình duyệt trên iPhone cho phép) thử nghiệm kỹ thuật ở ngày 1; nếu không ổn, cách thay là
+khách tự xem trạng thái trên trang đơn hàng.
+
+**6. Trang đề xuất (rút gọn)**
+
+> **Đề xuất lát cắt cho chạy thử 1/2.** Làm 11 story, 25 ngày công trên năng lực 30, còn 5 ngày đệm. Khách đặt món, chọn
+> khung, trả tiền, nhận thông báo; quán thấy đơn theo giờ, tạm ngưng được khi quá tải. Chưa làm 6 story (25 ngày công),
+> tất cả có cách làm tay ở quy mô 2 quán — chi phí chính là ≈ 15 phút/ngày của kế toán và 5 phút/ngày của cửa hàng
+> trưởng. Ghi vào POS (8 ngày, chưa rõ API) và tích điểm để sau chạy thử, khi có số liệu.
+>
+> **Anh cần quyết:** đồng ý lát cắt này trước thứ Hai 18/1 để đội phần mềm bắt đầu đúng hạn.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Lát cắt 30/30 ngày công.** Không còn chỗ cho ước lượng sai. Lần đầu làm việc với một đội mới, ước lượng hụt là chuyện
+  gần như chắc chắn.
+- **Cắt theo "khó làm".** S-16 bị cắt không phải vì khó mà vì *rủi ro cao* và *có cách làm tay rẻ*. Một story khó mà
+  không có cách làm tay (S-04 thanh toán) vẫn phải giữ.
+- **Quên phía vận hành.** Story map chỉ có hành trình khách hàng thì sẽ thiếu tạm ngưng, hết món — những thứ giữ cho
+  sáng đầu tiên không thành thảm hoạ.
+
+## Bài tập mở rộng
+
+1. Đội phần mềm báo vào ngày 5 rằng S-04 sẽ mất 8 ngày thay vì 5. Bạn cắt gì thêm, và nói với anh Quân thế nào?
+2. Dựng lát cắt thứ hai, "mở rộng 12 quán": story nào phải lên từ Won't, vì sao (gợi ý: xem cột "chịu được tới").
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao S-12 (tạm ngưng nhận đơn, 1 ngày công) là Must trong bài mẫu?"
+  options={['Vì nó rẻ', 'Vì không có nó, một sự cố máy biến thành nhiều đơn đã trả tiền mà quán không pha được', 'Vì anh Đức đề xuất', 'Vì mọi story 1 ngày công đều là Must']}
+  answer={1}
+>
+Câu hỏi Must là "thiếu cái này có hoãn chạy thử không?". Chạy thử mà không có cách dừng nhận đơn khi máy hỏng là một rủi ro
+vận hành không chấp nhận được trong giờ cao điểm.
+</Quiz>
+
+<Quiz
+  q="Cột “chịu được tới” trong bảng cách làm tay dùng để làm gì?"
+  options={['Trang trí', 'Biết cách làm tay nào sẽ vỡ khi mở rộng, để những story đó lên lát cắt tiếp theo', 'Tính tiền lương', 'Chọn nhà cung cấp']}
+  answer={1}
+>
+Nhập tổng vào POS chịu được ở 2 quán nhưng không ở 12. Đó là đầu vào trực tiếp cho kế hoạch mở rộng và cho quyết định ở
+Module 8.
+</Quiz>

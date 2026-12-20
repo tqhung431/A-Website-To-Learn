@@ -1,0 +1,34 @@
+---
+// Module 5: the value / effort grid with a few Cà phê Mây stories placed on it.
+import Figure from '../Figure.astro';
+const q: [number, number, string, string][] = [
+  [0, 0, 'Làm ngay', 'giá trị cao, công ít'],
+  [1, 0, 'Dự án lớn', 'giá trị cao, công nhiều: chia nhỏ'],
+  [0, 1, 'Lấp chỗ trống', 'giá trị thấp, công ít'],
+  [1, 1, 'Tránh', 'giá trị thấp, công nhiều'],
+];
+// [id, effort 0..10, value 0..10]
+const pts: [string, number, number][] = [
+  ['S-02', 5.6, 8.0], ['S-08', 5.8, 6.6], ['S-06', 1.2, 7.8], ['S-12', 1.4, 6.6], ['S-04', 7.4, 7.2],
+  ['S-16', 8.6, 5.6], ['S-17', 6.6, 2.4], ['S-10', 3.4, 3.8], ['tích điểm', 8.2, 1.4],
+];
+const X0 = 110, Y0 = 16, W = 300, H = 120;
+const px = (e: number) => X0 + e * (2 * W + 10) / 10, py = (v: number) => Y0 + (10 - v) * (2 * H + 10) / 10;
+---
+<Figure id="ba-ve" w={720} h={300}
+  title="Lưới giá trị và công sức"
+  desc="Trục ngang là công sức, trục dọc là giá trị. Làm ngay: giá trị cao, công ít, gồm S-06 đặt tối trước và S-12 tạm ngưng. Dự án lớn: giá trị cao, công nhiều, chia nhỏ, gồm S-02, S-08, S-04. Lấp chỗ trống: giá trị thấp, công ít, gồm S-10. Tránh: giá trị thấp, công nhiều, gồm S-17 hoá đơn điện tử, tích điểm. S-16 ghi vào POS nằm gần ranh giới giữa dự án lớn và tránh."
+  caption="Giá trị đo bằng mức gỡ nguyên nhân gốc và phục vụ mục tiêu SMART, không phải bằng việc ai xin to nhất. Ô “dự án lớn” không phải để bỏ: đó là những story cần chia nhỏ hoặc làm từng phần.">
+  {q.map(([c, r, name, sub]) => (
+    <>
+      <rect class={c === 0 && r === 0 ? 'bx-ok' : c === 1 && r === 1 ? 'bx-bad' : 'bx'} x={X0 + c * (W + 10)} y={Y0 + r * (H + 10)} width={W} height={H} rx="10" />
+      <text class="t-b" x={X0 + c * (W + 10) + 12} y={Y0 + r * (H + 10) + 22}>{name}</text>
+      <text class="t-sm t-muted" x={X0 + c * (W + 10) + 12} y={Y0 + r * (H + 10) + 38}>{sub}</text>
+    </>
+  ))}
+  {pts.map(([id, e, v]) => (<><circle class="dot-acc" cx={px(e)} cy={py(v)} r="5" /><text class="t-sm t-b" x={px(e) + 9} y={py(v) + 4}>{id}</text></>))}
+  <line class="ln" x1="92" y1={Y0 + 2 * H + 10} x2="92" y2={Y0} marker-end="url(#ba-ve-arr)" />
+  <text class="t-sm t-muted t-end" x="84" y={Y0 + 12}>giá trị</text>
+  <line class="ln" x1={X0} y1={Y0 + 2 * H + 26} x2={X0 + 2 * W + 10} y2={Y0 + 2 * H + 26} marker-end="url(#ba-ve-arr)" />
+  <text class="t-sm t-muted t-end" x={X0 + 2 * W + 10} y={Y0 + 2 * H + 44}>công sức →</text>
+</Figure>

@@ -1,0 +1,121 @@
+---
+title: Dữ liệu và giao diện — từ điển dữ liệu, ERD, trạng thái, wireframe
+description: Vì sao BA mô hình hoá dữ liệu; thực thể, thuộc tính, quan hệ và bản số; từ điển dữ liệu; sơ đồ trạng thái; use case ngắn; wireframe thô và luồng màn hình; những câu hỏi dữ liệu mà người làm nghiệp vụ hay quên.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import Erd from '../../../../components/diagrams/ba/Erd.astro';
+import OrderStates from '../../../../components/diagrams/ba/OrderStates.astro';
+
+## Vì sao BA cần nói chuyện dữ liệu?
+
+Story nói *ai làm gì*. Nhưng rất nhiều tranh cãi muộn trong dự án là về **dữ liệu**: "giá trong đơn là giá lúc đặt hay
+giá hôm nay?", "một khách có hai số điện thoại thì sao?", "đơn huỷ có tính vào số ly đã đặt của khung không?". Đó là
+câu hỏi nghiệp vụ, không phải câu hỏi kỹ thuật — và BA là người hỏi chúng sớm nhất.
+
+Bạn không cần thiết kế cơ sở dữ liệu. Bạn cần một **mô hình khái niệm**: những "thứ" mà nghiệp vụ nói tới, mỗi thứ có
+thông tin gì, và chúng liên quan với nhau thế nào.
+
+## Thực thể, thuộc tính, quan hệ
+
+- **Thực thể**: một thứ mà nghiệp vụ cần nhớ, thường là danh từ trong story: khách, đơn hàng, khung giờ, món.
+- **Thuộc tính**: thông tin về thực thể: số điện thoại, giờ bắt đầu, sức chứa.
+- **Khoá**: thuộc tính phân biệt hai thực thể cùng loại: mã đơn, số điện thoại.
+- **Quan hệ** và **bản số** (cardinality): một khung giờ có *nhiều* đơn; một đơn thuộc *đúng một* khung.
+
+<Erd />
+
+<AlgoCard name="Đọc quan hệ thành câu" gist="Cách kiểm tra mô hình dữ liệu với người không đọc sơ đồ."
+  facts={[
+    ['Mẫu', '"Một <A> có [một | nhiều] <B>; một <B> thuộc [một | nhiều] <A>."'],
+    ['Hỏi biên', '"Có khi nào một đơn thuộc hai khung không?" "Một đơn có thể không có dòng nào không?"'],
+    ['Nhiều – nhiều', 'Nếu cả hai chiều đều "nhiều", thường thiếu một thực thể ở giữa (Dòng đơn giữa Đơn và Món).'],
+    ['Thời gian', 'Giá trị nào thay đổi theo thời gian (giá món)? Có cần nhớ giá trị cũ không?'],
+  ]} />
+
+## Từ điển dữ liệu
+
+Sơ đồ cho thấy hình dạng; **từ điển dữ liệu** cho thấy ý nghĩa. Một dòng cho mỗi thuộc tính quan trọng:
+
+| Thuộc tính | Ý nghĩa | Kiểu, định dạng | Bắt buộc | Ví dụ | Quy tắc | Nguồn |
+| --- | --- | --- | --- | --- | --- | --- |
+| Khung giờ.sức chứa | Số ly đặt trước tối đa trong khung | Số nguyên ≥ 0 | Có | 8 | BR-02, BR-03 | Cửa hàng trưởng |
+| Dòng đơn.giá lúc đặt | Giá một ly tại thời điểm đặt | Số nguyên, đồng | Có | 32 000 | Không đổi sau khi trả tiền | Món.giá hiện tại lúc đặt |
+
+Cột "nguồn" hay bị bỏ và hay gây lỗi nhất: dữ liệu này ai nhập, hệ thống nào tạo ra, và lấy từ đâu khi tích hợp (POS?).
+
+## Sơ đồ trạng thái
+
+Những thực thể có "vòng đời" — đơn hàng, thanh toán, yêu cầu hoàn tiền — đáng một **sơ đồ trạng thái**: các trạng thái
+có thể có, và sự kiện nào chuyển từ trạng thái này sang trạng thái khác.
+
+<OrderStates />
+
+Mỗi mũi tên là một câu hỏi cho stakeholder ("quá bao lâu thì coi là không tới lấy?") và một bài kiểm thử cho tester.
+Mỗi trạng thái là một điều khách và quán phải nhìn thấy được trên màn hình.
+
+## Use case ngắn
+
+Story đủ cho đường chính; khi một tương tác có nhiều bước và nhiều ngoại lệ, viết thêm một **use case** ngắn:
+
+```text
+Use case:    Đặt trước một đơn
+Tác nhân:    Khách
+Tiền điều kiện: Cửa hàng mở đặt trước cho ngày đó
+Luồng chính: 1. Khách chọn cửa hàng và món
+             2. Khách chọn khung giờ còn chỗ (BR-02, BR-04)
+             3. Khách trả tiền
+             4. Hệ thống tạo đơn, cấp mã lấy 3 số, trừ sức chứa khung
+Luồng phụ:   2a. Khung đầy → hệ thống gợi ý khung khác (S-03)
+             3a. Thanh toán lỗi → đơn không tạo, sức chứa không bị trừ
+Hậu điều kiện: Đơn ở trạng thái "Đã trả, chờ khung"
+```
+
+## Wireframe
+
+**Wireframe** là bản vẽ thô của màn hình: ô xám, chữ thật, không màu. Nó trả lời "màn hình này có gì, theo thứ tự nào",
+và là cách nhanh nhất để phát hiện yêu cầu thiếu — khi vẽ màn chọn giờ, bạn sẽ phải quyết khung đầy hiện thế nào.
+
+Ba nguyên tắc:
+
+1. **Chữ thật, số thật.** "Còn 3 ly" thay vì "lorem ipsum". Chữ thật lộ ra câu hỏi thật.
+2. **Một màn, một việc chính.** Màn chọn giờ không phải nơi giới thiệu khuyến mãi.
+3. **Ghi nhãn truy vết.** Mỗi phần nối với story hoặc quy tắc nó thực hiện; phần không nối được với gì là ứng viên để bỏ.
+
+<Aside type="caution" title="Đừng để wireframe bị duyệt như thiết kế">
+Người xem wireframe đẹp sẽ góp ý màu và font. Giữ nó xám, và nói rõ khi trình bày: "đây là để thống nhất nội dung và
+thứ tự, giao diện thật do designer làm".
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao “giá lúc đặt” nằm ở Dòng đơn chứ không chỉ dùng giá ở Món?"
+  options={['Để tiết kiệm bộ nhớ', 'Vì giá món có thể đổi sau đó, mà đơn đã trả tiền phải giữ đúng giá khách đã trả', 'Vì Dòng đơn có nhiều cột hơn', 'Vì chuẩn ERD bắt buộc']}
+  answer={1}
+>
+Đây là một quy tắc nghiệp vụ ẩn trong mô hình dữ liệu: hoá đơn, hoàn tiền và đối soát đều cần giá đã trả, không phải giá
+hôm nay.
+</Quiz>
+
+<Quiz
+  q="Đơn và Món có quan hệ nhiều – nhiều (một đơn nhiều món, một món trong nhiều đơn). Mô hình xử lý thế nào?"
+  options={['Để nguyên nhiều – nhiều', 'Thêm thực thể Dòng đơn ở giữa, mang số lượng, giá lúc đặt, ghi chú', 'Bỏ Món', 'Gộp Đơn và Món']}
+  answer={1}
+>
+Quan hệ nhiều – nhiều gần như luôn giấu một thực thể có thông tin riêng. Ở đây "1 × Bạc xỉu, ít đá, 35 000 đ" là thông
+tin của dòng, không của đơn hay của món.
+</Quiz>
+
+<Quiz
+  q="Khi vẽ màn chọn giờ, bạn nhận ra chưa ai nói khung đầy thì hiện thế nào. Đó là gì?"
+  options={['Lỗi của designer', 'Một yêu cầu thiếu mà wireframe đã làm lộ ra — hỏi stakeholder', 'Không quan trọng', 'Việc của tester']}
+  answer={1}
+>
+Đó chính là giá trị lớn nhất của wireframe: bắt bạn quyết những điều mà văn bản cho phép bỏ ngỏ. Ghi câu hỏi, đề xuất
+(hiện mờ, ghi "đầy"), và hỏi chị Lan.
+</Quiz>

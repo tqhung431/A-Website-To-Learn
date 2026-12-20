@@ -1,0 +1,177 @@
+---
+title: "Lab 8.1: BRD một trang"
+description: Ghép sản phẩm của mọi lab trước thành một tài liệu yêu cầu nghiệp vụ một trang cho dự án đặt trước của Cà phê Mây — vấn đề, mục tiêu có trạng thái, phạm vi, ai quyết gì, giải pháp, yêu cầu chính, rủi ro, và cách đo thành công — để gửi trước buổi họp ngày 15/3.
+sidebar:
+  order: 2
+lab:
+  duration: 60–90 phút
+  level: Nâng cao
+  requires: ['Lab 7.2']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+
+## Mục tiêu
+
+- **Chọn** điều người quyết định cần biết từ hơn mười tài liệu.
+- Viết mỗi mục bằng **số và tên người**, không bằng tính từ.
+- Giữ BRD **một trang** mà vẫn dẫn được tới mọi chi tiết.
+
+## Lý thuyết cần biết
+
+Đọc phần "Từ nhiều tài liệu tới một trang" của bài lý thuyết Module 8. Hôm nay là thứ Sáu 12/3/2027. Anh Quân họp quyết
+định mở rộng vào thứ Hai 15/3 và muốn đọc một trang trước, tối nay.
+
+## Tài liệu đầu vào
+
+Mọi sản phẩm của bạn từ Lab 0.1 tới Lab 7.2. Nếu bỏ qua lab nào, dùng bài mẫu của lab đó. Cộng thêm:
+
+<CaseFile kind="Bảng tính" title="Số liệu chạy thử 5 tuần, 7:00–8:30" from="Chị Lan · cập nhật 12/3">
+
+| Tuần | Láng Hạ: chờ / bỏ về | Trần Duy Hưng: chờ / bỏ về | Ghi chú |
+| --- | --- | --- | --- |
+| Trước (12/2026) | 9 phút / 14,5 % | 8,5 phút / 13,1 % | |
+| T1 · 1–5/2 | 5,5 / 7,4 % | 5,0 / 6,9 % | |
+| T2 · 17–19/2 | 4,9 / 6,5 % | 4,8 / 6,6 % | sau Tết, 3 ngày |
+| T3 · 22–26/2 | 4,2 / 5,1 % | 4,6 / 6,0 % | Láng Hạ tăng khung cao điểm lên 10 ly (CR-03) |
+| T4 · 1–5/3 | 3,9 / 4,6 % | 4,4 / 5,8 % | |
+| T5 · 8–12/3 | 3,8 / 4,4 % | 4,3 / 5,5 % | |
+
+Đặt trước / tổng đơn T5: Láng Hạ 31 %, Trần Duy Hưng 19 %. Điểm đồ uống: 4,3 và 4,2 (trước 4,3 và 4,3). Thời gian từ lúc đơn
+hiện tới lúc lên kệ ở Láng Hạ T5: trung vị 4 phút 20 giây, phân vị 90 là 4 phút 55 giây (NFR: ≤ 5 phút).
+
+</CaseFile>
+
+<CaseFile kind="Ghi chú" title="Tình hình khác" from="BA">
+
+- S-15 báo cáo đối soát tự động chạy từ 1/3. Chị Hà: "đối soát còn 5 phút mỗi ngày".
+- Anh Tuấn: cấu hình một quán mới mất ≈ 1 ngày công; 4 quán đợt 1 đã có 2 máy pha.
+- Hợp đồng SaoPOS hết 9/2027. Đối thủ có app ở 3 quán gần Trần Duy Hưng từ tháng 2.
+- Đã thống nhất ở Lab 7.2: mở rộng khi 2 quán đầu **đạt cả hai mục tiêu 3 tuần liền**.
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Liệt kê** các tài liệu bạn có và người đọc của từng cái. Đánh dấu cái nào anh Quân cần thấy, cái nào chỉ cần đường dẫn.
+
+2. **Vấn đề và mục tiêu.** Viết lại problem statement của Lab 0.1 bằng số mới nhất. Mỗi mục tiêu ghi: đích, hiện tại ở
+   từng quán, đạt hay chưa.
+
+3. **Phạm vi.** Trong phạm vi của giai đoạn này, ngoài phạm vi (ghi "lần sau" hay "không"), kèm lý do một dòng.
+
+4. **Ai quyết gì.** Rút từ RACI của Lab 1.1, chỉ những quyết định còn mở.
+
+5. **Giải pháp và yêu cầu chính.** Một đoạn văn về TO-BE; nhóm story theo hoạt động của story map; ba bốn quy tắc quan
+   trọng nhất; NFR có số.
+
+6. **Rủi ro**, mỗi cái có người theo dõi và cách giảm. **Đo thành công**: chỉ số, người đo, ngưỡng mở rộng, ngưỡng dừng.
+
+7. **Cắt** cho vừa một trang. Đọc to: câu nào không giúp anh Quân quyết, bỏ hoặc chuyển thành đường dẫn.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Vừa một trang, tám mục, mỗi chi tiết dài có đường dẫn tới tài liệu gốc.',
+  'Vấn đề viết bằng số "trước" và "hiện tại", không bằng tính từ.',
+  'Mục tiêu có trạng thái từng quán: Láng Hạ đạt cả hai ở T4–T5; Trần Duy Hưng chưa.',
+  'Nhận ra điều kiện "3 tuần liền" **chưa** đạt: Láng Hạ mới 2 tuần.',
+  'Guardrail điểm đồ uống được ghi và đang giữ.',
+  'Ngoài phạm vi ghi rõ "lần sau" hay "không": tích điểm, API POS, giao hàng…',
+  'Rủi ro thời gian pha ở Láng Hạ (phân vị 90 sát 5 phút) được nêu, có người theo dõi.',
+  'Có ngưỡng mở rộng **và** ngưỡng dừng.',
+  'Ghi rõ quyết định nào cần anh Quân trong buổi 15/3.',
+]} />
+
+<ModelAnswer title="Lab 8.1 — một lời giải tốt">
+
+**BRD — Đặt trước đồ uống giờ cao điểm · Cà phê Mây · bản 12/3/2027 · BA**
+
+**1. Vấn đề.** Từ 7:00 tới 8:30 ở các quán văn phòng, khách chờ trung vị 8,5–9 phút và 13–15 % người tới quầy bỏ về (đo
+12/2026). Nguyên nhân gốc (Lab 2.2): mọi đơn qua quầy (30 đơn/15 phút) trong khi khách tới 41 người/15 phút; đơn lớn chiếm
+máy; quán không biết trước khi nào khách tới.
+
+**2. Mục tiêu và trạng thái (T5, 8–12/3)**
+
+| | Đích | Láng Hạ | Trần Duy Hưng |
+| --- | --- | --- | --- |
+| G-1 chờ trung vị | ≤ 4 phút | 3,8 ✓ (T4, T5) | 4,3 ✗ |
+| G-2 bỏ về | ≤ 5 % | 4,4 % ✓ (T4, T5) | 5,5 % ✗ |
+| Guardrail điểm đồ uống | giảm ≤ 0,1 | 4,3 → 4,3 ✓ | 4,3 → 4,2 ✓ |
+
+Điều kiện mở rộng đã thống nhất (3 tuần liền, cả hai quán) **chưa đạt**.
+
+**3. Phạm vi.** *Trong:* đặt trước theo khung 15 phút, nhận tại kệ, bảng cho barista, đối soát tự động, mở thêm quán theo
+đợt. *Ngoài:* tích điểm (lần sau, cần mục tiêu đo được — Vy); API SaoPOS (lần sau, xét khi quá 4 quán và khi gia hạn hợp
+đồng 9/2027); giao hàng (không).
+
+**4. Quyết định còn mở.** Mở rộng và mốc: anh Quân (A), BA đề xuất (R), chị Lan, chị Hà được hỏi (C). Sức chứa khung từng
+quán: chị Lan. Thứ tự quán mở: chị Lan, anh Tuấn.
+
+**5. Giải pháp.** Khách đặt và trả trước trên web, chọn khung 15 phút; đơn hiện trên bảng barista 5 phút trước khung; đồ
+uống đặt lên kệ có mã, khách lấy không qua quầy. Quầy chỉ còn khách tại chỗ. → [TO-BE, Lab 3.2]
+
+**6. Yêu cầu chính.** 17 story, MVP 25 ngày công đã giao (S-01, S-02, S-04, S-08, S-11, S-12 + Should) → [story map,
+Lab 5.1]. Quy tắc quan trọng: khung 15 phút 6:45–10:45; sức chứa giờ cao điểm 8 ly (Láng Hạ 10 từ 22/2); đặt trước ≥ 15
+phút; tối đa 15 ly/đơn; không tới sau 30 phút = không nhận → [BR-01…10, Lab 4.2]. NFR: đơn lên kệ ≤ 5 phút từ lúc hiện;
+đặt xong ≤ 2 phút trên điện thoại.
+
+**7. Giả định, ràng buộc, rủi ro**
+
+| Rủi ro | Người theo dõi | Cách giảm |
+| --- | --- | --- |
+| Máy thành nút thắt khi tăng sức chứa (Láng Hạ phân vị 90 = 4:55, sát 5:00) | Chị Lan | Không tăng quá 10 ly; theo dõi hằng ngày |
+| Trần Duy Hưng chưa đạt; đối thủ có app gần đó | Anh Đức | Thử 10 ly từ 15/3 như Láng Hạ |
+| Quán mới chỉ 1 máy | Anh Tuấn | Đợt 1 chỉ chọn 4 quán có 2 máy |
+| Phụ thuộc SaoPOS, hợp đồng hết 9/2027 | Chị Hà | Đưa yêu cầu API vào đàm phán |
+
+**8. Đo thành công.** Chị Lan đo chờ và bỏ về 3 sáng/tuần/quán, báo thứ Sáu. **Mở rộng tiếp** khi một quán đạt G-1 và G-2
+3 tuần liền. **Dừng và xem lại** nếu điểm đồ uống giảm quá 0,1 hoặc phân vị 90 thời gian lên kệ vượt 5 phút 2 tuần liền.
+
+**Cần anh Quân quyết ngày 15/3:** chuẩn bị đợt 1 (4 quán) cho 29/3, quyết chốt ngày 22/3 sau tuần T6.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Dán toàn bộ 17 story vào BRD.** Người quyết không đọc story. Nhóm theo hoạt động, cho con số, và để đường dẫn.
+- **Viết "kết quả rất tích cực".** Tính từ không giúp quyết. "Chờ 9 → 3,8 phút ở Láng Hạ" giúp.
+- **Giấu chuyện chưa đạt điều kiện 3 tuần.** Anh Quân sẽ thấy trong bảng số. Nói trước, và đề xuất cách xử lý, giữ được
+  lòng tin.
+- **Rủi ro không có người.** Rủi ro không ai theo dõi là rủi ro không ai giảm.
+
+## Bài tập mở rộng
+
+1. Viết một phiên bản BRD cho anh Tuấn và đội phát triển: mục nào giữ, mục nào thêm, mục nào bỏ?
+2. Tính kế toán và cửa hàng trưởng tiết kiệm bao nhiêu phút mỗi ngày nhờ S-15 ở 6 quán, và đưa vào mục 8.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Láng Hạ đạt cả hai mục tiêu ở T4 và T5. Viết trong BRD thế nào là đúng?"
+  options={[
+    '“Láng Hạ đã đạt mục tiêu, đủ điều kiện mở rộng.”',
+    '“Láng Hạ đạt cả hai mục tiêu 2 tuần liền (T4, T5); điều kiện là 3 tuần liền ở cả hai quán, chưa đạt.”',
+    'Không nhắc tới điều kiện',
+    '“Kết quả rất tích cực.”',
+  ]}
+  answer={1}
+>
+BRD nói đúng trạng thái so với điều đã thống nhất. Nếu muốn đổi điều kiện, đó là một đề xuất riêng, có lý do.
+</Quiz>
+
+<Quiz
+  q="Một rủi ro trong BRD tốt cần gì?"
+  options={['Chỉ tên rủi ro', 'Tên, người theo dõi, và cách giảm', 'Xác suất phần trăm chính xác', 'Một đoạn văn dài']}
+  answer={1}
+>
+Người theo dõi biến một lo lắng thành một việc có chủ. Cách giảm cho biết mình làm gì trước khi nó xảy ra.
+</Quiz>

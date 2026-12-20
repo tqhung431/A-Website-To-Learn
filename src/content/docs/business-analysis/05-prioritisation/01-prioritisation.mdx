@@ -1,0 +1,124 @@
+---
+title: Ưu tiên — MoSCoW, story map và MVP
+description: Vì sao luôn phải chọn; MoSCoW và quy tắc 60 %; lưới giá trị và công sức; phụ thuộc và rủi ro; story map và đường cắt; MVP, chạy thử và cách làm tay thay thế; nói "chưa" mà không làm mất lòng.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import ValueEffort from '../../../../components/diagrams/ba/ValueEffort.astro';
+import StoryMap from '../../../../components/diagrams/ba/StoryMap.astro';
+
+## Luôn có nhiều mong muốn hơn thời gian
+
+Sau Module 4 bạn có 17 story. Đơn vị làm phần mềm ước lượng tổng cộng 50 ngày công; trước ngày chạy thử họ làm được 30.
+Đây không phải tình huống xấu, đây là tình huống **bình thường**: mọi dự án đều có nhiều điều muốn hơn điều làm kịp. Câu
+hỏi không phải "có cắt không" mà là "cắt cái gì, và ai quyết".
+
+BA không quyết thay nhà tài trợ, nhưng BA chuẩn bị để quyết định đó **dễ, nhanh và có lý do**: mỗi story có giá trị
+gì, tốn bao nhiêu, phụ thuộc vào cái gì, và nếu không làm thì có cách nào làm tay tạm không.
+
+## MoSCoW
+
+<AlgoCard name="MoSCoW" gist="Chia yêu cầu thành bốn nhóm cho một lần giao cụ thể."
+  facts={[
+    ['Must', 'Không có thì lần giao này vô nghĩa hoặc trái luật. Hỏi: "nếu thiếu, ta có hoãn chạy thử không?" Có → Must.'],
+    ['Should', 'Quan trọng, nhưng có cách làm tay tạm thời.'],
+    ['Could', 'Tốt nếu còn thời gian; bỏ cũng không ai đau.'],
+    ["Won't (lần này)", 'Đã thống nhất là không làm ở lần giao này. Ghi rõ, để không ai bất ngờ.'],
+    ['Quy tắc 60 %', 'Must không quá ≈ 60 % năng lực; phần còn lại là chỗ đệm cho ước lượng sai và lỗi.'],
+    ['Bẫy', 'Mọi thứ đều là Must. Khi đó MoSCoW không giúp gì — hỏi lại câu "có hoãn chạy thử không?".'],
+  ]} />
+
+MoSCoW luôn gắn với **một lần giao cụ thể** ("chạy thử 1/2"), không phải với sản phẩm mãi mãi. Hoá đơn điện tử là Won't
+cho chạy thử, nhưng có thể là Must cho lúc mở rộng ra 12 quán.
+
+## Giá trị và công sức
+
+Một cách nhìn nhanh: đặt mỗi story lên lưới hai trục.
+
+<ValueEffort />
+
+**Giá trị** ở đây không phải "ai muốn". Nó là: story gỡ bao nhiêu phần nguyên nhân gốc (Lab 2.2), phục vụ mục tiêu SMART
+nào (Lab 0.1), và bao nhiêu người dùng chạm vào nó mỗi ngày.
+
+Thêm hai câu hỏi trước khi chốt thứ tự:
+
+- **Phụ thuộc**: story nào phải có trước? Không trả tiền được thì "báo đã xong" vô nghĩa.
+- **Rủi ro**: story nào có điều chưa biết lớn nhất? Làm nó **sớm**, để nếu nó hỏng thì còn thời gian xoay. Ghi vào POS
+  phụ thuộc API và giá của SaoPOS — một ẩn số lớn — nên hoặc làm sớm, hoặc đẩy hẳn ra khỏi chạy thử.
+
+## Story map
+
+Một danh sách ưu tiên phẳng dễ dẫn tới một sản phẩm "có 10 tính năng đầu bảng nhưng không đi trọn được một lượt đặt
+hàng". **Story map** sửa điều đó: xếp các hoạt động của người dùng theo thứ tự thành một hàng ngang (xương sống), xếp
+story dưới mỗi hoạt động theo mức cần thiết, rồi kẻ **đường cắt** ngang.
+
+<StoryMap />
+
+<AlgoCard name="Story map" gist="Chọn lát cắt đi được trọn hành trình."
+  facts={[
+    ['Xương sống', 'Các hoạt động theo thứ tự thời gian, từ góc nhìn người dùng (và người vận hành).'],
+    ['Cột', 'Story của từng hoạt động, cần thiết nhất ở trên.'],
+    ['Đường cắt', 'Mọi thứ trên đường là một lần giao. Mỗi cột phải có ít nhất một thứ chạy được hoặc một cách làm tay.'],
+    ['Lát mỏng', 'Đi trọn hành trình với ít tính năng tốt hơn làm sâu một bước mà các bước khác chưa có.'],
+  ]} />
+
+## MVP, chạy thử và cách làm tay
+
+**MVP** (minimum viable product) là phiên bản **nhỏ nhất cho phép học được điều cần học**. Với Cà phê Mây, điều cần học
+là: *"khách có đặt trước không, và nếu có, thời gian chờ có giảm không?"*. Mọi thứ không cần để trả lời câu đó là ứng
+viên để cắt.
+
+Cắt không có nghĩa là bỏ mặc. Với mỗi story bị cắt, ghi một **cách làm tay** (workaround) cho thời gian chạy thử:
+
+| Story bị cắt | Cách làm tay khi chạy thử | Chịu được bao lâu |
+| --- | --- | --- |
+| Tự hoàn tiền | Chị Hà hoàn tay trên trang quản trị của cổng thanh toán trong 24 giờ | Vài chục đơn/tuần |
+| Ghi vào POS | Cuối ngày, cửa hàng trưởng nhập một dòng tổng tiền đặt trước vào POS | 2 quán |
+| Tên trên ly | Pha chế viết mã 3 số bằng bút | Tới khi có máy in nhãn |
+
+Cột cuối quan trọng: cách làm tay chịu được ở 2 quán chạy thử thường **không** chịu được ở 12 quán. Đó là thông tin
+cho quyết định mở rộng ở Module 8.
+
+<Aside type="tip" title="Nói “chưa”, không nói “không”">
+"Tích điểm không nằm trong chạy thử vì nó không giảm thời gian chờ; nó đứng đầu danh sách sau chạy thử, khi ta có số
+liệu khách quay lại" dễ nghe hơn nhiều so với "không làm tích điểm". Người xin cần biết yêu cầu của họ được ghi lại,
+có lý do, và có đường quay lại.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Năng lực là 30 ngày công. Nhóm Must cộng lại 28 ngày công. Vấn đề là gì?"
+  options={['Không vấn đề, vẫn vừa', 'Must chiếm gần hết năng lực, không còn chỗ đệm cho ước lượng sai và lỗi', 'Phải thêm Could cho đủ 30', 'Phải bỏ MoSCoW']}
+  answer={1}
+>
+Ước lượng phần mềm thường sai 20–50 %. Với 28/30 là Must, chỉ một story ước lượng hụt là lần giao thất bại. Giữ Must
+quanh 60 % để phần còn lại (Should, Could) làm đệm.
+</Quiz>
+
+<Quiz
+  q="Một bản kế hoạch chạy thử có: màn hình pha chế, tạm ngưng, báo hết món, báo cáo tiền — nhưng chưa có trả tiền online. Theo story map, sai ở đâu?"
+  options={['Không sai, toàn story quan trọng', 'Cột “Trả tiền” trống: khách không đi trọn được hành trình, nên không học được gì', 'Quá nhiều story', 'Thiếu tích điểm']}
+  answer={1}
+>
+Lát cắt phải đi trọn từ trái sang phải. Thiếu trả tiền thì không có đơn đặt trước nào, mọi tính năng phía sau đều không
+được dùng.
+</Quiz>
+
+<Quiz
+  q="Ghi vào POS (8 ngày công) phụ thuộc vào API và giá của SaoPOS, chưa biết. Lựa chọn nào hợp lý nhất cho chạy thử?"
+  options={[
+    'Làm cuối cùng, nếu còn thời gian',
+    'Đẩy ra khỏi chạy thử, dùng cách làm tay nhập tổng cuối ngày, và hỏi giá SaoPOS song song',
+    'Làm đầu tiên vì quan trọng',
+    'Bỏ hẳn, không bao giờ làm',
+  ]}
+  answer={1}
+>
+Story rủi ro cao hoặc phải làm sớm, hoặc phải ra khỏi lần giao. Làm cuối là tệ nhất: nếu hỏng thì hỏng lúc không còn
+thời gian. Cách làm tay chịu được ở 2 quán, và việc hỏi giá chạy song song cho quyết định mở rộng.
+</Quiz>

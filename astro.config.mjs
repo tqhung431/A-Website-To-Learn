@@ -145,6 +145,10 @@ export default defineConfig({
             mod('Module 2 — Thu thập thông tin', 'business-analysis/02-elicitation'),
             mod('Module 3 — Mô hình quy trình', 'business-analysis/03-process'),
             mod('Module 4 — Yêu cầu', 'business-analysis/04-requirements'),
+            mod('Module 5 — Ưu tiên & MVP', 'business-analysis/05-prioritisation'),
+            mod('Module 6 — Dữ liệu & giao diện', 'business-analysis/06-data-ui'),
+            mod('Module 7 — Kiểm chứng & thay đổi', 'business-analysis/07-validation'),
+            mod('Module 8 — Ghép lại: BRD & trình bày', 'business-analysis/08-capstone'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

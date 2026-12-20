@@ -1,0 +1,139 @@
+---
+title: Ghép lại — BRD một trang và trình bày với người quyết định
+description: Một tài liệu yêu cầu nghiệp vụ (BRD) gọn trong một trang mà vẫn đủ; trả lời trước với kim tự tháp và SCQA; năm slide cho một quyết định; trả lời câu hỏi khó; đo lợi ích sau khi đưa vào dùng; và bộ hồ sơ bạn đã có sau track này.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import Pyramid from '../../../../components/diagrams/ba/Pyramid.astro';
+
+## Từ nhiều tài liệu tới một trang
+
+Sau bảy module, dự án Cà phê Mây có hơn mười tài liệu: problem statement, sổ stakeholder, ghi chép phỏng vấn, sơ đồ quy
+trình, story, quy tắc, mô hình dữ liệu, kịch bản UAT, nhật ký thay đổi. Mỗi tài liệu có người đọc của nó. Nhưng anh Quân,
+chị Hà, và người quản lý mới vào tháng sau cần **một chỗ** để hiểu dự án trong năm phút.
+
+Đó là việc của **BRD** (Business Requirements Document — tài liệu yêu cầu nghiệp vụ). BRD truyền thống dài 40 trang và
+ít ai đọc. Ở đây ta viết **một trang**, với đường dẫn tới mọi chi tiết.
+
+<AlgoCard name="BRD một trang" gist="Tám mục, mỗi mục vài dòng, mọi chi tiết là một đường dẫn."
+  facts={[
+    ['1. Vấn đề', 'Problem statement có số (Lab 0.1), cập nhật bằng số đo mới nhất.'],
+    ['2. Mục tiêu', 'Mục tiêu SMART và guardrail, kèm trạng thái hiện tại.'],
+    ['3. Phạm vi', 'Trong / ngoài cho giai đoạn này. Ngoài phạm vi ghi rõ "lần sau" hay "không".'],
+    ['4. Stakeholder', 'Ai quyết gì (RACI rút gọn), không phải danh sách mọi người.'],
+    ['5. Giải pháp', 'Một đoạn và một sơ đồ: quy trình TO-BE, điều gì thay đổi cho ai.'],
+    ['6. Yêu cầu chính', 'Story nhóm theo hoạt động, quy tắc quan trọng, NFR có số. Chi tiết: đường dẫn.'],
+    ['7. Giả định, ràng buộc, rủi ro', 'Mỗi rủi ro có người theo dõi và cách giảm.'],
+    ['8. Đo thành công', 'Chỉ số, ai đo, khi nào, ngưỡng để mở rộng hay dừng.'],
+  ]} />
+
+Một trang buộc bạn **chọn**: điều gì người quyết định phải biết, điều gì chỉ người làm cần biết. Đó là kỹ năng BA quan
+trọng nhất — biết điều gì quan trọng với ai.
+
+## Trả lời trước
+
+Người quyết định bận. Nếu bài trình bày đi theo thứ tự bạn đã làm (bối cảnh → phương pháp → số liệu → kết luận), họ sẽ
+ngắt lời ở phút thứ hai: *"vậy em đề xuất gì?"*. Đảo ngược thứ tự: **đề xuất trước**, rồi lý do, rồi bằng chứng.
+
+<Pyramid />
+
+<AlgoCard name="SCQA" gist="Bốn câu mở đầu dẫn người nghe tới đề xuất."
+  facts={[
+    ['S — Situation', 'Điều ai cũng đồng ý: "Từ 1/2, 2 quán chạy thử đặt trước."'],
+    ['C — Complication', 'Điều làm phải quyết: "Láng Hạ đã đạt mục tiêu 2 tuần; Trần Duy Hưng chưa; đối thủ mở app gần ta."'],
+    ['Q — Question', 'Câu hỏi cần quyết: "Có mở rộng không, khi nào, mấy quán?"'],
+    ['A — Answer', 'Đề xuất: "Mở 4 quán từ 29/3, nếu tuần tới đạt điều kiện."'],
+  ]} />
+
+## Năm slide cho một quyết định
+
+| # | Tiêu đề slide là một kết luận, không phải một chủ đề | Nội dung |
+| --- | --- | --- |
+| 1 | "Đề xuất mở rộng sang 4 quán từ 29/3, có điều kiện" | SCQA, và điều cần quyết hôm nay |
+| 2 | "Chờ giảm một nửa và bỏ về giảm hai phần ba ở quán chạy thử" | Một biểu đồ so với mục tiêu |
+| 3 | "Sức chứa giờ cao điểm là đòn bẩy lớn nhất" | So sánh hai quán; điều đã học |
+| 4 | "Mở theo đợt giữ rủi ro trong tầm kiểm soát" | Kế hoạch, điều kiện, điểm dừng, chi phí |
+| 5 | "Điều cần anh chị quyết hôm nay" | Hai hoặc ba lựa chọn, đề xuất của BA |
+
+Tiêu đề kiểu "Kết quả chạy thử" bắt người nghe tự rút ra kết luận. Tiêu đề kiểu "Chờ giảm một nửa…" đã rút sẵn, và người
+nghe chỉ cần kiểm tra bằng chứng bên dưới.
+
+## Câu hỏi khó
+
+Chuẩn bị trước năm câu khó nhất bạn có thể bị hỏi, và trả lời bằng số. Ba nguyên tắc khi bị hỏi:
+
+1. **Trả lời câu được hỏi**, ngắn, rồi dừng. Đừng biến mỗi câu trả lời thành một bài trình bày nhỏ.
+2. **Nói "em chưa biết"** khi chưa biết, kèm "em sẽ kiểm và gửi anh trước thứ Năm". Một con số bịa ra sẽ bị nhớ lâu hơn cả
+   bài trình bày.
+3. **Đưa phản đối về mục tiêu**: "Anh lo chi phí API — đúng, ở 12 quán là 28 triệu/tháng. Vì vậy em đề xuất chỉ tích hợp
+   khi mở quá 4 quán, lúc đó nó rẻ hơn công đối soát tay."
+
+<Aside type="tip" title="Gửi trước, trình bày ngắn">
+Gửi BRD một trang trước buổi họp một ngày. Buổi họp dành cho câu hỏi và quyết định, không phải để đọc slide cùng nhau.
+</Aside>
+
+## Đo lợi ích sau khi đưa vào dùng
+
+Dự án chưa xong khi phần mềm chạy. Nó xong khi **mục tiêu đạt và giữ được**. Kế hoạch đo lợi ích (benefits realisation)
+ghi: chỉ số nào, ai chịu trách nhiệm, đo khi nào, ở ngưỡng nào thì mở rộng tiếp, ở ngưỡng nào thì dừng và xem lại. Không có
+kế hoạch này, sau ba tháng không ai còn nhớ mục tiêu là 4 phút.
+
+## Bạn đã có gì sau track này
+
+Nếu làm hết các lab, bạn có một bộ hồ sơ dự án đầy đủ — đúng thứ người tuyển BA muốn thấy:
+
+| Module | Sản phẩm |
+| --- | --- |
+| 0 | Problem statement, mục tiêu SMART, phạm vi |
+| 1 | Sổ stakeholder, lưới quyền lực / quan tâm, RACI, kế hoạch phỏng vấn |
+| 2 | Phân tích ghi chép, phép tính nút thắt, xương cá, 5 Whys, chấm phương án |
+| 3 | Quy trình AS-IS và TO-BE, bảng ngoại lệ |
+| 4 | 17 user story, quy tắc nghiệp vụ, tiêu chí Given/When/Then, NFR |
+| 5 | Story map, lát cắt MVP, cách làm tay |
+| 6 | ERD, từ điển dữ liệu, vòng đời đơn hàng, wireframe, kết quả thử nhanh |
+| 7 | Ma trận truy vết, kế hoạch và kịch bản UAT, phân tích yêu cầu thay đổi |
+| 8 | BRD một trang, bài trình bày năm slide |
+
+Khi phỏng vấn, kể dự án theo **STAR** (Situation, Task, Action, Result) và mang theo một hai tài liệu. "Tôi tính công suất
+quầy và máy để giải quyết mâu thuẫn giữa vận hành và cửa hàng trưởng" là một câu chuyện mạnh hơn nhiều so với "tôi biết
+5 Whys".
+
+Bước tiếp theo nếu muốn đi sâu: chứng chỉ nhập môn của IIBA (ECBA), SQL cơ bản để tự lấy số liệu, một công cụ quản lý
+backlog như Jira, và — nếu bạn làm cùng kỹ sư — track **System design** của trang này để hiểu các con số NFR được dùng thế
+nào.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Slide nào có tiêu đề tốt nhất?"
+  options={['Kết quả chạy thử', 'Số liệu tuần 1–5', 'Chờ giảm một nửa và bỏ về giảm hai phần ba ở quán chạy thử', 'Phân tích dữ liệu']}
+  answer={2}
+>
+Tiêu đề là kết luận. Người nghe đọc tiêu đề, nhìn biểu đồ, và chỉ cần kiểm "có đúng thế không".
+</Quiz>
+
+<Quiz
+  q="Anh Quân hỏi “mở 12 quán thì tiết kiệm được bao nhiêu tiền mỗi tháng?” mà bạn chưa tính. Trả lời thế nào?"
+  options={[
+    'Ước đại một con số cho nhanh',
+    '“Em chưa tính con số đó. Em sẽ tính từ số liệu 2 quán và gửi anh trước thứ Năm.”',
+    'Chuyển chủ đề',
+    '“Chắc là nhiều ạ.”',
+  ]}
+  answer={1}
+>
+Một con số bịa trong buổi họp sẽ được trích dẫn mãi. Nói rõ chưa biết và hẹn thời điểm cụ thể giữ được lòng tin.
+</Quiz>
+
+<Quiz
+  q="Vì sao BRD ở đây chỉ một trang?"
+  options={['Vì lười', 'Vì người quyết định đọc được trong năm phút, và một trang buộc BA chọn điều gì quan trọng; chi tiết vẫn có qua đường dẫn', 'Vì chuẩn IIBA quy định', 'Vì dự án nhỏ']}
+  answer={1}
+>
+Chi tiết không mất đi — chúng nằm trong các tài liệu từng module. BRD một trang là bản đồ dẫn tới chúng, viết cho người cần
+hiểu và quyết.
+</Quiz>

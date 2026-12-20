@@ -11,6 +11,8 @@ const PAGES = [
   'system-design/01-load-balancing/01-load-balancing/', // diagrams
   'business-analysis/01-stakeholders/02-lab-stakeholder-map/', // wide tables in a model answer
   'business-analysis/02-elicitation/02-lab-interview-notes/', // wide observation table
+  'business-analysis/07-validation/03-lab-change-requests/', // wide impact table
+  'business-analysis/08-capstone/03-lab-presentation/', // options table, pilot chart
 ];
 
 for (const width of WIDTHS) {

@@ -1,0 +1,33 @@
+---
+// Module 6: the life of a pre-order — states and the events that move it.
+import Figure from '../Figure.astro';
+const main: [string, string][] = [['Chờ trả tiền', 'bx'], ['Đã trả, chờ khung', 'bx-acc'], ['Đang pha', 'bx-acc'], ['Trên kệ', 'bx-acc'], ['Đã lấy', 'bx-ok']];
+const ev = ['trả thành công', '5 phút trước khung', 'pha chế đánh dấu', 'khách lấy'];
+const side: [number, string, string, string][] = [
+  [0, 'Thanh toán lỗi', 'lỗi / quá 10 phút', 'bx-bad'],
+  [1, 'Đã huỷ, hoàn tiền', 'huỷ ≥ 30 phút trước (BR-09)', 'bx'],
+  [3, 'Không tới lấy', 'quá 30 phút (BR-08)', 'bx-bad'],
+];
+const W = 124, X = (i: number) => 6 + i * 148, Y = 40, Y2 = 168;
+---
+<Figure id="ba-states" w={740} h={230} minWidth={620}
+  title="Vòng đời một đơn đặt trước"
+  desc="Trạng thái chính: chờ trả tiền; trả thành công thì sang đã trả, chờ khung; 5 phút trước khung thì sang đang pha; pha chế đánh dấu thì sang trên kệ; khách lấy thì sang đã lấy. Ngoại lệ: chờ trả tiền có thể sang thanh toán lỗi khi lỗi hoặc quá 10 phút; đã trả có thể sang đã huỷ và hoàn tiền nếu huỷ ít nhất 30 phút trước khung; trên kệ có thể sang không tới lấy khi quá 30 phút."
+  caption="Sơ đồ trạng thái trả lời những câu mà sơ đồ quy trình bỏ ngỏ: một đơn có thể đang ở đâu, và sự kiện nào đưa nó đi tiếp. Mỗi mũi tên là một quy tắc cần kiểm thử; mỗi trạng thái là một thứ khách và quán phải nhìn thấy được.">
+  {main.map(([s, cls], i) => (
+    <>
+      <rect class={cls} x={X(i)} y={Y} width={W} height="44" rx="22" />
+      <text class="t-sm t-b t-mid" x={X(i) + W / 2} y={Y + 26}>{s}</text>
+      {i < main.length - 1 && <line class="ln" x1={X(i) + W} y1={Y + 22} x2={X(i + 1) - 2} y2={Y + 22} marker-end="url(#ba-states-arr)" />}
+      {i < main.length - 1 && <text class="t-sm t-muted t-mid" x={X(i) + W + 12} y={Y - 10}>{ev[i]}</text>}
+    </>
+  ))}
+  {side.map(([i, s, e, cls]) => (
+    <>
+      <line class="ln dash" x1={X(i) + W / 2} y1={Y + 44} x2={X(i) + W / 2} y2={Y2 - 2} marker-end="url(#ba-states-arr)" />
+      <text class="t-sm t-muted" x={X(i) + W / 2 + 6} y={Y + 84}>{e}</text>
+      <rect class={cls} x={X(i)} y={Y2} width={W} height="44" rx="22" />
+      <text class="t-sm t-b t-mid" x={X(i) + W / 2} y={Y2 + 26}>{s}</text>
+    </>
+  ))}
+</Figure>

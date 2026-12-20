@@ -1,0 +1,31 @@
+---
+// Module 5: the Cà phê Mây story map, with the cut line for the pilot that starts on 1/2.
+import Figure from '../Figure.astro';
+const cols: [string, string[], string[]][] = [
+  ['Xem menu', ['S-01 Xem menu'], []],
+  ['Chọn giờ lấy', ['S-02 Chọn khung', 'S-03 Gợi ý khung', 'S-06 Đặt tối trước'], []],
+  ['Trả tiền', ['S-04 Trả QR / ví'], ['S-07 Tự hoàn tiền']],
+  ['Chờ và lấy', ['S-05 Báo đã xong'], ['S-10 Tên trên ly']],
+  ['Vận hành quán', ['S-08 Màn hình pha', 'S-11 Đánh dấu kệ', 'S-12 Tạm ngưng', 'S-09 Báo hết món', 'S-14 Không tới lấy'], ['S-13 Sửa sức chứa']],
+  ['Đối soát', [], ['S-15 Báo cáo tiền', 'S-16 Ghi vào POS', 'S-17 HĐ điện tử']],
+];
+const CW = 120, GAP = 4, X = (i: number) => 4 + i * (CW + GAP), RH = 32, MVP0 = 78, CUT = 246, LATER0 = 262;
+---
+<Figure id="ba-map" w={760} h={372} minWidth={640}
+  title="Story map của dự án đặt trước, với đường cắt cho chạy thử"
+  desc="Sáu hoạt động theo thứ tự đi của khách và quán: xem menu, chọn giờ lấy, trả tiền, chờ và lấy, vận hành quán, đối soát. Trên đường cắt, phần cho chạy thử ngày 1 tháng 2: xem menu; chọn khung, gợi ý khung, đặt tối trước; trả QR hoặc ví; báo đã xong; màn hình pha, đánh dấu kệ, tạm ngưng, báo hết món, danh sách không tới lấy. Dưới đường cắt, sau chạy thử: tự hoàn tiền, tên trên ly, sửa sức chứa, báo cáo tiền, ghi vào POS, hoá đơn điện tử."
+  caption="Đọc ngang là hành trình; đọc dọc là mức độ cần thiết. Phần trên đường cắt phải đi được trọn hành trình từ trái sang phải — mỗi cột đều có ít nhất một thứ chạy được, hoặc một cách làm tay thay thế (cột Đối soát).">
+  {cols.map(([name, mvp, later], i) => (
+    <>
+      <rect class="bx-acc" x={X(i)} y="14" width={CW} height="44" rx="8" />
+      <text class="t-b t-mid t-sm" x={X(i) + CW / 2} y="41">{name}</text>
+      {mvp.map((s, j) => (<><rect class="bx" x={X(i)} y={MVP0 + j * RH} width={CW} height={RH - 6} rx="5" /><text class="t-sm" x={X(i) + 8} y={MVP0 + j * RH + 17}>{s}</text></>))}
+      {later.map((s, j) => (<><rect class="bx-ghost" x={X(i)} y={LATER0 + j * RH} width={CW} height={RH - 6} rx="5" /><text class="t-sm t-muted" x={X(i) + 8} y={LATER0 + j * RH + 17}>{s}</text></>))}
+      {mvp.length === 0 && <text class="t-sm t-muted" x={X(i) + 8} y={MVP0 + 17}>làm tay: xuất file</text>}
+    </>
+  ))}
+  <text class="t-sm t-muted" x="4" y="8">hoạt động (xương sống) →</text>
+  <line class="ln-bad dash" x1="0" y1={CUT} x2="752" y2={CUT} />
+  <text class="t-sm t-bad" x="8" y={CUT - 6}>chạy thử 1/2 — 25 ngày công</text>
+  <text class="t-sm t-muted" x="8" y={CUT + 16}>sau chạy thử</text>
+</Figure>

@@ -1,0 +1,44 @@
+---
+// Module 8: five weeks of pilot results at the two stores against the two SMART targets.
+import Figure from '../Figure.astro';
+import { lin, path, vi } from '../chart';
+const weeks = ['T1', 'T2', 'T3', 'T4', 'T5'];
+const lh = { wait: [5.5, 4.9, 4.2, 3.9, 3.8], walk: [7.4, 6.5, 5.1, 4.6, 4.4] };
+const tdh = { wait: [5.0, 4.8, 4.6, 4.4, 4.3], walk: [6.9, 6.6, 6.0, 5.8, 5.5] };
+const panels = [
+  { title: 'Chờ trung vị (phút)', key: 'wait' as const, x0: 60, d: [0, 10], target: 4, before: 9, ticks: [0, 4, 9] },
+  { title: 'Bỏ về (%)', key: 'walk' as const, x0: 420, d: [0, 15], target: 5, before: 14, ticks: [0, 5, 14] },
+];
+const PW = 280, Y0 = 34, Y1 = 214;
+---
+<Figure id="ba-pilot" w={740} h={290} minWidth={640}
+  title="Năm tuần chạy thử so với mục tiêu"
+  desc="Hai biểu đồ theo tuần T1 đến T5. Chờ trung vị: trước chạy thử khoảng 9 phút. Láng Hạ 5,5; 4,9; 4,2; 3,9; 3,8 phút. Trần Duy Hưng 5,0; 4,8; 4,6; 4,4; 4,3. Đích 4 phút: Láng Hạ đạt ở T4 và T5, Trần Duy Hưng chưa đạt. Bỏ về: trước khoảng 14 phần trăm. Láng Hạ 7,4; 6,5; 5,1; 4,6; 4,4. Trần Duy Hưng 6,9; 6,6; 6,0; 5,8; 5,5. Đích 5 phần trăm: Láng Hạ đạt ở T4 và T5. Láng Hạ tăng sức chứa khung cao điểm lên 10 ly từ T3."
+  caption="Láng Hạ (tăng sức chứa giờ cao điểm lên 10 ly từ T3) đạt cả hai đích trong hai tuần gần nhất; Trần Duy Hưng (giữ 8 ly) tiến chậm hơn và chưa đạt. Hai tuần chưa phải ba tuần theo điều kiện mở rộng đã thống nhất ở Lab 7.2.">
+  {panels.map((p) => {
+    const x = lin(0, 4, p.x0, p.x0 + PW), y = lin(p.d[0], p.d[1], Y1, Y0);
+    return (
+      <>
+        <text class="t-b" x={p.x0} y="16">{p.title}</text>
+        <line class="axis" x1={p.x0} y1={Y1} x2={p.x0 + PW} y2={Y1} />
+        {p.ticks.map((t) => <text class="t-sm t-muted t-end" x={p.x0 - 8} y={y(t) + 4}>{t}</text>)}
+        <line class="ln-ok dash" x1={p.x0} y1={y(p.target)} x2={p.x0 + PW} y2={y(p.target)} />
+        <text class="t-sm t-ok" x={p.x0 + 6} y={y(p.target) + 16}>đích ≤ {p.target}</text>
+        <line class="grid" x1={p.x0} y1={y(p.before)} x2={p.x0 + PW} y2={y(p.before)} />
+        <text class="t-sm t-muted" x={p.x0 + 4} y={y(p.before) - 5}>trước chạy thử ≈ {p.before}</text>
+        <path class="series s2" d={path(lh[p.key].map((v, i) => [x(i), y(v)]))} />
+        <path class="series s1" d={path(tdh[p.key].map((v, i) => [x(i), y(v)]))} />
+        {lh[p.key].map((v, i) => <circle class="dot f2" cx={x(i)} cy={y(v)} r="4" />)}
+        {tdh[p.key].map((v, i) => <circle class="dot f1" cx={x(i)} cy={y(v)} r="4" />)}
+        <text class="t-sm t-b" x={x(4) + 8} y={y(lh[p.key][4]) + 12}>{vi(lh[p.key][4], 1)}</text>
+        <text class="t-sm t-b" x={x(4) + 8} y={y(tdh[p.key][4]) - 4}>{vi(tdh[p.key][4], 1)}</text>
+        {weeks.map((w, i) => <text class="t-sm t-muted t-mid" x={x(i)} y={Y1 + 18}>{w}</text>)}
+        <line class="ln-acc dash" x1={x(2)} y1={Y0} x2={x(2)} y2={Y1} />
+      </>
+    );
+  })}
+  <text class="t-sm t-acc" x="60" y="256">┆ từ T3: Láng Hạ 10 ly/khung cao điểm</text>
+  <circle class="f2" cx="360" cy="252" r="5" /><text class="t-sm" x="370" y="256">Láng Hạ</text>
+  <circle class="f1" cx="450" cy="252" r="5" /><text class="t-sm" x="460" y="256">Trần Duy Hưng</text>
+  <text class="t-sm t-muted" x="60" y="280">T1 = 1–5/2 · T2 = 17–19/2 · T3 = 22–26/2 · T4 = 1–5/3 · T5 = 8–12/3</text>
+</Figure>

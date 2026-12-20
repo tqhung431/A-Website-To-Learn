@@ -1,0 +1,75 @@
+---
+// Lab 6.2 model answer: low-fidelity wireframes of the four customer screens, annotated with stories and rules.
+import Figure from '../Figure.astro';
+const PW = 160, PH = 300, X = (i: number) => 8 + i * 184, Y = 24;
+---
+<Figure id="ba-wire" w={740} h={370} minWidth={640}
+  title="Wireframe bốn màn hình đặt trước"
+  desc="Màn 1, menu: chọn cửa hàng, các món với giá và nút cộng, món hết hiện mờ, thanh dưới hiện giỏ 2 ly 67 nghìn. Màn 2, giỏ và giờ lấy: hai món, các khung giờ dạng ô, khung 7:30 đầy hiện mờ, khung 7:45 còn 3 ly được chọn, ghi chú đặt trước ít nhất 15 phút. Màn 3, thanh toán: tổng tiền, chọn QR ngân hàng hoặc ví, điều kiện huỷ trước 30 phút. Màn 4, đơn của bạn: mã lấy 3 số rất to, khung 7:45 đến 8:00, trạng thái đang chờ, nút huỷ đơn còn được tới 7:15."
+  caption="Wireframe cố ý thô: ô xám, chữ thật, không màu. Nó dùng để thống nhất cái gì có trên màn hình và thứ tự các bước, không phải để duyệt màu. Nhãn cam nối mỗi phần với story hoặc quy tắc nó thực hiện.">
+  {[0, 1, 2, 3].map((i) => (<rect class="bx" x={X(i)} y={Y} width={PW} height={PH} rx="18" />))}
+  {['1 · Menu', '2 · Giỏ và giờ lấy', '3 · Thanh toán', '4 · Đơn của bạn'].map((t, i) => <text class="t-sm t-b" x={X(i) + 4} y="14">{t}</text>)}
+
+  <!-- 1 Menu -->
+  <text class="t-sm t-muted" x={X(0) + 14} y={Y + 30}>Cửa hàng: Láng Hạ ▾</text>
+  {[['Cà phê sữa', '32k'], ['Bạc xỉu', '35k'], ['Trà đào', '39k'], ['Cold brew', '45k']].map(([n, p], j) => (
+    <>
+      <rect class={j === 3 ? 'bx-ghost' : 'bx'} x={X(0) + 12} y={Y + 44 + j * 44} width={PW - 24} height="36" rx="6" />
+      <text class={`t-sm ${j === 3 ? 't-muted' : ''}`} x={X(0) + 20} y={Y + 66 + j * 44}>{n}</text>
+      <text class="t-sm t-muted t-end" x={X(0) + PW - 42} y={Y + 66 + j * 44}>{j === 3 ? 'hết' : p}</text>
+      {j !== 3 && <circle class="bx-acc" cx={X(0) + PW - 26} cy={Y + 62 + j * 44} r="9" />}
+      {j !== 3 && <text class="t-sm t-mid t-b" x={X(0) + PW - 26} y={Y + 66 + j * 44}>+</text>}
+    </>
+  ))}
+  <rect class="bx-acc" x={X(0) + 12} y={Y + PH - 52} width={PW - 24} height="36" rx="8" />
+  <text class="t-sm t-b t-mid" x={X(0) + PW / 2} y={Y + PH - 30}>Giỏ · 2 ly · 67k</text>
+
+  <!-- 2 Cart and slot -->
+  <text class="t-sm" x={X(1) + 14} y={Y + 32}>1 × Cà phê sữa</text>
+  <text class="t-sm" x={X(1) + 14} y={Y + 50}>1 × Bạc xỉu (ít đá)</text>
+  <text class="t-sm t-b" x={X(1) + 14} y={Y + 80}>Giờ lấy</text>
+  {[['7:15', 'đầy'], ['7:30', 'đầy'], ['7:45', 'còn 3'], ['8:00', 'còn 6'], ['8:15', 'còn 20'], ['8:30', 'còn 20']].map(([t, s], j) => {
+    const cx = X(1) + 14 + (j % 2) * 68, cy = Y + 92 + Math.floor(j / 2) * 46;
+    const full = s === 'đầy', sel = t === '7:45';
+    return (
+      <>
+        <rect class={sel ? 'bx-acc' : full ? 'bx-ghost' : 'bx'} x={cx} y={cy} width="62" height="38" rx="6" />
+        <text class={`t-sm t-mid ${full ? 't-muted' : 't-b'}`} x={cx + 31} y={cy + 16}>{t}</text>
+        <text class="t-sm t-mid t-muted" x={cx + 31} y={cy + 31}>{s}</text>
+      </>
+    );
+  })}
+  <text class="t-sm t-muted" x={X(1) + 14} y={Y + 248}>đặt trước ≥ 15 phút</text>
+  <rect class="bx-acc" x={X(1) + 12} y={Y + PH - 40} width={PW - 24} height="28" rx="8" />
+  <text class="t-sm t-b t-mid" x={X(1) + PW / 2} y={Y + PH - 21}>Tiếp tục</text>
+
+  <!-- 3 Payment -->
+  <text class="t-sm t-muted" x={X(2) + 14} y={Y + 32}>Láng Hạ · lấy 7:45–8:00</text>
+  <text class="t-lg" x={X(2) + 14} y={Y + 64}>67 000 đ</text>
+  <text class="t-sm t-muted" x={X(2) + 14} y={Y + 82}>2 ly</text>
+  {['QR ngân hàng', 'Ví điện tử'].map((t, j) => (
+    <>
+      <rect class={j === 0 ? 'bx-acc' : 'bx'} x={X(2) + 12} y={Y + 100 + j * 44} width={PW - 24} height="36" rx="6" />
+      <text class="t-sm" x={X(2) + 22} y={Y + 122 + j * 44}>{j === 0 ? '● ' : '○ '}{t}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x={X(2) + 14} y={Y + 212}>Huỷ được tới 7:15,</text>
+  <text class="t-sm t-muted" x={X(2) + 14} y={Y + 228}>hoàn đủ tiền.</text>
+  <rect class="bx-acc" x={X(2) + 12} y={Y + PH - 40} width={PW - 24} height="28" rx="8" />
+  <text class="t-sm t-b t-mid" x={X(2) + PW / 2} y={Y + PH - 21}>Trả 67 000 đ</text>
+
+  <!-- 4 Order -->
+  <text class="t-sm t-muted t-mid" x={X(3) + PW / 2} y={Y + 40}>mã lấy đồ</text>
+  <text class="t-b t-mid" x={X(3) + PW / 2} y={Y + 88} style="font-size:40px">427</text>
+  <text class="t-sm t-mid" x={X(3) + PW / 2} y={Y + 118}>Láng Hạ · 7:45–8:00</text>
+  <rect class="bx" x={X(3) + 12} y={Y + 136} width={PW - 24} height="44" rx="6" />
+  <text class="t-sm t-b t-mid" x={X(3) + PW / 2} y={Y + 154}>Đã trả, chờ khung</text>
+  <text class="t-sm t-muted t-mid" x={X(3) + PW / 2} y={Y + 170}>báo khi lên kệ</text>
+  <rect class="bx-ghost" x={X(3) + 12} y={Y + PH - 40} width={PW - 24} height="28" rx="8" />
+  <text class="t-sm t-mid" x={X(3) + PW / 2} y={Y + PH - 21}>Huỷ (tới 7:15)</text>
+
+  <!-- annotations -->
+  {[[0, 'S-01 · S-09 (món hết)'], [1, 'S-02 · S-03 · BR-02, BR-04'], [2, 'S-04 · BR-09'], [3, 'S-05 · S-10 (mã) · BR-09']].map(([i, t]) => (
+    <text class="t-sm t-acc" x={X(i as number) + 4} y={Y + PH + 22}>{t}</text>
+  ))}
+</Figure>

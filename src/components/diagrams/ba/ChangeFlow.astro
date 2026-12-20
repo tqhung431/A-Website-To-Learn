@@ -1,0 +1,35 @@
+---
+// Module 7: change control — every request goes the same way, small or large.
+import Figure from '../Figure.astro';
+const steps: [string, string[], string][] = [
+  ['Nhận yêu cầu', ['ai, gì, vì sao', 'ghi mã CR-xx'], 'bx'],
+  ['Phân tích tác động', ['phạm vi, thời gian,', 'chi phí, rủi ro, mục tiêu'], 'bx-acc'],
+  ['Quyết định', ['người có quyền', '(RACI: A)'], 'bx'],
+];
+const out: [string, string][] = [['Duyệt', 'bx-ok'], ['Hoãn', 'bx'], ['Từ chối', 'bx-bad']];
+const W = 150, X = (i: number) => 10 + i * 180;
+---
+<Figure id="ba-change" w={740} h={220} minWidth={620}
+  title="Quy trình kiểm soát thay đổi"
+  desc="Nhận yêu cầu: ai, gì, vì sao, ghi mã CR. Phân tích tác động: phạm vi, thời gian, chi phí, rủi ro, mục tiêu. Quyết định bởi người có quyền, chữ A trong RACI. Ba kết quả: duyệt, hoãn, từ chối. Mọi kết quả đều được báo lại cho người yêu cầu và ghi vào nhật ký; nếu duyệt thì cập nhật yêu cầu, kế hoạch và kịch bản kiểm thử."
+  caption="Kiểm soát thay đổi không để nói “không”, mà để mọi thay đổi được quyết công khai, có giá, bởi đúng người. Một thay đổi nhỏ đi cùng đường, chỉ nhanh hơn — nếu không, “thay đổi nhỏ” sẽ là cửa sau cho mọi thứ.">
+  {steps.map(([t, sub, cls], i) => (
+    <>
+      <rect class={cls} x={X(i)} y="30" width={W} height="74" rx="10" />
+      <text class="t-b t-mid" x={X(i) + W / 2} y="56">{t}</text>
+      {sub.map((s, j) => <text class="t-sm t-mid t-muted" x={X(i) + W / 2} y={76 + j * 15}>{s}</text>)}
+      {i < steps.length - 1 && <line class="ln" x1={X(i) + W} y1="67" x2={X(i + 1) - 2} y2="67" marker-end="url(#ba-change-arr)" />}
+    </>
+  ))}
+  {out.map(([t, cls], j) => (
+    <>
+      <path class="ln" d={`M ${X(2) + W} 67 L ${X(2) + W + 20} 67 L ${X(2) + W + 20} ${34 + j * 50} L ${X(3) - 2} ${34 + j * 50}`} marker-end="url(#ba-change-arr)" />
+      <rect class={cls} x={X(3)} y={16 + j * 50} width="120" height="36" rx="8" />
+      <text class="t-b t-mid" x={X(3) + 60} y={39 + j * 50}>{t}</text>
+    </>
+  ))}
+  <text class="t-sm t-ok" x="440" y="178">duyệt → cập nhật yêu cầu,</text>
+  <text class="t-sm t-ok" x="440" y="194">kế hoạch, kịch bản UAT</text>
+  <rect class="bx-ghost" x="10" y="160" width="400" height="40" rx="8" />
+  <text class="t-sm" x="22" y="185">Mọi kết quả: báo người yêu cầu · ghi nhật ký thay đổi</text>
+</Figure>

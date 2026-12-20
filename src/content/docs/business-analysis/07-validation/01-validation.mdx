@@ -1,0 +1,125 @@
+---
+title: Kiểm chứng — truy vết, nghiệm thu và kiểm soát thay đổi
+description: Làm đúng cách và làm đúng thứ; rà soát yêu cầu; ma trận truy vết; nghiệm thu người dùng (UAT) với tiêu chí vào, ra và kịch bản từ tiêu chí chấp nhận; lỗi khác yêu cầu thay đổi thế nào; phân tích tác động và quy trình kiểm soát thay đổi.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import TraceChain from '../../../../components/diagrams/ba/TraceChain.astro';
+import ChangeFlow from '../../../../components/diagrams/ba/ChangeFlow.astro';
+
+## Hai câu hỏi khác nhau
+
+- **Verification** — *làm đúng cách chưa?* Hệ thống có làm đúng như yêu cầu viết không? Đội phần mềm và tester trả lời
+  phần lớn câu này.
+- **Validation** — *làm đúng thứ chưa?* Yêu cầu, khi được làm đúng, có thật sự giải quyết vấn đề của tổ chức không? Câu
+  này chỉ stakeholder và số liệu thật trả lời được — và BA là người tổ chức để nó được trả lời.
+
+Một hệ thống có thể qua mọi bài kiểm tra mà khách vẫn chờ 9 phút. Đó là verification đạt, validation trượt.
+
+## Rà soát yêu cầu trước khi xây
+
+Lỗi yêu cầu sửa trên giấy rẻ hơn hàng chục lần so với sửa trong code. Trước khi đội phần mềm bắt đầu, tổ chức một buổi
+**walkthrough** 60 phút: BA đọc to từng story và quy tắc, stakeholder và đội kỹ thuật ngắt lời bất cứ lúc nào. Ba câu
+hỏi cho mỗi mục: *có hiểu giống nhau không? có làm được không? có kiểm được không?*
+
+## Ma trận truy vết
+
+**Truy vết** (traceability) là nối mỗi yêu cầu với nguồn của nó và với bài kiểm tra của nó.
+
+<TraceChain />
+
+Trong thực tế, đó là một bảng:
+
+| Mục tiêu | Nguyên nhân | Story | Tiêu chí | Kịch bản UAT | Kết quả |
+| --- | --- | --- | --- | --- | --- |
+| G-1 | RC-1 | S-04 trả QR / ví | AC-1…AC-4 | UAT-03, UAT-04 | đạt |
+| G-1 | RC-3 | S-02 chọn khung | AC-1…AC-6 | UAT-05…UAT-08 | 1 lỗi |
+| G-2 | RC-2 | S-12 tạm ngưng | AC-1, AC-2 | UAT-12 | đạt |
+
+Ma trận trả lời ba câu mà không ai trả lời được bằng trí nhớ:
+
+1. **Độ phủ**: mục tiêu nào chưa có story? Story nào chưa có kịch bản kiểm?
+2. **Tác động**: nếu BR-02 đổi, story, tiêu chí và kịch bản nào phải sửa?
+3. **Lý do tồn tại**: vì sao có story này? Không nối được về mục tiêu nào thì là ứng viên để cắt.
+
+## Nghiệm thu người dùng (UAT)
+
+**UAT** là lúc **người dùng thật** xác nhận hệ thống dùng được cho công việc thật, trước khi đưa vào sử dụng. Không phải
+tester kiểm lại, mà là anh Đức, Mai và vài khách quen làm việc của họ trên hệ thống.
+
+<AlgoCard name="Lên kế hoạch UAT" gist="Những gì một kế hoạch UAT cần có."
+  facts={[
+    ['Ai', 'Người dùng thật của từng vai trò; BA điều phối, không tự kiểm thay họ.'],
+    ['Tiêu chí vào', 'Điều kiện để bắt đầu: bản dựng ổn định, dữ liệu mẫu sẵn, thiết bị thật, không còn lỗi chặn đã biết.'],
+    ['Kịch bản', 'Viết từ tiêu chí chấp nhận, bằng ngôn ngữ người dùng, có kết quả mong đợi. Cả đường vui lẫn ngoại lệ.'],
+    ['Mức lỗi', 'Chặn (không dùng được) · Nặng (sai tiền, sai dữ liệu) · Trung bình (có cách vòng) · Nhẹ (thẩm mỹ).'],
+    ['Tiêu chí ra', 'Ví dụ: 100 % kịch bản đã chạy, 0 lỗi chặn và nặng còn mở, lỗi trung bình đều có cách vòng.'],
+    ['Ký', 'Người có quyền (A trong RACI) ký nghiệm thu, dựa trên tiêu chí ra — không dựa trên cảm giác.'],
+  ]} />
+
+## Lỗi hay yêu cầu thay đổi?
+
+Trong UAT, người dùng sẽ báo đủ thứ. BA phân loại mỗi mục bằng một câu hỏi: **"nó có khác yêu cầu đã được duyệt không?"**
+
+- Hệ thống làm **khác** yêu cầu đã duyệt → **lỗi** (defect). Đội phần mềm sửa, trong phạm vi.
+- Hệ thống làm **đúng** yêu cầu, nhưng người dùng muốn khác → **yêu cầu thay đổi** (change request). Đi qua kiểm soát
+  thay đổi.
+- Yêu cầu **không nói** gì → thường là yêu cầu thiếu: cũng là thay đổi, nhưng là bài học cho BA.
+
+Phân loại này quan trọng vì nó quyết định ai trả tiền và thời gian của ai bị dùng. Gọi một thay đổi là "lỗi" là cách
+nhanh nhất để mất lòng tin của đội phần mềm; gọi một lỗi là "thay đổi" là cách nhanh nhất để mất lòng tin của nhà tài trợ.
+
+## Kiểm soát thay đổi
+
+<ChangeFlow />
+
+<AlgoCard name="Phân tích tác động" gist="Năm câu cho mỗi yêu cầu thay đổi."
+  facts={[
+    ['Phạm vi', 'Story, quy tắc, dữ liệu, màn hình nào bị ảnh hưởng? (Dùng ma trận truy vết.)'],
+    ['Thời gian', 'Thêm bao nhiêu ngày công? Có đẩy lùi một mốc không?'],
+    ['Chi phí', 'Tiền làm, và tiền vận hành lặp lại (phí, nhân sự).'],
+    ['Rủi ro', 'Cái gì có thể hỏng thêm? Có làm UAT phải chạy lại không?'],
+    ['Mục tiêu', 'Nó giúp, không ảnh hưởng, hay làm hại mục tiêu SMART và guardrail?'],
+  ]} />
+
+<Aside type="tip" title="Có số liệu thì thay đổi dễ quyết">
+"Tăng sức chứa giờ cao điểm từ 8 lên 10 ly" là một thay đổi nhỏ nếu số liệu tuần đầu cho thấy máy còn dư. Cùng thay đổi đó
+là một canh bạc nếu chưa có số liệu. Khi có thể, đề nghị thử thay đổi ở một quán, đo, rồi mới áp cho cả hai.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Trong UAT, đặt 3 ly vào khung còn 2 ly vẫn được nhận. Đây là gì?"
+  options={['Yêu cầu thay đổi', 'Lỗi — hệ thống làm khác BR-07 đã duyệt', 'Không phải vấn đề', 'Ý kiến của người dùng']}
+  answer={1}
+>
+BR-07 và tiêu chí S-02 AC-3 nói rõ đơn phải bị từ chối. Hệ thống làm khác yêu cầu đã duyệt: lỗi, và là lỗi nặng vì làm
+vỡ giới hạn công suất máy.
+</Quiz>
+
+<Quiz
+  q="Anh Đức nói trong UAT: “cho tôi thêm nút in danh sách khung kế tiếp”. Đây là gì?"
+  options={['Lỗi chặn', 'Yêu cầu thay đổi — không có story nào yêu cầu in', 'Lỗi nhẹ', 'Phải làm ngay vì cửa hàng trưởng yêu cầu']}
+  answer={1}
+>
+Hệ thống không làm khác yêu cầu nào; anh Đức muốn thêm một thứ mới. Ghi CR, phân tích tác động, để người có quyền quyết.
+</Quiz>
+
+<Quiz
+  q="Ma trận truy vết cho thấy mục tiêu G-2 (tỉ lệ bỏ về ≤ 5 %) không có kịch bản UAT nào. Điều đó có nghĩa là gì?"
+  options={[
+    'UAT không cần kiểm mục tiêu',
+    'Có lỗ hổng: không bài kiểm nào cho biết mục tiêu này có đạt; cần đo trong chạy thử (validation), vì UAT không đo được tỉ lệ bỏ về',
+    'Phải bỏ mục tiêu G-2',
+    'Phải thêm story mới',
+  ]}
+  answer={1}
+>
+Một số mục tiêu chỉ đo được ở đời thật. Ma trận làm lộ ra điều đó sớm, để kế hoạch chạy thử có bước đo tỉ lệ bỏ về — đó là
+đầu vào của Module 8.
+</Quiz>

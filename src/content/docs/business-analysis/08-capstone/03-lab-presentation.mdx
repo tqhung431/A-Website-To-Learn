@@ -1,0 +1,170 @@
+---
+title: "Lab 8.2: Trình bày để có quyết định"
+description: Buổi họp 15/3 với anh Quân về việc mở rộng đặt trước — viết SCQA, năm slide có tiêu đề là kết luận, chuẩn bị năm câu hỏi khó, và đưa ra một đề xuất có điều kiện dựa trên 5 tuần chạy thử mà một quán đạt mục tiêu còn quán kia chưa.
+sidebar:
+  order: 3
+lab:
+  duration: 60–90 phút
+  level: Nâng cao
+  requires: ['Lab 8.1']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+import PilotTrend from '../../../../components/diagrams/ba/PilotTrend.astro';
+
+## Mục tiêu
+
+- Mở đầu bằng **đề xuất**, không bằng lịch sử dự án.
+- Viết **năm slide** mà chỉ đọc tiêu đề cũng hiểu câu chuyện.
+- Biến số liệu **lẫn lộn** (một quán đạt, một quán chưa) thành một đề xuất rõ, có điều kiện.
+- Chuẩn bị **câu hỏi khó** và trả lời bằng số.
+
+## Lý thuyết cần biết
+
+Đọc các phần "Trả lời trước", "Năm slide" và "Câu hỏi khó" của bài lý thuyết Module 8. BRD của Lab 8.1 đã gửi tối thứ Sáu.
+Hôm nay là thứ Hai 15/3, buổi họp 20 phút: anh Quân, chị Lan, chị Hà, anh Tuấn.
+
+## Tài liệu đầu vào
+
+BRD và số liệu 5 tuần của Lab 8.1.
+
+<PilotTrend />
+
+<CaseFile kind="Tin nhắn" title="Trước buổi họp" from="Anh Quân · Chủ nhật 14/3, 21:40">
+
+Anh đọc rồi. Láng Hạ tốt rồi thì mở luôn 12 quán đi em, đối thủ đang chạy nhanh. Mai em cho anh lý do nếu không nên.
+
+</CaseFile>
+
+<CaseFile kind="Ghi chú" title="Chị Lan và anh Đức, sáng 15/3" from="BA">
+
+- Chị Lan: "Barista Láng Hạ nói 7:30–7:45 là căng nhất, không thể thêm ly nữa. Tôi đồng ý thử 10 ly ở Trần Duy Hưng."
+- Anh Đức: "Khách hỏi sao bên kia có app mà mình phải vào web. Nhưng ai dùng rồi thì quay lại."
+- Chị Hà: chi phí cấu hình mỗi quán ≈ 1 ngày công + 1 máy tính bảng 4 triệu.
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **SCQA.** Bốn câu, mỗi câu một dòng. Câu A là đề xuất của bạn.
+
+2. **Kim tự tháp.** Đề xuất ở trên; ba lý do, mỗi lý do trả lời một câu hỏi anh Quân sẽ hỏi; hai bằng chứng có số dưới mỗi
+   lý do.
+
+3. **Năm slide.** Mỗi slide: tiêu đề là một kết luận (một câu), một hình hoặc một bảng, tối đa ba ý.
+
+4. **Lựa chọn.** Slide cuối: hai hoặc ba lựa chọn (gồm cả "mở 12 quán ngay" của anh Quân), mỗi cái có lợi, rủi ro, chi phí.
+   Đánh dấu lựa chọn BA đề xuất.
+
+5. **Câu hỏi khó.** Viết năm câu khó nhất và câu trả lời hai dòng bằng số. Ít nhất một câu bạn phải trả lời "em chưa biết".
+
+6. **Tin nhắn của anh Quân.** Viết câu trả lời ngắn gửi tối nay, trước buổi họp, để anh không bất ngờ.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Câu đầu tiên của bài trình bày là đề xuất.',
+  'Đọc riêng năm tiêu đề slide vẫn ra câu chuyện.',
+  'Đề xuất có điều kiện đo được và một mốc quyết định (không phải "khi nào ổn").',
+  'Nói thẳng: Láng Hạ đạt 2 tuần, chưa đủ 3; Trần Duy Hưng chưa đạt.',
+  'Lý do không mở 12 quán ngay có số: quán 1 máy, sức chứa máy, Trần Duy Hưng chưa đạt.',
+  'Có việc cụ thể cho Trần Duy Hưng (thử 10 ly), dựa trên điều đã học ở Láng Hạ.',
+  'Có điểm dừng nếu chất lượng hoặc thời gian pha xấu đi.',
+  'Mối lo của anh Quân (đối thủ) được ghi nhận và trả lời, không bị gạt đi.',
+  'Có ít nhất một câu "em chưa biết", kèm thời hạn trả lời.',
+]} />
+
+<ModelAnswer title="Lab 8.2 — một lời giải tốt">
+
+**1. SCQA**
+
+- **S:** Từ 1/2, Láng Hạ và Trần Duy Hưng chạy thử đặt trước.
+- **C:** Láng Hạ đạt cả hai mục tiêu 2 tuần liền sau khi tăng sức chứa lên 10 ly; Trần Duy Hưng tiến nhưng chưa đạt; đối
+  thủ có app gần Trần Duy Hưng.
+- **Q:** Có mở rộng không, mấy quán, khi nào?
+- **A:** Chuẩn bị mở 4 quán có 2 máy từ 29/3; chốt ngày 22/3 nếu Láng Hạ đạt tuần thứ 3. Trần Duy Hưng thử 10 ly từ hôm nay.
+
+**2–3. Năm slide**
+
+| # | Tiêu đề | Nội dung |
+| --- | --- | --- |
+| 1 | Đề xuất mở 4 quán từ 29/3, chốt ngày 22/3 | SCQA; quyết định cần hôm nay |
+| 2 | Ở Láng Hạ, chờ giảm từ 9 xuống 3,8 phút và bỏ về từ 14 % xuống 4,4 % | Biểu đồ 5 tuần, đường đích |
+| 3 | Sức chứa giờ cao điểm là đòn bẩy, và máy pha là giới hạn | Láng Hạ 10 ly so với Trần Duy Hưng 8 ly; phân vị 90 thời gian pha 4:55 |
+| 4 | Mở theo đợt giữ rủi ro nhỏ | 4 quán có 2 máy; 4 ngày công + 16 triệu máy tính bảng; điểm dừng |
+| 5 | Ba lựa chọn | Bảng dưới |
+
+| Lựa chọn | Lợi | Rủi ro | Chi phí |
+| --- | --- | --- | --- |
+| A. Mở 12 quán từ 29/3 | Nhanh nhất trước đối thủ | 8 quán chỉ 1 máy, chưa biết mô hình chạy ở đó; Trần Duy Hưng chưa đạt; nếu hỏng, khách quay lưng với cả 12 quán | 12 ngày công + 48 triệu |
+| **B. Chuẩn bị 4 quán, chốt 22/3, mở 29/3 (đề xuất)** | Mở chậm hơn A có 0 ngày nếu T6 đạt; học được thêm từ Trần Duy Hưng | Chậm một tuần nếu T6 không đạt | 4 ngày công + 16 triệu |
+| C. Chờ cả hai quán đạt 3 tuần | An toàn nhất | Chậm ít nhất 3 tuần; đối thủ tiếp tục lấy khách | — |
+
+**4. Điều kiện và điểm dừng.** Mở 29/3 nếu ở T6 (15–19/3) Láng Hạ vẫn đạt G-1, G-2. Sau khi mở, dừng mở thêm và xem lại nếu
+điểm đồ uống ở bất kỳ quán nào giảm quá 0,1, hoặc phân vị 90 thời gian lên kệ vượt 5 phút 2 tuần liền.
+
+**5. Câu hỏi khó**
+
+| Câu hỏi | Trả lời |
+| --- | --- |
+| "Láng Hạ tốt rồi, sao không mở 12?" | 8 quán chỉ có 1 máy; Láng Hạ có 2 máy mà giờ cao điểm đã sát 5 phút. Mở 4 quán có 2 máy trước, đo 3 tuần, rồi quyết cho 8 quán còn lại. |
+| "Đối thủ đang chạy, mình có chậm không?" | Phương án B mở cùng ngày 29/3 như A, chỉ ít quán hơn. Anh Đức thấy khách đã dùng thì quay lại: giữ trải nghiệm tốt quan trọng hơn mở nhiều. |
+| "Trần Duy Hưng sao chưa đạt?" | Sức chứa 8 ly, khung đầy sớm, đặt trước 19 % so với 31 % ở Láng Hạ. Thử 10 ly từ hôm nay, như Láng Hạ đã làm. |
+| "Có cần app như đối thủ không?" | Em chưa có số liệu khách bỏ đi vì không có app. Em sẽ thêm một câu vào phiếu khảo sát tuần này và báo anh ngày 22/3. |
+| "Mở 12 quán thì tiết kiệm được bao nhiêu?" | Em chưa tính lợi ích bằng tiền. Em sẽ tính từ số khách không bỏ về ở 2 quán và gửi anh trước thứ Năm. |
+
+**6. Tin nhắn trả lời anh Quân, tối 14/3**
+
+> Dạ anh, em đề xuất mở cùng ngày 29/3 nhưng 4 quán có 2 máy trước, không phải 12: 8 quán còn lại chỉ có 1 máy, mà Láng Hạ
+> 2 máy giờ cao điểm đã gần hết sức. Nếu 4 quán chạy tốt 3 tuần thì mở tiếp. Mai em trình bày 5 slide, anh chỉ cần quyết
+> có chuẩn bị 4 quán cho 29/3 không ạ.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Kể chuyện theo thời gian.** "Tháng 12 em phỏng vấn…" — anh Quân sẽ ngắt lời ở phút thứ hai. Bắt đầu bằng câu A.
+- **Chỉ đưa một lựa chọn.** Người quyết cần thấy mình đang chọn giữa những gì. Đưa cả lựa chọn của anh Quân, công bằng.
+- **Gạt mối lo về đối thủ.** Mối lo có thật. Trả lời bằng cách cho thấy phương án đề xuất không chậm hơn.
+- **Đổi điều kiện đã thống nhất mà không nói.** "3 tuần" là điều đã thống nhất. Nếu đề xuất khác, nói rõ và giải thích.
+
+## Bài tập mở rộng
+
+1. Ở T6, Láng Hạ: chờ 4,1 phút, bỏ về 4,8 %. Viết tin nhắn ngày 22/3 cho anh Quân: mở hay hoãn, và vì sao.
+2. Viết bản STAR hai phút kể dự án này cho một buổi phỏng vấn việc BA.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Câu mở đầu nào tốt nhất cho buổi họp 20 phút?"
+  options={[
+    '“Tháng 12 năm ngoái, chúng em bắt đầu phỏng vấn các quán…”',
+    '“Em đề xuất chuẩn bị mở 4 quán từ 29/3, và chốt ngày 22/3 sau một tuần đo nữa.”',
+    '“Hôm nay em sẽ trình bày kết quả chạy thử.”',
+    '“Có nhiều số liệu thú vị.”',
+  ]}
+  answer={1}
+>
+Câu đầu là đề xuất. Phần còn lại của buổi họp là để người nghe kiểm tra và quyết.
+</Quiz>
+
+<Quiz
+  q="CEO muốn mở 12 quán ngay. Cách tốt nhất để không đồng ý?"
+  options={[
+    'Đồng ý, vì CEO quyết',
+    'Nói “không” và không giải thích',
+    'Ghi nhận mối lo, đưa lựa chọn của CEO vào bảng so sánh công bằng, và cho thấy phương án đề xuất trả lời đúng mối lo đó',
+    'Tránh nhắc tới',
+  ]}
+  answer={2}
+>
+BA không quyết thay CEO. BA cho CEO đủ thông tin để quyết tốt, kể cả khi quyết khác đề xuất.
+</Quiz>

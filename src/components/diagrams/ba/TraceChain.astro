@@ -1,0 +1,33 @@
+---
+// Module 7: one thread of traceability, from the business goal to a UAT result, both directions.
+import Figure from '../Figure.astro';
+const st: [string, string, string, string][] = [
+  ['Mục tiêu', 'G-1', 'chờ trung vị ≤ 4 phút', 'bx-acc'],
+  ['Nguyên nhân gốc', 'RC-3', 'quán không biết giờ tới', 'bx'],
+  ['Story', 'S-02', 'chọn khung giờ lấy', 'bx'],
+  ['Tiêu chí', 'S-02 AC-3', 'vượt chỗ còn lại → từ chối', 'bx'],
+  ['Kịch bản UAT', 'UAT-07', 'đặt 3 ly, khung còn 2', 'bx'],
+  ['Kết quả', '28/1', 'đạt ✓', 'bx-ok'],
+];
+const W = 112, X = (i: number) => 4 + i * 123;
+---
+<Figure id="ba-trace" w={740} h={200} minWidth={640}
+  title="Một sợi truy vết từ mục tiêu tới kết quả nghiệm thu"
+  desc="Sáu mắt xích. Mục tiêu G-1, chờ trung vị tối đa 4 phút. Nguyên nhân gốc RC-3, quán không biết giờ khách tới. Story S-02, chọn khung giờ lấy. Tiêu chí S-02 AC-3, vượt chỗ còn lại thì từ chối. Kịch bản UAT-07, đặt 3 ly khi khung còn 2. Kết quả ngày 28 tháng 1: đạt. Đọc xuôi: mục tiêu được thực hiện bởi đâu. Đọc ngược: vì sao có cái này."
+  caption="Đọc xuôi để hỏi “mục tiêu này đã được kiểm chưa?”; đọc ngược để hỏi “vì sao ta làm cái này?”. Một story không có mắt xích phía trước là ứng viên để cắt; một mục tiêu không có mắt xích phía sau là một lỗ hổng.">
+  {st.map(([kind, id, text, cls], i) => (
+    <>
+      <text class="t-sm t-muted t-mid" x={X(i) + W / 2} y="40">{kind}</text>
+      <rect class={cls} x={X(i)} y="52" width={W} height="70" rx="8" />
+      <text class="t-b t-mid" x={X(i) + W / 2} y="78">{id}</text>
+      {text.length > 18
+        ? (<><text class="t-sm t-mid" x={X(i) + W / 2} y="98">{text.split(' ').slice(0, Math.ceil(text.split(' ').length / 2)).join(' ')}</text><text class="t-sm t-mid" x={X(i) + W / 2} y="112">{text.split(' ').slice(Math.ceil(text.split(' ').length / 2)).join(' ')}</text></>)
+        : <text class="t-sm t-mid" x={X(i) + W / 2} y="104">{text}</text>}
+      {i < st.length - 1 && <line class="ln" x1={X(i) + W} y1="87" x2={X(i + 1) - 2} y2="87" marker-end="url(#ba-trace-arr)" />}
+    </>
+  ))}
+  <line class="ln-acc" x1="20" y1="150" x2="720" y2="150" marker-end="url(#ba-trace-arr-acc)" />
+  <text class="t-sm t-acc" x="20" y="168">xuôi: mục tiêu đã được thực hiện và kiểm chưa?</text>
+  <line class="ln dash" x1="720" y1="182" x2="20" y2="182" marker-end="url(#ba-trace-arr)" />
+  <text class="t-sm t-muted t-end" x="720" y="198">ngược: vì sao có cái này?</text>
+</Figure>
