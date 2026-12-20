@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside, FileTree } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import LayerRoles from '../../../../components/diagrams/bsp/LayerRoles.astro';
+import PackageArch from '../../../../components/diagrams/bsp/PackageArch.astro';
+import MachineOverrides from '../../../../components/diagrams/bsp/MachineOverrides.astro';
 
 Từ Module 2 đến Module 7, bạn luôn để `MACHINE = "qemuarm64"` và dùng file máy có sẵn trong Poky. Trong công việc
 thật, người làm BSP phải **tự viết** file đó cho board của công ty, và gói nó cùng mọi thứ phụ thuộc phần cứng vào
@@ -24,6 +27,8 @@ Yocto khuyến khích tách layer theo **vai trò**. Một sản phẩm thườn
 
 Quy tắc kiểm tra nhanh: **đổi `MACHINE` sang board khác thì phần nào phải viết lại?** Phần đó thuộc BSP layer.
 Phần nào vẫn dùng được (ứng dụng, image, user...) thì không.
+
+<LayerRoles />
 
 Hiện tại `meta-mylab` đang lẫn lộn: recipe `mylab-dt`, `u-boot_%.bbappend`, `mylab-bootscript`, file `.wks` là đồ
 phần cứng, nằm chung với `hello` và `mylab-image`. Trong image còn có các dòng `...:qemuarm64` (Lab 6.2, Lab 7.3).
@@ -95,23 +100,7 @@ IMAGE_CLASSES += "qemuboot"
 
 ### `raspberrypi4-64.conf` (meta-raspberrypi, nhánh scarthgap)
 
-```bitbake title="conf/machine/raspberrypi4-64.conf (rút gọn)"
-MACHINEOVERRIDES =. "raspberrypi4:"
-
-MACHINE_FEATURES += "pci"
-
-require conf/machine/include/arm/armv8a/tune-cortexa72.inc
-include conf/machine/include/rpi-base.inc
-
-RPI_KERNEL_DEVICETREE = " \
-    broadcom/bcm2711-rpi-4-b.dtb \
-    broadcom/bcm2711-rpi-400.dtb \
-    ...
-"
-SDIMG_KERNELIMAGE ?= "kernel8.img"
-SERIAL_CONSOLES ?= "115200;ttyS0"
-UBOOT_MACHINE = "rpi_arm64_config"
-```
+<MachineOverrides />
 
 Và `rpi-base.inc` dùng chung cho mọi đời Raspberry Pi:
 
@@ -218,6 +207,8 @@ tmp/work/
 Hệ quả thực tế: nếu máy mới **cùng tune** với máy cũ, đổi `MACHINE` chỉ build lại vài chục recipe theo máy. Hàng
 nghìn gói còn lại lấy từ sstate. Một gói theo tune mà lại đọc biến máy (ví dụ `MACHINE_FEATURES`) sẽ khiến
 `bitbake` báo lỗi về chữ ký sstate. Lúc đó cần đặt lại `PACKAGE_ARCH` cho gói đó.
+
+<PackageArch />
 
 ## Kế thừa từ một máy có sẵn
 

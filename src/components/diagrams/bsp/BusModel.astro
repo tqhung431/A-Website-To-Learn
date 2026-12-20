@@ -1,0 +1,30 @@
+---
+// BSP Module 9: the Linux device model — the bus matches a device with a driver and calls probe().
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-bus" w={720} h={214}
+  title="Bus ghép device với driver"
+  desc="Ở trên là bus: platform, i2c, spi, usb, pci. Bên trái là device, phần cứng cụ thể, đến từ device tree hoặc bus tự dò. Bên phải là driver, mã điều khiển, khai báo bảng những thiết bị nó hỗ trợ. Bus so từng cặp; khi khớp, bus gọi driver->probe(device). probe khởi tạo phần cứng và tạo giao diện cho userspace như /dev hoặc sysfs."
+  caption="Device và driver có thể xuất hiện theo bất kỳ thứ tự nào: nạp module sau khi device đã có, hay device xuất hiện sau, bus đều thử ghép lại.">
+  <rect class="bx-acc" x="210" y="14" width="300" height="44" rx="6" />
+  <text class="t-sm t-b t-mid" x="360" y="32">bus</text>
+  <text class="t-sm t-mono t-mid t-muted" x="360" y="49">platform, i2c, spi, usb, pci</text>
+  <rect class="bx" x="20" y="100" width="200" height="56" rx="6" />
+  <text class="t-sm t-b" x="32" y="120">device</text>
+  <text class="t-sm t-muted" x="32" y="137">phần cứng cụ thể, từ DT</text>
+  <text class="t-sm t-muted" x="32" y="151">hoặc bus tự dò</text>
+  <rect class="bx" x="500" y="100" width="200" height="56" rx="6" />
+  <text class="t-sm t-b" x="512" y="120">driver</text>
+  <text class="t-sm t-muted" x="512" y="137">mã điều khiển, kèm bảng</text>
+  <text class="t-sm t-muted" x="512" y="151">thiết bị hỗ trợ</text>
+  <line class="ln" x1="120" y1="98" x2="260" y2="60" marker-end="url(#bsp-bus-arr)" />
+  <line class="ln" x1="600" y1="98" x2="460" y2="60" marker-end="url(#bsp-bus-arr)" />
+  <text class="t-sm t-muted" x="70" y="76">đăng ký</text>
+  <text class="t-sm t-muted t-end" x="650" y="76">đăng ký</text>
+  <line class="ln-ok" x1="360" y1="58" x2="360" y2="112" marker-end="url(#bsp-bus-arr-ok)" />
+  <rect class="bx-ok" x="270" y="116" width="180" height="40" rx="6" />
+  <text class="t-sm t-b t-mid t-mono" x="360" y="134">khớp ⇒ probe(dev)</text>
+  <text class="t-sm t-mid t-muted" x="360" y="149">khởi tạo phần cứng</text>
+  <line class="ln-ok" x1="360" y1="156" x2="360" y2="178" marker-end="url(#bsp-bus-arr-ok)" />
+  <text class="t-sm t-mid" x="360" y="196">giao diện cho userspace: /dev, sysfs</text>
+</Figure>

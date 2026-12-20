@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside, FileTree } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import BusModel from '../../../../components/diagrams/bsp/BusModel.astro';
+import DtProbe from '../../../../components/diagrams/bsp/DtProbe.astro';
+import Autoload from '../../../../components/diagrams/bsp/Autoload.astro';
 
 Ở Module 6, bạn mô tả một LED trong device tree, và driver `leds-gpio` **có sẵn** trong kernel lo phần còn lại.
 Trên board thật, sớm muộn bạn sẽ gặp phần cứng không có driver sẵn: một chip cảm biến mới, một FPGA của công ty,
@@ -162,14 +165,7 @@ Tên dùng trong hai biến là tên **file** `.ko` (bỏ đuôi). Đặt `modul
 
 Kernel tổ chức phần cứng theo ba khái niệm:
 
-```
-        bus (platform, i2c, spi, usb, pci...)
-         │
-   ┌─────┴──────┐
- device       driver          bus "ghép" (match) device với driver;
- (phần cứng   (mã điều        khớp thì gọi driver->probe(device)
-  cụ thể)      khiển)
-```
+<BusModel />
 
 - **Device** do ai đó *khai báo*: bộ điều khiển USB/PCI tự dò thấy, còn phần cứng gắn cố định trên SoC thì
   **device tree** khai báo.
@@ -206,6 +202,8 @@ Chuỗi `compatible` trong DT và trong `of_match_table` **phải giống hệt 
 người viết device tree và người viết driver. Gõ sai một chữ thì driver không bao giờ được probe, và kernel
 **không báo lỗi gì**, vì với kernel đó chỉ là một thiết bị chưa có driver.
 
+<DtProbe />
+
 ### Đọc tài nguyên từ device tree trong `probe()`
 
 | Trong DT | Trong driver |
@@ -232,6 +230,8 @@ mọi module vào `modules.alias`. Khi kernel tạo `platform_device` từ DT, n
 `MODALIAS=of:Nmylab-devT...Celab,mylab-dev`. `udev` (systemd) nhận sự kiện, tra `modules.alias`, rồi chạy
 `modprobe` module tương ứng. Vì vậy **driver platform đóng gói đúng thì không cần `KERNEL_MODULE_AUTOLOAD`**:
 có node trong DT là module tự được nạp.
+
+<Autoload />
 
 ## Giao diện với userspace: thiết bị ký tự
 

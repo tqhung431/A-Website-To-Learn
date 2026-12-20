@@ -1,0 +1,31 @@
+---
+// BSP Module 5: kernel source lives in work-shared, used by the kernel and by out-of-tree module recipes.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-kdirs" w={720} h={210}
+  title="Mã nguồn kernel dùng chung, thư mục build riêng"
+  desc="Ở giữa là tmp/work-shared/MACHINE/kernel-source, mã nguồn S của kernel, một repo git đã checkout đúng KBRANCH. Recipe kernel đọc nó và build trong thư mục B riêng ở WORKDIR, linux-MACHINE-type-build, chứa .config, vmlinux và file .o. Các recipe module out-of-tree cũng đọc cùng kernel-source. do_deploy copy Image, DTB và modules tgz vào tmp/deploy/images/MACHINE. Một cảnh báo: sửa tay trong kernel-source sẽ mất khi do_unpack hoặc do_clean chạy lại."
+  caption="Sửa trực tiếp trong kernel-source chỉ để thử. Muốn giữ thì biến nó thành patch trong layer (Lab 5.2).">
+  <rect class="bx-acc" x="10" y="70" width="250" height="56" rx="6" />
+  <text class="t-sm t-b" x="20" y="88">S: mã nguồn (repo git)</text>
+  <text class="t-sm t-mono" x="20" y="104">tmp/work-shared/&lt;MACHINE&gt;/</text>
+  <text class="t-sm t-mono" x="20" y="119">  kernel-source</text>
+  <rect class="bx" x="320" y="20" width="200" height="40" rx="5" />
+  <text class="t-sm t-b" x="330" y="37">recipe kernel</text>
+  <text class="t-sm t-muted" x="330" y="52">inherit kernel</text>
+  <rect class="bx" x="320" y="136" width="200" height="40" rx="5" />
+  <text class="t-sm t-b" x="330" y="153">recipe module ngoài cây</text>
+  <text class="t-sm t-muted" x="330" y="168">inherit module</text>
+  <line class="ln" x1="260" y1="86" x2="316" y2="44" marker-end="url(#bsp-kdirs-arr)" />
+  <line class="ln" x1="260" y1="110" x2="316" y2="152" marker-end="url(#bsp-kdirs-arr)" />
+  <line class="ln" x1="520" y1="40" x2="556" y2="40" marker-end="url(#bsp-kdirs-arr)" />
+  <rect class="bx" x="560" y="16" width="150" height="48" rx="5" />
+  <text class="t-sm t-b" x="570" y="34">B: thư mục build</text>
+  <text class="t-sm t-muted" x="570" y="50">.config, vmlinux, .o</text>
+  <line class="ln-ok" x1="635" y1="64" x2="635" y2="96" marker-end="url(#bsp-kdirs-arr-ok)" />
+  <rect class="bx-ok" x="560" y="100" width="150" height="48" rx="5" />
+  <text class="t-sm t-b" x="570" y="118">deploy/images/</text>
+  <text class="t-sm t-muted" x="570" y="134">Image, *.dtb, modules</text>
+  <text class="t-sm t-bad" x="10" y="150">sửa tay ở đây mất khi</text>
+  <text class="t-sm t-bad" x="10" y="166">do_unpack, do_clean chạy lại</text>
+</Figure>

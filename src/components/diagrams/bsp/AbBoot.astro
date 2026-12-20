@@ -1,0 +1,37 @@
+---
+// BSP Module 12: BOOT_ORDER and the boot-attempt counter through an update, with mark-good and rollback.
+import Figure from '../Figure.astro';
+
+const S = [
+  { n: '1', t: 'đang chạy A', o: 'A B', l: '—', c: 'bx-ok' },
+  { n: '2', t: 'ghi image vào B', o: 'A B', l: '—', c: 'bx' },
+  { n: '3', t: 'đổi thứ tự boot', o: 'B A', l: '3', c: 'bx-acc' },
+  { n: '4', t: 'reboot, chọn B', o: 'B A', l: '2', c: 'bx-acc' },
+];
+const X = (i: number) => 10 + i * 150;
+---
+<Figure id="bsp-abboot" w={740} h={262}
+  title="Cập nhật A/B với bộ đếm lần thử"
+  desc="Bốn bước đầu: đang chạy A, BOOT_ORDER A B; ghi image vào B, A không bị đụng tới; đổi thứ tự boot thành B A và đặt BOOT_B_LEFT bằng 3; reboot, bootloader chọn B và giảm bộ đếm còn 2. Sau đó tách hai nhánh. 5a: B chạy tốt, ứng dụng tự kiểm tra xong và mark-good đặt lại BOOT_B_LEFT bằng 3, xong. 5b: B hỏng, panic hoặc treo, watchdog reboot, bootloader giảm tiếp tới 0 rồi bỏ qua B và boot A: rollback."
+  caption="Cứ boot B một lần là trừ một. Xác nhận nghĩa là đặt lại bộ đếm. Không có watchdog thì máy treo mãi ở bản lỗi và bộ đếm không bao giờ chạy tiếp.">
+  {S.map((s, i) => (
+    <>
+      <rect class={s.c} x={X(i)} y="20" width="132" height="76" rx="6" />
+      <text class="t-sm t-b" x={X(i) + 10} y="38">{s.n}. {s.t}</text>
+      <text class="t-sm t-mono" x={X(i) + 10} y="62">ORDER="{s.o}"</text>
+      <text class="t-sm t-mono" x={X(i) + 10} y="82">B_LEFT={s.l}</text>
+      {i < 3 && <line class="ln" x1={X(i) + 132} y1="58" x2={X(i + 1) - 3} y2="58" marker-end="url(#bsp-abboot-arr)" />}
+    </>
+  ))}
+  <path class="ln-ok" d={`M${X(3) + 132} 44 H${X(4) + 6} V130`} fill="none" />
+  <path class="ln-ok" d={`M${X(4) + 6} 130 V138`} marker-end="url(#bsp-abboot-arr-ok)" />
+  <path class="ln-bad" d={`M${X(3) + 50} 96 V196`} marker-end="url(#bsp-abboot-arr-bad)" />
+  <rect class="bx-ok" x={X(4) - 70} y="142" width="154" height="48" rx="6" />
+  <text class="t-sm t-b" x={X(4) - 60} y="161">5a. B chạy tốt</text>
+  <text class="t-sm t-mono" x={X(4) - 60} y="180">mark-good: B_LEFT=3</text>
+  <rect class="bx-bad" x="286" y="200" width="236" height="48" rx="6" />
+  <text class="t-sm t-b" x="296" y="219">5b. B hỏng: panic, treo</text>
+  <text class="t-sm" x="296" y="238">watchdog reboot… B_LEFT=0</text>
+  <path class="ln-bad dash" d={`M286 224 H${X(0) + 66} V100`} fill="none" marker-end="url(#bsp-abboot-arr-bad)" />
+  <text class="t-sm t-bad" x={X(0) + 76} y="216">bỏ qua B, boot A (rollback)</text>
+</Figure>

@@ -1,0 +1,28 @@
+---
+// BSP Module 7: bootstd scans boot devices and boot methods; bootflow scan -lb boots the first valid one.
+import Figure from '../Figure.astro';
+
+const devs = ['virtio', 'mmc', 'usb', 'eth'];
+const meths = ['script (boot.scr)', 'extlinux', 'efi', 'pxe'];
+const X = (j: number) => 200 + j * 128;
+const Y = (i: number) => 52 + i * 36;
+// first hit for illustration: virtio + script
+---
+<Figure id="bsp-bootstd" w={720} h={228}
+  title="bootstd quét thiết bị và cách boot"
+  desc="Một lưới: hàng là bootdev, các thiết bị có thể chứa hệ điều hành theo thứ tự virtio, mmc, usb, mạng; cột là bootmeth, các cách boot: script boot.scr, extlinux, efi, pxe. bootflow scan -lb đi lần lượt từng thiết bị, thử từng cách, liệt kê mọi bootflow tìm được và boot cái hợp lệ đầu tiên. Ở ví dụ, ô virtio với script là ô đầu tiên hợp lệ, được tô màu."
+  caption="bootcmd=bootflow scan -lb là mặc định của qemu_arm64_defconfig bản 2024.01. Lab 7.3 đặt boot.scr lên đĩa virtio để bootstd tự tìm thấy.">
+  <text class="t-sm t-b" x="20" y="26">bootdev ↓  bootmeth →</text>
+  {meths.map((m, j) => <text class="t-sm t-mono t-mid" x={X(j) + 56} y="26">{m}</text>)}
+  {devs.map((d, i) => (
+    <>
+      <text class="t-sm t-mono" x="20" y={Y(i) + 18}>{d}</text>
+      {meths.map((_, j) => (
+        <rect class={i === 0 && j === 0 ? 'bx-ok' : 'bx-ghost'} x={X(j)} y={Y(i)} width="112" height="28" rx="4" />
+      ))}
+    </>
+  ))}
+  <text class="t-sm t-mid t-b" x={X(0) + 56} y={Y(0) + 18}>boot</text>
+  <path class="ln-acc" d={`M${X(0) - 24} ${Y(0) + 14} H${X(0) - 4}`} marker-end="url(#bsp-bootstd-arr-acc)" />
+  <text class="t-sm t-acc" x="20" y={Y(4) + 22}>-l liệt kê mọi bootflow tìm được, -b boot cái hợp lệ đầu tiên theo thứ tự quét</text>
+</Figure>

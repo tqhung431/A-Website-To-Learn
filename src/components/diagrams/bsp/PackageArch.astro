@@ -1,0 +1,33 @@
+---
+// BSP Module 8: switching MACHINE with the same tune rebuilds only machine-specific recipes.
+import Figure from '../Figure.astro';
+
+const tune = ['busybox', 'openssl', 'glibc', 'ứng dụng'];
+const mach = ['kernel', 'module', 'DTB', 'u-boot', 'base-files'];
+---
+<Figure id="bsp-parch" w={720} h={216}
+  title="Gói theo tune và gói theo máy khi đổi MACHINE"
+  desc="Đổi MACHINE từ qemuarm64 sang mylab-qemu, cùng tune cortexa57. Nhóm gói theo tune, PACKAGE_ARCH cortexa57, như busybox, openssl, glibc, ứng dụng, nằm trong tmp/work/cortexa57-poky-linux và được lấy lại từ sstate. Nhóm gói theo máy, PACKAGE_ARCH là MACHINE_ARCH mylab_qemu, như kernel, module kernel, DTB, u-boot, base-files, nằm trong tmp/work/mylab_qemu-poky-linux và phải build lại. Công cụ native nằm trong x86_64-linux."
+  caption="Hàng nghìn gói theo tune lấy từ sstate, chỉ vài chục recipe theo máy build lại. Gói theo tune mà đọc biến máy như MACHINE_FEATURES sẽ làm bitbake báo lỗi chữ ký sstate.">
+  <rect class="bx-ok" style="fill-opacity:.35" x="10" y="20" width="340" height="140" rx="8" />
+  <text class="t-sm t-b" x="22" y="40">theo tune: PACKAGE_ARCH = cortexa57</text>
+  <text class="t-sm t-mono t-muted" x="22" y="58">tmp/work/cortexa57-poky-linux/</text>
+  {tune.map((n, i) => (
+    <>
+      <rect class="bx" x={22 + (i % 2) * 160} y={72 + Math.floor(i / 2) * 36} width="150" height="28" rx="4" />
+      <text class="t-sm t-mid" x={97 + (i % 2) * 160} y={90 + Math.floor(i / 2) * 36}>{n}</text>
+    </>
+  ))}
+  <text class="t-sm t-b t-ok" x="22" y="182">✓ lấy lại từ sstate</text>
+  <rect class="bx-acc" style="fill-opacity:.35" x="370" y="20" width="340" height="140" rx="8" />
+  <text class="t-sm t-b" x="382" y="40">theo máy: PACKAGE_ARCH = mylab_qemu</text>
+  <text class="t-sm t-mono t-muted" x="382" y="58">tmp/work/mylab_qemu-poky-linux/</text>
+  {mach.map((n, i) => (
+    <>
+      <rect class="bx" x={382 + (i % 3) * 106} y={72 + Math.floor(i / 3) * 36} width="98" height="28" rx="4" />
+      <text class="t-sm t-mid" x={431 + (i % 3) * 106} y={90 + Math.floor(i / 3) * 36}>{n}</text>
+    </>
+  ))}
+  <text class="t-sm t-b t-bad" x="382" y="182">✗ build lại cho máy mới</text>
+  <text class="t-sm t-muted" x="10" y="206">công cụ native chạy trên host: tmp/work/x86_64-linux/</text>
+</Figure>

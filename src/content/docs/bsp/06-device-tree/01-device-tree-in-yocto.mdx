@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import DtsIncludes from '../../../../components/diagrams/bsp/DtsIncludes.astro';
+import DtbFlow from '../../../../components/diagrams/bsp/DtbFlow.astro';
+import OverlayApply from '../../../../components/diagrams/bsp/OverlayApply.astro';
 
 Ở Lab 1.2 bạn đã viết một device tree "đồ chơi" và biên dịch bằng `dtc`. Board thật phức tạp hơn nhiều:
 DTS của một board có thể kéo theo hàng chục file `.dtsi`, dùng macro C, và phải tuân theo **binding**.
@@ -25,14 +28,7 @@ Documentation/devicetree/bindings/   ← "hợp đồng": mỗi compatible đư�
 
 Một DTS điển hình có **chuỗi include** từ chung tới riêng:
 
-```
-bcm2711-rpi-4-b.dts          ← board: Raspberry Pi 4 Model B
- ├─ #include "bcm2711.dtsi"        ← SoC BCM2711
- │    └─ #include "bcm283x.dtsi"   ← họ SoC BCM283x
- ├─ #include "bcm2711-rpi.dtsi"    ← phần chung các board Pi dùng BCM2711
- │    └─ #include "bcm2835-rpi.dtsi"
- └─ ...
-```
+<DtsIncludes />
 
 File `.dtsi` của SoC mô tả *mọi thứ có trong chip* (thường để `status = "disabled"`). File `.dts` của
 board tham chiếu tới các node đó bằng label (`&uart0 { status = "okay"; };`) để bật và cấu hình những gì
@@ -73,6 +69,8 @@ KERNEL_DEVICETREE = "freescale/imx8mm-evk.dtb freescale/imx8mm-evk-revb-qca-wifi
 - Task `do_compile` của recipe kernel build các DTB này cùng kernel.
 - `do_deploy` copy chúng vào `tmp/deploy/images/<MACHINE>/`.
 - Gói `kernel-devicetree` cài chúng vào `/boot` nếu image cần.
+
+<DtbFlow />
 
 <Aside type="note" title="Còn QEMU thì sao?">
 `qemuarm64` **không** khai báo `KERNEL_DEVICETREE`: QEMU tự sinh DTB cho máy ảo `virt` mỗi lần chạy (bạn đã
@@ -117,6 +115,8 @@ Module 7 sẽ thực hành cách U-Boot nạp DTB.
 
 Overlay được biên dịch với `dtc -@`. DTB gốc cũng phải được build với `-@` (giữ lại bảng label `__symbols__`)
 thì overlay mới tìm được `&i2c1`. U-Boot áp overlay bằng `fdt apply`; Raspberry Pi dùng `dtoverlay=` trong `config.txt`.
+
+<OverlayApply />
 
 ## 7. Nhìn device tree lúc chạy
 

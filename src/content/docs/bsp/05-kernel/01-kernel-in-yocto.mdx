@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import VirtualKernel from '../../../../components/diagrams/bsp/VirtualKernel.astro';
+import ConfigMerge from '../../../../components/diagrams/bsp/ConfigMerge.astro';
+import KernelDirs from '../../../../components/diagrams/bsp/KernelDirs.astro';
 
 Kernel là phần "BSP nhất" của một hệ thống Linux: driver, device tree và cấu hình đều nằm ở đây.
 Trong công việc BSP, bạn sẽ thường xuyên phải: **bật/tắt một tính năng kernel**, **vá một driver**,
@@ -25,6 +28,8 @@ PREFERRED_PROVIDER_virtual/kernel = "linux-raspberrypi"  # Raspberry Pi (meta-ra
 
 Còn phiên bản chọn bằng `PREFERRED_VERSION_<recipe>`; distro poky (Scarthgap) đặt
 `PREFERRED_VERSION_linux-yocto ?= "6.6%"`.
+
+<VirtualKernel />
 
 ```bash
 $ bitbake-getvar PREFERRED_PROVIDER_virtual/kernel
@@ -74,13 +79,7 @@ Có hai cách mô tả cấu hình:
 
 Với `kernel-yocto`, quy trình ghép cấu hình là:
 
-```
-cấu hình nền (defconfig / kernel metadata của MACHINE)
-   + KERNEL_FEATURES (.scc)
-   + các file .cfg trong SRC_URI  (theo thứ tự)
-   ──▶ merge_config.sh ──▶ make olddefconfig ──▶ .config
-   ──▶ do_kernel_configcheck: cảnh báo nếu giá trị bạn yêu cầu không có trong .config cuối cùng
-```
+<ConfigMerge />
 
 <Aside type="caution" title="Vì sao giá trị trong fragment có thể 'biến mất'?">
 Kconfig có **phụ thuộc**: `CONFIG_B` chỉ bật được khi `CONFIG_A` đã bật (`depends on A`). Nếu fragment
@@ -97,6 +96,8 @@ Khác với recipe thường, mã nguồn kernel **không** nằm trong `WORKDIR
 | `S` (mã nguồn) | `tmp/work-shared/<MACHINE>/kernel-source` | Dùng chung: các recipe build module ngoài cũng cần nó |
 | `B` (build) | `${WORKDIR}/linux-<MACHINE>-<type>-build` | Chứa `.config`, `vmlinux`, file `.o` |
 | Kết quả | `tmp/deploy/images/<MACHINE>/` | `Image`, `*.dtb`, `modules-*.tgz` |
+
+<KernelDirs />
 
 Với linux-yocto, `kernel-source` là một **repo git** thật (đã checkout đúng `KBRANCH`) — rất tiện để tạo patch.
 

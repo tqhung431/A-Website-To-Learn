@@ -1,0 +1,28 @@
+---
+// BSP Module 12: the signature in a FIT covers the configuration, which pins a kernel and a DTB by hash.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-fit" w={720} h={226}
+  title="Chữ ký FIT ký lên configuration"
+  desc="Bên trái là phần images của FIT: kernel-1 với dữ liệu và hash-1 sha256, fdt-1 với dữ liệu và hash-1 sha256. Bên phải là configurations: conf-1 chọn kernel bằng kernel-1 và fdt bằng fdt-1, và signature-1 ký lên hash của kernel-1, hash của fdt-1 và chính conf-1. Khoá công khai nằm trong node /signature của DTB U-Boot với required bằng conf."
+  caption="Ký lên configuration, không ký từng image: không ai ghép được kernel A (chữ ký hợp lệ) với DTB B (cũng hợp lệ) thành một tổ hợp chưa ai kiểm thử.">
+  <text class="t-sm t-b t-muted" x="10" y="18">images</text>
+  <rect class="bx" x="10" y="28" width="240" height="56" rx="5" />
+  <text class="t-sm t-mono t-b" x="20" y="47">kernel-1</text>
+  <text class="t-sm t-mono t-muted" x="20" y="66">data, hash-1 (sha256)</text>
+  <rect class="bx" x="10" y="100" width="240" height="56" rx="5" />
+  <text class="t-sm t-mono t-b" x="20" y="119">fdt-1</text>
+  <text class="t-sm t-mono t-muted" x="20" y="138">data, hash-1 (sha256)</text>
+  <text class="t-sm t-b t-muted" x="340" y="18">configurations</text>
+  <rect class="bx-ok" x="340" y="28" width="370" height="128" rx="6" />
+  <text class="t-sm t-mono t-b" x="352" y="48">conf-1</text>
+  <text class="t-sm t-mono" x="364" y="68">kernel = "kernel-1"</text>
+  <text class="t-sm t-mono" x="364" y="86">fdt = "fdt-1"</text>
+  <rect class="bx-acc" x="364" y="98" width="330" height="46" rx="4" />
+  <text class="t-sm t-mono t-b" x="374" y="116">signature-1</text>
+  <text class="t-sm" x="374" y="134">ký lên: hash kernel-1 + hash fdt-1 + conf-1</text>
+  <line class="ln dash" x1="250" y1="56" x2="360" y2="64" marker-end="url(#bsp-fit-arr)" />
+  <line class="ln dash" x1="250" y1="128" x2="360" y2="84" marker-end="url(#bsp-fit-arr)" />
+  <rect class="zone" x="10" y="176" width="700" height="36" rx="6" />
+  <text class="t-sm" x="22" y="199">khoá công khai: node /signature trong DTB của U-Boot, required = "conf" ⇒ mọi configuration phải có chữ ký đúng</text>
+</Figure>

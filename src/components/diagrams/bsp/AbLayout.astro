@@ -1,0 +1,30 @@
+---
+// BSP Module 12: an A/B partition layout; kernel and DTB live inside each rootfs.
+import Figure from '../Figure.astro';
+
+const P = [
+  { n: 'vda1', t: 'boot', s: 'FAT', d: ['boot.scr', 'uboot.env'], w: 120, c: 'bx' },
+  { n: 'vda2', t: 'rootfs A', s: 'đang chạy', d: ['kernel + DTB', 'nằm trong rootfs'], w: 200, c: 'bx-ok' },
+  { n: 'vda3', t: 'rootfs B', s: 'ghi bản mới', d: ['kernel + DTB', 'nằm trong rootfs'], w: 200, c: 'bx-acc' },
+  { n: 'vda4', t: 'data', s: 'giữ lại', d: ['cấu hình,', 'log, dữ liệu'], w: 180, c: 'bx' },
+];
+let x = 10;
+const X = P.map((p) => { const v = x; x += p.w + 4; return v; });
+---
+<Figure id="bsp-ab" w={720} h={176}
+  title="Phân vùng A/B"
+  desc="Bốn phân vùng trên đĩa: vda1 boot, FAT, chứa boot.scr và uboot.env; vda2 rootfs A đang chạy; vda3 rootfs B nhận bản mới; vda4 data giữ lại cấu hình, log, dữ liệu qua mọi lần cập nhật. Kernel và DTB nằm trong mỗi rootfs."
+  caption="Kernel và DTB nằm trong rootfs nên cập nhật rootfs là cập nhật luôn kernel và DTB, chúng luôn khớp nhau. Ghi B không đụng tới A: mất điện giữa chừng vẫn boot A.">
+  {P.map((p, i) => (
+    <>
+      <text class="t-sm t-mono t-muted" x={X[i]} y="18">{p.n}</text>
+      <rect class={p.c} x={X[i]} y="26" width={p.w} height="60" rx="4" />
+      <text class="t-b t-mid" x={X[i] + p.w / 2} y="52">{p.t}</text>
+      <text class="t-sm t-mid t-muted" x={X[i] + p.w / 2} y="72">{p.s}</text>
+      <text class="t-sm t-mid" x={X[i] + p.w / 2} y="108">{p.d[0]}</text>
+      <text class="t-sm t-mid t-muted" x={X[i] + p.w / 2} y="124">{p.d[1]}</text>
+    </>
+  ))}
+  <path class="ln-acc dash" d={`M${X[2] + 100} 140 V150 H${X[1] + 100} V140`} fill="none" marker-end="url(#bsp-ab-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x={(X[1] + X[2]) / 2 + 100} y="166">lần cập nhật sau đổi vai</text>
+</Figure>

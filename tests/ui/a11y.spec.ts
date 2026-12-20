@@ -17,6 +17,7 @@ const PAGES = [
   'dsa/05-graphs/01-graphs/', // diagrams with fixed DFS colours
   'rtos/03-synchronization/01-semaphores-mutexes/', // Gantt diagrams
   'bsp/06-device-tree/',
+  'bsp/12-advanced/01-ota-and-ab/', // BSP diagrams
   'contributing/',
   '404',
 ];

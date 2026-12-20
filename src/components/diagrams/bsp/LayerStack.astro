@@ -1,0 +1,29 @@
+---
+// BSP Module 2: layers stack up; a higher layer extends or overrides a lower one with .bbappend.
+import Figure from '../Figure.astro';
+
+const L = [
+  ['meta-mycompany', 'sản phẩm', 'code, config của riêng bạn', 'bx-acc'],
+  ['meta-raspberrypi', 'BSP', 'MACHINE, kernel, bootloader của board', 'bx-ok'],
+  ['meta-openembedded', 'phần mềm', 'hàng nghìn gói bổ sung', 'bx'],
+  ['meta-poky', 'distro', 'chính sách: libc, init, tính năng', 'bx'],
+  ['meta (OE-Core)', 'lõi', 'toolchain, glibc, class cơ bản', 'bx'],
+];
+const Y = (i: number) => 24 + i * 44;
+---
+<Figure id="bsp-layers" w={720} h={262}
+  title="Layer xếp chồng, layer trên mở rộng layer dưới"
+  desc="Năm layer từ trên xuống: meta-mycompany cho sản phẩm, chứa code và cấu hình riêng; meta-raspberrypi là BSP layer với MACHINE, kernel, bootloader; meta-openembedded với hàng nghìn gói bổ sung; meta-poky cho chính sách distro; meta hay OE-Core là lõi với toolchain, glibc và các class cơ bản. Một mũi tên từ layer trên cùng chỉ xuống layer lõi: file busybox_%.bbappend ở trên sửa recipe busybox ở dưới mà không đụng tới file gốc."
+  caption="Nguyên tắc vàng: không sửa file trong layer của người khác. Mọi thay đổi nằm trong layer của bạn, nên nâng cấp layer gốc không làm mất gì.">
+  {L.map(([n, k, d, c], i) => (
+    <>
+      <rect class={c} x="70" y={Y(i)} width="330" height="36" rx="5" />
+      <text class="t-sm t-b t-mono" x="82" y={Y(i) + 23}>{n}</text>
+      <text class="t-sm t-muted t-end" x="388" y={Y(i) + 23}>{k}</text>
+      <text class="t-sm t-muted" x="416" y={Y(i) + 23}>{d}</text>
+    </>
+  ))}
+  <path class="ln-acc" d={`M70 ${Y(0) + 18} H44 V${Y(4) + 18} H66`} marker-end="url(#bsp-layers-arr-acc)" />
+  <text class="t-sm t-acc t-mono" x="70" y="14">busybox_%.bbappend</text>
+  <text class="t-sm t-acc" x="70" y={Y(4) + 56}>sửa busybox_1.36.1.bb ở lõi mà không đụng file gốc</text>
+</Figure>

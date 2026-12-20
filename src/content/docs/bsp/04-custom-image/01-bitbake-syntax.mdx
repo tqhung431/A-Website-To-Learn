@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import ParseOrder from '../../../../components/diagrams/bsp/ParseOrder.astro';
+import AppendTrace from '../../../../components/diagrams/bsp/AppendTrace.astro';
+import FeatureAnd from '../../../../components/diagrams/bsp/FeatureAnd.astro';
 
 Đến Module 3 bạn đã gặp `=`, `?=`, `+=`, `:append`, `:=` mà chưa cần hiểu kỹ. Từ Module 4 trở đi, khi
 cấu hình đến từ nhiều layer, **hiểu sai một toán tử là mất cả buổi debug**. Bài này giải thích đủ
@@ -16,18 +19,7 @@ cấu hình đến từ nhiều layer, **hiểu sai một toán tử là mất c
 
 Khi bạn chạy `bitbake mylab-image`, BitBake đọc cấu hình theo thứ tự (rút gọn):
 
-```
-1. conf/bblayers.conf          (danh sách layer)
-2. conf/layer.conf của mỗi layer
-3. conf/bitbake.conf  ─┐
-   ├─ conf/local.conf  │  ← cấu hình CHUNG, dùng cho mọi recipe
-   ├─ conf/machine/<MACHINE>.conf
-   └─ conf/distro/<DISTRO>.conf
-4. Các class global (base.bbclass, INHERIT += ...)
-───────────────────────────────────────────────
-5. Với TỪNG recipe: file .bb → các .bbappend → các class mà nó inherit
-6. Cuối cùng: áp dụng :append / :prepend / :remove và override
-```
+<ParseOrder />
 
 Hệ quả quan trọng nhất: **`local.conf` được đọc *trước* recipe.** Nếu recipe gán `VAR = "..."` bằng
 dấu `=`, nó sẽ **ghi đè** những gì bạn viết bằng `=` hoặc `+=` trong `local.conf`.
@@ -60,6 +52,8 @@ IMAGE_INSTALL = "packagegroup-core-boot packagegroup-mylab"
 `local.conf` đọc trước: `IMAGE_INSTALL = " htop"`. Sau đó recipe gán `=` ⇒ **htop bị xoá mất**.
 Còn nếu dùng `IMAGE_INSTALL:append = " htop"`, phép nối được *trì hoãn* tới sau khi recipe đọc xong
 ⇒ htop vẫn có. Đó là lý do tài liệu Yocto khuyên dùng `:append` trong `local.conf`.
+
+<AppendTrace />
 
 <Aside type="tip" title="Không đoán — hãy hỏi BitBake">
 `bitbake-getvar -r <recipe> <BIẾN>` in giá trị cuối cùng **và** từng bước gán (file, dòng, toán tử).
@@ -102,6 +96,8 @@ Khi copy ví dụ trên mạng, hãy để ý điều này.
 
 Ví dụ: muốn gói `bluez` được cài, *board* phải có bluetooth (`MACHINE_FEATURES`) **và** *distro* phải
 hỗ trợ bluetooth (`DISTRO_FEATURES`). Có một trong hai là chưa đủ.
+
+<FeatureAnd />
 
 ## 5. IMAGE_INSTALL vs IMAGE_FEATURES
 

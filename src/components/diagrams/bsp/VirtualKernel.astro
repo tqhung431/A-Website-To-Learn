@@ -1,0 +1,33 @@
+---
+// BSP Module 5: the image depends on virtual/kernel; each MACHINE picks the real recipe.
+import Figure from '../Figure.astro';
+
+const P = [
+  ['qemuarm64', 'qemu.inc', 'linux-yocto', '6.6%'],
+  ['imx8mm-evk', 'meta-freescale', 'linux-imx', ''],
+  ['raspberrypi4-64', 'meta-raspberrypi', 'linux-raspberrypi', ''],
+];
+const Y = (i: number) => 20 + i * 56;
+---
+<Figure id="bsp-vkern" w={720} h={196}
+  title="virtual/kernel: image chỉ cần một tên ảo"
+  desc="Image phụ thuộc vào tên ảo virtual/kernel. Mỗi MACHINE đặt PREFERRED_PROVIDER_virtual/kernel để chọn recipe thật: qemuarm64 qua qemu.inc chọn linux-yocto, distro poky chọn phiên bản 6.6; imx8mm-evk qua meta-freescale chọn linux-imx; raspberrypi4-64 qua meta-raspberrypi chọn linux-raspberrypi."
+  caption="Image không biết recipe kernel nào sẽ chạy. Đổi MACHINE là đổi kernel mà không sửa image. Kiểm tra bằng bitbake-getvar PREFERRED_PROVIDER_virtual/kernel.">
+  <rect class="bx" x="10" y="76" width="110" height="36" rx="5" />
+  <text class="t-sm t-b t-mid" x="65" y="99">image</text>
+  <line class="ln" x1="120" y1="94" x2="156" y2="94" marker-end="url(#bsp-vkern-arr)" />
+  <rect class="bx-acc" x="160" y="76" width="130" height="36" rx="5" />
+  <text class="t-sm t-mono t-mid" x="225" y="99">virtual/kernel</text>
+  {P.map(([m, src, r, v], i) => (
+    <>
+      <line class="ln dash" x1="290" y1="94" x2="336" y2={Y(i) + 18} marker-end="url(#bsp-vkern-arr)" />
+      <rect class="bx" x="340" y={Y(i)} width="186" height="36" rx="5" />
+      <text class="t-sm t-mono" x="350" y={Y(i) + 15}>MACHINE={m}</text>
+      <text class="t-sm t-muted" x="350" y={Y(i) + 30}>{src}</text>
+      <line class="ln-ok" x1="526" y1={Y(i) + 18} x2="556" y2={Y(i) + 18} marker-end="url(#bsp-vkern-arr-ok)" />
+      <rect class="bx-ok" x="560" y={Y(i)} width="150" height="36" rx="5" />
+      <text class="t-sm t-mono t-b" x="570" y={Y(i) + 15}>{r}</text>
+      <text class="t-sm t-muted" x="570" y={Y(i) + 30}>{v ? `phiên bản ${v}` : 'kernel của hãng'}</text>
+    </>
+  ))}
+</Figure>

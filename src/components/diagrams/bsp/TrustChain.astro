@@ -1,0 +1,32 @@
+---
+// BSP Module 12: the chain of trust; each stage verifies the next with a key that the previous stage already verified.
+import Figure from '../Figure.astro';
+
+const S = [
+  { n: 'Boot ROM', s: 'mask ROM', k: ['hash khoá trong', 'eFuse (OTP)'], c: 'bx-acc' },
+  { n: 'SPL / TF-A', s: '', k: ['khoá công khai', 'nằm trong SPL'], c: 'bx' },
+  { n: 'U-Boot', s: '', k: ['khoá công khai', 'trong DTB của U-Boot'], c: 'bx' },
+  { n: 'kernel + DTB', s: 'FIT', k: ['root hash trong', 'phần đã được ký'], c: 'bx' },
+  { n: 'rootfs', s: 'dm-verity, chỉ đọc', k: ['', ''], c: 'bx-ok' },
+];
+const X = (i: number) => 10 + i * 146;
+---
+<Figure id="bsp-trust" w={740} h={196}
+  title="Chuỗi tin cậy khi boot"
+  desc="Năm khâu: Boot ROM trong mask ROM kiểm chữ ký SPL hoặc TF-A bằng hash khoá đã ghi vào eFuse lúc sản xuất, đó là gốc tin cậy. SPL kiểm U-Boot bằng khoá công khai nằm trong chính SPL đã được ký. U-Boot kiểm FIT chứa kernel và DTB bằng khoá công khai trong DTB của U-Boot. Kernel kiểm rootfs chỉ đọc bằng dm-verity, với root hash nằm trong phần đã được ký."
+  caption="Muốn thay khoá ở một khâu thì phải sửa khâu đó, mà sửa thì chữ ký của nó sai ở khâu trước. Chuỗi chỉ mạnh bằng gốc: khoá trong eFuse, ghi một lần.">
+  {S.map((s, i) => (
+    <>
+      <rect class={s.c} x={X(i)} y="30" width="118" height="48" rx="6" />
+      <text class="t-sm t-b t-mid" x={X(i) + 59} y={s.s ? 50 : 58}>{s.n}</text>
+      {s.s && <text class="t-sm t-mid t-muted" x={X(i) + 59} y="67">{s.s}</text>}
+      {i < 4 && <line class="ln-acc" x1={X(i) + 118} y1="54" x2={X(i + 1) - 3} y2="54" marker-end="url(#bsp-trust-arr-acc)" />}
+      {i < 4 && <text class="t-sm t-mid t-acc" x={X(i) + 132} y="24">kiểm</text>}
+      {s.k[0] && <text class="t-sm t-mid" x={X(i) + 59} y="104">{s.k[0]}</text>}
+      {s.k[1] && <text class="t-sm t-mid t-muted" x={X(i) + 59} y="120">{s.k[1]}</text>}
+    </>
+  ))}
+  <text class="t-sm t-b t-acc" x={X(0)} y="16">gốc tin cậy</text>
+  <rect class="zone" x={X(0)} y="140" width={X(4) + 118 - X(0)} height="36" rx="6" />
+  <text class="t-sm" x={X(0) + 12} y="163">mỗi khâu kiểm khâu sau bằng một khoá mà chính nó đã được khâu trước kiểm</text>
+</Figure>

@@ -1,0 +1,44 @@
+---
+// BSP Module 7: where U-Boot on QEMU virt puts each image in DRAM (values printed in Lab 7.1).
+import Figure from '../Figure.astro';
+import { lin } from '../chart';
+
+const MiB = 0x100000;
+const x = lin(0, 160, 20, 560); // first 160 MiB of DRAM, zoomed
+const R = [
+  { o: 0, sz: 1, c: 'bx-acc' },
+  { o: 4, sz: 30, c: 'bx-ok' },
+  { o: 64, sz: 16, c: 'bx' },
+  { o: 128, sz: 1, c: 'bx-acc' },
+];
+const L = [
+  { o: 0, y: 20, n: 'fdt_addr', d: 'DTB do QEMU sinh' },
+  { o: 4, y: 56, n: 'kernel_addr_r', d: 'Image, vài chục MiB' },
+  { o: 64, y: 20, n: 'ramdisk_addr_r', d: 'initramfs' },
+  { o: 128, y: 20, n: 'fdt_addr_r', d: 'DTB của bạn, tự đặt' },
+];
+const hex = (o: number) => '0x' + (0x40000000 + o * MiB).toString(16);
+---
+<Figure id="bsp-ram" w={720} h={200}
+  title="Bản đồ DRAM khi U-Boot nạp kernel trên QEMU virt"
+  desc="DRAM 512 MiB bắt đầu ở 0x40000000. Phần đầu được phóng to: fdt_addr ở 0x40000000 chứa DTB do QEMU sinh; kernel_addr_r ở 0x40400000 chứa Image dài vài chục MiB; ramdisk_addr_r ở 0x44000000 dành cho initramfs; fdt_addr_r ở 0x48000000 là chỗ bạn tự đặt để nạp DTB của mình. Ở cuối, gần 0x60000000, là U-Boot đã tự dời lên đỉnh RAM, với fdtcontroladdr 5e590d90."
+  caption="Các vùng không được chồng nhau: từ 0x40400000 tới 0x44000000 chỉ có 60 MiB cho Image. Cấu hình QEMU này không định nghĩa fdt_addr_r nên Lab 7.3 tự đặt 0x48000000.">
+  <rect class="bx-ghost" x="20" y="90" width="540" height="34" rx="3" />
+  {R.map((r) => <rect class={r.c} x={x(r.o)} y="90" width={Math.max(4, x(r.o + r.sz) - x(r.o))} height="34" />)}
+  {L.map((l) => (
+    <>
+      <line class="ln dash" x1={x(l.o) + 1} y1="88" x2={x(l.o) + 1} y2={l.y + 22} />
+      <text class="t-sm t-mono t-b" x={x(l.o) + 8} y={l.y}>{l.n}</text>
+      <text class="t-sm t-muted" x={x(l.o) + 8} y={l.y + 16}>{l.d}</text>
+    </>
+  ))}
+  {[0, 64, 128].map((o) => <text class={`t-sm t-mono t-muted ${o ? 't-mid' : ''}`} x={x(o)} y="142">{hex(o)}</text>)}
+  <text class="t-lg t-mid t-muted" x="580" y="112">≈</text>
+  <rect class="bx-ghost" x="600" y="90" width="100" height="34" rx="3" />
+  <rect class="bx-bad" style="fill-opacity:.45" x="640" y="90" width="60" height="34" />
+  <text class="t-sm t-b" x="600" y="20">U-Boot tự dời</text>
+  <text class="t-sm t-muted" x="600" y="36">lên gần đỉnh RAM</text>
+  <line class="ln dash" x1="670" y1="88" x2="670" y2="44" />
+  <text class="t-sm t-mono t-muted t-end" x="700" y="142">0x60000000</text>
+  <text class="t-sm t-muted" x="20" y="180">phóng to 160 MiB đầu tiên; fdtcontroladdr=5e590d90 là DTB mà chính U-Boot dùng, nằm trong vùng tô ở cuối</text>
+</Figure>

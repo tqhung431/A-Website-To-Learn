@@ -1,0 +1,26 @@
+---
+// BSP Module 8: distro, BSP and software layers, and the quick test "change MACHINE: what must be rewritten?".
+import Figure from '../Figure.astro';
+
+const L = [
+  { n: 'Software layer', ex: 'meta-oe, meta-mylab', d: 'ứng dụng, image, packagegroup', keep: true, c: 'bx' },
+  { n: 'BSP layer', ex: 'meta-raspberrypi, meta-ti-bsp', d: 'file máy, kernel, bootloader, DT, firmware, .wks', keep: false, c: 'bx-acc' },
+  { n: 'Distro layer', ex: 'meta-poky', d: 'init system, libc, tính năng distro', keep: true, c: 'bx' },
+];
+const Y = (i: number) => 40 + i * 54;
+---
+<Figure id="bsp-lroles" w={720} h={218}
+  title="Ba loại layer và phép thử đổi MACHINE"
+  desc="Ba hàng: software layer như meta-oe, meta-mylab chứa ứng dụng, image, packagegroup; BSP layer như meta-raspberrypi, meta-ti-bsp chứa file máy, kernel, bootloader, device tree, firmware và file .wks; distro layer như meta-poky chứa init system, libc, tính năng distro. Cột bên phải trả lời câu hỏi đổi MACHINE sang board khác thì phải viết lại không: software và distro dùng lại được, chỉ BSP layer phải viết lại."
+  caption="Phép thử của yocto-check-layer: thêm một BSP layer mà không chọn MACHINE của nó thì không được thay đổi gì. Vì vậy mọi bbappend trong BSP layer phải giới hạn bằng override của máy.">
+  <text class="t-sm t-b" x="590" y="24">đổi MACHINE?</text>
+  {L.map((l, i) => (
+    <>
+      <rect class={l.c} x="10" y={Y(i)} width="560" height="44" rx="5" />
+      <text class="t-sm t-b" x="20" y={Y(i) + 18}>{l.n}</text>
+      <text class="t-sm t-mono t-muted" x="20" y={Y(i) + 35}>{l.ex}</text>
+      <text class="t-sm" x="250" y={Y(i) + 27}>{l.d}</text>
+      <text class={`t-sm t-b ${l.keep ? 't-ok' : 't-bad'}`} x="590" y={Y(i) + 27}>{l.keep ? '✓ dùng lại' : '✗ viết lại'}</text>
+    </>
+  ))}
+</Figure>

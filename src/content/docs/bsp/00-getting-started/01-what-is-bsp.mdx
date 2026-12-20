@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import BspStack from '../../../../components/diagrams/bsp/BspStack.astro';
+import RoleSpectrum from '../../../../components/diagrams/bsp/RoleSpectrum.astro';
+import YoctoFlow from '../../../../components/diagrams/bsp/YoctoFlow.astro';
 
 ## Định nghĩa ngắn gọn
 
@@ -28,6 +31,8 @@ vào đúng phần cứng của **board** đó.
 | **Root filesystem** | Thư viện, chương trình, script khởi động | glibc, busybox, systemd, ứng dụng |
 | **Công cụ build / tái tạo** | Để build lại *tất cả* những thứ trên một cách lặp lại được | Yocto layer (`meta-xxx`), Buildroot defconfig |
 
+<BspStack />
+
 <Aside type="note">
 Trong thế giới **Yocto**, khái niệm "BSP" thường được hiểu hẹp hơn: một **BSP layer**
 (ví dụ `meta-raspberrypi`, `meta-freescale`) chứa định nghĩa `MACHINE`, recipe kernel,
@@ -41,6 +46,8 @@ bootloader và firmware cho một họ board. Ta sẽ tự viết một BSP laye
 - **BSP / Embedded Linux**: đưa Linux lên board — bootloader, kernel, device tree, driver,
   hệ thống build (Yocto), tối ưu boot, cập nhật OTA, bảo mật boot.
 - **Application**: viết ứng dụng chạy trên Linux đã có sẵn.
+
+<RoleSpectrum />
 
 Ranh giới giữa các vai trò không cứng. Một kỹ sư BSP giỏi thường hiểu cả phần firmware (để đọc
 datasheet, debug phần cứng) lẫn phần ứng dụng (để đóng gói và tối ưu hệ thống).
@@ -67,6 +74,8 @@ Nhưng sẽ nhanh chóng gặp vấn đề:
 **Yocto Project** (với công cụ build **BitBake** và metadata **OpenEmbedded**) giải quyết các
 vấn đề đó: bạn mô tả *cần gì* bằng các file text (recipe, config), BitBake tự tải mã nguồn,
 cross-compile, đóng gói và tạo ra image hoàn chỉnh.
+
+<YoctoFlow />
 
 | | **Yocto** | **Buildroot** |
 | --- | --- | --- |

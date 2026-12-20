@@ -1,0 +1,32 @@
+---
+// BSP Module 2: the tasks of one recipe and the directory each task writes to.
+import Figure from '../Figure.astro';
+
+const r1 = [['do_fetch', 'DL_DIR'], ['do_unpack', '${S}'], ['do_patch', '${S}'], ['do_configure', '${B}'], ['do_compile', '${B}'], ['do_install', '${D}']];
+const r2 = [['do_package', '', 'packages-split/'], ['do_package_write_rpm', '', 'deploy/rpm/'], ['do_rootfs', '(image)', 'rootfs của image'], ['do_image_*', '(image)', 'deploy/images/<machine>/']];
+const X1 = (i: number) => 10 + i * 124;
+const X2 = (i: number) => 10 + i * 184;
+---
+<Figure id="bsp-tasks" w={750} h={204}
+  title="Các task của một recipe và nơi chúng ghi kết quả"
+  desc="Hàng trên: do_fetch tải về DL_DIR, do_unpack và do_patch làm việc trong thư mục mã nguồn S, do_configure và do_compile trong thư mục build B, do_install cài vào D, một rootfs tạm của riêng recipe. Hàng dưới: do_package chia file vào packages-split, do_package_write_rpm ghi gói vào deploy/rpm; với recipe image, do_rootfs cài các gói vào rootfs và do_image tạo file trong deploy/images theo máy."
+  caption="Biết task nào ghi vào đâu là biết phải nhìn thư mục nào khi một bước hỏng. Lỗi biên dịch: log trong ${WORKDIR}/temp và thư mục ${B}.">
+  {r1.map(([n, d], i) => (
+    <>
+      <rect class={i < 3 ? 'bx' : i < 5 ? 'bx-acc' : 'bx-ok'} x={X1(i)} y="20" width="110" height="36" rx="5" />
+      <text class="t-sm t-mono t-mid" x={X1(i) + 55} y="42">{n}</text>
+      <text class="t-sm t-mono t-mid t-muted" x={X1(i) + 55} y="76">{d}</text>
+      {i < 5 && <line class="ln" x1={X1(i) + 110} y1="38" x2={X1(i + 1) - 3} y2="38" marker-end="url(#bsp-tasks-arr)" />}
+    </>
+  ))}
+  <path class="ln" d={`M${X1(5) + 110} 38 H746 V100 H${X2(0) + 80} V120`} fill="none" marker-end="url(#bsp-tasks-arr)" />
+  {r2.map(([n, s, d], i) => (
+    <>
+      <rect class={i < 2 ? 'bx-ok' : 'bx-acc'} x={X2(i)} y="124" width="170" height="40" rx="5" />
+      <text class="t-sm t-mono t-mid" x={X2(i) + 85} y={s ? 141 : 148}>{n}</text>
+      {s && <text class="t-sm t-mid t-muted" x={X2(i) + 85} y="157">{s}</text>}
+      <text class="t-sm t-mono t-mid t-muted" x={X2(i) + 85} y="184">{d}</text>
+      {i < 3 && <line class="ln" x1={X2(i) + 170} y1="144" x2={X2(i + 1) - 3} y2="144" marker-end="url(#bsp-tasks-arr)" />}
+    </>
+  ))}
+</Figure>

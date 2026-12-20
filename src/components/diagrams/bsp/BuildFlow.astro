@@ -1,0 +1,38 @@
+---
+// BSP Module 2: the overall build flow from configuration to deployed image.
+import Figure from '../Figure.astro';
+
+const st = [
+  ['BitBake parse mọi recipe trong các layer', 'bx'],
+  ['lập đồ thị phụ thuộc giữa các task', 'bx'],
+  ['toolchain cho host và target (gcc-cross, glibc)', 'bx-bad'],
+  ['mỗi recipe: fetch → … → install → package', 'bx-acc'],
+  ['image: do_rootfs → do_image (ext4, wic)', 'bx-ok'],
+];
+const Y = (i: number) => 74 + i * 46;
+---
+<Figure id="bsp-bflow" w={720} h={340}
+  title="Luồng build tổng thể"
+  desc="Ba đầu vào local.conf, bblayers.conf và MACHINE đi vào bước BitBake parse mọi recipe. Tiếp theo là lập đồ thị phụ thuộc giữa các task, build toolchain cho host và target, lần đầu tốn thời gian nhất, rồi với từng recipe chạy fetch tới package, song song và dùng sstate nếu có. Cuối cùng recipe image chạy do_rootfs và do_image, ghi kết quả vào tmp/deploy/images theo MACHINE."
+  caption="Bước toolchain và bước build từng recipe chiếm gần hết 1 tới 4 giờ của lần đầu. Từ lần thứ hai, sstate bỏ qua phần lớn hai bước này.">
+  {['local.conf', 'bblayers.conf', 'MACHINE'].map((n, i) => (
+    <>
+      <rect class="bx" x={170 + i * 124} y="14" width="112" height="28" rx="4" />
+      <text class="t-sm t-mono t-mid" x={226 + i * 124} y="32">{n}</text>
+      <line class="ln" x1={226 + i * 124} y1="42" x2="350" y2={Y(0) - 3} marker-end="url(#bsp-bflow-arr)" />
+    </>
+  ))}
+  {st.map(([n, c], i) => (
+    <>
+      <rect class={c} x="140" y={Y(i)} width="420" height="32" rx="5" />
+      <text class="t-sm t-mid" x="350" y={Y(i) + 20}>{n}</text>
+      {i < 4 && <line class="ln" x1="350" y1={Y(i) + 32} x2="350" y2={Y(i + 1) - 3} marker-end="url(#bsp-bflow-arr)" />}
+    </>
+  ))}
+  <text class="t-sm t-bad" x="572" y={Y(2) + 14}>lần đầu tốn</text>
+  <text class="t-sm t-bad" x="572" y={Y(2) + 29}>thời gian nhất</text>
+  <text class="t-sm t-acc" x="572" y={Y(3) + 14}>song song,</text>
+  <text class="t-sm t-acc" x="572" y={Y(3) + 29}>dùng sstate nếu có</text>
+  <line class="ln-ok" x1="350" y1={Y(4) + 32} x2="350" y2={Y(4) + 52} marker-end="url(#bsp-bflow-arr-ok)" />
+  <text class="t-sm t-mono t-mid t-ok" x="350" y={Y(4) + 70}>tmp/deploy/images/&lt;MACHINE&gt;/</text>
+</Figure>

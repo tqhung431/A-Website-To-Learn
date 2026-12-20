@@ -1,0 +1,25 @@
+---
+// BSP Module 0: firmware, BSP and application roles overlap along the hardware-to-user axis.
+import Figure from '../Figure.astro';
+
+const bands = [
+  { x: 20, w: 290, y: 44, f: 'f1', name: 'Firmware (MCU, RTOS)', ex: 'thanh ghi, ngắt, DMA, FreeRTOS, Zephyr' },
+  { x: 220, w: 340, y: 88, f: 'f2', name: 'BSP / Embedded Linux', ex: 'bootloader, kernel, DT, driver, Yocto, OTA' },
+  { x: 470, w: 230, y: 132, f: 'f3', name: 'Application', ex: 'ứng dụng trên Linux có sẵn' },
+];
+---
+<Figure id="bsp-roles" w={720} h={176}
+  title="Ba vai trò trên trục phần cứng tới người dùng"
+  desc="Một trục từ gần phần cứng ở bên trái tới gần người dùng ở bên phải. Firmware cho MCU và RTOS nằm bên trái: thanh ghi, ngắt, DMA. BSP hay Embedded Linux nằm giữa: bootloader, kernel, device tree, driver, Yocto, OTA. Application nằm bên phải: ứng dụng chạy trên Linux có sẵn. Ba dải chồng lên nhau ở hai đầu."
+  caption="Ranh giới không cứng: kỹ sư BSP giỏi đọc được datasheet như người làm firmware và đóng gói được ứng dụng như người làm application.">
+  <line class="axis" x1="20" y1="24" x2="700" y2="24" marker-end="url(#bsp-roles-arr)" />
+  <text class="t-sm t-muted" x="20" y="14">gần phần cứng</text>
+  <text class="t-sm t-muted t-end" x="700" y="14">gần người dùng</text>
+  {bands.map((b) => (
+    <>
+      <rect class={`bx ${b.f}`} style="fill-opacity:.35" x={b.x} y={b.y} width={b.w} height="36" rx="6" />
+      <text class="t-sm t-b" x={b.x + 10} y={b.y + 15}>{b.name}</text>
+      <text class="t-sm t-muted" x={b.x + 10} y={b.y + 30}>{b.ex}</text>
+    </>
+  ))}
+</Figure>

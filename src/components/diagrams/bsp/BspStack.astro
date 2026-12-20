@@ -1,0 +1,43 @@
+---
+// BSP Module 0: the software stack of one board, with the parts that make up the BSP highlighted.
+import Figure from '../Figure.astro';
+
+const Y = (i: number) => 20 + i * 42;
+const rows: { x: number; w: number; cls: string; name: string; ex: string; i: number }[] = [
+  { i: 0, x: 20, w: 400, cls: 'bx', name: 'Ứng dụng', ex: 'chương trình của sản phẩm' },
+  { i: 1, x: 20, w: 400, cls: 'bx', name: 'Root filesystem', ex: 'glibc, busybox, systemd' },
+  { i: 2, x: 20, w: 230, cls: 'bx-acc', name: 'Linux kernel + cấu hình', ex: 'linux-imx, defconfig' },
+  { i: 2, x: 258, w: 162, cls: 'bx-acc', name: 'Driver riêng', ex: 'cảm biến, FPGA' },
+  { i: 3, x: 20, w: 230, cls: 'bx-acc', name: 'Device Tree', ex: 'imx8mm-evk.dts' },
+  { i: 3, x: 258, w: 162, cls: 'bx-acc', name: 'Firmware nhị phân', ex: 'DDR, Wi-Fi, GPU' },
+  { i: 4, x: 20, w: 400, cls: 'bx-acc', name: 'Bootloader', ex: 'SPL, U-Boot, TF-A' },
+];
+---
+<Figure id="bsp-stack" w={720} h={274}
+  title="BSP nằm ở đâu trong hệ thống"
+  desc="Xếp chồng từ dưới lên: phần cứng của board (SoC, RAM, eMMC, chân GPIO), bootloader, device tree và firmware nhị phân, Linux kernel cùng driver riêng, root filesystem, ứng dụng. Bootloader, kernel, device tree, driver và firmware được tô màu: đó là BSP, phần dán hệ điều hành vào đúng board. Một cột bên phải là công cụ build như Yocto layer hay Buildroot defconfig, dùng để build lại tất cả một cách lặp lại được."
+  caption="Cùng một SoC có thể nằm trên hàng chục board. Phần tô màu là phần thay đổi theo board; rootfs và ứng dụng phần lớn dùng lại được.">
+  {rows.map((r) => (
+    <>
+      <rect class={r.cls} x={r.x} y={Y(r.i)} width={r.w} height="34" rx="5" />
+      <text class="t-sm t-b" x={r.x + 10} y={Y(r.i) + 15}>{r.name}</text>
+      <text class="t-sm t-muted" x={r.x + 10} y={Y(r.i) + 29}>{r.ex}</text>
+    </>
+  ))}
+  <rect class="zone" x="20" y={Y(5)} width="400" height="34" rx="5" />
+  <text class="t-sm t-b" x="30" y={Y(5) + 15}>Phần cứng của board</text>
+  <text class="t-sm t-muted" x="30" y={Y(5) + 29}>SoC, RAM 1 hay 4 GB, eMMC, chân LED</text>
+  <path class="ln-acc" d={`M432 ${Y(2)} h8 V${Y(4) + 34} h-8`} />
+  <text class="t-sm t-b t-acc" x="452" y={Y(3) - 4}>BSP</text>
+  <text class="t-sm t-acc" x="452" y={Y(3) + 12}>dán hệ điều hành</text>
+  <text class="t-sm t-acc" x="452" y={Y(3) + 28}>vào đúng board</text>
+  <rect class="bx-ok" x="590" y={Y(0)} width="110" height={Y(5) + 34 - Y(0)} rx="6" />
+  <text class="t-sm t-b t-mid" x="645" y={Y(0) + 22}>Công cụ build</text>
+  <text class="t-sm t-mid" x="645" y={Y(1) + 10}>Yocto layer</text>
+  <text class="t-sm t-mid t-mono" x="645" y={Y(1) + 26}>meta-xxx</text>
+  <text class="t-sm t-mid" x="645" y={Y(2) + 22}>Buildroot</text>
+  <text class="t-sm t-mid" x="645" y={Y(2) + 38}>defconfig</text>
+  <text class="t-sm t-mid t-muted" x="645" y={Y(4)}>build lại</text>
+  <text class="t-sm t-mid t-muted" x="645" y={Y(4) + 16}>tất cả,</text>
+  <text class="t-sm t-mid t-muted" x="645" y={Y(4) + 32}>lặp lại được</text>
+</Figure>

@@ -34,7 +34,21 @@ const THEORY = [
   '07-kernel-internals/01-kernel-internals/',
   '08-real-time-analysis/01-real-time-analysis/',
   '09-zephyr/01-zephyr/',
-].map((p) => `rtos/${p}`));
+].map((p) => `rtos/${p}`), ...[
+  '00-getting-started/01-what-is-bsp/',
+  '01-foundations/01-boot-process/',
+  '02-yocto-basics/01-yocto-architecture/',
+  '04-custom-image/01-bitbake-syntax/',
+  '05-kernel/01-kernel-in-yocto/',
+  '06-device-tree/01-device-tree-in-yocto/',
+  '07-u-boot/01-u-boot-basics/',
+  '08-bsp-layer/01-bsp-layer-and-machine/',
+  '09-driver/01-kernel-modules-and-drivers/',
+  '10-sdk-devtool-debug/01-overview/',
+  '11-buildroot/01-buildroot-vs-yocto/',
+  '12-advanced/01-ota-and-ab/',
+  '12-advanced/04-secure-boot/',
+].map((p) => `bsp/${p}`));
 
 test('diagrams: named, described, unique ids, markers resolve, drawn inside the frame', async ({ page }) => {
   const errors = collectErrors(page);

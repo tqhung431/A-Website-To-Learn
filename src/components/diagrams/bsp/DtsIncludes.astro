@@ -1,0 +1,32 @@
+---
+// BSP Module 6: a board DTS includes SoC and family .dtsi files, from general to specific.
+import Figure from '../Figure.astro';
+
+const N = [
+  { x: 250, y: 18, n: 'bcm2711-rpi-4-b.dts', s: 'board: Raspberry Pi 4 Model B', c: 'bx-acc' },
+  { x: 40, y: 100, n: 'bcm2711.dtsi', s: 'SoC BCM2711', c: 'bx' },
+  { x: 40, y: 172, n: 'bcm283x.dtsi', s: 'họ SoC BCM283x', c: 'bx' },
+  { x: 440, y: 100, n: 'bcm2711-rpi.dtsi', s: 'chung cho Pi dùng BCM2711', c: 'bx-ok' },
+  { x: 440, y: 172, n: 'bcm2835-rpi.dtsi', s: 'chung cho mọi Pi', c: 'bx-ok' },
+];
+const W = 230;
+---
+<Figure id="bsp-dtsinc" w={720} h={244}
+  title="Chuỗi include của một DTS"
+  desc="File board bcm2711-rpi-4-b.dts ở trên cùng include hai nhánh. Nhánh SoC: bcm2711.dtsi mô tả SoC BCM2711, nó lại include bcm283x.dtsi của cả họ SoC. Nhánh board: bcm2711-rpi.dtsi là phần chung của các Pi dùng BCM2711, nó include bcm2835-rpi.dtsi chung cho mọi Pi. File dtsi của SoC mô tả mọi thứ trong chip với status disabled; file board bật những gì thực sự được nối ra bằng tham chiếu label như &uart0."
+  caption="Từ chung tới riêng: .dtsi của SoC liệt kê mọi khối trong chip (thường để status disabled), .dts của board chỉ bật và cấu hình những gì board nối ra.">
+  {N.map((d) => (
+    <>
+      <rect class={d.c} x={d.x} y={d.y} width={W} height="40" rx="5" />
+      <text class="t-sm t-mono t-b" x={d.x + 10} y={d.y + 17}>{d.n}</text>
+      <text class="t-sm t-muted" x={d.x + 10} y={d.y + 33}>{d.s}</text>
+    </>
+  ))}
+  <line class="ln" x1="300" y1="58" x2="190" y2="97" marker-end="url(#bsp-dtsinc-arr)" />
+  <line class="ln" x1="420" y1="58" x2="530" y2="97" marker-end="url(#bsp-dtsinc-arr)" />
+  <line class="ln" x1="155" y1="140" x2="155" y2="169" marker-end="url(#bsp-dtsinc-arr)" />
+  <line class="ln" x1="555" y1="140" x2="555" y2="169" marker-end="url(#bsp-dtsinc-arr)" />
+  <text class="t-sm t-mono t-muted" x="290" y="140">#include</text>
+  <text class="t-sm t-mono t-acc" x="40" y="236">&amp;uart0 &#123; status = "okay"; &#125;;</text>
+  <text class="t-sm t-muted" x="296" y="236">← board bật khối mà SoC đã khai báo</text>
+</Figure>

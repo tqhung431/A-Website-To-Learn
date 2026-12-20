@@ -7,6 +7,9 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import TrustChain from '../../../../components/diagrams/bsp/TrustChain.astro';
+import FitSig from '../../../../components/diagrams/bsp/FitSig.astro';
+import Verity from '../../../../components/diagrams/bsp/Verity.astro';
 
 Lab 12.2 bảo vệ **đường cập nhật**: thiết bị chỉ cài bundle có chữ ký. Nhưng nếu kẻ tấn công rút thẻ nhớ ra, ghi một
 kernel khác vào rồi cắm lại thì sao? Chữ ký của bundle không giúp gì: U-Boot vẫn vui vẻ nạp `/boot/Image` nào nó
@@ -14,15 +17,7 @@ thấy. **Secure boot** giải bài toán này: mỗi đoạn mã chỉ chạy n
 
 ## Chuỗi tin cậy
 
-```
- ┌───────────┐  kiểm   ┌───────────┐  kiểm   ┌───────────┐  kiểm   ┌───────────┐  kiểm   ┌───────────┐
- │ Boot ROM  │ ──────► │ SPL / TF-A│ ──────► │  U-Boot   │ ──────► │ kernel+DTB│ ──────► │  rootfs   │
- │ (mask ROM)│  chữ ký │           │  chữ ký │           │  chữ ký │  (FIT)    │ dm-verity│ (read-only)│
- └───────────┘         └───────────┘         └───────────┘         └───────────┘         └───────────┘
-   hash khoá             khoá công khai        khoá công khai        root hash
-   nằm trong eFuse       nằm trong SPL         nằm trong DTB         nằm trong phần
-   (OTP, ghi 1 lần)      (đã được ký)          của U-Boot (đã ký)    đã được ký
-```
+<TrustChain />
 
 - Mắt xích đầu tiên là **Boot ROM**: mã nằm cứng trong chip, không sửa được. Nó so khoá công khai đi kèm SPL với
   **hash khoá** đã nạp vào **eFuse/OTP** của chip lúc sản xuất. Đây là **gốc tin cậy** (*root of trust*).
@@ -45,15 +40,7 @@ là board thành cục gạch vĩnh viễn. Luôn tập trên vài board hy sinh
 **FIT** (*Flattened Image Tree*) là định dạng ảnh của U-Boot, dùng chính cú pháp device tree. Một file FIT chứa
 nhiều "image" (kernel, DTB, initramfs...) và nhiều "configuration" (kernel này đi với DTB kia):
 
-```
-fitImage
-├── images
-│   ├── kernel-1   data, hash-1 (sha256)
-│   └── fdt-1      data, hash-1 (sha256)
-└── configurations
-    └── conf-1     kernel = "kernel-1", fdt = "fdt-1"
-        └── signature-1   ký lên: hash của kernel-1 + fdt-1 + chính conf-1
-```
+<FitSig />
 
 - Mỗi image có **hash** của dữ liệu.
 - **Chữ ký** đặt ở **configuration**, ký lên các hash đó. Ký configuration chứ không ký từng image, để kẻ tấn công
@@ -73,6 +60,8 @@ Kernel đã được kiểm, nhưng rootfs thì sao? Hai cách phổ biến:
   kernel hoặc initramfs bên trong FIT. Kernel kiểm từng khối khi đọc. Sửa một byte trên đĩa thì đọc khối đó sẽ lỗi.
   Đây cũng là cơ chế mà bundle `verity` của RAUC dùng.
 - **IMA/EVM**: kiểm chữ ký từng file. Linh hoạt hơn, nhưng phức tạp hơn nhiều.
+
+<Verity />
 
 Kèm theo đó: `CONFIG_MODULE_SIG_FORCE` để kernel chỉ nạp module có chữ ký, và dữ liệu cần ghi (`/data`) tách riêng,
 tốt nhất là mã hoá.

@@ -1,0 +1,35 @@
+---
+// BSP Module 4: the order BitBake reads configuration; local.conf comes before every recipe.
+import Figure from '../Figure.astro';
+
+const Y = (i: number) => 40 + i * 34;
+---
+<Figure id="bsp-parse" w={720} h={290}
+  title="Thứ tự BitBake đọc file"
+  desc="Phần cấu hình chung đọc một lần, dùng cho mọi recipe: 1 conf/bblayers.conf, 2 layer.conf của mỗi layer, 3 conf/bitbake.conf kéo theo local.conf, file máy và file distro, 4 các class global như base.bbclass. Sau đó với từng recipe: 5 file .bb, các .bbappend và các class nó inherit, 6 cuối cùng áp dụng :append, :prepend, :remove và override. Một mũi tên chỉ ra local.conf được đọc trước recipe, nên phép gán bằng dấu = trong recipe đè lên += của local.conf, còn :append được trì hoãn tới bước 6."
+  caption="Hệ quả quan trọng nhất: local.conf đọc trước recipe. Muốn thêm gói từ local.conf, dùng :append vì nó chạy ở bước 6, sau khi recipe đã gán xong.">
+  <rect class="zone" x="10" y="12" width="460" height="160" rx="8" />
+  <text class="t-sm t-b t-muted" x="22" y="30">cấu hình chung, đọc một lần cho mọi recipe</text>
+  <text class="t-sm t-mono" x="24" y={Y(0) + 12}>1  conf/bblayers.conf</text>
+  <text class="t-sm t-mono" x="24" y={Y(1) + 12}>2  conf/layer.conf của mỗi layer</text>
+  <text class="t-sm t-mono" x="24" y={Y(2) + 12}>3  conf/bitbake.conf, kéo theo</text>
+  <rect class="bx-acc" x="48" y={Y(2) + 18} width="92" height="22" rx="3" />
+  <text class="t-sm t-mono t-mid" x="94" y={Y(2) + 33}>local.conf</text>
+  <text class="t-sm t-mono" x="150" y={Y(2) + 33}>machine/*.conf   distro/*.conf</text>
+  <text class="t-sm t-mono" x="24" y="164">4  class global: base.bbclass, INHERIT</text>
+  <rect class="zone" x="10" y="184" width="460" height="92" rx="8" />
+  <text class="t-sm t-b t-muted" x="22" y="202">với TỪNG recipe</text>
+  <rect class="bx-bad" x="48" y="210" width="40" height="22" rx="3" />
+  <text class="t-sm t-mono t-mid" x="68" y="225">.bb</text>
+  <text class="t-sm t-mono" x="24" y="225">5</text>
+  <text class="t-sm t-mono" x="96" y="225">→ các .bbappend → class được inherit</text>
+  <rect class="bx-ok" x="48" y="242" width="300" height="22" rx="3" />
+  <text class="t-sm t-mono" x="24" y="257">6</text>
+  <text class="t-sm t-mono" x="56" y="257">:append  :prepend  :remove  override</text>
+  <text class="t-sm t-acc" x="490" y={Y(2) + 22}>local.conf đọc TRƯỚC</text>
+  <text class="t-sm t-acc" x="490" y={Y(2) + 38}>mọi recipe</text>
+  <text class="t-sm t-bad" x="490" y="218">recipe gán = sẽ đè</text>
+  <text class="t-sm t-bad" x="490" y="234">giá trị += của local.conf</text>
+  <text class="t-sm t-ok" x="490" y="257">:append chờ tới bước 6</text>
+  <text class="t-sm t-ok" x="490" y="273">nên vẫn còn</text>
+</Figure>

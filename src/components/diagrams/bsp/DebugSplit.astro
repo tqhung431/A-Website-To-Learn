@@ -1,0 +1,32 @@
+---
+// BSP Module 10: do_package strips binaries and splits debug info and sources into -dbg and -src packages.
+import Figure from '../Figure.astro';
+
+const P = [
+  ['busybox', 'file chạy đã strip', '/bin, /usr/bin', 'bx-ok'],
+  ['busybox-dbg', 'thông tin debug', '/usr/lib/debug/', 'bx-acc'],
+  ['busybox-src', 'mã nguồn tương ứng', '/usr/src/debug/', 'bx'],
+];
+const Y = (i: number) => 16 + i * 52;
+---
+<Figure id="bsp-dbgsplit" w={720} h={196}
+  title="Một file build với -g, ba gói sau do_package"
+  desc="Recipe build với -g theo DEBUG_FLAGS. Bước do_package tách kết quả thành ba gói: busybox chứa file chạy đã strip trong /bin và /usr/bin; busybox-dbg chứa thông tin debug dưới /usr/lib/debug; busybox-src chứa mã nguồn dưới /usr/src/debug. Image developer thêm dbg-pkgs và src-pkgs vào IMAGE_FEATURES, hoặc đặt IMAGE_GEN_DEBUGFS để có một file symbol riêng dùng trên host."
+  caption="Image sản phẩm chỉ cài gói chính. Muốn debug mà target vẫn nhỏ: đặt IMAGE_GEN_DEBUGFS bằng 1 để tạo một file symbol riêng cho cả image, dùng với gdb trên host.">
+  <rect class="bx" x="10" y="54" width="180" height="48" rx="5" />
+  <text class="t-sm t-b" x="20" y="73">build với -g</text>
+  <text class="t-sm t-mono t-muted" x="20" y="91">DEBUG_FLAGS</text>
+  <line class="ln" x1="190" y1="78" x2="226" y2="78" marker-end="url(#bsp-dbgsplit-arr)" />
+  <rect class="bx" x="230" y="58" width="120" height="40" rx="5" />
+  <text class="t-sm t-mono t-mid" x="290" y="83">do_package</text>
+  {P.map(([n, d, p, c], i) => (
+    <>
+      <line class="ln" x1="350" y1="78" x2="386" y2={Y(i) + 20} marker-end="url(#bsp-dbgsplit-arr)" />
+      <rect class={c} x="390" y={Y(i)} width="320" height="40" rx="5" />
+      <text class="t-sm t-mono t-b" x="400" y={Y(i) + 17}>{n}</text>
+      <text class="t-sm" x="400" y={Y(i) + 33}>{d}</text>
+      <text class="t-sm t-mono t-muted t-end" x="700" y={Y(i) + 25}>{p}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x="10" y="182">image developer: IMAGE_FEATURES += dbg-pkgs src-pkgs</text>
+</Figure>

@@ -7,6 +7,8 @@ sidebar:
 
 import { Aside, Steps } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import BootChain from '../../../../components/diagrams/bsp/BootChain.astro';
+import BootSymptoms from '../../../../components/diagrams/bsp/BootSymptoms.astro';
 
 Đây là bài **quan trọng nhất** của cả track. Hầu hết công việc BSP — và hầu hết lỗi "board không
 lên" — đều nằm ở một bước nào đó trong chuỗi boot. Hiểu chuỗi này, bạn sẽ biết *nên nhìn vào đâu*
@@ -14,17 +16,7 @@ khi có sự cố.
 
 ## Bức tranh tổng thể
 
-```
- Cấp nguồn
-    │
-    ▼
-┌─────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌────────────────┐
-│  Boot ROM   │──▶│ SPL / TPL    │──▶│ U-Boot proper│──▶│ Linux kernel │──▶│ init (PID 1)   │
-│ (trong SoC) │   │ (SRAM nội)   │   │   (DRAM)     │   │  + DTB       │   │ systemd/busybox│
-└─────────────┘   └──────────────┘   └──────────────┘   └──────────────┘   └────────────────┘
-  code cứng,        khởi tạo DDR,      đọc env, nạp       khởi tạo driver,   mount /, chạy
-  không sửa được    clock, nạp U-Boot  kernel + DTB       mount rootfs       dịch vụ, login
-```
+<BootChain />
 
 ## Từng giai đoạn
 
@@ -97,6 +89,8 @@ khởi động dịch vụ, và cuối cùng hiện dấu nhắc **login** trên
 | `Starting kernel ...` rồi im lặng | Kernel (sớm) | Sai DTB, sai `console=` trong bootargs, bật `earlycon` |
 | `Kernel panic ... Unable to mount root fs` | Kernel → rootfs | Sai `root=`, thiếu driver MMC/filesystem trong kernel |
 | Boot tới init nhưng không có login | User space | Cấu hình getty/serial console, systemd service |
+
+<BootSymptoms />
 
 ## Trường hợp đặc biệt & QEMU
 

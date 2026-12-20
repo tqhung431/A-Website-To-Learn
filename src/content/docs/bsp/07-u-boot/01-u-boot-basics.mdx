@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import SplStages from '../../../../components/diagrams/bsp/SplStages.astro';
+import RamMap from '../../../../components/diagrams/bsp/RamMap.astro';
+import EnvStore from '../../../../components/diagrams/bsp/EnvStore.astro';
+import Bootstd from '../../../../components/diagrams/bsp/Bootstd.astro';
 
 Trong bài "Quá trình boot" bạn đã biết U-Boot đứng giữa Boot ROM và Linux. Đến giờ, các lab QEMU đều **bỏ qua**
 nó (QEMU nạp kernel trực tiếp). Module này đưa U-Boot trở lại đúng vị trí, vì trên board thật bạn sẽ làm việc
@@ -48,6 +52,8 @@ Một lần build có thể sinh ra nhiều tầng:
 
 Với QEMU `virt`, RAM đã dùng được ngay nên chỉ có U-Boot proper (`u-boot.bin`), nạp bằng tham số `-bios`.
 
+<SplStages />
+
 ## 3. Biến môi trường (environment)
 
 U-Boot được điều khiển bởi các biến dạng `tên=giá-trị`. Quan trọng nhất:
@@ -61,12 +67,16 @@ U-Boot được điều khiển bởi các biến dạng `tên=giá-trị`. Quan
 | `fdtcontroladdr` | Địa chỉ DTB mà chính U-Boot đang dùng |
 | `ethaddr`, `ipaddr`, `serverip` | Cấu hình mạng |
 
+<RamMap />
+
 Môi trường mặc định được biên dịch vào U-Boot; bản sửa đổi được lưu bằng `saveenv` vào một vùng lưu trữ do
 cấu hình quyết định (một offset trên eMMC, một file trên phân vùng FAT, SPI flash...). Lần boot sau, U-Boot đọc
 lại vùng đó; nếu checksum sai, nó báo `bad CRC, using default environment` và dùng bản mặc định.
 
 Trên Linux, công cụ `fw_printenv` / `fw_setenv` (gói `libubootenv-bin`) đọc/ghi cùng vùng đó — thường dùng
 trong cơ chế cập nhật A/B.
+
+<EnvStore />
 
 ## 4. Các cách boot — từ thủ công tới hiện đại
 
@@ -82,6 +92,8 @@ trong cơ chế cập nhật A/B.
 
 Với `qemu_arm64_defconfig` bản 2024.01: `bootcmd=bootflow scan -lb` — quét mọi thiết bị, liệt kê (`-l`) và boot
 (`-b`) cái đầu tiên hợp lệ. Lab 7.3 sẽ cho bootstd tự tìm `boot.scr` của bạn.
+
+<Bootstd />
 
 ### Lệnh boot kernel
 

@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import LayerStack from '../../../../components/diagrams/bsp/LayerStack.astro';
+import TaskChain from '../../../../components/diagrams/bsp/TaskChain.astro';
+import BuildFlow from '../../../../components/diagrams/bsp/BuildFlow.astro';
+import SstateHash from '../../../../components/diagrams/bsp/SstateHash.astro';
 
 Yocto có nhiều thuật ngữ nghe na ná nhau. Bài này giải thích từng cái, *bằng một phép so sánh xuyên
 suốt*: **Yocto như một nhà bếp công nghiệp**.
@@ -40,19 +44,7 @@ suốt*: **Yocto như một nhà bếp công nghiệp**.
 Layer là thư mục tên `meta-xxx`, có file `conf/layer.conf`. Các layer được xếp chồng lên nhau,
 layer trên có thể **mở rộng hoặc ghi đè** layer dưới mà không sửa file gốc (bằng file `.bbappend`):
 
-```
-┌───────────────────────────────┐
-│ meta-mycompany  (sản phẩm)    │  ← code, config riêng của bạn
-├───────────────────────────────┤
-│ meta-raspberrypi (BSP)        │  ← MACHINE, kernel, bootloader cho board
-├───────────────────────────────┤
-│ meta-openembedded (phần mềm)  │  ← hàng nghìn gói bổ sung
-├───────────────────────────────┤
-│ meta-poky (distro)            │
-├───────────────────────────────┤
-│ meta / OE-Core (lõi)          │
-└───────────────────────────────┘
-```
+<LayerStack />
 
 <Aside type="tip" title="Nguyên tắc vàng">
 **Không bao giờ sửa trực tiếp file trong layer của người khác** (poky, meta-openembedded, layer
@@ -80,10 +72,7 @@ inherit cmake                                 # dùng class cmake: tự có conf
 
 BitBake chia việc build mỗi recipe thành các **task** chạy theo thứ tự:
 
-```
-do_fetch → do_unpack → do_patch → do_configure → do_compile → do_install
-        → do_package → do_package_write_rpm → (image) do_rootfs → do_image
-```
+<TaskChain />
 
 | Task | Làm gì | Kết quả ở đâu |
 | --- | --- | --- |
@@ -138,24 +127,11 @@ dùng ngay thay vì build lại. Vì vậy:
 - Lần build đầu: **1–4 giờ**. Lần sau (đổi ít): **vài phút**.
 - Chia sẻ `DL_DIR` và `SSTATE_DIR` giữa các thư mục build (và giữa các thành viên team) tiết kiệm rất nhiều thời gian.
 
+<SstateHash />
+
 ## Luồng build tổng thể
 
-```
-local.conf ┐
-bblayers   ├─▶ BitBake phân tích (parse) mọi recipe trong các layer
-MACHINE    ┘          │
-                      ▼
-            Lập đồ thị phụ thuộc giữa các task
-                      │
-                      ▼
-   Build toolchain cho host & target (gcc-cross, glibc...)  ◀── lần đầu tốn thời gian nhất
-                      │
-                      ▼
-   Với từng recipe: fetch → ... → install → package   (chạy song song, dùng sstate nếu có)
-                      │
-                      ▼
-   Image: do_rootfs (cài gói) → do_image (ext4/wic) → tmp/deploy/images/<MACHINE>/
-```
+<BuildFlow />
 
 ## Tự kiểm tra
 

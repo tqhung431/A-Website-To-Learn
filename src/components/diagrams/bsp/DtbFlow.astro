@@ -1,0 +1,38 @@
+---
+// BSP Module 6: from KERNEL_DEVICETREE to a DTB the bootloader hands to the kernel.
+import Figure from '../Figure.astro';
+
+const BL = [
+  ['boot.scr, lệnh tay', 'load file .dtb cụ thể'],
+  ['extlinux.conf', 'FDT hoặc FDTDIR + fdtfile'],
+  ['FIT image', 'DTB nằm trong FIT, có thể ký'],
+  ['firmware Raspberry Pi', 'chọn theo board, config.txt'],
+  ['QEMU', 'tự sinh, hoặc -dtb file'],
+];
+---
+<Figure id="bsp-dtbflow" w={740} h={262}
+  title="Từ DTS tới DTB mà kernel nhận"
+  desc="File máy khai báo KERNEL_DEVICETREE, ví dụ freescale/imx8mm-evk.dtb. Task do_compile của kernel chạy cpp rồi dtc để build DTB, do_deploy copy vào tmp/deploy/images, gói kernel-devicetree cài vào /boot nếu cần. Lúc boot, bootloader chọn DTB theo một trong năm cách: boot.scr hoặc lệnh tay load một file cụ thể, extlinux.conf với dòng FDT hoặc FDTDIR, FIT image chứa sẵn DTB, firmware Raspberry Pi chọn theo board, QEMU tự sinh hoặc nhận tham số -dtb."
+  caption="DTS của kernel đi qua cpp trước dtc vì dùng #include và macro của C. Đó là lý do không chạy thẳng dtc lên DTS của kernel được.">
+  <rect class="bx" x="10" y="20" width="220" height="44" rx="5" />
+  <text class="t-sm t-mono t-b" x="20" y="38">KERNEL_DEVICETREE</text>
+  <text class="t-sm t-mono t-muted" x="20" y="55">freescale/imx8mm-evk.dtb</text>
+  <line class="ln" x1="120" y1="64" x2="120" y2="84" marker-end="url(#bsp-dtbflow-arr)" />
+  <rect class="bx-acc" x="10" y="88" width="220" height="44" rx="5" />
+  <text class="t-sm t-mono t-b" x="20" y="106">do_compile</text>
+  <text class="t-sm t-mono" x="20" y="123">.dts → cpp → dtc → .dtb</text>
+  <line class="ln" x1="120" y1="132" x2="120" y2="152" marker-end="url(#bsp-dtbflow-arr)" />
+  <rect class="bx-ok" x="10" y="156" width="220" height="44" rx="5" />
+  <text class="t-sm t-mono t-b" x="20" y="174">do_deploy</text>
+  <text class="t-sm t-mono" x="20" y="191">tmp/deploy/images/…</text>
+  <text class="t-sm t-muted" x="10" y="222">gói kernel-devicetree cài vào /boot</text>
+  <text class="t-sm t-b" x="330" y="16">bootloader chọn DTB thế nào</text>
+  {BL.map(([n, d], i) => (
+    <>
+      <line class="ln dash" x1="230" y1="178" x2="326" y2={44 + i * 44} marker-end="url(#bsp-dtbflow-arr)" />
+      <rect class="bx" x="330" y={26 + i * 44} width="400" height="36" rx="4" />
+      <text class="t-sm t-b" x="340" y={48 + i * 44}>{n}</text>
+      <text class="t-sm t-muted" x="510" y={48 + i * 44}>{d}</text>
+    </>
+  ))}
+</Figure>

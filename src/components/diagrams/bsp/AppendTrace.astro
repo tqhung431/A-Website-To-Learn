@@ -1,0 +1,35 @@
+---
+// BSP Module 4: IMAGE_INSTALL step by step, with += versus :append in local.conf.
+import Figure from '../Figure.astro';
+
+const steps = ['đọc local.conf', 'đọc mylab-image.bb', 'cuối parse', 'kết quả'];
+const L = [
+  [' htop', ''],
+  ['pg-core-boot pg-mylab', 'bad'],
+  ['(không còn gì để áp)', 'muted'],
+  ['thiếu htop', 'bad'],
+];
+const R = [
+  ['(chờ) :append " htop"', 'muted'],
+  ['pg-core-boot pg-mylab', ''],
+  ['pg-core-boot pg-mylab htop', 'ok'],
+  ['có htop', 'ok'],
+];
+const Y = (i: number) => 50 + i * 40;
+---
+<Figure id="bsp-append" w={720} h={224}
+  title="+= và :append trong local.conf"
+  desc="Hai cột theo dõi giá trị IMAGE_INSTALL qua bốn bước. Cột trái dùng +=: sau local.conf giá trị là htop; recipe image gán bằng dấu = nên giá trị thành packagegroup-core-boot packagegroup-mylab và htop mất; cuối parse không còn gì để áp; kết quả thiếu htop. Cột phải dùng :append: sau local.conf phép nối còn đang chờ; recipe gán giá trị của nó; cuối parse :append nối htop vào; kết quả có htop."
+  caption="pg- là viết tắt của packagegroup-. Không đoán: bitbake-getvar -r mylab-image IMAGE_INSTALL in từng bước gán kèm file và dòng.">
+  <text class="t-sm t-b t-mono" x="160" y="24">IMAGE_INSTALL += " htop"</text>
+  <text class="t-sm t-b t-mono" x="450" y="24">IMAGE_INSTALL:append = " htop"</text>
+  {steps.map((s, i) => (
+    <>
+      <text class="t-sm t-muted" x="10" y={Y(i) + 18}>{s}</text>
+      <rect class={L[i][1] === 'bad' ? 'bx-bad' : 'bx'} x="160" y={Y(i)} width="270" height="28" rx="4" />
+      <text class={`t-sm t-mono ${L[i][1] === 'muted' ? 't-muted' : ''}`} x="170" y={Y(i) + 18}>{i === 0 ? `"${L[i][0]}"` : L[i][0]}</text>
+      <rect class={R[i][1] === 'ok' ? 'bx-ok' : 'bx'} x="450" y={Y(i)} width="260" height="28" rx="4" />
+      <text class={`t-sm t-mono ${R[i][1] === 'muted' ? 't-muted' : ''}`} x="460" y={Y(i) + 18}>{R[i][0]}</text>
+    </>
+  ))}
+</Figure>

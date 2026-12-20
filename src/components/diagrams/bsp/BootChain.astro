@@ -1,0 +1,35 @@
+---
+// BSP Module 1: the boot chain from power-on to PID 1, with the memory each stage runs from.
+import Figure from '../Figure.astro';
+
+const X = (i: number) => 10 + i * 150;
+const st = [
+  { n: 'Boot ROM', s: 'trong SoC', c: 'bx', d: ['code cứng của hãng', 'đọc boot mode', '(tuỳ chip) kiểm chữ ký'] },
+  { n: 'SPL / TPL', s: 'SRAM nội', c: 'bx-acc', d: ['clock, PMIC', 'khởi tạo DDR', 'nạp U-Boot (+ TF-A)'] },
+  { n: 'U-Boot proper', s: 'DRAM', c: 'bx-acc', d: ['đọc env, bootcmd', 'nạp Image + DTB', 'truyền bootargs'] },
+  { n: 'Linux kernel', s: '+ DTB', c: 'bx-ok', d: ['đọc DTB, probe driver', 'đọc bootargs', 'mount rootfs'] },
+  { n: 'init (PID 1)', s: 'systemd, busybox', c: 'bx', d: ['mount /proc, /sys', 'chạy dịch vụ', 'login'] },
+];
+---
+<Figure id="bsp-boot" w={740} h={232}
+  title="Chuỗi boot từ lúc cấp nguồn tới PID 1"
+  desc="Năm giai đoạn nối tiếp. Boot ROM trong SoC là code cứng của hãng, đọc boot mode và có thể kiểm chữ ký. SPL hoặc TPL chạy trong SRAM nội, khởi tạo clock, PMIC, DDR rồi nạp U-Boot và TF-A. U-Boot proper chạy trong DRAM, đọc biến môi trường, nạp Image và DTB, truyền bootargs. Linux kernel đọc DTB, probe driver, mount rootfs. init là PID 1, mount /proc và /sys, chạy dịch vụ, hiện login. Dải dưới cùng cho thấy bộ nhớ: ROM, rồi SRAM, rồi DRAM từ U-Boot trở đi."
+  caption="Mỗi giai đoạn chỉ có một việc lớn: dựng môi trường cho giai đoạn sau rồi nhảy sang đó. DRAM chưa dùng được cho tới khi SPL khởi tạo DDR.">
+  <text class="t-sm t-muted" x={X(0)} y="16">cấp nguồn ▸</text>
+  {st.map((s, i) => (
+    <>
+      <rect class={s.c} x={X(i)} y="28" width="128" height="54" rx="6" />
+      <text class="t-sm t-b t-mid" x={X(i) + 64} y="50">{s.n}</text>
+      <text class="t-sm t-mid t-muted" x={X(i) + 64} y="68">{s.s}</text>
+      {i < 4 && <line class="ln" x1={X(i) + 128} y1="55" x2={X(i + 1) - 3} y2="55" marker-end="url(#bsp-boot-arr)" />}
+      {s.d.map((d, k) => <text class="t-sm t-mid" x={X(i) + 64} y={104 + k * 17}>{d}</text>)}
+    </>
+  ))}
+  <rect class="bx-ghost" x={X(0)} y="162" width="128" height="28" rx="4" />
+  <text class="t-sm t-mid t-muted" x={X(0) + 64} y="180">ROM</text>
+  <rect class="zone" x={X(1)} y="162" width="128" height="28" rx="4" />
+  <text class="t-sm t-mid" x={X(1) + 64} y="180">SRAM, vài trăm KB</text>
+  <rect class="bx-ok" style="fill-opacity:.35" x={X(2)} y="162" width={X(4) + 128 - X(2)} height="28" rx="4" />
+  <text class="t-sm t-mid" x={(X(2) + X(4) + 128) / 2} y="180">DRAM (DDR đã khởi tạo), hàng trăm MB tới vài GB</text>
+  <text class="t-sm t-bad" x={X(1)} y="212">trước bước này DRAM chưa dùng được</text>
+</Figure>

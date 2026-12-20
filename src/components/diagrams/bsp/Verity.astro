@@ -1,0 +1,44 @@
+---
+// BSP Module 12: dm-verity hash tree; the root hash sits in signed data, each block is checked when read.
+import Figure from '../Figure.astro';
+
+const BX = (i: number) => 20 + i * 86;
+---
+<Figure id="bsp-verity" w={720} h={226}
+  title="dm-verity: cây hash trên rootfs chỉ đọc"
+  desc="Hàng dưới là tám khối dữ liệu của rootfs chỉ đọc. Mỗi cặp khối có một hash ở tầng giữa, mỗi cặp hash có một hash ở tầng trên, trên cùng là root hash. Root hash nằm trong phần đã được ký: dòng lệnh kernel hoặc initramfs trong FIT. Khi đọc một khối, kernel tính hash và kiểm ngược lên tới root. Một khối bị sửa một byte được tô đỏ: đọc khối đó sẽ trả lỗi."
+  caption="Không cần kiểm cả đĩa lúc boot: kernel chỉ kiểm khối nào được đọc, khi nó được đọc. Dữ liệu cần ghi phải nằm ở phân vùng khác, ví dụ /data.">
+  {Array.from({ length: 8 }, (_, i) => (
+    <rect class={i === 5 ? 'bx-bad' : 'bx'} x={BX(i)} y="170" width="74" height="30" rx="3" />
+  ))}
+  {Array.from({ length: 8 }, (_, i) => <text class="t-sm t-mid t-mono" x={BX(i) + 37} y="190">{'khối ' + i}</text>)}
+  {Array.from({ length: 4 }, (_, j) => {
+    const cx = (BX(2 * j) + BX(2 * j + 1) + 74) / 2;
+    return (
+      <>
+        <rect class={j === 2 ? 'bx-bad' : 'bx'} x={cx - 40} y="112" width="80" height="28" rx="3" />
+        <text class="t-sm t-mid t-mono" x={cx} y="131">{'h' + (2 * j) + (2 * j + 1)}</text>
+        <line class="ln" x1={BX(2 * j) + 37} y1="170" x2={cx - 10} y2="140" />
+        <line class="ln" x1={BX(2 * j + 1) + 37} y1="170" x2={cx + 10} y2="140" />
+      </>
+    );
+  })}
+  {[0, 1].map((k) => {
+    const a = (BX(4 * k) + BX(4 * k + 1) + 74) / 2, b = (BX(4 * k + 2) + BX(4 * k + 3) + 74) / 2, cx = (a + b) / 2;
+    return (
+      <>
+        <rect class={k === 1 ? 'bx-bad' : 'bx'} x={cx - 40} y="62" width="80" height="28" rx="3" />
+        <text class="t-sm t-mid t-mono" x={cx} y="81">{k ? 'h4–7' : 'h0–3'}</text>
+        <line class="ln" x1={a} y1="112" x2={cx - 10} y2="90" />
+        <line class="ln" x1={b} y1="112" x2={cx + 10} y2="90" />
+      </>
+    );
+  })}
+  <rect class="bx-acc" x="294" y="14" width="140" height="28" rx="4" />
+  <text class="t-sm t-mid t-b" x="364" y="33">root hash</text>
+  <line class="ln" x1="190" y1="62" x2="350" y2="42" />
+  <line class="ln" x1="534" y1="62" x2="378" y2="42" />
+  <text class="t-sm t-acc" x="446" y="26">nằm trong phần đã ký</text>
+  <text class="t-sm t-acc" x="446" y="40">(cmdline, initramfs trong FIT)</text>
+  <text class="t-sm t-bad" x="20" y="218">sửa một byte ở khối 5 ⇒ hash không khớp ⇒ đọc khối đó trả lỗi</text>
+</Figure>

@@ -7,6 +7,7 @@ sidebar:
 
 import { Aside, FileTree } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import BrVsYocto from '../../../../components/diagrams/bsp/BrVsYocto.astro';
 
 Track này chọn Yocto vì đó là công cụ phổ biến nhất trong các dự án sản phẩm lớn. Nhưng bạn **chắc chắn** sẽ gặp
 **Buildroot**: trong BSP của nhiều hãng chip, trong dự án nhỏ, trong các board phát triển. Buildroot giải cùng bài
@@ -26,6 +27,8 @@ Hiểu cả hai giúp bạn chọn đúng công cụ, và đọc được BSP c�
 
 Buildroot cố ý **không** có package manager trên target, không có sstate, không có layer. Mục tiêu là một hệ thống
 mà một người đọc hết và hiểu hết được.
+
+<BrVsYocto />
 
 ## Cấu hình: một file `.config`
 

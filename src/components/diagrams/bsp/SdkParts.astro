@@ -1,0 +1,33 @@
+---
+// BSP Module 10: populate_sdk builds an installer from the image: host tools, target sysroot, environment script.
+import Figure from '../Figure.astro';
+
+const parts = [
+  ['công cụ cho host', 'sysroots/x86_64-pokysdk-linux/', 'aarch64-poky-linux-gcc, gdb, cmake'],
+  ['sysroot của target', 'sysroots/cortexa57-poky-linux/', 'header + thư viện của đúng image'],
+  ['script môi trường', 'environment-setup-cortexa57-…', 'CC, CFLAGS, PATH, PKG_CONFIG_*'],
+];
+const Y = (i: number) => 18 + i * 54;
+---
+<Figure id="bsp-sdk" w={740} h={196}
+  title="SDK được tạo từ chính image"
+  desc="Image mylab-image-dev qua lệnh bitbake -c populate_sdk sinh ra một file cài đặt .sh trong tmp/deploy/sdk. Bên trong có ba phần: công cụ cho host trong sysroots/x86_64-pokysdk-linux như aarch64-poky-linux-gcc, gdb, cmake; sysroot của target trong sysroots/cortexa57-poky-linux với header và thư viện của đúng image đó; và script environment-setup đặt CC, CFLAGS, PATH, PKG_CONFIG."
+  caption="Vì SDK sinh ra từ image, mọi thư viện có trong image đều có trong sysroot. Thêm libgpiod vào image rồi build lại SDK là nhóm ứng dụng có ngay header và .so.">
+  <rect class="bx" x="10" y="62" width="130" height="44" rx="5" />
+  <text class="t-sm t-b" x="20" y="80">image</text>
+  <text class="t-sm t-mono t-muted" x="20" y="97">mylab-image-dev</text>
+  <line class="ln" x1="140" y1="84" x2="176" y2="84" marker-end="url(#bsp-sdk-arr)" />
+  <text class="t-sm t-mono t-muted" x="150" y="126">-c populate_sdk</text>
+  <rect class="bx-acc" x="180" y="62" width="110" height="44" rx="5" />
+  <text class="t-sm t-b t-mid" x="235" y="80">installer</text>
+  <text class="t-sm t-mono t-mid" x="235" y="97">….sh</text>
+  {parts.map(([n, p, d], i) => (
+    <>
+      <line class="ln" x1="290" y1="84" x2="326" y2={Y(i) + 22} marker-end="url(#bsp-sdk-arr)" />
+      <rect class={i === 1 ? 'bx-ok' : 'bx'} x="330" y={Y(i)} width="400" height="44" rx="5" />
+      <text class="t-sm t-b" x="340" y={Y(i) + 17}>{n}</text>
+      <text class="t-sm t-mono t-muted" x="476" y={Y(i) + 17}>{p}</text>
+      <text class="t-sm" x="340" y={Y(i) + 35}>{d}</text>
+    </>
+  ))}
+</Figure>

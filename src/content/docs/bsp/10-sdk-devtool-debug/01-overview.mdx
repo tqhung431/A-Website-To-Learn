@@ -7,6 +7,10 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 import Quiz from '../../../../components/Quiz.astro';
+import SdkParts from '../../../../components/diagrams/bsp/SdkParts.astro';
+import DebugSplit from '../../../../components/diagrams/bsp/DebugSplit.astro';
+import DevtoolFlow from '../../../../components/diagrams/bsp/DevtoolFlow.astro';
+import GdbRemote from '../../../../components/diagrams/bsp/GdbRemote.astro';
 
 Đến giờ, mỗi thay đổi của bạn đều đi qua cùng một vòng: sửa layer, `bitbake` image, boot lại. Vòng đó đúng
 cho **sản phẩm** nhưng quá chậm cho **phát triển hằng ngày**. Một kỹ sư ứng dụng không nên phải cài Yocto để biên
@@ -41,6 +45,8 @@ sinh ra **một file cài đặt `.sh`** chứa:
 
 Vì SDK được tạo **từ image**, mọi thư viện có trong image đều có trong sysroot. Thêm `libgpiod` vào image rồi build
 lại SDK là lập trình viên có ngay header và file `.so` để link.
+
+<SdkParts />
 
 Tên file cài đặt tuân theo `SDK_NAME` của distro Poky, ví dụ:
 
@@ -82,16 +88,7 @@ Module này dùng SDK chuẩn, vì đó là thứ bạn sẽ giao cho nhóm ứn
 layer, thêm vào `SRC_URI`, và cẩn thận để không mất bản sửa khi `do_unpack` chạy lại. **devtool tự động hoá
 toàn bộ vòng đó.**
 
-```
-devtool modify u-boot ──▶ mã nguồn được giải nén vào workspace/sources/u-boot (một repo git)
-        │                 recipe được "chuyển hướng" để build từ thư mục đó (externalsrc)
-        ▼
- sửa mã, git commit ──▶ devtool build u-boot / bitbake ... (build từ mã của bạn)
-        │
-        ▼
-devtool finish u-boot ../meta-mylab-bsp ──▶ mỗi commit thành một file patch,
-                                            được thêm vào bbappend trong layer; workspace được dọn
-```
+<DevtoolFlow />
 
 | Lệnh | Việc |
 | --- | --- |
@@ -119,6 +116,8 @@ Mặc định, Yocto biên dịch với `-g` (biến `DEBUG_FLAGS`), sau đó **
 - Thông tin debug vào gói `-dbg` (`busybox-dbg`), đặt dưới `/usr/lib/debug/`.
 - Mã nguồn tương ứng vào gói `-src`, đặt dưới `/usr/src/debug/`.
 
+<DebugSplit />
+
 Muốn debug một chương trình của hệ thống trên target, thêm `dbg-pkgs` (và `src-pkgs`) vào `IMAGE_FEATURES` của
 image developer. Rootfs sẽ lớn hơn rất nhiều. Cách nhẹ hơn: đặt `IMAGE_GEN_DEBUGFS = "1"` để Yocto tạo **một file
 riêng** chứa debug symbol của cả image, dùng trên host với gdb, còn target vẫn nhỏ. Sysroot của SDK mặc định đã có
@@ -129,15 +128,7 @@ gói `-dbg` (`SDKIMAGE_FEATURES ??= "dev-pkgs dbg-pkgs src-pkgs"`).
 Chạy cả `gdb` trên board nhỏ thì nặng: tốn RAM, và cần mã nguồn cùng symbol trên target. Cách chuẩn trong
 embedded là **debug từ xa**:
 
-```
-     HOST (x86)                                 TARGET (ARM)
-┌──────────────────────────┐   TCP/serial   ┌────────────────────────┐
-│ aarch64-poky-linux-gdb   │◀──────────────▶│ gdbserver :2345 ./app  │
-│ + file chạy CÓ symbol    │                │ + file chạy (có thể    │
-│ + sysroot (thư viện,     │                │   đã strip)            │
-│   symbol của libc...)    │                │                        │
-└──────────────────────────┘                └────────────────────────┘
-```
+<GdbRemote />
 
 `gdbserver` rất nhỏ, chỉ điều khiển tiến trình (dừng, đọc thanh ghi, đọc bộ nhớ). Mọi việc nặng (đọc symbol, hiển
 thị mã nguồn) diễn ra trên host. `IMAGE_FEATURES += "tools-debug"` cài `gdb`, `gdbserver` và `strace` vào image.

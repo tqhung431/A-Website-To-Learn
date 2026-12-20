@@ -1,0 +1,29 @@
+---
+// BSP Module 4: a package such as bluez needs both the board and the distro to support the feature.
+import Figure from '../Figure.astro';
+---
+<Figure id="bsp-feat" w={720} h={214}
+  title="Ba loại feature, và vì sao cần cả hai"
+  desc="Hai vòng tròn giao nhau. Vòng trái là MACHINE_FEATURES, board có gì: usbhost, wifi, bluetooth. Vòng phải là DISTRO_FEATURES, distro hỗ trợ gì: systemd, wifi, bluetooth, đổi thì build lại rất nhiều gói. Phần giao là bluetooth: chỉ khi nằm trong cả hai thì gói bluez mới được cài. Bên phải là IMAGE_FEATURES, của một image: thêm nhóm gói hoặc chỉnh rootfs, không build lại gói."
+  caption="Có bluetooth trong một trong hai danh sách là chưa đủ. IMAGE_FEATURES thì khác hẳn: chỉ chọn gói cho một image, không đổi cách build gói nào.">
+  <circle class="bx f1" style="fill-opacity:.25" cx="170" cy="104" r="92" />
+  <circle class="bx f2" style="fill-opacity:.25" cx="300" cy="104" r="92" />
+  <text class="t-sm t-b t-mid" x="130" y="58">MACHINE_FEATURES</text>
+  <text class="t-sm t-mid t-muted" x="130" y="76">board có gì</text>
+  <text class="t-sm t-mono t-mid" x="125" y="110">usbhost</text>
+  <text class="t-sm t-mono t-mid" x="125" y="128">alsa, screen</text>
+  <text class="t-sm t-b t-mid" x="345" y="58">DISTRO_FEATURES</text>
+  <text class="t-sm t-mid t-muted" x="345" y="76">distro hỗ trợ gì</text>
+  <text class="t-sm t-mono t-mid" x="345" y="110">systemd, x11</text>
+  <text class="t-sm t-mono t-mid" x="345" y="128">ipv6</text>
+  <text class="t-sm t-mono t-mid t-b t-ok" x="235" y="100">bluetooth</text>
+  <text class="t-sm t-mid t-ok" x="235" y="118">⇒ bluez</text>
+  <text class="t-sm t-mid t-bad" x="345" y="164">đổi ⇒ build lại nhiều</text>
+  <rect class="bx-acc" x="500" y="40" width="210" height="128" rx="8" />
+  <text class="t-sm t-b" x="512" y="62">IMAGE_FEATURES</text>
+  <text class="t-sm t-muted" x="512" y="80">của một image</text>
+  <text class="t-sm t-mono" x="512" y="104">ssh-server-dropbear</text>
+  <text class="t-sm t-mono" x="512" y="122">tools-debug</text>
+  <text class="t-sm" x="512" y="146">thêm nhóm gói, chỉnh rootfs</text>
+  <text class="t-sm t-ok" x="512" y="162">không build lại gói</text>
+</Figure>

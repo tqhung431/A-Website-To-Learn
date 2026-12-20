@@ -1,0 +1,31 @@
+---
+// BSP Module 1: the last line on the UART tells you which boot stage stopped.
+import Figure from '../Figure.astro';
+
+const rows = [
+  { log: '(không có ký tự nào)', st: 'Boot ROM / SPL', h: 'boot mode pin, offset image, baudrate, nguồn' },
+  { log: 'U-Boot SPL 2024.01 ...', st: 'SPL (DDR)', h: 'cấu hình DDR, timing RAM' },
+  { log: 'Hit any key to stop autoboot', st: 'U-Boot', h: 'bootcmd, đường dẫn kernel và DTB' },
+  { log: 'Starting kernel ...', st: 'kernel (sớm)', h: 'sai DTB, sai console=, bật earlycon' },
+  { log: 'Kernel panic ... mount root fs', st: 'kernel → rootfs', h: 'sai root=, thiếu driver MMC hoặc filesystem' },
+  { log: 'systemd[1]: ...', st: 'user space', h: 'getty, serial console, service' },
+];
+const Y = (i: number) => 52 + i * 38;
+---
+<Figure id="bsp-symp" w={720} h={268}
+  title="Dòng cuối trên UART chỉ ra giai đoạn bị dừng"
+  desc="Sáu điểm dừng theo thứ tự boot. Không có ký tự nào: nghi Boot ROM hoặc SPL, xem boot mode, offset image, baudrate, nguồn. Có log SPL rồi treo: nghi cấu hình DDR. Có dấu nhắc U-Boot nhưng không boot tiếp: xem bootcmd và đường dẫn kernel, DTB. Starting kernel rồi im lặng: sai DTB hoặc console, bật earlycon. Kernel panic không mount được root fs: sai root= hoặc thiếu driver. Tới systemd nhưng không có login: xem getty và serial console."
+  caption="Càng xuống dưới, boot càng đi xa. Việc đầu tiên khi board không lên luôn là cắm UART và đọc dòng cuối cùng.">
+  <text class="t-sm t-b" x="40" y="22">dòng cuối cùng trên UART</text>
+  <text class="t-sm t-b" x="390" y="22">nghi ngờ giai đoạn, xem gì</text>
+  <line class="ln dash" x1="22" y1="40" x2="22" y2={Y(5) + 16} marker-end="url(#bsp-symp-arr)" />
+  {rows.map((r, i) => (
+    <>
+      <circle class="dot-bad" cx="22" cy={Y(i)} r="5" />
+      <text class={i === 0 ? "t-sm t-muted" : "t-sm t-mono"} x="40" y={Y(i) + 4}>{r.log}</text>
+      <line class="ln dash" x1="320" y1={Y(i)} x2="380" y2={Y(i)} marker-end="url(#bsp-symp-arr)" />
+      <text class="t-sm t-b" x="390" y={Y(i) - 2}>{r.st}</text>
+      <text class="t-sm t-muted" x="390" y={Y(i) + 14}>{r.h}</text>
+    </>
+  ))}
+</Figure>

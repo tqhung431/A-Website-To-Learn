@@ -1,0 +1,27 @@
+---
+// BSP Module 10: devtool modify, edit and commit, build, then devtool finish turns commits into patches.
+import Figure from '../Figure.astro';
+
+const S = [
+  { c: 'devtool modify u-boot', d: ['giải nén mã nguồn vào workspace/sources/u-boot', '(một repo git); recipe build từ đó (externalsrc)'], k: 'bx' },
+  { c: 'sửa mã, git commit', d: ['devtool build u-boot hoặc bitbake …', 'build từ mã của bạn'], k: 'bx-acc' },
+  { c: 'devtool finish u-boot ../meta-mylab-bsp', d: ['mỗi commit thành một file patch trong bbappend', 'của layer; workspace được dọn'], k: 'bx-ok' },
+];
+const Y = (i: number) => 16 + i * 66;
+---
+<Figure id="bsp-devtool" w={720} h={214}
+  title="Vòng làm việc với devtool"
+  desc="Ba bước. devtool modify u-boot giải nén mã nguồn vào workspace/sources/u-boot, một repo git, và chuyển recipe sang build từ thư mục đó bằng externalsrc. Sửa mã và git commit, rồi devtool build u-boot hoặc bitbake để build từ mã của bạn; có thể lặp nhiều lần. devtool finish u-boot ../meta-mylab-bsp biến mỗi commit thành một file patch, thêm vào bbappend trong layer và dọn workspace."
+  caption="Kết quả cuối không phải là mã trong workspace mà là patch trong layer: thứ đi vào git của dự án và build lại được ở máy khác.">
+  {S.map((s, i) => (
+    <>
+      <rect class={s.k} x="10" y={Y(i)} width="300" height="44" rx="5" />
+      <text class="t-sm t-mono t-b" x="20" y={Y(i) + 27}>{s.c}</text>
+      <line class="ln" x1="310" y1={Y(i) + 22} x2="336" y2={Y(i) + 22} marker-end="url(#bsp-devtool-arr)" />
+      <text class="t-sm" x="342" y={Y(i) + 18}>{s.d[0]}</text>
+      <text class="t-sm t-muted" x="342" y={Y(i) + 35}>{s.d[1]}</text>
+      {i < 2 && <line class="ln" x1="160" y1={Y(i) + 44} x2="160" y2={Y(i + 1) - 3} marker-end="url(#bsp-devtool-arr)" />}
+    </>
+  ))}
+  <path class="ln-acc dash" d={`M10 ${Y(1) + 30} H-2 V${Y(1) + 6} H6`} fill="none" marker-end="url(#bsp-devtool-arr-acc)" />
+</Figure>
