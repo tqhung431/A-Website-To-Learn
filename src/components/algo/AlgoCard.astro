@@ -1,0 +1,28 @@
+---
+/**
+ * A folded "quick reminder" for one algorithm or data structure: closed by default, opened by a click.
+ *
+ *   <AlgoCard name="Binary search" gist="..." facts={[['Thời gian', 'O(log n)'], ...]}>
+ *     <Stepper ... />          (optional: an animation of the algorithm)
+ *   </AlgoCard>
+ *
+ * `facts` is a list of [label, text]; text may hold `code` in backticks.
+ */
+interface Props { name: string; gist: string; facts: [string, string][]; open?: boolean }
+const { name, gist, facts, open = false } = Astro.props;
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const fmt = (s: string) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+---
+<details class="algo not-content" open={open}>
+  <summary>
+    <span class="algo-tag">Nhắc nhanh</span>
+    <span class="algo-name">{name}</span>
+    <span class="algo-gist">{gist}</span>
+  </summary>
+  <div class="algo-body">
+    <dl class="algo-facts">
+      {facts.map(([k, v]) => (<><dt>{k}</dt><dd set:html={fmt(v)} /></>))}
+    </dl>
+    <slot />
+  </div>
+</details>

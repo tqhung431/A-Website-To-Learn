@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import InsertionSortCard from '../../../../components/algo/dsa/InsertionSortCard.astro';
 
 ## Mục tiêu
 
@@ -142,6 +143,8 @@ Khác với bản C:
 - Không dùng `sorted()`, `list.sort()`, `heapq` hay `bisect`: test `test_no_library_sort` đọc mã nguồn `sorts.py` (bằng `ast`, nên docstring và comment không tính) và báo sai nếu thấy chúng. Hàm so sánh là một callable `less`, nên cùng code sắp được số, chuỗi hay bản ghi theo khoá bất kỳ.
 - Phần tử là tham chiếu: chuyển nó đi không chép object, và test kiểm tra danh sách sau khi sắp vẫn là đúng các object cũ.
 - Công cụ `make bench` chỉ có bản C, không có ở bản Python.
+
+<InsertionSortCard />
 
 ## Các bước thực hành
 

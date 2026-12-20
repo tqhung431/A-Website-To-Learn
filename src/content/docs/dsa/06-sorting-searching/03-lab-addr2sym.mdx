@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import BinarySearchCard from '../../../../components/algo/dsa/BinarySearchCard.astro';
 
 ## Mục tiêu
 
@@ -147,6 +148,8 @@ Khác với bản C:
 - Không dùng module `bisect`: `partition_point` chính là phép tìm nhị phân duy nhất. Test gọi nó với `n` gần 2^64, mảng "ảo" chỉ có predicate.
 - `Lookup.sym` là chính object trong bảng (test kiểm tra bằng `is`), không phải bản sao.
 - Công cụ `make run` (`addr2sym`) chỉ có bản C, không có ở bản Python.
+
+<BinarySearchCard />
 
 ## Các bước thực hành
 

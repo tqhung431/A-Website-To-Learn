@@ -1,0 +1,16 @@
+---
+// Folded reminder for insertion sort, with its step-through.
+import AlgoCard from '../AlgoCard.astro';
+import InsertionSort from './InsertionSort.astro';
+---
+<AlgoCard name="Insertion sort"
+  gist="Giữ phần đầu mảng đã sắp xếp; lấy phần tử kế tiếp, dời các phần tử lớn hơn sang phải, chèn vào chỗ trống."
+  facts={[
+    ['Thời gian', 'tốt nhất `O(n)` khi mảng đã gần sắp xếp, xấu nhất `O(n²)`; số lần dời bằng số cặp sai thứ tự.'],
+    ['Bộ nhớ', '`O(1)`, sắp xếp tại chỗ.'],
+    ['Ổn định', 'có, miễn là chỉ dời khi `a[j - 1] > key`, không dời khi bằng.'],
+    ['Dùng khi', 'mảng nhỏ (dưới khoảng 16–32 phần tử; merge sort và quicksort của thư viện chuyển sang nó cho đoạn nhỏ), dữ liệu gần như đã sắp xếp, chèn từng phần tử vào danh sách đã sắp.'],
+    ['Bẫy', 'viết `j = i - 1` với `size_t` rồi kiểm tra `j >= 0`, điều kiện luôn đúng; dùng `>=` thay cho `>` làm mất tính ổn định.'],
+  ]}>
+  <InsertionSort />
+</AlgoCard>

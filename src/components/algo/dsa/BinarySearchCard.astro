@@ -1,0 +1,17 @@
+---
+// Folded reminder for binary search (partition point), with its step-through.
+import AlgoCard from '../AlgoCard.astro';
+import BinarySearch from './BinarySearch.astro';
+---
+<AlgoCard name="Tìm kiếm nhị phân (partition point)"
+  gist="Dữ liệu chia làm hai phần: điều kiện đúng rồi sai. Mỗi vòng hỏi ô giữa và bỏ đi một nửa."
+  facts={[
+    ['Thời gian', '`O(log n)` lần so sánh: 1 triệu phần tử chỉ cần 20 lần.'],
+    ['Bộ nhớ', '`O(1)`, không đệ quy.'],
+    ['Bất biến', 'điều kiện đúng ở `[0, lo)`, sai ở `[hi, n)`; vòng lặp chạy khi `lo < hi` và trả về `lo`.'],
+    ['Cần có', 'dữ liệu sắp xếp theo đúng khoá đem so sánh, hoặc một điều kiện đơn điệu (đúng… đúng, sai… sai).'],
+    ['Dùng khi', 'tra bảng đã sắp xếp (System.map, bảng ngắt, bảng hiệu chuẩn), tìm giá trị nhỏ nhất thoả một điều kiện.'],
+    ['Bẫy', '`(lo + hi) / 2` tràn số khi n lớn; viết `hi = mid - 1` với khoảng nửa mở thì bỏ sót đáp án; quên trường hợp trả về `n` (không có phần tử nào thoả).'],
+  ]}>
+  <BinarySearch />
+</AlgoCard>

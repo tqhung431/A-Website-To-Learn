@@ -1,0 +1,115 @@
+---
+/**
+ * A step-through animation: one SVG whose items move and change state from step to step, next to the code
+ * line that causes the change and a sentence that explains it.
+ *
+ *   <Stepper id="ss-bsearch" w={600} h={180} title="..." desc="..." code={[...]} init={{...}} steps={[...]}>
+ *     <g data-k="lo"> ...drawn around (0, 0)... </g>
+ *   </Stepper>
+ *
+ * Every item is a <g data-k="key"> drawn around its own origin. `init` gives each key its first state;
+ * a step's `set` changes only the keys it names, and the rest keep their state from the step before.
+ * A state has x, y (the item's position), s (a look: act, ok, bad, dim, hide) and t (new text for the
+ * item's first <text>). The page works without JavaScript: it then shows step 0 and the full step list.
+ */
+import Figure from '../diagrams/Figure.astro';
+
+type St = { x?: number; y?: number; s?: string; t?: string };
+interface Step { line: number; note: string; set?: Record<string, St> }
+interface Props {
+  id: string; w: number; h: number; title: string; desc: string;
+  code: string[]; init: Record<string, St>; steps: Step[];
+}
+const { id, w, h, title, desc, code, init, steps } = Astro.props;
+
+// Resolve every step to the full state of every key, so any step can be shown on its own.
+const states: Record<string, St>[] = [];
+let cur: Record<string, St> = structuredClone(init);
+for (const s of steps) {
+  for (const [k, v] of Object.entries(s.set ?? {})) cur[k] = { ...cur[k], ...v };
+  states.push(structuredClone(cur));
+}
+const data = JSON.stringify({ states, lines: steps.map((s) => s.line), notes: steps.map((s) => s.note) });
+const n = steps.length;
+---
+<div class="stp not-content" data-stp={data} id={id}>
+  <Figure id={`${id}-fig`} w={w} h={h} title={title} desc={desc}>
+    <slot />
+  </Figure>
+  <div class="stp-panel">
+    <ol class="stp-code" aria-label="Mã">
+      {code.map((c, i) => <li class={steps[0].line === i ? 'on' : ''}><code>{c}</code></li>)}
+    </ol>
+    <div class="stp-side">
+      <p class="stp-note" aria-live="polite"><span class="stp-n">Bước 1/{n}</span> {steps[0].note}</p>
+      <div class="stp-ctl" role="group" aria-label="Điều khiển">
+        <button type="button" data-a="first" aria-label="Về bước đầu">⏮</button>
+        <button type="button" data-a="prev" aria-label="Bước trước">◀</button>
+        <button type="button" data-a="play" class="stp-play" aria-label="Chạy">▶ Chạy</button>
+        <button type="button" data-a="next" aria-label="Bước sau">▶|</button>
+        <input type="range" min="0" max={n - 1} value="0" aria-label="Chọn bước" />
+      </div>
+    </div>
+  </div>
+  <details class="stp-all">
+    <summary>Xem toàn bộ {n} bước dạng chữ</summary>
+    <ol>{steps.map((s) => <li><code>{code[s.line].trim()}</code>: {s.note}</li>)}</ol>
+  </details>
+</div>
+
+<script define:vars={{ id }}>
+  // Apply the first state on the server-rendered drawing before any script runs elsewhere.
+  const root = document.getElementById(id);
+  const apply = (st) => {
+    for (const g of root.querySelectorAll('[data-k]')) {
+      const v = st[g.dataset.k];
+      if (!v) continue;
+      g.style.transform = `translate(${v.x ?? 0}px, ${v.y ?? 0}px)`;
+      g.dataset.s = v.s ?? '';
+      if (v.t !== undefined) { const t = g.querySelector('text'); if (t) t.textContent = v.t; }
+    }
+  };
+  apply(JSON.parse(root.dataset.stp).states[0]);
+</script>
+
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>('.stp')) {
+    const { states, lines, notes } = JSON.parse(root.dataset.stp!);
+    const n = states.length;
+    const lis = root.querySelectorAll<HTMLElement>('.stp-code li');
+    const note = root.querySelector<HTMLElement>('.stp-note')!;
+    const range = root.querySelector<HTMLInputElement>('input[type=range]')!;
+    const play = root.querySelector<HTMLButtonElement>('.stp-play')!;
+    let i = 0, timer = 0;
+    const show = (k: number) => {
+      i = Math.max(0, Math.min(n - 1, k));
+      const st = states[i];
+      for (const g of root.querySelectorAll<SVGGElement>('[data-k]')) {
+        const v = st[g.dataset.k!];
+        if (!v) continue;
+        g.style.transform = `translate(${v.x ?? 0}px, ${v.y ?? 0}px)`;
+        g.dataset.s = v.s ?? '';
+        if (v.t !== undefined) { const t = g.querySelector('text'); if (t) t.textContent = v.t; }
+      }
+      lis.forEach((li, j) => li.classList.toggle('on', j === lines[i]));
+      note.innerHTML = '';
+      const b = document.createElement('span'); b.className = 'stp-n'; b.textContent = `Bước ${i + 1}/${n}`;
+      note.append(b, ' ' + notes[i]);
+      range.value = String(i);
+    };
+    const stop = () => { clearInterval(timer); timer = 0; play.textContent = '▶ Chạy'; play.setAttribute('aria-label', 'Chạy'); };
+    const start = () => {
+      if (i >= n - 1) show(0);
+      play.textContent = '❚❚ Dừng'; play.setAttribute('aria-label', 'Dừng');
+      timer = window.setInterval(() => { if (i >= n - 1) stop(); else show(i + 1); }, 1400);
+    };
+    root.querySelector('.stp-ctl')!.addEventListener('click', (e) => {
+      const a = (e.target as HTMLElement).closest('button')?.dataset.a;
+      if (!a) return;
+      if (a === 'play') { timer ? stop() : start(); return; }
+      stop();
+      show(a === 'first' ? 0 : a === 'prev' ? i - 1 : i + 1);
+    });
+    range.addEventListener('input', () => { stop(); show(Number(range.value)); });
+  }
+</script>

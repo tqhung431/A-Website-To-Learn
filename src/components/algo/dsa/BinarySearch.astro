@@ -1,0 +1,51 @@
+---
+// Step-through of partition_point / lower_bound on a sorted array: the half-open range [lo, hi) shrinks to one index.
+import Stepper from '../Stepper.astro';
+
+const a = [2, 5, 8, 8, 12, 15, 21, 27];
+const x = 8;
+const X = (i: number) => 40 + i * 62;
+const code = [
+  'size_t lo = 0, hi = n;',
+  'while (lo < hi) {',
+  '    size_t mid = lo + (hi - lo) / 2;',
+  '    if (a[mid] < x) lo = mid + 1;',
+  '    else            hi = mid;',
+  '}',
+  'return lo;   // first i with a[i] >= x',
+];
+const init: Record<string, { x?: number; y?: number; s?: string }> = {
+  lo: { x: X(0), y: 98 }, hi: { x: X(8), y: 128 }, mid: { x: X(4), y: 0, s: 'hide' },
+};
+a.forEach((_, i) => (init[`c${i}`] = { x: X(i), y: 34 }));
+const c = (from: number, to: number, s: string) =>
+  Object.fromEntries(Array.from({ length: to - from }, (_, k) => [`c${from + k}`, { s }]));
+const steps = [
+  { line: 0, note: 'Tìm ô đầu tiên có a[i] ≥ 8. Bất biến: mọi ô trước lo nhỏ hơn 8, mọi ô từ hi trở đi ≥ 8. Lúc đầu chưa biết ô nào, nên [lo, hi) là cả mảng.' },
+  { line: 2, note: 'lo < hi: còn 8 ô chưa biết. mid = 0 + (8 − 0)/2 = 4. Viết lo + (hi − lo)/2 thay vì (lo + hi)/2 để không tràn số khi n rất lớn.', set: { mid: { x: X(4), s: '' }, c4: { s: 'act' } } },
+  { line: 4, note: 'a[4] = 12 không nhỏ hơn 8, nên đáp án là 4 hoặc nằm trước 4. hi = 4: bỏ cả nửa phải, giữ ô 4 làm biên.', set: { hi: { x: X(4) }, ...c(4, 8, 'ok') } },
+  { line: 2, note: 'Còn 4 ô chưa biết. mid = 0 + (4 − 0)/2 = 2.', set: { mid: { x: X(2) }, c2: { s: 'act' } } },
+  { line: 4, note: 'a[2] = 8 không nhỏ hơn 8: hi = 2. Chưa dừng dù đã gặp số 8, vì có thể còn số 8 ở trước.', set: { hi: { x: X(2) }, ...c(2, 4, 'ok') } },
+  { line: 2, note: 'Còn 2 ô chưa biết. mid = 0 + (2 − 0)/2 = 1.', set: { mid: { x: X(1) }, c1: { s: 'act' } } },
+  { line: 3, note: 'a[1] = 5 < 8, nên đáp án nằm sau 1. lo = 2: bỏ ô 0 và 1.', set: { lo: { x: X(2) }, ...c(0, 2, 'dim') } },
+  { line: 1, note: 'lo == hi == 2: không còn ô nào chưa biết, vòng lặp dừng. Mỗi vòng khoảng [lo, hi) nhỏ đi ít nhất một ô, nên vòng lặp luôn dừng.', set: { mid: { s: 'hide' } } },
+  { line: 6, note: 'Trả về 2: a[2] là số 8 đầu tiên. 8 phần tử chỉ cần 3 lần so sánh (log₂ 8 = 3). Nếu mọi phần tử đều nhỏ hơn x, hàm trả về n.', set: { c2: { s: 'act' } } },
+];
+---
+<Stepper id="dsa-a-bsearch" w={600} h={160} code={code} init={init} steps={steps}
+  title="Tìm kiếm nhị phân: khoảng [lo, hi) co lại tới một ô"
+  desc="Mảng đã sắp xếp 2, 5, 8, 8, 12, 15, 21, 27, tìm ô đầu tiên lớn hơn hoặc bằng 8. Ba vòng: mid 4 cho 12, hi về 4; mid 2 cho 8, hi về 2; mid 1 cho 5, lo lên 2. lo bằng hi bằng 2, trả về 2.">
+  <text class="t-sm t-muted" x="0" y="20">x = {x}</text>
+  {a.map((v, i) => (
+    <g data-k={`c${i}`}>
+      <rect class="bx" x="0" y="0" width="54" height="40" rx="5" />
+      <text class="t-mono t-mid t-b" x="27" y="25">{v}</text>
+      <text class="t-sm t-mono t-mid t-muted" x="27" y="56">{i}</text>
+    </g>
+  ))}
+  <rect class="bx-ghost" x={X(8)} y="34" width="54" height="40" rx="5" />
+  <text class="t-sm t-mono t-mid t-muted" x={X(8) + 27} y="59">n</text>
+  <g data-k="mid"><path class="f1" d="M27 30 L20 18 L34 18 Z" /><text class="t-sm t-mono t-mid t-acc" x="27" y="12">mid</text></g>
+  <g data-k="lo"><path class="f3" d="M27 0 L20 12 L34 12 Z" /><text class="t-sm t-mono t-mid t-b" x="27" y="26">lo</text></g>
+  <g data-k="hi"><path class="f2" d="M27 0 L20 12 L34 12 Z" /><text class="t-sm t-mono t-mid t-b" x="27" y="26">hi</text></g>
+</Stepper>

@@ -1,0 +1,51 @@
+---
+// Step-through of insertion sort: lift the key, slide bigger elements right, drop the key into the gap.
+import Stepper from '../Stepper.astro';
+
+const start = [5, 2, 4, 6, 1, 3];
+const X = (i: number) => 50 + i * 86;
+const UP = -30;
+const code = [
+  'for (size_t i = 1; i < n; i++) {',
+  '    int key = a[i];',
+  '    size_t j = i;',
+  '    while (j > 0 && a[j - 1] > key) {',
+  '        a[j] = a[j - 1];  j--;',
+  '    }',
+  '    a[j] = key;',
+  '}',
+];
+type St = { x?: number; y?: number; s?: string };
+const init: Record<string, St> = {};
+start.forEach((v, i) => (init[`b${v}`] = { x: X(i), y: 0 }));
+const steps: { line: number; note: string; set?: Record<string, St> }[] = [
+  { line: 0, note: 'Phần màu xanh là phần đã sắp xếp. Lúc đầu nó chỉ có một phần tử, và một phần tử thì luôn đã sắp xếp.', set: { b5: { s: 'ok' } } },
+];
+const a = [...start];
+for (let i = 1; i < a.length; i++) {
+  const key = a[i];
+  steps.push({ line: 1, note: `Lấy key = ${key} ra khỏi mảng; ô ${i} giờ là chỗ trống.`, set: { [`b${key}`]: { y: UP, s: 'act' } } });
+  let j = i;
+  while (j > 0 && a[j - 1] > key) {
+    steps.push({ line: 4, note: `${a[j - 1]} > ${key}: dời ${a[j - 1]} sang phải một ô, chỗ trống lùi về ô ${j - 1}.`, set: { [`b${a[j - 1]}`]: { x: X(j) } } });
+    a[j] = a[j - 1];
+    j--;
+  }
+  a[j] = key;
+  const why = j === 0 ? 'Hết phần tử để so sánh' : `${a[j - 1]} ≤ ${key}`;
+  const set: Record<string, St> = { [`b${key}`]: { x: X(j), y: 0, s: 'ok' } };
+  steps.push({ line: 6, note: `${why}: dừng, đặt ${key} vào ô ${j}. Phần đã sắp xếp dài thêm một.`, set });
+}
+steps.push({ line: 7, note: 'Xong. Mỗi lần dời sửa đúng một cặp đứng sai thứ tự, nên tổng số lần dời bằng số cặp sai thứ tự: 0 khi mảng đã sắp xếp (O(n)), n(n−1)/2 khi mảng ngược (O(n²)).' });
+---
+<Stepper id="dsa-a-insertion" w={560} h={176} code={code} init={init} steps={steps}
+  title="Insertion sort: nhấc key, dời phần tử lớn hơn, thả vào chỗ trống"
+  desc="Mảng 5, 2, 4, 6, 1, 3. Mỗi vòng nhấc phần tử kế tiếp lên, dời các phần tử lớn hơn nó trong phần đã sắp xếp sang phải một ô, rồi đặt nó vào chỗ trống. Kết quả 1, 2, 3, 4, 5, 6.">
+  {start.map((v) => (
+    <g data-k={`b${v}`}>
+      <rect class="bx" x="0" y={150 - v * 20} width="48" height={v * 20} rx="4" />
+      <text class="t-mono t-mid t-b" x="24" y="168">{v}</text>
+    </g>
+  ))}
+  <line class="axis" x1="30" y1="150" x2="560" y2="150" />
+</Stepper>
