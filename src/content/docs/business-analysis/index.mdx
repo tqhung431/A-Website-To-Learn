@@ -1,0 +1,66 @@
+---
+title: Business analysis — tổng quan & lộ trình
+description: Học làm Business Analyst theo kiểu lab, bằng một tình huống xuyên suốt — chuỗi cà phê muốn "làm app đặt trước" — từ tìm đúng vấn đề, các bên liên quan, phỏng vấn, mô hình quy trình, user story tới nghiệm thu.
+---
+
+import { Aside, LinkCard, CardGrid, Steps } from '@astrojs/starlight/components';
+
+Track này dạy **phân tích nghiệp vụ** (business analysis): biến một câu như *"làm cho anh cái app"* thành một vấn đề
+rõ ràng, những yêu cầu đo được, và một giải pháp mà cả bên kinh doanh lẫn đội kỹ thuật cùng đồng ý. Đây là việc của
+Business Analyst, nhưng cũng là việc hằng ngày của product owner, tech lead, và bất kỳ kỹ sư nào phải hỏi lại
+"thật ra mình đang giải bài toán gì?".
+
+## Cách học: dễ nhưng hiệu quả
+
+Đọc định nghĩa BA thì nhanh quên. Ở đây mỗi kỹ thuật đi kèm **một sản phẩm bạn tự viết ra** trên cùng một tình huống,
+nên tới cuối track bạn có một bộ hồ sơ dự án hoàn chỉnh, đủ để mang đi phỏng vấn.
+
+<Steps>
+
+1. **Một tình huống xuyên suốt.** Chuỗi **Cà phê Mây** (12 cửa hàng) than khách bỏ về vì xếp hàng giờ cao điểm và
+   muốn "làm app đặt trước". Mọi lab dùng cùng công ty, cùng những con người, nên bạn không phải học lại bối cảnh.
+2. **Lý thuyết ngắn.** Mỗi bài lý thuyết đọc trong khoảng 15 phút, chỉ gồm thứ bạn sắp dùng, có thẻ **Nhắc nhanh** để
+   mở lại khi cần.
+3. **Tài liệu đầu vào thật.** Mỗi lab cho bạn email, ghi chép phỏng vấn, số liệu bán hàng... với đủ chi tiết thừa và
+   mâu thuẫn như ngoài đời.
+4. **Tự làm theo mẫu.** Lab cho sẵn khung (template) để điền: bạn không phải nghĩ định dạng, chỉ nghĩ nội dung.
+5. **Tự chấm, rồi so với bài mẫu.** Chấm bài theo **rubric** (danh sách tiêu chí), sau đó mới mở **Bài mẫu** để so
+   sánh. Chỗ bạn khác bài mẫu là chỗ học được nhiều nhất.
+
+</Steps>
+
+Không cần phần mềm đặc biệt: giấy, Google Docs hoặc Word, một bảng tính, và (từ Module 3) một công cụ vẽ sơ đồ miễn phí
+như draw.io. Mỗi lab mất khoảng 30–60 phút.
+
+## Lộ trình
+
+| Module | Nội dung | Lab | Trạng thái |
+| --- | --- | --- | --- |
+| 0 | BA làm gì: vấn đề trước giải pháp, nhu cầu và yêu cầu, mục tiêu SMART | Lab 0.1 problem statement và mục tiêu SMART | Có bài |
+| 1 | Các bên liên quan: tìm ai, xếp theo quyền lực và quan tâm, RACI, chuẩn bị phỏng vấn | Lab 1.1 bản đồ stakeholder và RACI · Lab 1.2 kế hoạch phỏng vấn | Có bài |
+| 2 | Thu thập thông tin: phỏng vấn, quan sát, workshop; 5 Whys và sơ đồ xương cá | Lab 2.1 phân tích ghi chép phỏng vấn · Lab 2.2 tìm nguyên nhân gốc | Sắp có |
+| 3 | Mô hình quy trình: AS-IS và TO-BE, BPMN cơ bản với swimlane | Lab 3.1 vẽ quy trình gọi món hiện tại · Lab 3.2 quy trình mới | Sắp có |
+| 4 | Yêu cầu: chức năng và phi chức năng, user story theo INVEST, tiêu chí chấp nhận Given/When/Then | Lab 4.1 viết user story · Lab 4.2 tiêu chí chấp nhận | Sắp có |
+| 5 | Ưu tiên: MoSCoW, story map, chọn MVP | Lab 5.1 story map và lát cắt MVP | Sắp có |
+| 6 | Dữ liệu và giao diện: từ điển dữ liệu, ERD đơn giản, use case, wireframe | Lab 6.1 mô hình dữ liệu đơn hàng · Lab 6.2 wireframe màn đặt món | Sắp có |
+| 7 | Kiểm chứng: ma trận truy vết, UAT, yêu cầu thay đổi | Lab 7.1 kịch bản UAT · Lab 7.2 xử lý một change request | Sắp có |
+| 8 | Ghép lại: tài liệu yêu cầu một trang và buổi trình bày với ban giám đốc | Lab 8.1 BRD và bản trình bày | Sắp có |
+
+## Bạn cần gì?
+
+- **Không cần nền kỹ thuật.** Track viết cho cả người làm kinh doanh, vận hành, và kỹ sư. Chỗ nào chạm tới kỹ thuật
+  (dữ liệu, API) sẽ được giải thích ngay tại chỗ.
+- Viết tiếng Việt rõ ràng là đủ; các thuật ngữ BA thông dụng (stakeholder, user story, UAT...) được giữ tiếng Anh vì
+  đó là từ bạn sẽ gặp trong công việc và tin tuyển dụng.
+- Một thư mục để giữ bài làm: mỗi lab tạo ra một tài liệu, và lab sau dùng lại kết quả của lab trước.
+
+<Aside type="tip" title="Học cùng các track khác">
+Nếu bạn là kỹ sư, track **System design** trả lời "xây thế nào cho chịu tải", còn track này trả lời câu đến trước:
+"xây cái gì, cho ai, và làm sao biết là xong". Yêu cầu phi chức năng ở Module 4 (độ trễ, sẵn sàng) chính là con số
+đầu vào của System design Module 0.
+</Aside>
+
+<CardGrid>
+  <LinkCard title="Bắt đầu: BA làm gì" href="00-foundations/01-what-ba-does/" />
+  <LinkCard title="Vào thẳng Lab 0.1" href="00-foundations/02-lab-problem-statement/" />
+</CardGrid>

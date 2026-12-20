@@ -136,6 +136,14 @@ export default defineConfig({
             mod('Module 9 — Ghép lại', 'system-design/09-case-study'),
           ],
         },
+        {
+          label: 'Business analysis (BA)',
+          items: [
+            { label: 'Tổng quan & lộ trình', slug: 'business-analysis' },
+            mod('Module 0 — BA làm gì', 'business-analysis/00-foundations'),
+            mod('Module 1 — Các bên liên quan', 'business-analysis/01-stakeholders'),
+          ],
+        },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.
         { label: 'Đóng góp nội dung', items: [{ label: 'Cách thêm bài / thêm track', slug: 'contributing' }] },
       ],

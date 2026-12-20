@@ -1,0 +1,19 @@
+---
+/**
+ * Input material for a business-analysis lab: an email, interview notes, a meeting transcript...
+ *
+ *   <CaseFile kind="Email" from="Chị Lan — Giám đốc vận hành" title="Khách bỏ về vì xếp hàng">
+ *     ...markdown...
+ *   </CaseFile>
+ */
+interface Props { kind: string; title: string; from?: string }
+const { kind, title, from } = Astro.props;
+---
+<section class="case not-content" aria-label={`${kind}: ${title}`}>
+  <header class="case-head">
+    <span class="case-kind">{kind}</span>
+    <span class="case-title">{title}</span>
+    {from && <span class="case-from">{from}</span>}
+  </header>
+  <div class="case-body"><slot /></div>
+</section>

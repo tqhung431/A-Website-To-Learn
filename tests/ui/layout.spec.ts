@@ -9,6 +9,7 @@ const PAGES = [
   'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',
   'system-design/01-load-balancing/02-lab-balancing-algorithms/',
   'system-design/01-load-balancing/01-load-balancing/', // diagrams
+  'business-analysis/01-stakeholders/02-lab-stakeholder-map/', // wide tables in a model answer
 ];
 
 for (const width of WIDTHS) {

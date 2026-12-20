@@ -9,6 +9,9 @@ const PAGES = [
   'dsa/',
   'rtos/',
   'system-design/',
+  'business-analysis/',
+  'business-analysis/00-foundations/02-lab-problem-statement/', // case files, model answer
+  'business-analysis/01-stakeholders/01-stakeholders/', // BA diagrams and cards
   LAB,
   'dsa/00-getting-started/03-lab-test-harness/',
   'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',

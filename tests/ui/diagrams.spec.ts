@@ -35,6 +35,10 @@ const THEORY = [
   '08-real-time-analysis/01-real-time-analysis/',
   '09-zephyr/01-zephyr/',
 ].map((p) => `rtos/${p}`), ...[
+  '00-foundations/01-what-ba-does/',
+  '01-stakeholders/01-stakeholders/',
+  '01-stakeholders/02-lab-stakeholder-map/',
+].map((p) => `business-analysis/${p}`), ...[
   '00-getting-started/01-what-is-bsp/',
   '01-foundations/01-boot-process/',
   '02-yocto-basics/01-yocto-architecture/',

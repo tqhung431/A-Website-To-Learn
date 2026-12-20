@@ -508,3 +508,32 @@ code, kbd, pre, .expressive-code { font-variant-ligatures: none; font-feature-se
 .algo-facts dt { font-weight: 600; color: var(--el-text-muted); margin: 0; }
 .algo-facts dd { margin: 0; }
 @media (max-width: 40rem) { .algo-facts { grid-template-columns: minmax(0, 1fr); } .algo-facts dd { margin-bottom: .4rem; } }
+
+/* Business analysis: lab input material (CaseFile) and worked answers (ModelAnswer). */
+.case { margin: 1.5rem 0; border: 1px solid var(--el-border-strong); border-left: 4px solid var(--el-accent); border-radius: var(--el-radius-md); background: var(--el-surface); }
+.case-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .6rem; padding: .7rem 1rem; border-bottom: 1px dashed var(--el-border); }
+.case-kind { font: 600 11px var(--el-font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--el-text-muted); border: 1px solid var(--el-border-strong); border-radius: var(--el-radius-sm); padding: .05rem .4rem; }
+.case-title { font-weight: 700; }
+.case-from { color: var(--el-text-muted); font-size: .9rem; flex-basis: 100%; }
+.case-body { padding: .2rem 1rem .9rem; font-size: .95rem; }
+.case-body > * + * { margin-top: .6rem; }
+.case-body p { margin: .6rem 0 0; }
+.case-body ul, .case-body ol { padding-left: 1.3rem; }
+.case-body table, .answer-body table { display: block; overflow-x: auto; }
+.case-body table { border-collapse: collapse; font-size: .92rem; }
+.case-body th, .case-body td { border: 1px solid var(--el-border); padding: .3rem .5rem; text-align: left; vertical-align: top; }
+.answer-body { padding-top: .2rem; }
+.answer-body > * + * { margin-top: .7rem; }
+.answer-body p { margin: .7rem 0 0; }
+.answer-body ul, .answer-body ol { padding-left: 1.3rem; }
+.answer-body table { border-collapse: collapse; width: 100%; font-size: .92rem; margin-top: .8rem; }
+.answer-body th, .answer-body td { border: 1px solid var(--el-border); padding: .3rem .5rem; text-align: left; vertical-align: top; }
+.answer-body code { font-size: .88em; }
+.rubric-list { list-style: none; padding: 0; margin: .4rem 0 0; }
+.rubric-list li { margin: .35rem 0; }
+.rubric-list label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .55rem; align-items: start; cursor: pointer; }
+.rubric-list input { margin-top: .3rem; width: 1rem; height: 1rem; accent-color: var(--el-accent); }
+.rubric-list input:checked + span { color: var(--el-text-muted); }
+.rubric-score { margin: .6rem 0 0; font: 600 .85rem var(--el-font-mono); color: var(--el-text-muted); }
+.rubric-score.is-pass { color: var(--el-ok); }
+.rubric-score.is-pass::after { content: ' — đạt'; }

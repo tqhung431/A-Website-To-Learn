@@ -74,6 +74,10 @@ const sysd: Mod[] = [
   { n: '08', dir: 'system-design/08-operations', title: 'Vận hành', note: 'SLO, burn-rate alert' },
   { n: '09', dir: 'system-design/09-case-study', title: 'Ghép lại', note: 'Dịch vụ rút gọn link' },
 ];
+const ba: Mod[] = [
+  { n: '00', dir: 'business-analysis/00-foundations', title: 'BA làm gì', note: 'Problem statement, mục tiêu SMART' },
+  { n: '01', dir: 'business-analysis/01-stakeholders', title: 'Các bên liên quan', note: 'Lưới quyền lực, RACI, phỏng vấn' },
+];
 const withLinks = (mods: Mod[]) =>
   mods
     .map((m) => {
@@ -87,8 +91,9 @@ const tracks = [
   { key: 'dsa', mods: withLinks(dsa) },
   { key: 'rtos', mods: withLinks(rtos) },
   { key: 'sysd', mods: withLinks(sysd) },
+  { key: 'ba', mods: withLinks(ba) },
 ].map((t) => ({ ...t, labIds: t.mods.flatMap((m) => m.labIds), pages: t.mods.reduce((s, m) => s + m.count, 0) }));
-const [bspT, dsaT, rtosT, sysdT] = tracks;
+const [bspT, dsaT, rtosT, sysdT, baT] = tracks;
 const totalLabs = tracks.reduce((s, t) => s + t.labIds.length, 0);
 const totalPages = docs.length;
 const firstPage = (dir: string) => url(pagesIn(dir)[0]?.id ?? dir);
@@ -155,6 +160,15 @@ const sessions: { key: string; label: string; title: string; lines: Line[]; capt
       { t: 'hash ring moves 16% of keys, hash % n moves 83%', cls: 'ok' },
     ],
   },
+];
+
+/* BA card: one request walked down the ladder, from the Lab 0.1 case. */
+const baLadder: [string, string][] = [
+  ['Yêu cầu', '“Làm app đặt trước, trước Tết”'],
+  ['Vấn đề', 'Giờ cao điểm chờ 9 phút, ~14 % khách bỏ về'],
+  ['Nhu cầu', 'Nhận đồ uống trong ≤ 4 phút lúc 7:00–8:30'],
+  ['Yêu cầu rõ', 'Đặt, trả trước, chọn giờ lấy; quầy thấy hàng đợi'],
+  ['Giải pháp', 'App? Web? Thêm một quầy pha chế?'],
 ];
 
 /* System design card: requests per server in the Lab 1.1 simulation (server 7 is 10x slower). */
@@ -236,6 +250,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
           <a href={url('dsa')}>DSA</a>
           <a href={url('rtos')}>RTOS</a>
           <a href={url('system-design')}>System design</a>
+          <a href={url('business-analysis')}>BA</a>
           <a href="#lo-trinh">Lộ trình</a>
           <a href="https://github.com/tqhung431/A-Website-To-Learn" rel="noopener">GitHub</a>
           <button class="theme" type="button" aria-label="Đổi giao diện sáng/tối">
@@ -289,7 +304,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 
         <div class="wrap hero__grid">
           <div class="hero__copy" data-reveal>
-            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design — viết bằng tiếng Việt</p>
+            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design · BA — viết bằng tiếng Việt</p>
             <h1>Hiểu hệ thống bằng cách <em>tự tay dựng</em> nó.</h1>
             <p class="lead">
               Bốn lộ trình lab: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn ngôn ngữ, RTOS trên
@@ -442,6 +457,24 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
                 <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
               </div>
             </a>
+            <a class="card card--ba" href={url('business-analysis')} data-reveal data-labs={JSON.stringify(baT.labIds)}>
+              <div class="card__head">
+                <span class="card__k">Track 05 · {baT.mods.length} module</span>
+                <h3>Business analysis</h3>
+                <p>
+                  Biến “làm cho anh cái app” thành vấn đề có số liệu, mục tiêu đo được và yêu cầu cả hai bên cùng hiểu. Một tình huống xuyên suốt, tài liệu đầu vào thật, khung để điền, rubric tự chấm và bài mẫu để so.
+                </p>
+              </div>
+              <ol class="ladder">
+                {baLadder.map(([k, v], i) => (
+                  <li style={`--i:${i}`} class:list={{ 'is-first': i === 0, 'is-key': i === 1 }}><span class="ladder__k">{k}</span><span class="ladder__v">{v}</span></li>
+                ))}
+              </ol>
+              <div class="card__foot">
+                <span class="progress" aria-live="polite"><span class="progress__bar"><i></i></span><span class="progress__txt">{baT.labIds.length} lab</span></span>
+                <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
           </div>
         </div>
       </section>
@@ -482,6 +515,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
               { t: 'DSA', track: dsaT },
               { t: 'RTOS', track: rtosT },
               { t: 'System design', track: sysdT },
+              { t: 'Business analysis', track: baT },
             ].map(({ t, track }) => (
               <div class="curr__col">
                 <h3 class="list-title">{t}</h3>
@@ -814,8 +848,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--el-space-4); }
   .card--bsp { grid-column: span 3; grid-row: span 2; }
   .card--dsa, .card--rtos { grid-column: span 3; }
-  .card--sysd { grid-column: 1 / -1; }
-  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos, .card--sysd { grid-column: auto; grid-row: auto; } }
+  .card--sysd, .card--ba { grid-column: 1 / -1; }
+  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos, .card--sysd, .card--ba { grid-column: auto; grid-row: auto; } }
   .card {
     --mx: 50%; --my: 0%;
     position: relative; isolation: isolate; overflow: hidden;
@@ -923,6 +957,19 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   @keyframes queue { 50% { transform: scaleY(1.12); } }
   @media (prefers-reduced-motion: reduce) { .lb__row.is-bad .lb__bars b.is-slow { animation: none; } }
   .card--sysd:hover .lb__bars b { transform: scaleY(1.04); }
+  /* BA: a request walked down the ladder */
+  @media (min-width: 901px) {
+    .card.card--ba { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+    .card--ba .card__foot { grid-column: 1 / -1; }
+  }
+  .ladder { list-style: none; margin: 0; padding: 1rem 1.1rem; display: grid; gap: 0.5rem; border: 1px solid var(--el-border); border-radius: var(--el-radius-md); background: var(--el-code-bg); }
+  .ladder li { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); gap: 0.8rem; align-items: baseline; padding-left: calc(var(--i) * 0.9rem); transition: transform var(--el-dur) var(--el-ease-out); }
+  .ladder__k { font: 600 var(--el-text-xs) / 1.2 var(--el-font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--el-text-faint); }
+  .ladder__v { font-size: var(--el-text-sm); color: var(--el-text-muted); }
+  .ladder li.is-first .ladder__v { text-decoration: line-through; text-decoration-color: var(--el-bad); }
+  .ladder li.is-key .ladder__k, .ladder li.is-key .ladder__v { color: var(--el-accent); font-weight: 600; }
+  .card--ba:hover .ladder li { transform: translateX(3px); }
+  @media (max-width: 520px) { .ladder li { grid-template-columns: minmax(0, 1fr); gap: 0.1rem; padding-left: 0; } }
   .lb__cap { margin: 0; font-size: var(--el-text-xs); color: var(--el-text-faint) !important; }
 
   /* How + quote */

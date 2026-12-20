@@ -1,0 +1,31 @@
+---
+// Module 1: the power/interest grid and what to do with each quadrant.
+import Figure from '../Figure.astro';
+const q: [number, number, string, string, string][] = [
+  [0, 0, 'Giữ hài lòng', 'quyết được nhưng ít để tâm:', 'tóm tắt ngắn, hỏi ý ở mốc lớn'],
+  [1, 0, 'Quản lý chặt', 'quyết được và rất quan tâm:', 'họp thường xuyên, duyệt sớm'],
+  [0, 1, 'Theo dõi', 'ít ảnh hưởng, ít quan tâm:', 'thông báo chung, đừng làm phiền'],
+  [1, 1, 'Thông tin đầy đủ', 'bị ảnh hưởng, ít quyền:', 'phỏng vấn, demo, lấy góp ý'],
+];
+const W = 270, H = 104, X0 = 110, Y0 = 20;
+---
+<Figure id="ba-pi" w={720} h={290}
+  title="Lưới quyền lực và mức quan tâm"
+  desc="Trục ngang là mức quan tâm, trục dọc là quyền lực. Quyền cao, quan tâm thấp: giữ hài lòng, tóm tắt ngắn và hỏi ý ở mốc lớn. Quyền cao, quan tâm cao: quản lý chặt, họp thường xuyên và duyệt sớm. Quyền thấp, quan tâm thấp: theo dõi, thông báo chung. Quyền thấp, quan tâm cao: thông tin đầy đủ, phỏng vấn, demo và lấy góp ý."
+  caption="Ô góc trên phải nhận nhiều thời gian của bạn nhất. Đừng bỏ quên ô dưới phải: nhân viên quầy và khách hàng ít quyền, nhưng họ là người biết rõ nhất việc thật diễn ra thế nào.">
+  {q.map(([c, r, name, l1, l2]) => (
+    <>
+      <rect class={c === 1 && r === 0 ? 'bx-acc' : 'bx'} x={X0 + c * (W + 10)} y={Y0 + r * (H + 10)} width={W} height={H} rx="10" />
+      <text class="t-b" x={X0 + c * (W + 10) + 16} y={Y0 + r * (H + 10) + 30}>{name}</text>
+      <text class="t-sm t-muted" x={X0 + c * (W + 10) + 16} y={Y0 + r * (H + 10) + 56}>{l1}</text>
+      <text class="t-sm" x={X0 + c * (W + 10) + 16} y={Y0 + r * (H + 10) + 74}>{l2}</text>
+    </>
+  ))}
+  <line class="ln" x1="92" y1={Y0 + 2 * H + 14} x2="92" y2={Y0} marker-end="url(#ba-pi-arr)" />
+  <text class="t-sm t-muted t-end" x="84" y={Y0 + 12}>quyền</text>
+  <text class="t-sm t-muted t-end" x="84" y={Y0 + 28}>cao</text>
+  <text class="t-sm t-muted t-end" x="84" y={Y0 + 2 * H + 6}>thấp</text>
+  <line class="ln" x1={X0} y1={Y0 + 2 * H + 30} x2={X0 + 2 * W + 10} y2={Y0 + 2 * H + 30} marker-end="url(#ba-pi-arr)" />
+  <text class="t-sm t-muted" x={X0} y={Y0 + 2 * H + 50}>quan tâm thấp</text>
+  <text class="t-sm t-muted t-end" x={X0 + 2 * W + 10} y={Y0 + 2 * H + 50}>quan tâm cao</text>
+</Figure>

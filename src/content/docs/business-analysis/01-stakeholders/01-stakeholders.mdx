@@ -1,0 +1,157 @@
+---
+title: Các bên liên quan — tìm đúng người, hỏi đúng cách
+description: Stakeholder là ai và tìm họ thế nào; lưới quyền lực và quan tâm; sổ stakeholder; bảng RACI; chuẩn bị một buổi phỏng vấn với câu hỏi mở, đào sâu và đóng.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import PowerInterest from '../../../../components/diagrams/ba/PowerInterest.astro';
+import InterviewFunnel from '../../../../components/diagrams/ba/InterviewFunnel.astro';
+
+## Stakeholder là ai?
+
+**Stakeholder** (bên liên quan) là bất kỳ ai **tác động tới** hoặc **bị tác động bởi** thay đổi. Không chỉ người ký
+hợp đồng hay người dùng app: cả barista phải đọc đơn đặt trước, kế toán phải đối soát tiền online, và nhà cung cấp
+máy POS phải mở kết nối.
+
+Bỏ sót một stakeholder là lỗi đắt nhất của BA, vì nó thường lộ ra rất muộn: lúc nghiệm thu, một người chưa từng được
+hỏi nói *"cái này không dùng được ở cửa hàng"*.
+
+## Tìm stakeholder: ba cách bổ sung cho nhau
+
+1. **Đi theo danh sách câu hỏi.** Ai *dùng* giải pháp? Ai *trả tiền*? Ai *vận hành và bảo trì* nó? Ai *bị ảnh hưởng
+   gián tiếp*? Ai *có thể chặn* dự án (pháp lý, tài chính, IT)? Ai *biết việc thật* diễn ra thế nào?
+2. **Đi theo dòng công việc.** Lần theo một đơn hàng từ lúc khách nảy ra ý muốn uống cà phê tới lúc tiền vào sổ sách.
+   Mỗi người chạm vào đơn hàng là một stakeholder.
+3. **Hỏi người đã tìm được.** Kết thúc mỗi buổi nói chuyện bằng: *"Còn ai khác em nên gặp không?"*
+
+Gom kết quả vào một **sổ stakeholder** (stakeholder register). Một dòng cho mỗi người hoặc nhóm:
+
+| Ai | Vai trò trong dự án | Họ quan tâm điều gì | Mối lo | Quyền | Quan tâm | Cách làm việc |
+| --- | --- | --- | --- | --- | --- | --- |
+| Chị Lan, vận hành | Chủ yêu cầu hằng ngày | Khách chờ ít, nhân viên đỡ quá tải | Thêm việc cho barista | Cao | Cao | Họp 30 phút mỗi tuần |
+
+## Lưới quyền lực và mức quan tâm
+
+Không thể dành cùng một lượng thời gian cho mọi người. Xếp mỗi stakeholder theo hai trục, **quyền lực** (quyết định,
+cấp tiền, chặn được không) và **mức quan tâm** (kết quả ảnh hưởng tới họ nhiều không), rồi chọn cách làm việc theo ô:
+
+<PowerInterest />
+
+<AlgoCard name="Lưới quyền lực / quan tâm" gist="Chọn cách làm việc với từng stakeholder."
+  facts={[
+    ['Quản lý chặt', 'Quyền cao, quan tâm cao. Họp thường xuyên, cho duyệt sớm, không để họ bất ngờ.'],
+    ['Giữ hài lòng', 'Quyền cao, quan tâm thấp. Tóm tắt một trang, chỉ hỏi ở các mốc lớn (ngân sách, phạm vi).'],
+    ['Thông tin đầy đủ', 'Quyền thấp, quan tâm cao. Phỏng vấn, quan sát, demo; họ biết việc thật.'],
+    ['Theo dõi', 'Quyền thấp, quan tâm thấp. Thông báo chung; xem lại khi dự án đổi hướng.'],
+    ['Nhớ', 'Vị trí thay đổi theo thời gian. Ghi lý do xếp, xem lại sau mỗi mốc.'],
+  ]} />
+
+<Aside type="caution" title="Quyền thấp không có nghĩa là ít quan trọng">
+Barista và khách hàng nằm ở ô "thông tin đầy đủ". Họ không duyệt ngân sách, nhưng nếu họ không dùng giải pháp thì
+dự án thất bại dù ban giám đốc đã ký. Nhiều yêu cầu quan trọng nhất đến từ ô này.
+</Aside>
+
+## RACI: ai làm gì
+
+Khi đã biết ai liên quan, cần biết ai **làm** từng việc lớn. Bảng **RACI** có một hàng cho mỗi việc và một cột cho mỗi
+người, mỗi ô là một chữ cái:
+
+<AlgoCard name="RACI" gist="Ai làm, ai chịu trách nhiệm cuối, ai được hỏi, ai được báo."
+  facts={[
+    ['R — Responsible', 'Người làm việc đó. Có thể nhiều người.'],
+    ['A — Accountable', 'Người chịu trách nhiệm cuối cùng và chốt kết quả. Đúng một người mỗi hàng.'],
+    ['C — Consulted', 'Được hỏi ý trước khi làm hay chốt (trao đổi hai chiều).'],
+    ['I — Informed', 'Được báo sau khi chốt (một chiều).'],
+    ['Kiểm tra', 'Mỗi hàng đúng một A. Hàng không có R là việc không ai làm. Cột toàn A là một người bị quá tải.'],
+  ]} />
+
+Ví dụ một hàng:
+
+| Việc | Anh Quân (CEO) | Chị Lan (vận hành) | BA | Anh Tuấn (IT) |
+| --- | --- | --- | --- | --- |
+| Duyệt phạm vi lần đầu | A | C | R | C |
+
+Đọc là: BA soạn phạm vi, hỏi ý chị Lan và anh Tuấn, rồi anh Quân chốt. Nếu bảng ghi hai chữ A trên một hàng, hai người
+sẽ chờ nhau, hoặc tệ hơn, chốt hai kết quả khác nhau.
+
+## Chuẩn bị một buổi phỏng vấn
+
+Phỏng vấn là kỹ thuật thu thập thông tin dùng nhiều nhất, và cũng dễ làm hỏng nhất. Phần lớn chất lượng của một buổi
+phỏng vấn được quyết định **trước khi** bắt đầu:
+
+- **Một mục tiêu**, viết thành một câu: *"Hiểu một buổi sáng đông khách ở quầy diễn ra thế nào và chỗ nào chờ lâu."*
+- **Đúng người**: người làm việc thật, không chỉ quản lý của họ. Một người mỗi buổi nếu chủ đề nhạy cảm.
+- **Câu hỏi theo hình phễu**, từ rộng tới hẹp:
+
+<InterviewFunnel />
+
+Ba loại câu hỏi và khi nào dùng:
+
+| Loại | Ví dụ | Dùng để |
+| --- | --- | --- |
+| Mở | "Kể em nghe một buổi sáng đông khách." | Khám phá điều bạn chưa biết |
+| Đào sâu (probing) | "Lúc đó chị làm gì tiếp? Vì sao? Mất bao lâu?" | Đi tới chi tiết và lý do |
+| Đóng | "Mỗi sáng có khoảng bao nhiêu đơn qua điện thoại?" | Xác nhận một con số, một sự thật |
+
+Bốn kiểu câu hỏi nên tránh:
+
+- **Câu dẫn dắt**: *"Chị thấy app đặt trước sẽ giúp nhiều đúng không?"* — câu trả lời đã nằm trong câu hỏi.
+- **Câu ghép**: *"Gọi món và thanh toán có chậm không, và máy có hay hỏng không?"* — người nghe chỉ trả lời một nửa.
+- **Câu hỏi giải pháp**: *"Chị muốn app có những tính năng gì?"* — người dùng giỏi kể vấn đề, kém thiết kế tính năng.
+- **Câu hỏi giả định**: *"Nếu có app thì chị có dùng không?"* — người ta lịch sự nói "có". Hỏi về việc **đã xảy ra**
+  thay vì việc *sẽ* xảy ra.
+
+<Aside type="tip" title="Hỏi về lần gần nhất">
+Thay vì "thường thì sáng thế nào?", hỏi "sáng hôm qua thế nào?". Câu chuyện cụ thể có giờ, có con số, có sự cố; câu
+trả lời "thường thì" là phiên bản đã được làm đẹp.
+</Aside>
+
+Sau buổi phỏng vấn, trong vòng 24 giờ: viết lại ghi chép, gửi bản **tóm tắt** cho người được phỏng vấn để họ sửa, và
+cập nhật sổ stakeholder (thêm người mới, chuyển ô nếu cần).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Chị Hà (tài chính) chưa quan tâm tới dự án, nhưng phải duyệt ngân sách. Chị ở ô nào và nên làm việc thế nào?"
+  options={[
+    'Theo dõi — không cần liên hệ tới khi có hoá đơn',
+    'Giữ hài lòng — tóm tắt ngắn, hỏi ý ở các mốc lớn như ngân sách và phạm vi',
+    'Thông tin đầy đủ — phỏng vấn sâu hằng tuần',
+    'Quản lý chặt — mời mọi buổi họp',
+  ]}
+  answer={1}
+>
+Quyền cao, quan tâm thấp là ô "giữ hài lòng". Mời mọi buổi họp làm phí thời gian của chị; không liên hệ thì chị sẽ
+bất ngờ ở lúc duyệt tiền, khi đã muộn để đổi phạm vi.
+</Quiz>
+
+<Quiz
+  q="Một hàng RACI ghi: anh Quân A, chị Lan A, BA R. Vấn đề là gì?"
+  options={[
+    'Không có vấn đề, hai người chịu trách nhiệm thì chắc chắn hơn',
+    'Thiếu người I',
+    'Có hai A: không rõ ai chốt cuối, dễ chờ nhau hoặc chốt hai kết quả khác nhau',
+    'BA không được là R',
+  ]}
+  answer={2}
+>
+Mỗi việc chỉ có đúng một người chịu trách nhiệm cuối (A). Nếu cả hai cần đồng ý, một người là A và người kia là C.
+</Quiz>
+
+<Quiz
+  q="Câu hỏi nào tốt nhất để mở đầu buổi phỏng vấn barista?"
+  options={[
+    'Bạn có muốn có app đặt trước không?',
+    'Gọi món có chậm không?',
+    'Kể mình nghe sáng hôm qua lúc đông nhất, từ lúc khách bước vào tới lúc nhận ly',
+    'App nên có những tính năng gì để bạn đỡ vất vả?',
+  ]}
+  answer={2}
+>
+Câu thứ ba là câu mở, hỏi về một lần cụ thể đã xảy ra, không gợi ý giải pháp. Câu một là giả định và dẫn dắt, câu hai
+là câu đóng, câu bốn hỏi người dùng thiết kế giải pháp.
+</Quiz>

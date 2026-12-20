@@ -1,0 +1,24 @@
+---
+// Lab 1.2: the shape of a good interview, from open questions to a confirmed summary.
+import Figure from '../Figure.astro';
+const st: [string, string, string, number][] = [
+  ['Mở đầu', '2 phút', '“Mục đích hôm nay là… thông tin dùng để…”', 360],
+  ['Câu hỏi mở', '10 phút', '“Kể em nghe một buổi sáng đông khách…”', 320],
+  ['Đào sâu', '10 phút', '“Lúc đó chị làm gì? Vì sao? Bao lâu?”', 280],
+  ['Câu hỏi đóng', '5 phút', '“Mỗi sáng có khoảng bao nhiêu ly?”', 240],
+  ['Tóm tắt, xác nhận', '3 phút', '“Em hiểu đúng không: …”', 220],
+];
+---
+<Figure id="ba-funnel" w={720} h={270}
+  title="Hình phễu của một buổi phỏng vấn 30 phút"
+  desc="Năm phần, rộng tới hẹp. Mở đầu, 2 phút: nói mục đích và thông tin dùng để làm gì. Câu hỏi mở, 10 phút: kể về một buổi sáng đông khách. Đào sâu, 10 phút: lúc đó làm gì, vì sao, bao lâu. Câu hỏi đóng, 5 phút: con số cụ thể. Tóm tắt và xác nhận, 3 phút."
+  caption="Đi từ rộng tới hẹp: câu hỏi mở cho bạn những điều bạn chưa biết để hỏi, câu hỏi đóng chỉ xác nhận điều bạn đã nghi. Bắt đầu bằng câu đóng là tự khoá mình trong giả định của chính mình.">
+  {st.map(([name, t, ex, w], i) => (
+    <>
+      <rect class={i === 1 || i === 2 ? 'bx-acc' : 'bx'} x={200 - w / 2} y={14 + i * 50} width={w} height="42" rx="8" />
+      <text class="t-b" x={200 - w / 2 + 14} y={40 + i * 50}>{name}</text>
+      <text class="t-sm t-muted t-end" x={200 + w / 2 - 14} y={40 + i * 50}>{t}</text>
+    </>
+  ))}
+  {st.map(([, , ex], i) => (<><line class="grid" x1={200 + st[i][3] / 2 + 6} y1={35 + i * 50} x2="384" y2={35 + i * 50} /><text class="t-sm" x="392" y={39 + i * 50}>{ex}</text></>))}
+</Figure>

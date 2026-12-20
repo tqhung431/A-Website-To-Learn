@@ -1,0 +1,34 @@
+---
+/**
+ * A self-check list for a lab: real checkboxes the learner ticks, with a running score.
+ *
+ *   <Rubric pass={8} items={['Problem statement has **no** solution words', ...]} />
+ *
+ * Items may hold **bold** and `code`. Ticks are not stored: the list is for one sitting.
+ */
+interface Props { items: string[]; pass: number; title?: string }
+const { items, pass, title = 'Tự chấm theo rubric' } = Astro.props;
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const fmt = (s: string) => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+---
+<div class="checkpoint rubric" role="group" aria-label={title} data-pass={pass}>
+  <p class="checkpoint-title">{title} — đạt khi có ít nhất {pass}/{items.length}</p>
+  <ul class="rubric-list">
+    {items.map((it) => (
+      <li><label><input type="checkbox" /> <span set:html={fmt(it)} /></label></li>
+    ))}
+  </ul>
+  <p class="rubric-score" aria-live="polite"><span class="rubric-n">0</span>/{items.length} tiêu chí</p>
+</div>
+<script>
+  for (const box of document.querySelectorAll<HTMLElement>('.rubric')) {
+    const pass = Number(box.dataset.pass);
+    const n = box.querySelector('.rubric-n')!;
+    const score = box.querySelector('.rubric-score')!;
+    box.addEventListener('change', () => {
+      const k = box.querySelectorAll('input:checked').length;
+      n.textContent = String(k);
+      score.classList.toggle('is-pass', k >= pass);
+    });
+  }
+</script>

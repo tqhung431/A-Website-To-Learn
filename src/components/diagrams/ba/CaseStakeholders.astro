@@ -1,0 +1,39 @@
+---
+// Lab 1.1 model answer: the Cà phê Mây stakeholders placed on the power/interest grid.
+import Figure from '../Figure.astro';
+// [name, interest 0..10, power 0..10, label side]
+const people: [string, number, number, 'l' | 'r'][] = [
+  ['CEO — anh Quân', 6.5, 9.4, 'r'],
+  ['Vận hành — chị Lan', 9.2, 7.6, 'l'],
+  ['Tài chính — chị Hà', 3.6, 8.0, 'r'],
+  ['IT nội bộ — anh Tuấn', 7.6, 5.8, 'l'],
+  ['Marketing — Vy', 6.2, 4.4, 'r'],
+  ['Cửa hàng trưởng', 8.6, 3.6, 'l'],
+  ['Barista ca sáng', 8.4, 1.6, 'l'],
+  ['Khách văn phòng', 9.2, 2.6, 'r'],
+  ['SaoPOS (nhà cung cấp POS)', 2.4, 3.2, 'r'],
+  ['Kế toán cửa hàng', 2.2, 1.2, 'r'],
+];
+const X = (i: number) => 60 + i * 60, Y = (p: number) => 270 - p * 25;
+---
+<Figure id="ba-case-pi" w={720} h={300}
+  title="Các bên liên quan của dự án Cà phê Mây trên lưới quyền lực và quan tâm"
+  desc="Quản lý chặt: CEO anh Quân, vận hành chị Lan, IT nội bộ anh Tuấn. Giữ hài lòng: tài chính chị Hà. Thông tin đầy đủ: marketing Vy, cửa hàng trưởng, barista ca sáng, khách văn phòng. Theo dõi: SaoPOS, nhà cung cấp POS, kế toán cửa hàng."
+  caption="Vị trí là phán đoán của BA, không phải sự thật: ghi lại lý do, và xem lại sau mỗi buổi gặp. Chị Hà (tài chính) ít quan tâm lúc đầu, nhưng sẽ nhảy sang ô quản lý chặt ngay khi có con số chi phí.">
+  <rect class="bx" x={X(0)} y={Y(10)} width="300" height="125" rx="8" />
+  <rect class="bx-acc" x={X(5)} y={Y(10)} width="300" height="125" rx="8" />
+  <rect class="bx" x={X(0)} y={Y(5)} width="300" height="125" rx="8" />
+  <rect class="bx" x={X(5)} y={Y(5)} width="300" height="125" rx="8" />
+  <text class="t-sm t-muted" x={X(0) + 10} y={Y(10) + 18}>giữ hài lòng</text>
+  <text class="t-sm t-acc t-end" x={X(10) - 10} y={Y(10) + 18}>quản lý chặt</text>
+  <text class="t-sm t-muted" x={X(0) + 10} y={Y(0) - 8}>theo dõi</text>
+  <text class="t-sm t-muted t-end" x={X(10) - 10} y={Y(0) - 8}>thông tin đầy đủ</text>
+  {people.map(([n, i, p, side]) => (
+    <>
+      <circle class="dot-acc" cx={X(i)} cy={Y(p)} r="5" />
+      <text class={`t-sm ${side === 'l' ? 't-end' : ''}`} x={X(i) + (side === 'l' ? -10 : 10)} y={Y(p) + 4}>{n}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x="6" y="22">quyền</text>
+  <text class="t-sm t-muted t-end" x={X(10)} y="292">quan tâm →</text>
+</Figure>

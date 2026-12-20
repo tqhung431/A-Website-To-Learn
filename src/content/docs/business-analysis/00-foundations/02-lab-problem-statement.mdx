@@ -1,0 +1,243 @@
+---
+title: "Lab 0.1: Problem statement và mục tiêu SMART"
+description: Đọc email "làm app đặt trước" của CEO Cà phê Mây cùng số liệu bán hàng và ghi chú của vận hành, rồi tách dữ kiện khỏi ý kiến, viết problem statement, ba mục tiêu SMART, bảng phạm vi và danh sách câu hỏi còn thiếu.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Cơ bản
+  requires: ['Bài "BA làm gì — vấn đề trước giải pháp"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Rubric from '../../../../components/ba/Rubric.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+
+## Mục tiêu
+
+- Tách một yêu cầu thành **dữ kiện**, **ý kiến** và **giải pháp đề xuất**.
+- Viết một **problem statement** không chứa giải pháp, có số liệu và nguồn của số liệu.
+- Viết **ba mục tiêu SMART**: hai mục tiêu kết quả và một mục tiêu giữ hàng rào.
+- Lập **bảng phạm vi** và một danh sách **câu hỏi còn thiếu** để mang vào Module 1.
+
+## Lý thuyết cần biết
+
+Đọc bài "BA làm gì". Bạn sẽ dùng khung problem statement bốn phần, SMART, và bảng phạm vi trong/ngoài. Trong lab này
+bạn là BA mới vào **Cà phê Mây**, một chuỗi 12 cửa hàng ở Hà Nội. Hôm nay là thứ Hai đầu tiên của bạn, và đây là ba
+thứ trong hộp thư.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Email" title="Làm app đặt trước — gấp" from="Anh Quân, CEO · gửi BA, cc chị Lan (vận hành), Vy (marketing)">
+
+Chào em,
+
+Mấy tháng nay sáng nào cửa hàng cũng đông nghẹt, khách xếp hàng ra tận cửa, nhiều người chờ không nổi là bỏ đi.
+Đối thủ bên kia đường đã có app đặt trước rồi, mình mà không có thì mất khách văn phòng. Anh muốn có app đặt
+trước, thanh toán online, **trước Tết** (Tết năm nay là 6/2/2027). Vy bên marketing muốn tiện thì làm luôn tích điểm.
+
+Em làm việc với chị Lan để chốt yêu cầu, tuần sau gửi anh nhé. Anh nghĩ app thế này chắc tăng doanh thu được 30 %.
+
+Quân
+
+</CaseFile>
+
+<CaseFile kind="Bảng tính" title="Số liệu giờ cao điểm 7:00–8:30, ngày thường" from="Chị Lan, vận hành · đo bằng đồng hồ bấm giờ ở 2 cửa hàng (Láng Hạ, Trần Duy Hưng), 3 ngày 9–11/12">
+
+| Chỉ số | Láng Hạ | Trần Duy Hưng |
+| --- | --- | --- |
+| Người tới quầy (trung bình/ngày) | 214 | 198 |
+| Người bỏ về khi đang xếp hàng | 31 | 26 |
+| Thời gian chờ trung vị (xếp hàng tới lúc nhận đồ) | 9 phút | 8,5 phút |
+| Thời gian chờ p90 | 12 phút | 11 phút |
+| Giá trị trung bình một đơn | 52 000 đ | 49 000 đ |
+| Barista ca sáng | 2 | 2 |
+| Máy espresso | 1 | 2 |
+
+Ghi chú: 10 cửa hàng còn lại chưa đo. Hệ thống POS chỉ ghi lúc thanh toán, không ghi lúc khách bắt đầu xếp hàng.
+
+</CaseFile>
+
+<CaseFile kind="Tin nhắn" title="Mấy điều em nên biết" from="Chị Lan, vận hành">
+
+Chị nói thật: không phải chỉ do gọi món chậm đâu. 8 trên 12 cửa hàng chỉ có 1 máy espresso, lúc đông thì máy là chỗ
+nghẽn. Thêm nữa, mấy công ty quanh đó hay gọi điện hoặc nhắn Zalo đặt 10–15 ly một lúc, nhân viên phải bỏ quầy ra
+nghe máy, khách đang đứng chờ thì càng lâu. Còn tích điểm thì đợt trước mình thử thẻ giấy rồi, khách ít dùng lắm.
+
+</CaseFile>
+
+## Các bước thực hành
+
+Mở một tài liệu mới tên `ca-phe-may-00-problem.md` (hoặc Google Docs). Mỗi bước dưới đây là một mục trong tài liệu.
+
+<Steps>
+
+1. **Tách dữ kiện, ý kiến, giải pháp.** Kẻ bảng ba cột và đặt mỗi câu quan trọng trong ba tài liệu vào đúng cột.
+
+   | Dữ kiện (đo được, có nguồn) | Ý kiến / giả định | Giải pháp được đề xuất |
+   | --- | --- | --- |
+   | … | … | … |
+
+   Vì sao: giải pháp và ý kiến thường được nói to nhất. Nếu không tách ra, bạn sẽ viết yêu cầu cho một app mà không
+   ai chứng minh được là cần.
+
+2. **Tính thiệt hại ước lượng.** Từ bảng số liệu, tính tỉ lệ khách bỏ về và số tiền mất mỗi ngày ở mỗi cửa hàng đo.
+   Rồi ước lượng cho cả chuỗi trong một tháng (22 ngày làm việc). Ghi rõ đây là **ước lượng từ 2 cửa hàng trong 3
+   ngày** và giả định bạn dùng.
+
+3. **Viết problem statement** theo khung bốn phần. Kiểm tra lại: không có chữ "app", có ít nhất một con số, có nguồn.
+
+   ```text
+   Vấn đề:          …
+   ảnh hưởng tới:    …
+   hậu quả là:       …
+   giải pháp tốt sẽ: …
+   ```
+
+4. **Viết ba mục tiêu SMART**: hai mục tiêu kết quả (outcome) và một guardrail. Với mỗi mục tiêu, ghi baseline, đích,
+   hạn, và *đo bằng cách nào*.
+
+5. **Lập bảng phạm vi** trong/ngoài cho lần làm đầu tiên. Quyết định xem tích điểm và đơn đặt số lượng lớn của công
+   ty nằm ở cột nào, và ghi một dòng lý do.
+
+6. **Liệt kê ít nhất năm câu hỏi còn thiếu**, mỗi câu ghi hỏi ai. Đây là đầu vào cho Lab 1.2.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={8} items={[
+  'Bảng tách có "đối thủ đã có app" và "tăng doanh thu 30 %" ở cột **ý kiến**, không phải dữ kiện.',
+  'Bảng tách có ít nhất hai nguyên nhân **khác** gọi món chậm (máy espresso, đơn qua điện thoại).',
+  'Tỉ lệ bỏ về đúng khoảng 13–15 %, và tiền mất có ghi giả định.',
+  'Problem statement không có chữ "app", "ứng dụng", "online".',
+  'Problem statement có ít nhất một con số và nói nó đo ở đâu, khi nào.',
+  'Mỗi mục tiêu có đủ baseline, đích, hạn và cách đo.',
+  'Có ít nhất một mục tiêu là outcome (thời gian chờ, tỉ lệ bỏ về), không phải output ("ra mắt app").',
+  'Có một guardrail (chất lượng, chi phí, hoặc trải nghiệm khách tại quầy).',
+  'Bảng phạm vi có cột "ngoài phạm vi" không rỗng, mỗi dòng có lý do.',
+  'Có câu hỏi về việc đo 10 cửa hàng còn lại và câu hỏi về hạn Tết.',
+]} />
+
+<ModelAnswer title="Lab 0.1 — một lời giải tốt">
+
+**1. Tách dữ kiện, ý kiến, giải pháp**
+
+| Dữ kiện | Ý kiến / giả định | Giải pháp được đề xuất |
+| --- | --- | --- |
+| 2 cửa hàng, 3 ngày: chờ trung vị 8,5–9 phút, p90 11–12 phút | "Nhiều người bỏ đi" (đúng, nhưng đây mới là cảm nhận cho tới khi có bảng số) | App đặt trước |
+| 26–31 người bỏ về mỗi sáng, trên ~200 người tới quầy | "Đối thủ có app thì mình mất khách văn phòng" | Thanh toán online |
+| 8/12 cửa hàng có 1 máy espresso | "App tăng doanh thu 30 %" | Tích điểm |
+| Đơn công ty 10–15 ly qua điện thoại, Zalo; nhân viên rời quầy để nghe | "Khách ít dùng tích điểm" (từ một lần thử thẻ giấy) | — |
+| POS không ghi lúc khách bắt đầu xếp hàng | Máy espresso là chỗ nghẽn (giả thuyết của chị Lan, chưa đo) | — |
+
+**2. Thiệt hại ước lượng**
+
+- Láng Hạ: 31 / 214 ≈ 14,5 %; 31 × 52 000 đ ≈ 1,6 triệu đ/ngày.
+- Trần Duy Hưng: 26 / 198 ≈ 13,1 %; 26 × 49 000 đ ≈ 1,27 triệu đ/ngày.
+- Giả định 12 cửa hàng giống trung bình hai cửa hàng (≈ 1,44 triệu đ/ngày): 1,44 × 12 × 22 ≈ **380 triệu đ/tháng**.
+- Giả định này yếu: hai cửa hàng được đo vì chúng đông nhất. Con số thật của cả chuỗi có thể thấp hơn nhiều. Nó đủ
+  để nói "đáng làm", chưa đủ để hứa "tăng 30 %".
+
+**3. Problem statement**
+
+| Phần | Nội dung |
+| --- | --- |
+| Vấn đề | Trong giờ cao điểm 7:00–8:30 ngày thường, khách chờ trung vị 8,5–9 phút (p90 11–12 phút) từ lúc xếp hàng tới lúc nhận đồ, và khoảng 14 % người tới quầy bỏ về (đo ở 2 cửa hàng đông nhất, 9–11/12/2026). |
+| Ảnh hưởng tới | Khách đi làm buổi sáng, barista ca sáng, và doanh thu của chuỗi. |
+| Hậu quả là | Mất ước tính 1,3–1,6 triệu đ mỗi cửa hàng mỗi sáng (tới ~380 triệu đ/tháng nếu cả chuỗi giống vậy — cần đo thêm), khách quen chuyển sang quán khác, nhân viên quá tải. |
+| Giải pháp tốt sẽ | Cho khách nhận đồ uống nhanh và dự đoán được thời gian trong giờ cao điểm, mà không làm giảm chất lượng đồ uống hay trải nghiệm của khách gọi tại quầy. |
+
+**4. Mục tiêu SMART**
+
+| # | Mục tiêu | Baseline | Đích | Hạn | Đo bằng |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Thời gian chờ trung vị giờ cao điểm | 9 phút | ≤ 4 phút | 30/6/2027 | Bấm giờ mẫu 3 ngày/tháng ở 4 cửa hàng, sau này lấy từ hệ thống |
+| 2 | Tỉ lệ người tới quầy bỏ về | ~14 % | ≤ 5 % | 30/6/2027 | Đếm tại cửa ở cùng 4 cửa hàng |
+| G | Guardrail: điểm đánh giá đồ uống | đo trong tháng 1 | không giảm quá 0,1 điểm | liên tục | Khảo sát 1 câu trên hoá đơn |
+
+"Ra mắt trước Tết" không phải mục tiêu: nó là **ràng buộc** về thời gian, và cần hỏi lại (xem câu hỏi bên dưới).
+
+**5. Phạm vi lần đầu**
+
+| Trong phạm vi | Ngoài phạm vi (lần này) | Lý do |
+| --- | --- | --- |
+| Đặt và trả trước cho khách lẻ giờ cao điểm sáng | Tích điểm | Không giải quyết thời gian chờ; lần thử trước ít người dùng |
+| Đơn số lượng lớn của công ty (không qua điện thoại) | Giao hàng tận nơi | Vấn đề khác, chi phí khác |
+| Cách quầy nhìn thấy và xếp lịch các đơn đặt trước | Thay máy espresso | Có thể là giải pháp tốt hơn; phân tích riêng ở Module 2 |
+
+Đơn công ty được đưa **vào** phạm vi vì nó là một nguyên nhân được nêu của thời gian chờ. Thay máy espresso được ghi
+ngoài phạm vi *của dự án phần mềm này*, nhưng được chuyển thành câu hỏi cho ban giám đốc: nếu máy là chỗ nghẽn, app
+chỉ dồn thêm đơn vào cùng một chỗ nghẽn.
+
+**6. Câu hỏi còn thiếu**
+
+1. (Chị Lan) Có thể đo 10 cửa hàng còn lại trong 2 tuần không? Ai đo?
+2. (Anh Quân) "Trước Tết" đến từ đâu: một sự kiện, một khoản ngân sách, hay đối thủ? Nếu có một phần chạy thử ở 2
+   cửa hàng trước Tết thì có chấp nhận được không?
+3. (Barista) Một ly mất bao lâu trên máy espresso khi đông? Chỗ nào chờ lâu nhất: gọi món, thanh toán hay pha?
+4. (Chị Lan) Mỗi sáng có bao nhiêu đơn công ty qua điện thoại, Zalo, và mỗi lần nhân viên rời quầy bao lâu?
+5. (Chị Hà, tài chính) Ngân sách và chi phí chấp nhận được cho dự án này là bao nhiêu?
+6. (Anh Tuấn, IT) POS hiện tại có API hoặc có cách nào nhận đơn từ bên ngoài không?
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Problem statement đọc như mô tả app.** Xoá mọi danh từ công nghệ rồi đọc lại. Nếu câu còn lại vô nghĩa, bạn
+  đã viết giải pháp; quay lại bảng dữ kiện.
+- **Mục tiêu "tăng doanh thu 30 %".** Đó là ý kiến của CEO, không có cơ sở và không chỉ do dự án này quyết định. Dùng
+  chỉ số mà dự án ảnh hưởng trực tiếp (thời gian chờ, tỉ lệ bỏ về), rồi nói doanh thu là hệ quả mong đợi.
+- **Bỏ qua tin nhắn của chị Lan vì "không liên quan tới app".** Đó chính là thông tin quý nhất trong ba tài liệu:
+  nó nói app có thể chỉ giải quyết một phần vấn đề.
+- **Coi con số 380 triệu là sự thật.** Nó là ước lượng ngoại suy từ hai cửa hàng đông nhất. Viết nó kèm giả định,
+  và đề nghị đo thêm.
+
+## Bài tập mở rộng
+
+1. Viết một **email trả lời anh Quân** dưới 150 chữ: cảm ơn, nêu lại vấn đề bằng số, đề xuất đo 10 cửa hàng trong 2
+   tuần, và đề xuất chạy thử ở 2 cửa hàng trước Tết thay vì cả chuỗi. Gợi ý: mở đầu bằng điều anh ấy quan tâm (mất
+   khách), không mở đầu bằng "em nghĩ app chưa chắc cần".
+2. Chọn một việc trong đời sống của bạn ("muốn mua laptop mới", "nhóm cần dùng Jira") và áp năm câu hỏi đầu tiên.
+   Problem statement có còn dẫn tới cùng giải pháp không?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Câu “Đối thủ đã có app đặt trước rồi” thuộc cột nào?"
+  options={['Dữ kiện về vấn đề', 'Ý kiến / giả định', 'Mục tiêu SMART', 'Yêu cầu chức năng']}
+  answer={1}
+>
+Đối thủ có app có thể là dữ kiện, nhưng "nên mình mất khách văn phòng" là giả định chưa được kiểm chứng: không có số
+nào cho thấy khách bỏ về vì quán bên kia có app, thay vì vì chờ lâu.
+</Quiz>
+
+<Quiz
+  q="Vì sao bài mẫu không đặt “ra mắt trước Tết” là một mục tiêu SMART?"
+  options={[
+    'Vì nó không có ngày cụ thể',
+    'Vì nó là output và ràng buộc thời gian, không phải kết quả thay đổi được ở khách hàng',
+    'Vì Tết không phải ngày làm việc',
+    'Vì CEO không có quyền đặt mục tiêu',
+  ]}
+  answer={1}
+>
+Ra mắt app đúng hạn mà khách vẫn chờ 9 phút thì dự án vẫn thất bại. Hạn Tết được giữ lại, nhưng như một ràng buộc cần
+hỏi rõ nguồn gốc, không phải thước đo thành công.
+</Quiz>
+
+<Quiz
+  q="Chị Lan nói máy espresso là chỗ nghẽn. Việc tốt nhất BA làm với thông tin này lúc này là gì?"
+  options={[
+    'Bỏ dự án app, đề xuất mua máy mới',
+    'Bỏ qua vì đó không phải phần mềm',
+    'Ghi là giả thuyết cần kiểm chứng, và đưa câu hỏi đo thời gian pha vào danh sách phỏng vấn',
+    'Thêm yêu cầu "app phải pha nhanh hơn"',
+  ]}
+  answer={2}
+>
+Một người hiểu việc nói ra một nguyên nhân có lý là tín hiệu rất mạnh, nhưng vẫn là giả thuyết. BA chưa vội đổi hướng
+dự án, cũng không bỏ qua: biến nó thành một câu hỏi đo được. Module 2 sẽ làm tiếp việc này.
+</Quiz>

@@ -3,7 +3,7 @@ import { collectErrors, LAB } from './helpers';
 
 test('no script errors on the main pages', async ({ page }) => {
   const errors = collectErrors(page);
-  for (const path of ['', 'introduction/', 'dsa/', 'rtos/', 'system-design/', LAB]) await page.goto(path);
+  for (const path of ['', 'introduction/', 'dsa/', 'rtos/', 'system-design/', 'business-analysis/', LAB]) await page.goto(path);
   expect(errors).toEqual([]);
 });
 
@@ -65,7 +65,7 @@ test('without JavaScript all content is visible', async ({ browser }) => {
   const page = await ctx.newPage();
   await page.goto('');
   await expect(page.locator('h1')).toBeVisible();
-  await expect(page.locator('.card')).toHaveCount(4);
+  await expect(page.locator('.card')).toHaveCount(5);
   for (const card of await page.locator('.card').all()) await expect(card).toBeVisible();
   await expect(page.locator('#sess-bsp li').first()).toHaveCSS('opacity', '1');
   await ctx.close();

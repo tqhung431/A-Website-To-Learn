@@ -1,0 +1,184 @@
+---
+title: BA làm gì — vấn đề trước giải pháp
+description: Business Analyst làm gì và không làm gì; đi từ "làm cái app" tới vấn đề, nhu cầu, yêu cầu; năm câu hỏi đầu tiên; problem statement; mục tiêu SMART và phạm vi.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import BaBridge from '../../../../components/diagrams/ba/BaBridge.astro';
+import ProblemLadder from '../../../../components/diagrams/ba/ProblemLadder.astro';
+
+## Business Analyst là ai?
+
+IIBA, hiệp hội nghề BA, định nghĩa phân tích nghiệp vụ là *"tạo điều kiện cho thay đổi bằng cách xác định nhu cầu và
+đề xuất giải pháp mang lại giá trị"*. Nói gọn hơn: **BA giúp một tổ chức làm đúng thứ cần làm**, trước khi tiền và
+thời gian được đổ vào làm cho đúng.
+
+<BaBridge />
+
+Một BA dành phần lớn thời gian cho bốn việc:
+
+| Việc | Câu hỏi BA tự hỏi | Sản phẩm thường gặp |
+| --- | --- | --- |
+| Hỏi và lắng nghe | Ai biết chuyện này? Họ thật sự cần gì? | Ghi chép phỏng vấn, biên bản workshop |
+| Phân tích, mô hình hoá | Việc đang diễn ra thế nào? Chỗ nào hỏng? | Sơ đồ quy trình, sơ đồ dữ liệu |
+| Viết rõ, đo được | Làm sao để dev, tester và sếp hiểu giống nhau? | User story, tiêu chí chấp nhận, BRD |
+| Kiểm chứng | Giải pháp có giải đúng vấn đề không? | Ma trận truy vết, kịch bản UAT |
+
+BA **không** phải người quyết định thay sếp, không phải người viết code, và không phải "thư ký ghi yêu cầu". Một
+BA chỉ chép lại "khách muốn app có tích điểm" là chưa làm việc; một BA hỏi "tích điểm để giải quyết điều gì, và ta sẽ
+đo nó thế nào" thì đã bắt đầu.
+
+## Vấn đề trước giải pháp
+
+Hầu như mọi dự án đều bắt đầu bằng một **giải pháp** được nói ra như một yêu cầu: "làm app", "mua phần mềm CRM",
+"thêm nút xuất Excel". Giải pháp đó có thể đúng, nhưng nếu không biết nó giải quyết vấn đề gì thì không ai chứng minh
+được là nó đúng, và cũng không ai biết khi nào thì xong.
+
+<ProblemLadder />
+
+Bốn từ hay bị dùng lẫn lộn, nên cần tách bạch ngay từ đầu:
+
+- **Vấn đề** (problem): điều đang sai, nhìn thấy được, tốt nhất là có số. *Giờ cao điểm khách chờ 9–12 phút.*
+- **Nhu cầu** (need): trạng thái cần đạt để vấn đề hết. *Khách lấy được đồ uống trong ≤ 4 phút.*
+- **Yêu cầu** (requirement): điều một giải pháp phải làm được để đáp ứng nhu cầu. *Khách đặt và trả tiền trước, chọn
+  giờ lấy.* Yêu cầu chưa nói gì về công nghệ.
+- **Giải pháp** (solution): cách cụ thể để thoả các yêu cầu. *Một app mobile, một trang web đặt trước, hay thêm một
+  quầy pha chế riêng cho đơn mang đi.*
+
+<Aside type="tip" title="Mẹo nhận ra giải pháp đội lốt yêu cầu">
+Nếu một câu có tên công nghệ hay tên màn hình ("app", "nút", "dashboard", "Excel"), đó là giải pháp. Hỏi lại:
+*"Nếu có cái đó rồi, điều gì sẽ khác đi? Mình đo điều đó bằng gì?"* Câu trả lời thường là vấn đề thật.
+</Aside>
+
+## Năm câu hỏi đầu tiên
+
+Bạn chưa cần biết BPMN hay user story để bắt đầu. Với một yêu cầu mới bất kỳ, năm câu hỏi này đã đưa bạn đi rất xa:
+
+1. **Vì sao, và vì sao bây giờ?** Điều gì xảy ra nếu không làm gì? Hạn chót đến từ đâu?
+2. **Ai bị ảnh hưởng?** Ai chịu vấn đề, ai sẽ dùng giải pháp, ai trả tiền, ai có thể chặn dự án?
+3. **Hiện tại việc diễn ra thế nào?** Từng bước, ai làm, mất bao lâu. Hãy đi xem tận nơi nếu được.
+4. **Thành công trông ra sao?** Con số nào thay đổi, từ bao nhiêu xuống bao nhiêu, trước ngày nào?
+5. **Cái gì không làm?** Phạm vi có ranh giới thì mới hoàn thành được.
+
+<AlgoCard name="Năm câu hỏi đầu tiên" gist="Hỏi với mọi yêu cầu mới, trước khi bàn giải pháp."
+  facts={[
+    ['Vì sao', 'Hậu quả nếu không làm gì? Hạn chót đến từ đâu?'],
+    ['Ai', 'Ai chịu vấn đề, ai dùng, ai trả tiền, ai có thể chặn?'],
+    ['Hiện tại', 'Từng bước, ai làm, mất bao lâu, chỗ nào chờ?'],
+    ['Thành công', 'Chỉ số nào, từ bao nhiêu tới bao nhiêu, trước ngày nào?'],
+    ['Không làm', 'Phạm vi: trong và ngoài, ghi rõ cả hai.'],
+  ]} />
+
+## Problem statement
+
+Câu trả lời cho câu hỏi 1 và 2 được gói vào **problem statement**: một đoạn ngắn mà ai trong dự án cũng đọc được và
+gật đầu. Khung dễ dùng nhất có bốn phần:
+
+```text
+Vấn đề:       <điều đang sai, có số liệu>
+ảnh hưởng tới: <ai>
+hậu quả là:    <thiệt hại cho khách hàng và cho tổ chức>
+giải pháp tốt sẽ: <kết quả mong muốn — không nêu công nghệ>
+```
+
+Một problem statement tốt **không chứa giải pháp**, có **ít nhất một con số**, và nói rõ con số đó **đến từ đâu**
+(đo thật hay ước lượng). Nếu chưa có số, ghi "chưa đo" và biến việc đo thành một việc phải làm: đó là kết quả có giá
+trị chứ không phải thất bại.
+
+## Mục tiêu SMART
+
+Câu hỏi 4, "thành công trông ra sao", được trả lời bằng **mục tiêu SMART**:
+
+<AlgoCard name="SMART" gist="Kiểm tra một mục tiêu có đo và chấm được hay không."
+  facts={[
+    ['S — Specific', 'Cụ thể: chỉ số nào, ở đâu, lúc nào. "Giờ cao điểm 7:00–8:30 ngày thường", không phải "nhanh hơn".'],
+    ['M — Measurable', 'Đo được: có mốc hiện tại (baseline) và đích. "Từ 9 phút xuống ≤ 4 phút."'],
+    ['A — Achievable', 'Khả thi với nguồn lực và thời gian có. Nếu không ai tin, mục tiêu vô dụng.'],
+    ['R — Relevant', 'Gắn với vấn đề trong problem statement, không phải một mục tiêu "tiện thì làm".'],
+    ['T — Time-bound', 'Có hạn: "trước 30/6/2027", và nói đo lúc nào.'],
+    ['Bẫy thường gặp', 'Đặt mục tiêu theo sản phẩm giao ("ra mắt app") thay vì kết quả ("khách chờ ít hơn").'],
+  ]} />
+
+Phân biệt **output** (thứ ta làm ra: một app, 3 màn hình) và **outcome** (điều thay đổi ở thế giới thật: khách chờ ít
+hơn, ít người bỏ về). Mục tiêu dự án nên là outcome. Output là phương tiện; bạn có thể ra mắt app đúng hạn mà khách
+vẫn xếp hàng như cũ.
+
+Một mục tiêu tốt thường đi kèm một **mục tiêu giữ hàng rào** (guardrail): thứ không được xấu đi khi ta tối ưu thứ
+khác. Giảm thời gian chờ bằng cách pha vội thì chất lượng đồ uống tụt; guardrail là "điểm đánh giá đồ uống không giảm".
+
+## Phạm vi: trong và ngoài
+
+Câu hỏi 5 cho ra bảng **phạm vi**. Viết cả hai cột, vì cột "ngoài phạm vi" mới là cột chặn được những yêu cầu chen vào
+giữa chừng:
+
+| Trong phạm vi | Ngoài phạm vi (lần này) |
+| --- | --- |
+| Đặt và trả trước cho khách lẻ, giờ cao điểm sáng | Tích điểm, khuyến mãi |
+| 12 cửa hàng hiện có | Giao hàng tận nơi |
+
+"Ngoài phạm vi" không có nghĩa là "không bao giờ": nó nghĩa là *không phải lần này*, và ai muốn đưa vào thì phải đi
+qua quy trình thay đổi (Module 7).
+
+## BA tạo ra gì trong track này
+
+Mỗi module để lại một sản phẩm, và sản phẩm sau dựa trên sản phẩm trước:
+
+| Module | Sản phẩm |
+| --- | --- |
+| 0 | Problem statement, mục tiêu SMART, phạm vi |
+| 1 | Bản đồ stakeholder, bảng RACI, kế hoạch phỏng vấn |
+| 2 | Ghi chép đã phân tích, nguyên nhân gốc |
+| 3 | Quy trình AS-IS và TO-BE |
+| 4 | User story và tiêu chí chấp nhận |
+| 5 | Story map, MVP |
+| 6 | Từ điển dữ liệu, wireframe |
+| 7 | Ma trận truy vết, kịch bản UAT |
+| 8 | BRD một trang và bài trình bày |
+
+## Tự kiểm tra
+
+<Quiz
+  q="Câu nào là một vấn đề (problem), không phải giải pháp?"
+  options={[
+    'Cần một app đặt trước có thanh toán online',
+    'Giờ cao điểm sáng, khách chờ trung vị 9 phút và khoảng 14 % bỏ về',
+    'Phải có màn hình theo dõi đơn cho barista',
+    'Nên tích hợp ví điện tử',
+  ]}
+  answer={1}
+>
+Ba lựa chọn còn lại đều nêu một thứ cần xây (app, màn hình, tích hợp). Chỉ lựa chọn thứ hai mô tả điều đang sai, với
+số liệu, mà không nói cách sửa.
+</Quiz>
+
+<Quiz
+  q="Mục tiêu nào SMART nhất?"
+  options={[
+    'Ra mắt app trước Tết',
+    'Khách hài lòng hơn với tốc độ phục vụ',
+    'Giảm thời gian chờ trung vị lúc 7:00–8:30 ngày thường từ 9 xuống ≤ 4 phút ở cả 12 cửa hàng, đo trước 30/6/2027',
+    'Giảm thời gian chờ càng nhiều càng tốt',
+  ]}
+  answer={2}
+>
+"Ra mắt app" là output, không phải outcome. "Hài lòng hơn" và "càng nhiều càng tốt" không có baseline, đích hay hạn.
+Lựa chọn thứ ba có chỉ số, phạm vi, mốc hiện tại, đích và thời hạn.
+</Quiz>
+
+<Quiz
+  q="Marketing đề nghị thêm tích điểm vào app trong lần đầu. Phạm vi đã ghi tích điểm là ngoài phạm vi. BA nên làm gì?"
+  options={[
+    'Thêm vào luôn vì marketing là bộ phận quan trọng',
+    'Từ chối thẳng, vì đã ghi ngoài phạm vi',
+    'Ghi nhận, hỏi tích điểm giải quyết vấn đề gì, và đưa vào quy trình thay đổi để người có quyền quyết định cân nhắc',
+    'Bỏ qua và chờ marketing quên',
+  ]}
+  answer={2}
+>
+Bảng phạm vi không để từ chối người khác, mà để mọi thay đổi được cân nhắc công khai: có lý do, có chi phí, và có
+người có quyền quyết định. BA không tự thêm vào, cũng không tự gạt đi.
+</Quiz>

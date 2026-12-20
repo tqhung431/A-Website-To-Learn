@@ -1,0 +1,192 @@
+---
+title: "Lab 1.1: Bản đồ stakeholder và bảng RACI"
+description: Từ biên bản cuộc họp khởi động dự án Cà phê Mây, tìm ít nhất mười stakeholder (kể cả người không có mặt), lập sổ stakeholder, xếp họ lên lưới quyền lực và quan tâm, và viết bảng RACI cho sáu việc lớn của dự án.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Cơ bản
+  requires: ['Lab 0.1', 'Bài "Các bên liên quan"']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Rubric from '../../../../components/ba/Rubric.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import CaseStakeholders from '../../../../components/diagrams/ba/CaseStakeholders.astro';
+
+## Mục tiêu
+
+- Tìm stakeholder bằng ba cách: danh sách câu hỏi, đi theo dòng công việc, và đọc giữa các dòng của biên bản.
+- Lập **sổ stakeholder** có quan tâm, mối lo và cách làm việc cho từng người.
+- Xếp stakeholder lên **lưới quyền lực / quan tâm** và giải thích lý do.
+- Viết **bảng RACI** đúng luật: mỗi hàng đúng một A, không hàng nào thiếu R.
+
+## Lý thuyết cần biết
+
+Đọc bài "Các bên liên quan". Bạn tiếp tục từ Lab 0.1: anh Quân đã đồng ý cho đo thêm 10 cửa hàng và muốn họp khởi
+động. Đây là biên bản bạn ghi trong buổi họp.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Biên bản" title="Họp khởi động dự án đặt trước — 16/12/2026, 45 phút" from="Có mặt: anh Quân (CEO), chị Lan (vận hành), anh Tuấn (IT nội bộ), Vy (marketing), BA">
+
+- **Anh Quân** nhắc lại muốn có thứ gì đó chạy trước Tết. Chấp nhận chạy thử 2 cửa hàng trước. "Tiền thì hỏi chị Hà,
+  chị ấy đi công tác tuần này."
+- **Chị Lan** lo barista ca sáng sẽ phải nhìn thêm một màn hình. "Anh Đức ở Láng Hạ là cửa hàng trưởng giỏi nhất,
+  nên hỏi anh ấy trước." Nhắc lại chuyện đơn công ty qua Zalo.
+- **Anh Tuấn**: POS hiện tại của SaoPOS, hợp đồng hết hạn tháng 9/2027. "Họ có API nhưng tính phí theo đơn, phải hỏi
+  lại." IT chỉ có anh và một bạn part-time, "làm app thì phải thuê ngoài".
+- **Vy** vẫn muốn tích điểm, "ít nhất là có chỗ để sau này gắn vào". Muốn app có màu thương hiệu mới (ra mắt tháng 3).
+- Thanh toán online: anh Tuấn nhắc phải có cổng thanh toán, "bên kế toán sẽ phải đối soát mỗi ngày".
+- Chưa ai nhắc tới: khách hàng sẽ được hỏi thế nào, ai nghiệm thu, ai đào tạo nhân viên.
+- Hẹn: BA gửi phạm vi bản nháp trước thứ Sáu 18/12.
+
+</CaseFile>
+
+## Các bước thực hành
+
+Mở tài liệu `ca-phe-may-01-stakeholders.md`. Giữ file của Lab 0.1 bên cạnh: phạm vi và danh sách câu hỏi ở đó dùng
+lại được.
+
+<Steps>
+
+1. **Liệt kê.** Viết mọi người hoặc nhóm nhắc tới trong biên bản. Rồi dùng sáu câu hỏi của bài lý thuyết (dùng, trả
+   tiền, vận hành, bị ảnh hưởng gián tiếp, có thể chặn, biết việc thật) để thêm người *không* có trong biên bản. Mục
+   tiêu: ít nhất 10.
+
+2. **Đi theo một đơn hàng.** Viết một dòng: khách đặt → thanh toán → quầy nhận → pha → khách lấy → tiền về → đối soát.
+   Ghi ai chạm vào từng bước. Có ai bạn chưa có trong danh sách không?
+
+3. **Lập sổ stakeholder** theo khung:
+
+   | Ai | Vai trò trong dự án | Quan tâm điều gì | Mối lo | Quyền (1–10) | Quan tâm (1–10) | Cách làm việc |
+   | --- | --- | --- | --- | --- | --- | --- |
+
+4. **Xếp lên lưới.** Vẽ lưới 2×2 (giấy hoặc bảng tính) và đặt từng người. Với hai người bạn phân vân nhất, viết một
+   câu lý do.
+
+5. **Viết bảng RACI** cho sáu việc, các cột là stakeholder chính (5–7 cột là đủ):
+   chốt phạm vi lần đầu · cung cấp số liệu thời gian chờ · viết yêu cầu · chọn đơn vị làm phần mềm ·
+   nghiệm thu chạy thử (UAT) · đào tạo nhân viên cửa hàng.
+
+6. **Kiểm tra RACI**: mỗi hàng đúng một A, không hàng nào thiếu R, không ai là A ở quá nửa số hàng. Ghi lại
+   mọi điểm bạn **đoán** chứ chưa được ai xác nhận.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Có ít nhất 10 stakeholder, trong đó ít nhất 4 người **không** có mặt trong buổi họp.',
+  'Có chị Hà (tài chính), barista, khách hàng, SaoPOS và kế toán.',
+  'Mỗi dòng trong sổ có một mối lo cụ thể, không chỉ "muốn dự án thành công".',
+  'Chị Hà ở ô quyền cao (giữ hài lòng hoặc quản lý chặt), không ở "theo dõi".',
+  'Barista và khách hàng ở ô "thông tin đầy đủ", và cách làm việc là phỏng vấn hoặc quan sát.',
+  'Mỗi hàng RACI có đúng một A.',
+  'Không hàng nào thiếu R.',
+  'Hàng "nghiệm thu" và "đào tạo" có người cụ thể, dù biên bản chưa nhắc.',
+  'Có danh sách các điểm đoán cần xác nhận.',
+]} />
+
+<ModelAnswer title="Lab 1.1 — một lời giải tốt">
+
+**1–2. Danh sách và dòng công việc**
+
+Khách đặt (*khách văn phòng, khách lẻ, người đặt hộ ở công ty*) → thanh toán (*cổng thanh toán, kế toán*) → quầy nhận
+(*barista, cửa hàng trưởng*) → pha (*barista*) → khách lấy → tiền về và đối soát (*kế toán cửa hàng, chị Hà*) → hệ
+thống ghi đơn (*SaoPOS, anh Tuấn*). Thêm: *đơn vị làm phần mềm thuê ngoài* (chưa chọn) và *Vy* (thương hiệu).
+
+**3. Sổ stakeholder (rút gọn)**
+
+| Ai | Vai trò | Quan tâm | Mối lo | Quyền | Quan tâm | Cách làm việc |
+| --- | --- | --- | --- | --- | --- | --- |
+| Anh Quân, CEO | Nhà tài trợ, chốt cuối | Không mất khách văn phòng; có kết quả trước Tết | Chậm hơn đối thủ | 9 | 7 | Tóm tắt mỗi tuần, chốt ở các mốc |
+| Chị Lan, vận hành | Chủ yêu cầu hằng ngày | Khách chờ ít, nhân viên đỡ quá tải | Thêm màn hình, thêm việc cho barista | 8 | 9 | Họp 30 phút mỗi tuần |
+| Chị Hà, tài chính | Duyệt ngân sách | Chi phí, phí giao dịch, dòng tiền | Phí theo đơn của SaoPOS và cổng thanh toán | 8 | 4 → 8 | Một trang chi phí trước mốc duyệt |
+| Anh Tuấn, IT | Tích hợp, vận hành hệ thống | Làm được với 1,5 người | Bị giao bảo trì app thuê ngoài | 6 | 8 | Hỏi ý mọi quyết định kỹ thuật |
+| Vy, marketing | Thương hiệu, tích điểm | Màu thương hiệu mới, tích điểm sau này | Bị gạt khỏi dự án | 4 | 6 | Báo phạm vi, hỏi ý về giao diện |
+| Anh Đức, cửa hàng trưởng Láng Hạ | Người dùng, chạy thử | Ca sáng trơn tru | Thử nghiệm làm rối giờ cao điểm | 4 | 9 | Phỏng vấn, quan sát tại quầy |
+| Barista ca sáng | Người dùng hằng ngày | Ít việc thừa, đơn rõ ràng | Hai nguồn đơn lẫn lộn, bị trách khi chậm | 2 | 8 | Quan sát, phỏng vấn ngắn sau ca |
+| Khách văn phòng (và người đặt hộ) | Người dùng cuối | Lấy nhanh, biết trước giờ lấy | Đặt rồi vẫn phải chờ | 3 | 9 | Phỏng vấn 5–8 khách, khảo sát ngắn |
+| SaoPOS | Nhà cung cấp POS | Giữ hợp đồng, phí API | Bị thay thế năm 2027 | 3 | 2 | Hỏi giá và tài liệu API qua anh Tuấn |
+| Kế toán cửa hàng | Đối soát tiền | Số khớp mỗi ngày | Thêm một nguồn tiền phải đối chiếu | 1 | 2 | Hỏi quy trình đối soát hiện tại |
+| Đơn vị làm phần mềm (chưa chọn) | Xây giải pháp | Yêu cầu rõ, phạm vi ổn định | Yêu cầu đổi liên tục | — | — | Thêm vào sổ khi đã chọn |
+
+**4. Lưới**
+
+<CaseStakeholders />
+
+Hai điểm phân vân: *chị Hà* đặt ở "giữ hài lòng" lúc này, nhưng sẽ chuyển lên "quản lý chặt" ngay khi có con số phí
+giao dịch. *Anh Tuấn* có quyền trung bình về tổ chức, nhưng có quyền chặn thật sự về kỹ thuật (tích hợp POS), nên được
+xếp sát ranh giới "quản lý chặt".
+
+**5. RACI**
+
+| Việc | Anh Quân | Chị Lan | Chị Hà | Anh Tuấn | BA | Anh Đức |
+| --- | --- | --- | --- | --- | --- | --- |
+| Chốt phạm vi lần đầu | A | C | C | C | R | I |
+| Cung cấp số liệu thời gian chờ | I | A | — | — | C | R |
+| Viết yêu cầu | I | C | — | C | A, R | C |
+| Chọn đơn vị làm phần mềm | A | C | C | R | C | — |
+| Nghiệm thu chạy thử (UAT) | I | A | — | C | R | R |
+| Đào tạo nhân viên cửa hàng | — | A | — | C | C | R |
+
+Một người vừa là A vừa là R (BA ở hàng "viết yêu cầu") là bình thường. Anh Quân là A ở 2/6 hàng, đúng vai nhà tài trợ:
+ông chốt tiền và phạm vi, không chốt chi tiết vận hành.
+
+**6. Điểm đoán cần xác nhận**
+
+1. Chị Hà có thật là người duyệt ngân sách, hay anh Quân tự duyệt dưới một mức nào đó?
+2. Chị Lan có đồng ý là A của nghiệm thu không, hay muốn anh Quân ký?
+3. Anh Đức có thời gian làm R cho đào tạo trong tháng 1 không (gần Tết là mùa đông khách)?
+4. Ai bên khách hàng có thể giới thiệu người đặt hộ ở các công ty quanh Láng Hạ?
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Danh sách chỉ có người trong phòng họp.** Người vắng mặt thường là người có thể chặn dự án (tài chính) hoặc người
+  biết việc thật (barista). Đi lại dòng công việc một lần nữa.
+- **"Khách hàng" là một dòng duy nhất.** Khách lẻ, khách văn phòng và người đặt hộ cho cả phòng có nhu cầu khác nhau.
+  Tách khi nhu cầu hoặc cách tiếp cận khác nhau.
+- **RACI có cả cột chữ C.** Hỏi ý tất cả mọi người về mọi thứ là cách chắc chắn để không chốt được gì. Chỉ C khi ý
+  của người đó có thể thay đổi kết quả.
+- **BA là A của chốt phạm vi.** BA soạn và đề xuất (R), nhưng phạm vi là quyết định kinh doanh, thuộc người có tiền và
+  có quyền (A).
+
+## Bài tập mở rộng
+
+1. Thêm một cột "Thái độ hiện tại" (ủng hộ / trung lập / phản đối) và "Thái độ cần có". Với ai khoảng cách lớn nhất,
+   và bạn làm gì để thu hẹp?
+2. Viết một **kế hoạch truyền thông** một bảng: mỗi stakeholder nhận gì, bao lâu một lần, qua kênh nào, ai gửi.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Biên bản không nhắc tới kế toán cửa hàng. Vì sao bài mẫu vẫn đưa họ vào sổ?"
+  options={[
+    'Vì sổ càng dài càng tốt',
+    'Vì thanh toán online tạo thêm một nguồn tiền họ phải đối soát mỗi ngày',
+    'Vì kế toán có quyền chặn dự án',
+    'Vì anh Quân yêu cầu',
+  ]}
+  answer={1}
+>
+Đi theo dòng công việc (tiền về → đối soát) làm lộ ra họ. Quyền và quan tâm của họ đều thấp, nhưng nếu không được hỏi
+quy trình đối soát, yêu cầu báo cáo tiền online sẽ thiếu.
+</Quiz>
+
+<Quiz
+  q="Hàng “Nghiệm thu chạy thử” có hai R (BA và anh Đức) và một A (chị Lan). Bảng này có đúng luật không?"
+  options={[
+    'Sai, mỗi hàng chỉ được một R',
+    'Đúng: nhiều người cùng làm được, chỉ cần đúng một người chốt',
+    'Sai, CEO phải là A của nghiệm thu',
+    'Sai, BA không được nghiệm thu',
+  ]}
+  answer={1}
+>
+Luật là đúng một **A** mỗi hàng; số R thì tuỳ việc. BA chuẩn bị kịch bản, anh Đức chạy ở cửa hàng, chị Lan ký.
+</Quiz>

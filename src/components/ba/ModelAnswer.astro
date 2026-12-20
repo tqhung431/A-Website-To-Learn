@@ -1,0 +1,17 @@
+---
+/**
+ * A worked answer for a lab task, closed by default: do the task first, then open it and compare.
+ *
+ *   <ModelAnswer title="Problem statement mẫu">...markdown...</ModelAnswer>
+ */
+interface Props { title?: string }
+const { title = 'Bài mẫu' } = Astro.props;
+---
+<details class="algo answer not-content">
+  <summary>
+    <span class="algo-tag">Bài mẫu</span>
+    <span class="algo-name">{title}</span>
+    <span class="algo-gist">Tự làm trước, rồi mới mở ra so sánh. Bài mẫu là một lời giải tốt, không phải lời giải duy nhất.</span>
+  </summary>
+  <div class="algo-body answer-body"><slot /></div>
+</details>

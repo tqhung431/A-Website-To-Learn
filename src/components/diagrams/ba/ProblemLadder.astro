@@ -1,0 +1,32 @@
+---
+// Module 0: from the request as first said to the solution, one rung at a time, with the coffee-chain case.
+import Figure from '../Figure.astro';
+const rungs: [string, string, string[], string][] = [
+  ['Yêu cầu ban đầu', 'điều người ta nói', ['“Làm app đặt', 'trước cho mình”'], 'bx'],
+  ['Vấn đề', 'điều đang sai', ['Giờ cao điểm khách', 'chờ 9–12 phút,', '~14 % bỏ về'], 'bx-bad'],
+  ['Nhu cầu', 'điều cần đạt', ['Khách lấy được đồ', 'uống trong ≤ 4 phút', 'lúc 7:00–8:30'], 'bx-acc'],
+  ['Yêu cầu', 'điều hệ thống làm', ['Khách đặt và trả', 'trước, chọn giờ lấy;', 'quầy thấy hàng đợi'], 'bx-acc'],
+  ['Giải pháp', 'cách làm cụ thể', ['App, web đặt trước,', 'hay thêm một quầy', 'pha chế?'], 'bx-ok'],
+];
+const X = (i: number) => 14 + i * 142;
+---
+<Figure id="ba-ladder" w={720} h={250} minWidth={620}
+  title="Từ yêu cầu ban đầu tới giải pháp"
+  desc="Năm bậc. Yêu cầu ban đầu, điều người ta nói: làm app đặt trước. Vấn đề, điều đang sai: giờ cao điểm khách chờ 9 đến 12 phút, khoảng 14 phần trăm bỏ về. Nhu cầu, điều cần đạt: khách lấy được đồ uống trong tối đa 4 phút lúc 7 giờ đến 8 giờ 30. Yêu cầu, điều hệ thống làm: khách đặt và trả trước, chọn giờ lấy, quầy thấy hàng đợi. Giải pháp, cách làm cụ thể: app, web đặt trước hay thêm một quầy pha chế. Mũi tên quay lại từ giải pháp về vấn đề: mọi giải pháp được so với vấn đề."
+  caption="Người ta thường bắt đầu ở bậc đầu và nhảy thẳng tới bậc cuối. Việc của BA là đi lại các bậc ở giữa: khi đã rõ vấn đề và nhu cầu, “app” chỉ còn là một trong vài giải pháp để so sánh.">
+  {rungs.map(([name, sub, ex, cls], i) => (
+    <>
+      <rect class={cls} x={X(i)} y="34" width="124" height="46" rx="8" />
+      <text class="t-b t-mid" x={X(i) + 62} y="55">{name}</text>
+      <text class="t-sm t-muted t-mid" x={X(i) + 62} y="71">{sub}</text>
+      {ex.map((line, j) => <text class="t-sm t-mid" x={X(i) + 62} y={106 + j * 16}>{line}</text>)}
+      {i < 4 && <line class="ln" x1={X(i) + 126} y1="57" x2={X(i + 1) - 4} y2="57" marker-end="url(#ba-ladder-arr)" />}
+    </>
+  ))}
+  <text class="t-sm t-muted" x="14" y="22">bậc 1</text>
+  <text class="t-sm t-muted t-end" x="706" y="22">bậc 5</text>
+  <rect class="bx-ghost" x={X(0) - 6} y="92" width="708" height="66" rx="8" />
+  <text class="t-sm t-muted" x="14" y="176">ví dụ: chuỗi Cà phê Mây</text>
+  <path class="ln-acc dash" d={`M ${X(4) + 62} 160 C ${X(4) + 62} 225, ${X(1) + 62} 225, ${X(1) + 62} 162`} marker-end="url(#ba-ladder-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x={(X(1) + X(4)) / 2 + 62} y="242">mọi giải pháp được chấm điểm theo vấn đề, không theo độ “xịn”</text>
+</Figure>
