@@ -1,0 +1,68 @@
+---
+// Folded reminder for breadth-first search: a queue explores the graph layer by layer from the source.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const P: Record<string, [number, number]> = { G: [50, 120], A: [160, 55], B: [160, 185], C: [290, 120], D: [290, 215], E: [410, 150], F: [520, 150] };
+const E: [string, string][] = [['G', 'A'], ['G', 'B'], ['A', 'C'], ['B', 'C'], ['B', 'D'], ['C', 'E'], ['D', 'E'], ['E', 'F']];
+const adj: Record<string, string[]> = {};
+for (const [a, b] of E) { (adj[a] ??= []).push(b); (adj[b] ??= []).push(a); }
+for (const k in adj) adj[k].sort();
+const QY = 270, QX = (i: number) => 90 + i * 50;
+const r = new Rec();
+for (const k in P) r.def(k, {}).def(`d${k}`, { t: '' }).def(`q${k}`, { x: QX(0), y: QY, s: 'hide' });
+for (const [a, b] of E) r.def(`e${a}${b}`, {});
+const ek = (a: string, b: string) => (E.some(([x, y]) => x === a && y === b) ? `e${a}${b}` : `e${b}${a}`);
+const code = [
+  'dist[src] = 0;  parent[src] = src;  push(src);',
+  'while (!queue_empty()) {',
+  '    u = pop();',
+  '    for each v in adj[u]:',
+  '        if (dist[v] == UNSEEN) { dist[v] = dist[u] + 1;  parent[v] = u;  push(v); }',
+  '}',
+];
+const q: string[] = [];
+const dist: Record<string, number> = {};
+const qset = () => Object.fromEntries(q.map((k, i) => [`q${k}`, { x: QX(i), y: QY, s: '' }]));
+dist.G = 0; q.push('G');
+r.step(0, 'Tìm route ít bước nhất từ gateway G tới mọi router. G cách chính nó 0 bước; đưa G vào hàng đợi.', { G: { s: 'act' }, dG: { t: '0' }, ...qset() });
+while (q.length) {
+  const u = q.shift()!;
+  r.step(2, `Lấy ${u} ra khỏi đầu hàng đợi (cách G ${dist[u]} bước). Hàng đợi bảo đảm xét hết mọi router cách ${dist[u]} bước trước khi tới router cách ${dist[u] + 1} bước.`,
+    { [u]: { s: 'act' }, [`q${u}`]: { s: 'hide' }, ...qset() });
+  const found = adj[u].filter((v) => dist[v] === undefined);
+  if (!found.length) { r.step(3, `Mọi láng giềng của ${u} đã có khoảng cách: không thêm gì.`, { [u]: { s: 'ok' } }); continue; }
+  const set: Record<string, { s?: string; t?: string; x?: number; y?: number }> = { [u]: { s: 'ok' } };
+  for (const v of found) { dist[v] = dist[u] + 1; q.push(v); set[v] = { s: 'act' }; set[`d${v}`] = { t: String(dist[v]) }; set[ek(u, v)] = { s: 'ok' }; }
+  r.step(4, `Láng giềng chưa gặp của ${u}: ${found.join(', ')}. Ghi khoảng cách ${dist[u] + 1}, parent = ${u}, cho vào cuối hàng đợi.`, { ...set, ...qset() });
+}
+r.step(5, 'Hàng đợi rỗng: xong, O(V + E). Đường ngắn nhất tới F đọc ngược theo parent: F ← E ← C ← A ← G, 4 bước. Các cạnh xanh tạo thành cây BFS.');
+---
+<AlgoCard name="BFS (duyệt theo chiều rộng)"
+  gist="Dùng hàng đợi, đi từ nguồn ra từng lớp: mọi đỉnh cách 1 bước, rồi mọi đỉnh cách 2 bước…"
+  facts={[
+    ['Thời gian', '`O(V + E)`: mỗi đỉnh vào hàng đợi một lần, mỗi cạnh được xét một (có hướng) hay hai lần (vô hướng).'],
+    ['Bộ nhớ', '`O(V)` cho `dist`, `parent` và hàng đợi; hàng đợi kích thước cố định V là đủ.'],
+    ['Kết quả', 'đường ít cạnh nhất trên đồ thị không trọng số; đọc ngược `parent` để dựng đường.'],
+    ['Dùng khi', 'route ít bước nhất trong mạng mesh, lan truyền theo lớp, tìm thành phần liên thông.'],
+    ['Không dùng khi', 'cạnh có trọng số khác nhau: cần Dijkstra (thay hàng đợi bằng heap).'],
+    ['Bẫy', 'đánh dấu đã thăm lúc lấy ra thay vì lúc cho vào (một đỉnh vào hàng đợi nhiều lần); dùng stack thay cho queue thành DFS.'],
+  ]}>
+  <Stepper id="dsa-a-bfs" w={560} h={306} code={code} init={r.init} steps={r.steps}
+    title="BFS từ gateway G"
+    desc="Đồ thị G nối A và B; A, B nối C; B nối D; C, D nối E; E nối F. BFS từ G: lớp 1 là A, B; lớp 2 là C, D; lớp 3 là E; lớp 4 là F. Đường tới F là G, A, C, E, F.">
+    {E.map(([a, b]) => <g data-k={`e${a}${b}`}><line class="ln" x1={P[a][0]} y1={P[a][1]} x2={P[b][0]} y2={P[b][1]} /></g>)}
+    {Object.entries(P).map(([k, [x, y]]) => (
+      <>
+        <g data-k={k}><rect class="bx" x={x - 20} y={y - 18} width="40" height="36" rx="18" /><text class="t-mono t-mid t-b" x={x} y={y + 5}>{k}</text></g>
+        <g data-k={`d${k}`}><text class="t-sm t-mono t-acc" x={x + 24} y={y - 18}></text></g>
+      </>
+    ))}
+    <text class="t-sm t-b" x="10" y={QY + 20}>queue</text>
+    {Object.keys(P).map((k) => (
+      <g data-k={`q${k}`}><rect class="bx-acc" x="0" y="0" width="40" height="30" rx="4" /><text class="t-mono t-mid t-b" x="20" y="20">{k}</text></g>
+    ))}
+    <text class="t-sm t-muted" x="300" y="22">số nhỏ cạnh đỉnh: số bước từ G</text>
+  </Stepper>
+</AlgoCard>

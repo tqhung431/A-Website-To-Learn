@@ -11,6 +11,8 @@ import KnapsackOrder from '../../../../components/diagrams/dsa/KnapsackOrder.ast
 import EditDistance from '../../../../components/diagrams/dsa/EditDistance.astro';
 import FibOverlap from '../../../../components/diagrams/dsa/FibOverlap.astro';
 import LcsDiff from '../../../../components/diagrams/dsa/LcsDiff.astro';
+import KnapsackCard from '../../../../components/algo/dsa/KnapsackCard.astro';
+import EditDistanceCard from '../../../../components/algo/dsa/EditDistanceCard.astro';
 
 ## Ý tưởng
 
@@ -63,6 +65,8 @@ Cách "lấy tính năng có điểm trên mỗi KiB cao nhất trước" rất 
 1024 KiB, greedy được 555 điểm, DP được 565: greedy lấy `compression` (72 KiB, 25 điểm, tỉ lệ tốt) rồi không còn chỗ cho
 `debug-log` (120 KiB, 35 điểm). Greedy chỉ tối ưu cho knapsack **phân số** (được lấy một phần).
 
+<KnapsackCard />
+
 ## Edit distance
 
 "Did you mean CONFIG_VFAT_FS?" — `git` gợi ý lệnh gõ sai theo cùng ý tưởng: tìm từ có **khoảng cách chỉnh sửa** nhỏ nhất.
@@ -80,6 +84,8 @@ Mỗi hàng chỉ cần hàng trên: **hai hàng** là đủ, O(|b|) bộ nhớ 
 Vì sao cần nó cho Kconfig? Một fragment có `CONFIG_VFAT_FSS=y` (gõ thừa một chữ) không gây lỗi build nào: Kconfig bỏ qua
 symbol không tồn tại. `merge_config.sh` chỉ in "Value requested for CONFIG_VFAT_FSS not in final .config" ở cuối một
 đống output. Lab 7.2 làm công cụ kiểm tra fragment và gợi ý tên đúng.
+
+<EditDistanceCard />
 
 ## LCS và diff
 

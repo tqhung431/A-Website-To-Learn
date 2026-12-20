@@ -13,6 +13,8 @@ import BitTricks from '../../../../components/diagrams/dsa/BitTricks.astro';
 import Endianness from '../../../../components/diagrams/dsa/Endianness.astro';
 import ZeroArea from '../../../../components/diagrams/dsa/ZeroArea.astro';
 import Fragmentation from '../../../../components/diagrams/dsa/Fragmentation.astro';
+import BitFieldCard from '../../../../components/algo/dsa/BitFieldCard.astro';
+import BitmapCard from '../../../../components/algo/dsa/BitmapCard.astro';
 
 ## Vì sao bit quan trọng với BSP
 
@@ -86,6 +88,8 @@ Bản kernel còn kiểm tra lúc biên dịch: mask phải là hằng số, và
 
 Nhiều SoC tránh RMW bằng cặp thanh ghi **set/clear**: BCM2711 có `GPSET0` và `GPCLR0` — ghi 1 vào bit `n` của `GPSET0`
 bật GPIO `n`, bit 0 không ảnh hưởng gì. Một lần ghi, không cần đọc, không cần khoá.
+
+<BitFieldCard />
 
 ## popcount, ffs, fls, lũy thừa của 2
 
@@ -167,6 +171,8 @@ chỉ 4 MiB — yêu cầu 8 MiB thất bại. Đó là lý do CMA thường đ�
 buffer lớn **sớm** (lúc probe) thay vì mỗi lần mở thiết bị.
 
 <Fragmentation />
+
+<BitmapCard />
 
 ## Tự kiểm tra
 

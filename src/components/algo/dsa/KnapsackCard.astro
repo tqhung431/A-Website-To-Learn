@@ -1,0 +1,66 @@
+---
+// Folded reminder for 0/1 knapsack: a table of best values per item prefix and budget, then a walk back.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const items: [string, number, number][] = [['A', 2, 3], ['B', 3, 4], ['C', 4, 5], ['D', 5, 6]];
+const W = 5, n = items.length;
+const CX = (c: number) => 170 + c * 56, RY = (i: number) => 44 + i * 34;
+const best: number[][] = [Array(W + 1).fill(0)];
+for (let i = 1; i <= n; i++) {
+  const [, s, v] = items[i - 1];
+  best.push([...Array(W + 1).keys()].map((c) => Math.max(best[i - 1][c], s <= c ? best[i - 1][c - s] + v : -1)));
+}
+const r = new Rec();
+for (let i = 0; i <= n; i++) for (let c = 0; c <= W; c++) r.def(`c${i}${c}`, { t: i === 0 ? '0' : '' });
+const code = [
+  'for (i = 1; i <= n; i++)',
+  '    for (c = 0; c <= W; c++) {',
+  '        best[i][c] = best[i-1][c];                              // skip item i',
+  '        if (size[i] <= c)',
+  '            best[i][c] = max(best[i][c], best[i-1][c - size[i]] + value[i]);   // take it',
+  '    }',
+  '// walk back from best[n][W]: if best[i][c] != best[i-1][c], item i was taken',
+];
+const row = (i: number) => Object.fromEntries([...Array(W + 1).keys()].map((c) => [`c${i}${c}`, { t: String(best[i][c]), s: 'act' }]));
+r.step(0, 'best[i][c] = giá trị lớn nhất dùng được i tính năng đầu với ngân sách c KB. Hàng 0 (chưa có tính năng nào) toàn 0.');
+r.step(4, 'Hàng A (2 KB, giá trị 3): ngân sách từ 2 KB trở lên thì lấy A được, giá trị 3.', row(1));
+r.step(2, 'Hàng B, c = 0..2: B nặng 3 KB, không vừa; chép từ hàng trên.', Object.fromEntries([0, 1, 2].map((c) => [`c2${c}`, { t: String(best[2][c]), s: 'act' }])));
+r.step(4, 'Hàng B, c = 5: bỏ B thì được best[A][5] = 3; lấy B thì được best[A][5 − 3] + 4 = 3 + 4 = 7. Lấy max: 7.',
+  { c15: { s: 'act' }, c12: { s: 'act' }, c25: { t: String(best[2][5]), s: 'ok' }, c23: { t: String(best[2][3]) }, c24: { t: String(best[2][4]) } });
+r.step(4, 'Hàng C (4 KB, giá trị 5): chỉ c = 4 có lợi (5 > 4). c = 5: lấy C còn 1 KB, được 5 < 7; giữ 7.', row(3));
+r.step(4, 'Hàng D (5 KB, giá trị 6): lấy D hết cả 5 KB, chỉ được 6 < 7; cả hàng giống hàng trên.', row(4));
+r.step(6, `Đáp án ở ô cuối: best[D][5] = ${best[n][W]}. Giờ đi ngược để biết đã chọn tính năng nào.`, { [`c${n}${W}`]: { s: 'ok' } });
+let c = W;
+for (let i = n; i >= 1; i--) {
+  const [name, s] = items[i - 1];
+  if (best[i][c] !== best[i - 1][c]) {
+    r.step(6, `best[${name}][${c}] = ${best[i][c]} khác ô ngay trên (${best[i - 1][c]}): ${name} được chọn. Trừ ${s} KB, còn ${c - s} KB.`, { [`c${i}${c}`]: { s: 'ok' }, [`c${i - 1}${c - s}`]: { s: 'ok' } }, true);
+    c -= s;
+  } else r.step(6, `best[${name}][${c}] = ô ngay trên: không chọn ${name}.`, { [`c${i - 1}${c}`]: { s: 'ok' } }, true);
+}
+r.step(6, 'Chọn A + B: 5 KB, giá trị 7. Bảng (n + 1) × (W + 1): O(n·W) thời gian; chỉ giữ một hàng thì O(W) bộ nhớ (duyệt c từ lớn xuống nhỏ).', {}, true);
+---
+<AlgoCard name="Quy hoạch động: knapsack 0/1"
+  gist="Mỗi món lấy hoặc không. Lưu đáp án cho mọi tiền tố món và mọi ngân sách nhỏ hơn, rồi dựng dần lên."
+  facts={[
+    ['Thời gian', '`O(n·W)` với n món, W ngân sách; là pseudo-polynomial, W lớn (byte thay cho KB) thì bảng phình to.'],
+    ['Bộ nhớ', '`O(n·W)` để còn đi ngược; chỉ cần giá trị thì `O(W)` với một hàng, duyệt c từ W về 0.'],
+    ['Công thức', '`best[i][c] = max(best[i-1][c], best[i-1][c - size] + value)` khi `size <= c`.'],
+    ['Dùng khi', 'chọn tính năng vào flash, chọn task vào ngân sách CPU, mọi bài "chọn tập con, tổng chi phí giới hạn".'],
+    ['Không dùng', 'greedy theo giá trị trên mỗi KB: nhanh nhưng có thể sai với 0/1 (chỉ đúng khi được lấy một phần món).'],
+    ['Bẫy', 'duyệt c tăng dần với mảng một hàng (thành knapsack không giới hạn, một món lấy nhiều lần); nhầm chỉ số i với i − 1; tràn khi cộng giá trị lớn.'],
+  ]}>
+  <Stepper id="dsa-a-knap" w={520} h={220} code={code} init={r.init} steps={r.steps}
+    title="Bảng knapsack 0/1, ngân sách 5 KB"
+    desc="Bốn tính năng: A 2 KB giá trị 3, B 3 KB giá trị 4, C 4 KB giá trị 5, D 5 KB giá trị 6. Điền bảng theo hàng; ô cuối là 7. Đi ngược: D, C không được chọn; B được chọn, còn 2 KB; A được chọn. Kết quả A cộng B, giá trị 7.">
+    <text class="t-sm t-muted" x="10" y="20">món (KB, giá trị)</text>
+    <text class="t-sm t-muted t-mid" x={CX(0) + 24} y="20">c = 0</text>
+    {[...Array(W)].map((_, c) => <text class="t-sm t-mono t-mid t-muted" x={CX(c + 1) + 24} y="20">{c + 1}</text>)}
+    {['—', ...items.map(([k, s, v]) => `${k} (${s}, ${v})`)].map((t, i) => <text class="t-sm t-mono" x="10" y={RY(i) + 19}>{t}</text>)}
+    {[...Array(n + 1)].map((_, i) => [...Array(W + 1)].map((_, c) => (
+      <g data-k={`c${i}${c}`}><rect class="bx" x={CX(c)} y={RY(i)} width="48" height="28" rx="3" /><text class="t-mono t-mid t-b" x={CX(c) + 24} y={RY(i) + 19}></text></g>
+    )))}
+  </Stepper>
+</AlgoCard>

@@ -11,6 +11,8 @@ import HashPipeline from '../../../../components/diagrams/dsa/HashPipeline.astro
 import Hlist from '../../../../components/diagrams/dsa/Hlist.astro';
 import LinearProbe from '../../../../components/diagrams/dsa/LinearProbe.astro';
 import HashSpread from '../../../../components/diagrams/dsa/HashSpread.astro';
+import ChainCard from '../../../../components/algo/dsa/ChainCard.astro';
+import ProbeCard from '../../../../components/algo/dsa/ProbeCard.astro';
 
 ## Vì sao cần hash table
 
@@ -137,6 +139,8 @@ hash_del(&dev->hnode);
 
 `hash_for_each_possible` duyệt **cả bucket**, nên vòng lặp vẫn phải so khoá: hai khoá khác nhau có thể vào cùng bucket.
 
+<ChainCard />
+
 ## Open addressing: linear probing
 
 Không có danh sách: mọi phần tử nằm ngay trong mảng slot. Va chạm thì thử slot kế tiếp, `i = (i + 1) & (cap - 1)`, cho
@@ -163,6 +167,8 @@ khác là "backward shift deletion", dời các phần tử phía sau lên lấp
 
 Linear probing có nhược điểm **primary clustering**: các khoá va chạm nối thành dải dài, và một dải dài thì càng dễ bị khoá
 mới rơi vào để dài thêm. Đây là lý do giữ α ≤ 0,75, và là lý do hàm băm quan trọng hơn với open addressing so với chaining.
+
+<ProbeCard />
 
 ## Số liệu đo thật
 

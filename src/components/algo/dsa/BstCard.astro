@@ -1,0 +1,62 @@
+---
+// Folded reminder for a binary search tree: insert by walking down, delete a node with two children.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const P: Record<number, [number, number]> = {
+  50: [280, 30], 30: [150, 90], 70: [410, 90], 20: [85, 150], 40: [215, 150], 60: [345, 150], 80: [475, 150], 45: [250, 210],
+};
+const E: [number, number][] = [[50, 30], [50, 70], [30, 20], [30, 40], [70, 60], [70, 80], [40, 45]];
+const r = new Rec();
+Object.entries(P).forEach(([k, [x, y]]) => r.def(`n${k}`, { x, y, s: 'hide' }));
+E.forEach(([a, b]) => r.def(`e${b}`, { s: 'hide' }));
+const code = [
+  'struct node **link = &root, *parent = NULL;',
+  'while (*link) {',
+  '    parent = *link;',
+  '    link = key < parent->key ? &parent->left : &parent->right;',
+  '}',
+  '*link = n;  n->parent = parent;          // new node is always a leaf',
+  '// delete n with two children:',
+  'succ = leftmost(n->right);   // smallest key bigger than n',
+  'move succ into n\'s place; succ->right takes succ\'s old place',
+];
+r.step(0, 'Cây rỗng. Quy tắc: mọi khoá bên trái nhỏ hơn node, mọi khoá bên phải lớn hơn.');
+const path: Record<number, string> = { 30: '30 < 50: trái', 70: '70 > 50: phải', 20: '20 < 50, 20 < 30', 40: '40 < 50, 40 > 30', 60: '60 > 50, 60 < 70', 80: '80 > 50, 80 > 70' };
+r.step(5, 'Chèn 50: cây rỗng, 50 làm gốc.', { n50: { s: 'act' } });
+for (const k of [30, 70, 20, 40, 60, 80]) r.step(5, `Chèn ${k}: ${path[k]}, gặp chỗ trống thì gắn vào đó.`, { [`n${k}`]: { s: 'act' }, [`e${k}`]: { s: 'act' } });
+r.step(3, 'Chèn 45: so với gốc, 45 < 50 nên đi trái.', { n50: { s: 'act' } });
+r.step(3, '45 > 30 nên đi phải.', { n30: { s: 'act' } });
+r.step(3, '45 > 40 nên đi phải. Con phải của 40 trống: vòng lặp dừng.', { n40: { s: 'act' } });
+r.step(5, 'Gắn 45 làm con phải của 40. Chèn tốn O(chiều cao): 3 lần so sánh cho 8 node.', { n45: { s: 'act' }, e45: { s: 'act' } });
+r.step(6, 'Xoá 30: nó có hai con nên không gỡ thẳng được.', { n30: { s: 'bad' } }, true);
+r.step(7, 'Successor của 30 là node nhỏ nhất bên phải nó: sang phải tới 40, rồi đi trái hết mức. 40 không có con trái, nên successor là 40.', { n40: { s: 'act' } }, true);
+r.step(8, '40 lên thế chỗ 30, con phải của 40 (là 45) lên thế chỗ 40. Thứ tự vẫn đúng: 40 lớn hơn mọi node bên trái và nhỏ hơn mọi node bên phải.',
+  { n30: { s: 'hide' }, n40: { x: P[30][0], y: P[30][1], s: 'ok' }, n45: { x: P[40][0], y: P[40][1], s: 'ok' }, e45: { s: 'hide' } });
+r.step(8, 'Duyệt in-order (trái, node, phải) cho 20 40 45 50 60 70 80: luôn ra dãy tăng dần. Chèn khoá đã sắp xếp thì cây thành một đường thẳng, O(n): vì thế kernel dùng rbtree tự cân bằng.');
+---
+<AlgoCard name="Cây tìm kiếm nhị phân (BST)"
+  gist="Mỗi node: con trái nhỏ hơn, con phải lớn hơn. Tìm, chèn, xoá đều đi một đường từ gốc xuống."
+  facts={[
+    ['Tìm, chèn, xoá', '`O(h)` với h là chiều cao: `O(log n)` khi cây cân bằng, `O(n)` khi thoái hoá.'],
+    ['Duyệt in-order', 'ra khoá theo thứ tự tăng dần, `O(n)`; tìm khoá liền trước, liền sau cũng `O(h)`.'],
+    ['Xoá', 'lá: gỡ; một con: con lên thay; hai con: successor (node trái nhất của cây con phải) lên thay.'],
+    ['Cân bằng', 'rbtree (Linux), AVL giữ `h ≤ 2 log n` bằng phép xoay sau mỗi lần chèn, xoá.'],
+    ['Dùng khi', 'cần thứ tự hoặc truy vấn khoảng (vùng địa chỉ, VMA, timer theo thời điểm) mà hash table không làm được.'],
+    ['Bẫy', 'chèn dữ liệu đã sắp xếp vào BST thường; quên cập nhật con trỏ `parent`; đệ quy sâu trên cây thoái hoá làm tràn stack.'],
+  ]}>
+  <Stepper id="dsa-a-bst" w={560} h={240} code={code} init={r.init} steps={r.steps}
+    title="BST: chèn và xoá node có hai con"
+    desc="Chèn 50, 30, 70, 20, 40, 60, 80 rồi 45: đi 50 sang trái, 30 sang phải, 40 sang phải, gắn 45. Xoá 30: successor là 40, 40 lên thay 30 và 45 lên thay 40.">
+    {E.map(([a, b]) => (
+      <g data-k={`e${b}`}><line class="ln" x1={P[a][0]} y1={P[a][1] + 15} x2={P[b][0]} y2={P[b][1] - 15} /></g>
+    ))}
+    {Object.keys(P).map((k) => (
+      <g data-k={`n${k}`}>
+        <rect class="bx" x="-24" y="-15" width="48" height="30" rx="15" />
+        <text class="t-mono t-mid t-b" x="0" y="5">{k}</text>
+      </g>
+    ))}
+  </Stepper>
+</AlgoCard>

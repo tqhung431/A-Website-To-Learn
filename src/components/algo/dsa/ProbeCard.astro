@@ -1,0 +1,76 @@
+---
+// Folded reminder for open addressing with linear probing and tombstones.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const N = 8, S = 60, X = (i: number) => 30 + i * S;
+const r = new Rec();
+for (let i = 0; i < N; i++) r.def(`s${i}`, { t: '' });
+r.def('p', { x: X(2), s: 'hide' }).def('op', { t: 'hash(k) = k % 8' });
+const code = [
+  'size_t i = hash(key) & (cap - 1);',
+  'while (slot[i].state != EMPTY) {',
+  '    if (slot[i].state == USED && slot[i].key == key) return i;   // found',
+  '    i = (i + 1) & (cap - 1);                                     // next slot',
+  '}',
+  'return NOT_FOUND;   // insert: first TOMB passed, else slot i',
+  '// delete: slot[i].state = TOMB   (not EMPTY: that would cut the run)',
+];
+const slot: (number | 'T' | null)[] = Array(N).fill(null);
+r.step(0, 'Bảng 8 ô, hash(k) = k % 8. Mỗi ô: trống, đang dùng, hoặc tombstone (đã xoá).');
+type Kind = 'insert' | 'find' | 'delete';
+const run = (kind: Kind, k: number) => {
+  let i = k % N, tomb = -1;
+  const verb = { insert: 'insert', find: 'tìm', delete: 'xoá' }[kind];
+  const reset = Object.fromEntries(slot.map((v, j) => [`s${j}`, { s: v === 'T' ? 'bad' : '' }]));
+  r.step(0, `${verb} ${k}: bắt đầu ở ô ${k} % 8 = ${i}.`, { ...reset, p: { x: X(i), s: '' }, op: { t: `${verb} ${k}` }, [`s${i}`]: { s: 'act' } });
+  while (slot[i] !== null) {
+    if (slot[i] === k) {
+      if (kind === 'delete') {
+        slot[i] = 'T';
+        r.step(6, `Thấy ${k} ở ô ${i}. Đánh dấu tombstone, không làm ô trống: các khoá đi qua ô này (như 26) vẫn phải tìm được.`, { [`s${i}`]: { t: 'tomb', s: 'bad' } });
+      } else r.step(2, `Thấy ${k} ở ô ${i}: xong.`, { [`s${i}`]: { s: 'ok' } });
+      return;
+    }
+    const what = slot[i] === 'T' ? 'tombstone: không dừng, đi tiếp' : `${slot[i]} ≠ ${k}: đi tiếp`;
+    if (slot[i] === 'T' && tomb < 0) tomb = i;
+    i = (i + 1) % N;
+    r.step(3, `Ô ${(i + N - 1) % N} là ${what} sang ô ${i}.`, { p: { x: X(i) }, [`s${i}`]: { s: 'act' } });
+  }
+  if (kind === 'insert') {
+    const at = tomb >= 0 ? tomb : i;
+    slot[at] = k;
+    r.step(5, tomb >= 0
+      ? `Ô ${i} trống: chắc chắn ${k} chưa có. Ghi vào tombstone đầu tiên đã đi qua (ô ${at}) để dùng lại chỗ.`
+      : `Ô ${i} trống: ghi ${k} vào đây.`, { [`s${at}`]: { t: String(k), s: 'ok' }, p: { x: X(at) } });
+  } else r.step(5, `Ô ${i} trống: ${k} không có trong bảng. Dừng được vì insert không bao giờ bỏ qua ô trống.`, { [`s${i}`]: { s: 'bad' } });
+};
+run('insert', 10); run('insert', 18); run('insert', 26); run('insert', 5);
+run('delete', 18); run('find', 26); run('find', 13); run('insert', 34);
+---
+<AlgoCard name="Hash table: open addressing, linear probing"
+  gist="Mọi khoá nằm ngay trong mảng; trùng ô thì thử ô kế tiếp cho tới khi gặp ô trống."
+  facts={[
+    ['Tìm, thêm, xoá', 'trung bình `O(1)` khi load factor thấp (dưới khoảng 0,7); xấu nhất `O(n)`.'],
+    ['Bộ nhớ', 'một mảng liền, không con trỏ; dò tuần tự nên rất hợp cache.'],
+    ['Xoá', 'đánh dấu tombstone; nhiều tombstone làm dò chậm, nên rehash định kỳ.'],
+    ['Kích thước', 'luỹ thừa của 2 để `& (cap - 1)`; nới bảng thì phải chèn lại mọi khoá.'],
+    ['Dùng khi', 'bảng cố định trong firmware, khoá nhỏ, số phần tử biết trước.'],
+    ['Bẫy', 'xoá bằng cách làm ô trống (cắt đứt chuỗi dò); bảng đầy thì vòng `while` không dừng; khoá liên tiếp tạo cụm (clustering) nếu hàm băm kém.'],
+  ]}>
+  <Stepper id="dsa-a-probe" w={520} h={150} code={code} init={r.init} steps={r.steps}
+    title="Linear probing với tombstone"
+    desc="Chèn 10, 18, 26 cùng về ô 2 nên dò sang 3 và 4; chèn 5 vào ô 5. Xoá 18 để lại tombstone ở ô 3. Tìm 26 đi qua tombstone tới ô 4. Tìm 13 dừng ở ô trống 6. Chèn 34 dùng lại tombstone ở ô 3.">
+    {Array.from({ length: N }, (_, i) => (
+      <g data-k={`s${i}`}>
+        <rect class="bx" x={X(i)} y="50" width={S - 6} height="40" rx="4" />
+        <text class="t-mono t-mid t-b" x={X(i) + (S - 6) / 2} y="75"></text>
+      </g>
+    ))}
+    {Array.from({ length: N }, (_, i) => <text class="t-sm t-mono t-mid t-muted" x={X(i) + (S - 6) / 2} y="106">{i}</text>)}
+    <g data-k="p"><path class="f1" d={`M${(S - 6) / 2} 46 L${(S - 6) / 2 - 7} 34 L${(S - 6) / 2 + 7} 34 Z`} /></g>
+    <g data-k="op"><text class="t-mono t-b t-acc" x="30" y="20"></text></g>
+    <text class="t-sm t-muted" x="30" y="138">viền xanh: thấy hoặc vừa ghi · đỏ: tombstone hoặc không tìm thấy</text>
+  </Stepper>
+</AlgoCard>

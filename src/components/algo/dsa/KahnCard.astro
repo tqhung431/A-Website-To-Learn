@@ -1,0 +1,82 @@
+---
+// Folded reminder for topological sort with Kahn's algorithm: repeatedly take a task nothing waits on.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const P: Record<string, [number, number]> = {
+  fetch: [50, 50], unpack: [150, 50], patch: [250, 50], sysroot: [250, 140], configure: [355, 95], compile: [460, 95], install: [560, 95],
+};
+const E: [string, string][] = [['fetch', 'unpack'], ['unpack', 'patch'], ['patch', 'configure'], ['sysroot', 'configure'], ['configure', 'compile'], ['compile', 'install']];
+const W = 84;
+const QY = 196, OY = 246, SX = (i: number) => 100 + i * 70;
+const r = new Rec();
+const indeg: Record<string, number> = {};
+for (const k in P) indeg[k] = E.filter(([, b]) => b === k).length;
+for (const k in P) r.def(k, {}).def(`i${k}`, { t: `${indeg[k]}` }).def(`q${k}`, { x: SX(0), y: QY, s: 'hide' }).def(`o${k}`, { x: SX(0), y: OY, s: 'hide' });
+for (const [a, b] of E) r.def(`e${a}${b}`, {});
+const code = [
+  'for each edge u -> v: indeg[v]++;',
+  'for each v: if (indeg[v] == 0) push(v);',
+  'while (!queue_empty()) {',
+  '    u = pop();  out[k++] = u;',
+  '    for each v in adj[u]: if (--indeg[v] == 0) push(v);',
+  '}',
+  'if (k < n) report_cycle();   // some task never reached indegree 0',
+];
+const q: string[] = [];
+const out: string[] = [];
+const qset = () => Object.fromEntries(q.map((k, i) => [`q${k}`, { x: SX(i), y: QY, s: '' }]));
+r.step(0, 'Số nhỏ trên mỗi task là indegree: số task nó còn phải chờ. Cạnh u → v nghĩa là v cần u xong trước.');
+for (const k in P) if (indeg[k] === 0) q.push(k);
+r.step(1, `Task không phải chờ ai: ${q.join(', ')}. Cho vào hàng đợi; chúng chạy được ngay, theo thứ tự nào cũng đúng.`, { ...qset(), ...Object.fromEntries(q.map((k) => [k, { s: 'act' }])) });
+while (q.length) {
+  const u = q.shift()!;
+  out.push(u);
+  const set: Record<string, { s?: string; t?: string; x?: number; y?: number }> = {
+    [u]: { s: 'ok' }, [`q${u}`]: { s: 'hide' }, [`o${u}`]: { x: SX(out.length - 1), y: OY, s: '' },
+  };
+  const freed: string[] = [];
+  for (const [a, v] of E.filter(([a]) => a === u)) {
+    indeg[v]--; set[`e${a}${v}`] = { s: 'dim' }; set[`i${v}`] = { t: `${indeg[v]}` };
+    if (indeg[v] === 0) { q.push(v); freed.push(v); set[v] = { s: 'act' }; }
+  }
+  const nxt = E.filter(([a]) => a === u).map(([, v]) => v);
+  r.step(4, `Lấy ${u}, ghi vào kết quả. ${nxt.length ? `Bỏ cạnh ra từ ${u}: indegree của ${nxt.join(', ')} giảm 1.` : 'Không còn cạnh ra.'}${freed.length ? ` ${freed.join(', ')} về 0: vào hàng đợi.` : ''}`, { ...set, ...qset() });
+}
+r.step(6, `k = ${out.length} = n: mọi task đều có chỗ, không có chu trình. Nếu một bbappend thêm cạnh install → patch, indegree của patch không bao giờ về 0 và k < n báo lỗi.`);
+---
+<AlgoCard name="Sắp xếp topo: thuật toán Kahn"
+  gist="Lặp lại: lấy một task không còn phải chờ ai, ghi ra, rồi bỏ các cạnh ra từ nó."
+  facts={[
+    ['Thời gian', '`O(V + E)`: mỗi đỉnh vào hàng đợi một lần, mỗi cạnh giảm một indegree một lần.'],
+    ['Bộ nhớ', '`O(V)` cho indegree và hàng đợi; đồ thị CSR không cần con trỏ.'],
+    ['Kết quả', 'một thứ tự hợp lệ; có thể có nhiều. Hàng đợi ưu tiên thay cho FIFO cho thứ tự ổn định (theo tên).'],
+    ['Phát hiện chu trình', 'nếu ghi ra ít hơn V đỉnh, các đỉnh còn lại nằm trên hoặc sau một chu trình; dùng DFS ba màu để in chu trình đó.'],
+    ['Dùng khi', 'thứ tự task của BitBake, thứ tự khởi tạo driver, thứ tự build trong make, thứ tự tính ô trong bảng tính.'],
+    ['Bẫy', 'đếm indegree sai khi có cạnh trùng; quên kiểm tra `k < n`, im lặng bỏ sót task.'],
+  ]}>
+  <Stepper id="dsa-a-kahn" w={600} h={280} code={code} init={r.init} steps={r.steps}
+    title="Kahn sắp xếp task của một recipe"
+    desc="fetch, unpack, patch nối tiếp nhau; patch và sysroot cùng vào configure; configure, compile, install nối tiếp. Bắt đầu với fetch và sysroot. Kết quả: fetch, sysroot, unpack, patch, configure, compile, install.">
+    {E.map(([a, b]) => {
+      const [x1, y1] = P[a], [x2, y2] = P[b];
+      const sx = x1 + W / 2, ex = x2 - W / 2 - 3;
+      return <g data-k={`e${a}${b}`}><path class="ln" d={`M${sx} ${y1} C${(sx + ex) / 2} ${y1} ${(sx + ex) / 2} ${y2} ${ex} ${y2}`} marker-end="url(#dsa-a-kahn-fig-arr)" /></g>;
+    })}
+    {Object.entries(P).map(([k, [x, y]]) => (
+      <>
+        <g data-k={k}><rect class="bx" x={x - W / 2} y={y - 15} width={W} height="30" rx="5" /><text class="t-sm t-mono t-mid t-b" x={x} y={y + 5}>{k}</text></g>
+        <g data-k={`i${k}`}><text class="t-sm t-mono t-mid t-acc" x={x} y={y - 21}></text></g>
+      </>
+    ))}
+    <text class="t-sm t-b" x="0" y={QY + 20}>queue</text>
+    <text class="t-sm t-b" x="0" y={OY + 20}>kết quả</text>
+    {Object.keys(P).map((k) => (
+      <>
+        <g data-k={`q${k}`}><rect class="bx-acc" x="0" y="0" width="64" height="28" rx="4" /><text class="t-sm t-mid" x="32" y="18">{k}</text></g>
+        <g data-k={`o${k}`}><rect class="bx-ok" x="0" y="0" width="64" height="28" rx="4" /><text class="t-sm t-mid" x="32" y="18">{k}</text></g>
+      </>
+    ))}
+  </Stepper>
+</AlgoCard>

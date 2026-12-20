@@ -1,0 +1,90 @@
+---
+// Folded reminder for a binary min-heap in an array: push sifts up, pop sifts down.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const T: [number, number][] = [[280, 26], [160, 82], [400, 82], [100, 138], [220, 138], [340, 138], [460, 138]];
+const AX = (i: number) => 84 + i * 56, AY = 196;
+const a = [2, 5, 4, 9, 7, 8];
+const r = new Rec();
+for (const v of [...a, 1]) {
+  const i = a.indexOf(v);
+  r.def(`t${v}`, i >= 0 ? { x: T[i][0], y: T[i][1] } : { x: T[6][0], y: T[6][1], s: 'hide' });
+  r.def(`a${v}`, i >= 0 ? { x: AX(i), y: AY } : { x: AX(6), y: AY, s: 'hide' });
+}
+r.def('e6', { s: 'hide' });
+const code = [
+  '// push: append, then sift up',
+  'a[n++] = x;  i = n - 1;',
+  'while (i > 0 && a[i] < a[(i - 1) / 2]) { swap(i, (i - 1) / 2);  i = (i - 1) / 2; }',
+  '// pop: take a[0], move the last element to the root, sift down',
+  'top = a[0];  a[0] = a[--n];  i = 0;',
+  'while ((c = smaller child of i) < n && a[c] < a[i]) { swap(i, c);  i = c; }',
+];
+const at = (v: number, i: number, s = '') => ({ [`t${v}`]: { x: T[i][0], y: T[i][1], s }, [`a${v}`]: { x: AX(i), y: AY, s } });
+r.step(0, 'Min-heap: cha luôn ≤ con, nên phần tử nhỏ nhất ở a[0]. Cây chỉ là cách nhìn mảng: con của i ở 2i+1 và 2i+2, cha ở (i−1)/2.');
+const h = [...a];
+h.push(1);
+r.step(1, 'push(1): đặt vào cuối mảng, ô 6, là con phải của ô 2.', { ...at(1, 6, 'act'), e6: { s: '' } });
+let i = 6;
+while (i > 0 && h[i] < h[(i - 1) >> 1]) {
+  const p = (i - 1) >> 1, u = h[i], w = h[p];
+  [h[i], h[p]] = [w, u];
+  r.step(2, `${u} < cha ${w}: đổi chỗ, ${u} lên ô ${p}.`, { ...at(u, p, 'act'), ...at(w, i) });
+  i = p;
+}
+r.step(2, '1 đã lên tới gốc: dừng. push tốn tối đa chiều cao cây, O(log n).');
+const top = h[0], last = h.pop()!;
+h[0] = last;
+r.step(4, `pop: lấy ${top} ở gốc ra. Phần tử cuối (${last}) lên gốc để mảng vẫn liền, không có lỗ.`,
+  { [`t${top}`]: { s: 'hide' }, [`a${top}`]: { s: 'hide' }, ...at(last, 0, 'act'), e6: { s: 'hide' } });
+i = 0;
+for (;;) {
+  const l = 2 * i + 1, rr = l + 1;
+  if (l >= h.length) break;
+  const c = rr < h.length && h[rr] < h[l] ? rr : l;
+  if (h[c] >= h[i]) {
+    r.step(5, `Con nhỏ hơn của ${h[i]} là ${h[c]} ≥ ${h[i]}: đúng thứ tự, dừng.`, { [`t${h[c]}`]: { s: 'act' } }, true);
+    break;
+  }
+  const u = h[i], w = h[c], kids = rr < h.length ? `${h[l]} và ${h[rr]}` : `chỉ có ${h[l]}`;
+  [h[i], h[c]] = [w, u];
+  r.step(5, `Con của ${u}: ${kids}. Con nhỏ hơn là ${w} < ${u}: đổi chỗ, ${u} xuống ô ${c}.`, { ...at(w, i), ...at(u, c, 'act') });
+  i = c;
+}
+r.step(5, `Heap lại đúng: [${h.join(', ')}]. Lấy nhỏ nhất O(1), push và pop O(log n), không cần sắp xếp toàn bộ.`);
+---
+<AlgoCard name="Binary heap (hàng đợi ưu tiên)"
+  gist="Cây nhị phân đầy đủ cất trong mảng; cha luôn nhỏ hơn hoặc bằng con, nên phần tử nhỏ nhất ở a[0]."
+  facts={[
+    ['Xem nhỏ nhất', '`O(1)`: là `a[0]`.'],
+    ['push, pop', '`O(log n)`: đi lên hoặc đi xuống một đường trong cây.'],
+    ['Dựng từ mảng', '`O(n)` bằng sift-down từ `n/2 - 1` về 0, nhanh hơn push từng phần tử.'],
+    ['Bộ nhớ', 'chỉ là mảng, không con trỏ; mảng tĩnh kích thước cố định là đủ cho hàng đợi timer của RTOS.'],
+    ['Dùng khi', 'luôn cần phần tử nhỏ nhất (hay lớn nhất): timer, scheduler theo deadline, Dijkstra, top-k.'],
+    ['Bẫy', 'tìm hay huỷ một phần tử bất kỳ là `O(n)` nếu không lưu vị trí của nó; heap không ổn định với khoá bằng nhau; so sánh tick quay vòng bằng `<` trực tiếp.'],
+  ]}>
+  <Stepper id="dsa-a-heap" w={560} h={250} code={code} init={r.init} steps={r.steps}
+    title="Min-heap: push đi lên, pop đi xuống"
+    desc="Heap 2, 5, 4, 9, 7, 8. push 1 vào ô 6, đổi với 4 rồi với 2, lên gốc. pop lấy 1, đưa 4 từ cuối lên gốc, đổi với con nhỏ hơn là 2, rồi dừng vì 4 nhỏ hơn 8.">
+    {[[0, 1], [0, 2], [1, 3], [1, 4], [2, 5]].map(([p, c]) => (
+      <line class="ln" x1={T[p][0]} y1={T[p][1] + 15} x2={T[c][0]} y2={T[c][1] - 15} />
+    ))}
+    <g data-k="e6"><line class="ln" x1={T[2][0]} y1={T[2][1] + 15} x2={T[6][0]} y2={T[6][1] - 15} /></g>
+    {[...a, 1].map((v) => (
+      <g data-k={`t${v}`}>
+        <rect class="bx" x="-22" y="-15" width="44" height="30" rx="15" />
+        <text class="t-mono t-mid t-b" x="0" y="5">{v}</text>
+      </g>
+    ))}
+    <text class="t-sm t-muted" x="10" y={AY + 20}>mảng</text>
+    {Array.from({ length: 7 }, (_, i) => <text class="t-sm t-mono t-mid t-muted" x={AX(i) + 24} y={AY + 46}>{i}</text>)}
+    {[...a, 1].map((v) => (
+      <g data-k={`a${v}`}>
+        <rect class="bx" x="0" y="0" width="48" height="30" rx="4" />
+        <text class="t-mono t-mid t-b" x="24" y="20">{v}</text>
+      </g>
+    ))}
+  </Stepper>
+</AlgoCard>

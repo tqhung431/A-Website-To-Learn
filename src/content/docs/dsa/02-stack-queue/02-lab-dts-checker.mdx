@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import StackCard from '../../../../components/algo/dsa/StackCard.astro';
 
 ## Mục tiêu
 
@@ -158,6 +159,8 @@ Khác với bản C:
 - Stack có số ô cố định như bản C (không dùng `list.append`), nên giới hạn độ sâu 64 vẫn là một lỗi thật.
 - `dts_check` trả `None` hoặc một `DtsError`; máy trạng thái bỏ qua chuỗi và chú thích đã cho sẵn, bạn viết ba chỗ `raise NotImplementedError`: mở ngoặc, đóng ngoặc, và kiểm tra cuối file.
 - Công cụ `make run` (kiểm tra file `.dts` mẫu) chỉ có bản C, không có ở bản Python.
+
+<StackCard />
 
 ## Các bước thực hành
 

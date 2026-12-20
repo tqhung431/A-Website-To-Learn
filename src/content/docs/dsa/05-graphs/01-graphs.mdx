@@ -12,6 +12,10 @@ import BfsLayers from '../../../../components/diagrams/dsa/BfsLayers.astro';
 import DfsColors from '../../../../components/diagrams/dsa/DfsColors.astro';
 import Kahn from '../../../../components/diagrams/dsa/Kahn.astro';
 import UnionFind from '../../../../components/diagrams/dsa/UnionFind.astro';
+import BfsCard from '../../../../components/algo/dsa/BfsCard.astro';
+import DfsCard from '../../../../components/algo/dsa/DfsCard.astro';
+import KahnCard from '../../../../components/algo/dsa/KahnCard.astro';
+import UnionFindCard from '../../../../components/algo/dsa/UnionFindCard.astro';
 
 ## Đồ thị ở khắp nơi trong một bản build
 
@@ -72,6 +76,8 @@ bước chưa chắc là đường tốt nhất. Thuật toán cho trường h�
 theo tổng chi phí — đúng cái heap của Lab 4.1.
 </Aside>
 
+<BfsCard />
+
 ## DFS và chu trình
 
 Depth-first search đi sâu hết mức trước khi quay lui, thường viết đệ quy. Phát hiện chu trình trong đồ thị có hướng dùng
@@ -92,6 +98,8 @@ DFS đệ quy dùng một khung stack cho mỗi đỉnh trên đường đi. M�
 8 MiB của user space, và chắc chắn tràn stack vài KiB của một task RTOS. Lab 5.1 giới hạn 2048 đỉnh nên đệ quy chấp nhận
 được; phần mở rộng yêu cầu viết lại bằng stack tường minh.
 </Aside>
+
+<DfsCard />
 
 ## Sắp xếp topo
 
@@ -118,6 +126,8 @@ ERROR: dependency loop of 6 tasks:
   ...
 ```
 
+<KahnCard />
+
 ## Union-find
 
 "Hai node này có còn liên lạc được với nhau không?" có thể trả lời bằng BFS, O(n + m) mỗi lần hỏi. Nếu chỉ **thêm** link
@@ -133,6 +143,8 @@ Bộ nhớ: hai mảng n phần tử, không cấp phát gì thêm.
 <UnionFind />
 
 Đếm thành phần liên thông: bắt đầu với n, mỗi lần `union` thành công thì trừ 1.
+
+<UnionFindCard />
 
 ## Tự kiểm tra
 

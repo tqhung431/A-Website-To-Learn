@@ -1,0 +1,66 @@
+---
+// Folded reminder for a ring buffer with free-running head and tail and a power-of-two size.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const N = 8, S = 56, X = (i: number) => 50 + i * S;
+const r = new Rec();
+for (let i = 0; i < N; i++) r.def(`s${i}`, { t: '', s: 'dim' });
+r.def('head', { x: X(0) }).def('tail', { x: X(0) }).def('st', { t: '' });
+const code = [
+  'bool rb_put(struct rb *r, char v) {',
+  '    if (r->head - r->tail == SIZE) return false;     // full',
+  '    r->buf[r->head & (SIZE - 1)] = v;  r->head++;',
+  '}',
+  'bool rb_get(struct rb *r, char *v) {',
+  '    if (r->head == r->tail) return false;             // empty',
+  '    *v = r->buf[r->tail & (SIZE - 1)];  r->tail++;',
+  '}',
+];
+let head = 0, tail = 0;
+const st = (extra = '') => ({ t: `head = ${head}, tail = ${tail}, head − tail = ${head - tail}${extra}` });
+r.step(0, 'Buffer 8 ô, head = tail = 0: rỗng. head và tail chỉ tăng, không bao giờ quay về 0; ô thật là chỉ số & 7.', { st: st() });
+const put = (vs: string, note: string) => {
+  const set: Record<string, { t?: string; s?: string; x?: number }> = {};
+  for (const v of vs) { set[`s${head & (N - 1)}`] = { t: v, s: 'act' }; head++; }
+  r.step(2, note, { ...set, head: { x: X(head & (N - 1)) }, st: st() });
+};
+const get = (k: number, note: string) => {
+  const set: Record<string, { s?: string; x?: number }> = {};
+  for (let i = 0; i < k; i++) { set[`s${tail & (N - 1)}`] = { s: 'dim' }; tail++; }
+  r.step(6, note, { ...set, tail: { x: X(tail & (N - 1)) }, st: st() });
+};
+put('A', 'put A vào ô head & 7 = 0, rồi head++.');
+put('BCDE', 'put B, C, D, E: head lên 5. Số phần tử luôn là head − tail.');
+get(3, 'get ba lần lấy A, B, C ở ô tail & 7, tail lên 3. Dữ liệu cũ vẫn nằm đó (mờ), nhưng đã là chỗ trống.');
+put('FGH', 'put F, G, H: head lên 8, và 8 & 7 = 0: con trỏ quay về ô 0 mà không cần if.');
+put('IJK', 'put I, J, K vào ô 0, 1, 2 (head 8, 9, 10 → 11). head − tail = 8 = SIZE: đầy.');
+r.step(1, 'put L: head − tail == SIZE nên trả về false. Không ghi đè D chưa được đọc.', { st: st(', đầy') });
+get(1, 'get lấy D. Phép trừ không dấu vẫn đúng cả khi head tràn qua 2³² và về 0, vì SIZE là luỹ thừa của 2.');
+---
+<AlgoCard name="Ring buffer (hàng đợi vòng)"
+  gist="Mảng cố định dùng vòng tròn: producer ghi ở head, consumer đọc ở tail, cả hai chỉ đi tới."
+  facts={[
+    ['put, get', '`O(1)`, không cấp phát, không dời dữ liệu.'],
+    ['Đếm', '`head - tail` với head, tail không dấu chạy tự do; không cần biến `count` riêng.'],
+    ['Kích thước', 'luỹ thừa của 2 để `& (SIZE - 1)` thay cho `%` và để phép trừ đúng khi bộ đếm tràn.'],
+    ['Đồng thời', 'một producer, một consumer: không cần khoá; ghi dữ liệu trước rồi mới tăng head (release), đọc head trước rồi mới đọc dữ liệu (acquire).'],
+    ['Dùng khi', 'UART RX trong ngắt, log, luồng mẫu ADC, hàng đợi lệnh giữa ngắt và task.'],
+    ['Bẫy', 'dùng `head == tail` cho cả đầy lẫn rỗng khi head, tail đã bị `& mask`; tăng head trước khi ghi xong dữ liệu; kích thước không phải luỹ thừa của 2.'],
+  ]}>
+  <Stepper id="dsa-a-ring" w={560} h={180} code={code} init={r.init} steps={r.steps}
+    title="Ring buffer 8 ô với head, tail chạy tự do"
+    desc="put A tới E, get A, B, C, put F tới K quay vòng về ô 0, 1, 2. head trừ tail bằng 8 nên put L bị từ chối. get D.">
+    {Array.from({ length: N }, (_, i) => (
+      <g data-k={`s${i}`}>
+        <rect class="bx" x={X(i)} y="48" width={S - 6} height="40" rx="4" />
+        <text class="t-mono t-mid t-b" x={X(i) + (S - 6) / 2} y="73"></text>
+      </g>
+    ))}
+    {Array.from({ length: N }, (_, i) => <text class="t-sm t-mono t-mid t-muted" x={X(i) + (S - 6) / 2} y="104">{i}</text>)}
+    <g data-k="head"><path class="f1" d={`M${(S - 6) / 2} 44 L${(S - 6) / 2 - 7} 32 L${(S - 6) / 2 + 7} 32 Z`} /><text class="t-sm t-mono t-mid t-acc" x={(S - 6) / 2} y="24">head</text></g>
+    <g data-k="tail"><path class="f2" d={`M${(S - 6) / 2} 110 L${(S - 6) / 2 - 7} 122 L${(S - 6) / 2 + 7} 122 Z`} /><text class="t-sm t-mono t-mid t-b" x={(S - 6) / 2} y="138">tail</text></g>
+    <g data-k="st"><text class="t-sm t-mono" x="50" y="170"></text></g>
+  </Stepper>
+</AlgoCard>

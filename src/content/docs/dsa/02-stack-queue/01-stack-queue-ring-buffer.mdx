@@ -10,6 +10,8 @@ import Quiz from '../../../../components/Quiz.astro';
 import RingBuffer from '../../../../components/diagrams/dsa/RingBuffer.astro';
 import StackBrackets from '../../../../components/diagrams/dsa/StackBrackets.astro';
 import AcquireRelease from '../../../../components/diagrams/dsa/AcquireRelease.astro';
+import StackCard from '../../../../components/algo/dsa/StackCard.astro';
+import RingCard from '../../../../components/algo/dsa/RingCard.astro';
 
 ## Stack: vào sau, ra trước (LIFO)
 
@@ -38,6 +40,8 @@ Với dữ liệu lồng nhau, **giới hạn độ sâu** cũng là một tính
 file hỏng, và một parser đệ quy không giới hạn là cách dễ nhất để làm tràn call stack. Lab 2.1 dùng giới hạn 64.
 
 <StackBrackets />
+
+<StackCard />
 
 ## Queue: vào trước, ra trước (FIFO)
 
@@ -68,6 +72,8 @@ Cách 2 cần `size` là **lũy thừa của 2**, vì khi đó:
 - `head - tail` (phép trừ không dấu, modulo 2³²) **luôn** là số byte đang chứa, kể cả khi `head` đã tràn còn `tail`
   chưa: `0x00000002 - 0xFFFFFFFE = 4`.
 - Rỗng khi `head - tail == 0`, đầy khi `head - tail == size`. **Dùng được cả `size` ô**.
+
+<RingCard />
 
 ### Một producer, một consumer, không cần khoá
 

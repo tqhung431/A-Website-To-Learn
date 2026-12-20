@@ -13,6 +13,10 @@ import InsertionStep from '../../../../components/diagrams/dsa/InsertionStep.ast
 import CmpOverflow from '../../../../components/diagrams/dsa/CmpOverflow.astro';
 import PartitionPoint from '../../../../components/diagrams/dsa/PartitionPoint.astro';
 import Kallsyms from '../../../../components/diagrams/dsa/Kallsyms.astro';
+import InsertionSortCard from '../../../../components/algo/dsa/InsertionSortCard.astro';
+import MergeSortCard from '../../../../components/algo/dsa/MergeSortCard.astro';
+import HeapsortCard from '../../../../components/algo/dsa/HeapsortCard.astro';
+import BinarySearchCard from '../../../../components/algo/dsa/BinarySearchCard.astro';
 
 ## Bốn câu hỏi trước khi chọn thuật toán sắp xếp
 
@@ -44,6 +48,8 @@ sort khi đoạn còn dưới khoảng 16 phần tử.
 
 <InsertionStep />
 
+<InsertionSortCard />
+
 ## Merge sort
 
 Trộn hai đoạn đã sắp xếp thành một là O(n): so hai phần tử đầu, lấy cái nhỏ hơn. Khi bằng nhau, lấy từ đoạn **bên trái**
@@ -55,6 +61,8 @@ quy, nên stack dùng cố định:
 Cái giá: một bộ đệm n phần tử. `list_sort()` trong `lib/list_sort.c` của kernel là merge sort trên **danh sách liên kết**
 — trộn danh sách chỉ cần đổi con trỏ, nên không cần bộ đệm, và nó ổn định.
 
+<MergeSortCard />
+
 ## Heapsort
 
 Dựng một **max-heap** ngay trong mảng (Module 4) trong O(n), rồi lặp: đổi gốc (lớn nhất) với phần tử cuối của heap, thu
@@ -63,6 +71,8 @@ truy cập bộ nhớ nhảy xa nên thường chậm hơn quicksort một hằn
 
 Đó chính xác là `sort()` trong `lib/sort.c` của kernel. Trong kernel, stack nhỏ (16 KiB) và không được phép có trường
 hợp xấu nhất O(n²) mà ai đó có thể kích hoạt từ user space — nên heapsort được chọn dù chậm hơn.
+
+<HeapsortCard />
 
 ## Quicksort và introsort
 
@@ -125,6 +135,8 @@ return lo;
 `mid = (lo + hi) / 2` **tràn** khi `lo + hi` vượt kiểu dữ liệu. Lỗi này nằm trong `Arrays.binarySearch` của Java gần mười
 năm, cho tới khi được công bố năm 2006. Lab 6.2 kiểm tra bằng một "mảng ảo" gần `SIZE_MAX` phần tử — chỉ có hàm điều kiện,
 không có bộ nhớ.
+
+<BinarySearchCard />
 
 ### Tra địa chỉ: kallsyms
 

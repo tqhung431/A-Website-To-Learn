@@ -1,0 +1,64 @@
+---
+// Folded reminder for depth-first search with three colours: a grey neighbour means a cycle.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec, rim } from '../kit';
+
+const P: Record<string, [number, number]> = { A: [60, 120], B: [200, 50], C: [360, 50], D: [360, 190], E: [200, 190] };
+const E: [string, string][] = [['A', 'B'], ['B', 'C'], ['C', 'D'], ['D', 'B'], ['A', 'E']];
+const R = 22;
+const r = new Rec();
+for (const k in P) r.def(k, {});
+for (const [a, b] of E) r.def(`e${a}${b}`, {});
+r.def('path', { t: '' });
+const code = [
+  'void dfs(int u) {',
+  '    color[u] = GRAY;                     // on the current path',
+  '    for each v in adj[u]:',
+  '        if (color[v] == GRAY) report_cycle(v, u);   // back edge',
+  '        else if (color[v] == WHITE) dfs(v);',
+  '    color[u] = BLACK;                    // finished: no cycle through u',
+  '}',
+];
+const color: Record<string, number> = {};
+const path: string[] = [];
+const pt = () => ({ t: path.length ? `đường đang đi: ${path.join(' → ')}` : '' });
+r.step(0, 'Mọi đỉnh trắng (chưa thăm). Xám: đang nằm trên đường đi hiện tại. Đen: đã xong. Cạnh tới một đỉnh xám là cạnh ngược, tức có chu trình.');
+const dfs = (u: string) => {
+  color[u] = 1; path.push(u);
+  r.step(1, `dfs(${u}): tô ${u} xám.`, { [u]: { s: 'act' }, path: pt() }, true);
+  for (const [a, v] of E.filter(([a]) => a === u)) {
+    if (color[v] === 1) {
+      r.step(3, `${u} → ${v} mà ${v} đang xám: cạnh ngược. Chu trình là ${path.slice(path.indexOf(v)).join(' → ')} → ${v}. In ra từ mảng parent hoặc từ đường đang đi.`, { [`e${a}${v}`]: { s: 'bad' } }, true);
+    } else if (color[v] === 2) {
+      r.step(2, `${u} → ${v} mà ${v} đã đen: đã xét xong, bỏ qua.`, {}, true);
+    } else {
+      r.step(4, `${u} → ${v}: ${v} trắng, đi sâu vào ${v}.`, { [`e${a}${v}`]: { s: 'ok' } }, true);
+      dfs(v);
+    }
+  }
+  color[u] = 2; path.pop();
+  r.step(5, `Hết cạnh ra từ ${u}: tô ${u} đen, quay lui.`, { [u]: { s: 'ok' }, path: pt() }, true);
+};
+dfs('A');
+r.step(6, 'Xong, O(V + E). Thứ tự tô đen ngược lại chính là một thứ tự topo, nếu đồ thị không có chu trình. Ở đây có chu trình B → C → D → B nên không có thứ tự nào hợp lệ.', {}, true);
+---
+<AlgoCard name="DFS ba màu: tìm chu trình"
+  gist="Đi sâu hết mức rồi quay lui; một cạnh trỏ tới đỉnh còn đang trên đường đi (xám) là chu trình."
+  facts={[
+    ['Thời gian', '`O(V + E)`.'],
+    ['Bộ nhớ', '`O(V)` cho màu; đệ quy sâu tối đa V, nên với đồ thị lớn trên MCU hãy dùng stack tường minh.'],
+    ['Ba màu', 'trắng: chưa thăm; xám: đang trên đường đi; đen: xong. Chỉ có hai màu thì không phân biệt được cạnh ngược với cạnh tới đỉnh đã xong.'],
+    ['Dùng khi', 'phát hiện và in chu trình phụ thuộc (task, module, include), thứ tự topo, tìm thành phần liên thông mạnh.'],
+    ['Bẫy', 'tô đen ngay khi vào thay vì khi ra; đồ thị vô hướng thì cạnh quay về cha không phải chu trình; quên gọi dfs từ mọi đỉnh còn trắng.'],
+  ]}>
+  <Stepper id="dsa-a-dfs" w={520} h={240} code={code} init={r.init} steps={r.steps}
+    title="DFS ba màu tìm chu trình"
+    desc="Cạnh A sang B, B sang C, C sang D, D sang B, A sang E. dfs(A) tô xám A, B, C, D. D sang B gặp B đang xám: chu trình B, C, D, B. Sau đó D, C, B tô đen, rồi E xám rồi đen, cuối cùng A đen.">
+    {E.map(([a, b]) => <g data-k={`e${a}${b}`}><line class="ln" {...rim(P[a], P[b], R)} marker-end="url(#dsa-a-dfs-fig-arr)" /></g>)}
+    {Object.entries(P).map(([k, [x, y]]) => (
+      <g data-k={k}><rect class="bx" x={x - R} y={y - R} width={2 * R} height={2 * R} rx={R} /><text class="t-mono t-mid t-b" x={x} y={y + 5}>{k}</text></g>
+    ))}
+    <g data-k="path"><text class="t-sm t-mono t-acc" x="10" y="232"></text></g>
+  </Stepper>
+</AlgoCard>

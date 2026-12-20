@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import EditDistanceCard from '../../../../components/algo/dsa/EditDistanceCard.astro';
 
 ## Mục tiêu
 
@@ -148,6 +149,8 @@ Khác với bản C:
 - `edit_distance` làm việc trên ký tự của chuỗi (bản C làm trên byte); với tên Kconfig, vốn là ASCII, hai cách cho cùng kết quả.
 - Đổi vai hai hàng bằng `prev, cur = cur, prev`: đổi hai tham chiếu, không chép list nào.
 - Công cụ `make run` (`cfgcheck`, `minidiff`) chỉ có bản C, không có ở bản Python.
+
+<EditDistanceCard />
 
 ## Các bước thực hành
 

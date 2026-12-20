@@ -1,0 +1,64 @@
+---
+// Folded reminder for bottom-up merge sort: merge runs of width 1, 2, 4… between two buffers.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const items: [string, number][] = [['5', 5], ['2', 2], ['4', 4], ['7', 7], ['1', 1], ['3', 3], ['2′', 2], ['6', 6]];
+const N = items.length, X = (i: number) => 80 + i * 58, ROW = [40, 130];
+const r = new Rec();
+items.forEach(([k], i) => r.def(`v${i}`, { x: X(i), y: ROW[0] }));
+r.def('lsrc', { y: ROW[0] }).def('ldst', { y: ROW[1] });
+const code = [
+  'for (size_t w = 1; w < n; w *= 2) {',
+  '    for (size_t lo = 0; lo < n; lo += 2 * w)',
+  '        merge(src, lo, lo + w, lo + 2 * w, dst);   // take the smaller head; on a tie take the left',
+  '    swap(src, dst);',
+  '}',
+];
+let a = items.map((_, i) => i);
+let row = 0;
+r.step(0, 'Bắt đầu: 8 đoạn dài 1, mỗi đoạn tự nó đã sắp xếp. Có hai số 2; 2′ đứng sau để thấy tính ổn định.');
+for (let w = 1; w < N; w *= 2) {
+  const b: number[] = [];
+  for (let lo = 0; lo < N; lo += 2 * w) {
+    const L = a.slice(lo, lo + w), R = a.slice(lo + w, lo + 2 * w);
+    const m: number[] = [];
+    let i = 0, j = 0, tie = false;
+    while (i < L.length || j < R.length) {
+      if (j >= R.length || (i < L.length && items[L[i]][1] <= items[R[j]][1])) {
+        if (j < R.length && items[L[i]][1] === items[R[j]][1]) tie = true;
+        m.push(L[i++]);
+      } else m.push(R[j++]);
+    }
+    const set = Object.fromEntries(m.map((id, k) => [`v${id}`, { x: X(lo + k), y: ROW[1 - row], s: 'act' }]));
+    b.push(...m);
+    const show = (ids: number[]) => ids.map((id) => items[id][0]).join(' ');
+    r.step(2, `w = ${w}: trộn [${show(L)}] với [${show(R)}] thành [${show(m)}], ghi sang buffer kia.${tie ? ' Hai số 2 bằng nhau: lấy bên trái trước, nên 2 vẫn đứng trước 2′: ổn định.' : ''}`, set);
+  }
+  a = b; row = 1 - row;
+  r.step(3, `Xong một lượt w = ${w}: đổi vai hai buffer (chỉ đổi con trỏ, không chép). Các đoạn giờ dài ${2 * w}.`,
+    { lsrc: { y: ROW[row] }, ldst: { y: ROW[1 - row] } });
+}
+r.step(4, '3 lượt (log₂ 8), mỗi lượt đọc và ghi 8 phần tử: O(n log n) cả khi dữ liệu xấu nhất, đổi lại cần thêm một buffer n phần tử.');
+---
+<AlgoCard name="Merge sort (bottom-up)"
+  gist="Trộn các đoạn đã sắp xếp dài 1 thành dài 2, 4, 8… giữa hai buffer, không cần đệ quy."
+  facts={[
+    ['Thời gian', '`O(n log n)` mọi trường hợp, kể cả dữ liệu xấu nhất.'],
+    ['Bộ nhớ', 'thêm `O(n)` cho buffer thứ hai; bản bottom-up không đệ quy nên stack `O(1)`.'],
+    ['Ổn định', 'có, nếu khi bằng nhau luôn lấy phần tử của đoạn bên trái (`<=`, không phải `<`).'],
+    ['Dùng khi', 'cần ổn định, cần thời gian chặn trên chắc chắn, sắp xếp danh sách liên kết (không cần buffer), dữ liệu lớn hơn RAM (trộn từ file).'],
+    ['Bẫy', '`lo + w`, `lo + 2 * w` vượt quá n ở đoạn cuối (phải kẹp về n); quên chép kết quả về mảng gốc nếu số lượt lẻ; `mid = (lo + hi) / 2` tràn số.'],
+  ]}>
+  <Stepper id="dsa-a-merge" w={560} h={190} code={code} init={r.init} steps={r.steps}
+    title="Merge sort bottom-up giữa hai buffer"
+    desc="Mảng 5, 2, 4, 7, 1, 3, 2′, 6. Lượt w = 1 trộn từng cặp thành 2 5, 4 7, 1 3, 2′ 6. Lượt w = 2 thành 2 4 5 7 và 1 2′ 3 6. Lượt w = 4 thành 1 2 2′ 3 4 5 6 7; số 2 vẫn đứng trước 2′.">
+    <g data-k="lsrc"><text class="t-sm t-b t-acc" x="0" y="25">src</text></g>
+    <g data-k="ldst"><text class="t-sm t-b t-muted" x="0" y="25">dst</text></g>
+    {[0, 1].map((k) => Array.from({ length: N }, (_, i) => <rect class="bx-ghost" x={X(i)} y={ROW[k]} width="50" height="40" rx="4" />))}
+    {items.map(([k], i) => (
+      <g data-k={`v${i}`}><rect class="bx" x="0" y="0" width="50" height="40" rx="4" /><text class="t-mono t-mid t-b" x="25" y="25">{k}</text></g>
+    ))}
+  </Stepper>
+</AlgoCard>

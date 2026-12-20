@@ -12,6 +12,8 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import BfsCard from '../../../../components/algo/dsa/BfsCard.astro';
+import UnionFindCard from '../../../../components/algo/dsa/UnionFindCard.astro';
 
 ## Mục tiêu
 
@@ -170,6 +172,10 @@ Khác với bản C:
 - "Không tới được" là `None`; hàng đợi BFS là một list với chỉ số `head` (mỗi node vào đúng một lần), hoặc `collections.deque`.
 - `find` dùng path halving trong một vòng lặp, như bản C; union by size giữ mọi node cách gốc không quá log2 n bước, và một test đo độ sâu đó.
 - Công cụ `make run` chỉ có bản C, không có ở bản Python.
+
+<BfsCard />
+
+<UnionFindCard />
 
 ## Các bước thực hành
 

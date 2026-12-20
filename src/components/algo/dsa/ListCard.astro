@@ -1,0 +1,77 @@
+---
+// Folded reminder for a doubly linked circular list with a head node: insert and delete by relinking.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const X = (i: number) => 20 + i * 140;
+const D = 140;
+const H = 'hide';
+const r = new Rec();
+r.def('head', { x: X(0) }).def('A', { x: X(1) }).def('B', { x: X(2) }).def('new', { x: X(1), y: 92, s: 'dim' });
+r.def('nHs', {}).def('nHl', { s: H }).def('nAB', { x: D }).def('pAHs', {}).def('pAHl', { s: H })
+  .def('pAN', { x: D, s: H }).def('nNA', { x: D, s: H }).def('pNH', { s: H }).def('pBA', { x: D })
+  .def('pBNl', { x: D, s: H }).def('nNBl', { x: D, s: H });
+const code = [
+  'list_add(&new, &head);   // calls __list_add(new, head, head->next)',
+  'static void __list_add(struct list_head *new,',
+  '                       struct list_head *prev, struct list_head *next) {',
+  '    next->prev = new;',
+  '    new->next  = next;',
+  '    new->prev  = prev;',
+  '    prev->next = new;',
+  '}',
+  'static void list_del(struct list_head *e) {',
+  '    e->next->prev = e->prev;',
+  '    e->prev->next = e->next;',
+  '    e->next = e->prev = LIST_POISON;   // catch use after delete',
+  '}',
+];
+r.step(0, 'Danh sách head ⇄ A ⇄ B. head là node giả: danh sách rỗng khi head trỏ vào chính nó, nên không có trường hợp đặc biệt cho đầu hay cuối.');
+r.step(1, 'Chèn new ngay sau head: prev = head, next = A. Lúc này new chưa được nối, mọi con trỏ vẫn như cũ.',
+  { A: { x: X(2) }, B: { x: X(3) }, new: { y: 0, s: 'act' }, nHs: { s: H }, nHl: { s: '' }, pAHs: { s: H }, pAHl: { s: '' }, nAB: { x: 2 * D }, pBA: { x: 2 * D } }, true);
+r.step(3, 'next->prev = new: A quay lưng về new.', { pAHl: { s: H }, pAN: { s: 'act' } }, true);
+r.step(4, 'new->next = next: new trỏ tới A.', { nNA: { s: 'act' } });
+r.step(5, 'new->prev = prev: new quay lưng về head.', { pNH: { s: 'act' } });
+r.step(6, 'prev->next = new: head trỏ tới new. Bốn phép gán, O(1), không duyệt gì cả.', { nHl: { s: H }, nHs: { s: 'act' }, new: { s: '' } });
+r.step(9, 'list_del(A): e->next->prev = e->prev. B quay lưng về new, bỏ qua A.', { pBA: { s: H }, pBNl: { s: 'act' }, A: { s: 'act' } }, true);
+r.step(10, 'e->prev->next = e->next: new trỏ thẳng tới B. Duyệt từ head giờ không gặp A nữa.', { nNA: { s: H }, nNBl: { s: 'act' } }, true);
+r.step(11, 'Con trỏ của A bị đầu độc: ai còn dùng A như một node trong danh sách sẽ crash ngay, dễ tìm lỗi. list_del không free A: bộ nhớ của A vẫn là của bạn.',
+  { A: { y: 80, s: 'bad' }, nAB: { s: H }, pAN: { s: H } });
+const NW = 84;
+---
+<AlgoCard name="Danh sách liên kết đôi, vòng, có node đầu (list_head)"
+  gist="Mỗi node có next và prev; node đầu giả làm danh sách rỗng và danh sách có phần tử giống nhau."
+  facts={[
+    ['Chèn, xoá', '`O(1)` khi đã có con trỏ tới node: chỉ đổi bốn hoặc hai con trỏ.'],
+    ['Tìm, truy cập thứ i', '`O(n)`: phải đi từng node.'],
+    ['Bộ nhớ', 'hai con trỏ mỗi node (16 byte trên 64 bit); node rải khắp heap nên duyệt chậm vì cache miss.'],
+    ['Kiểu kernel', '`struct list_head` nằm trong struct dữ liệu, `container_of` lấy lại struct; một struct có thể nằm trên nhiều danh sách.'],
+    ['Dùng khi', 'thêm, xoá ở giữa thường xuyên, phần tử không được di chuyển trong bộ nhớ, không cần truy cập ngẫu nhiên.'],
+    ['Bẫy', 'xoá trong lúc duyệt bằng `list_for_each` (dùng `_safe`); quên khởi tạo head bằng `INIT_LIST_HEAD`; free node mà chưa `list_del`.'],
+  ]}>
+  <Stepper id="dsa-a-list" w={560} h={196} code={code} init={r.init} steps={r.steps}
+    title="list_add và list_del: chỉ đổi con trỏ"
+    desc="Danh sách head, A, B. list_add chèn new sau head bằng bốn phép gán: A.prev, new.next, new.prev, head.next. list_del(A) bằng hai phép gán: B.prev trỏ new, new.next trỏ B; rồi đầu độc con trỏ của A.">
+    <text class="t-sm t-muted" x="20" y="14">B.next = head, head.prev = B: danh sách vòng (không vẽ)</text>
+    {['head', 'A', 'B', 'new'].map((n) => (
+      <g data-k={n}>
+        <rect class={n === 'head' ? 'bx-ghost' : 'bx'} x="0" y="70" width={NW} height="40" rx="5" />
+        <text class="t-mono t-mid t-b" x={NW / 2} y="95">{n}</text>
+      </g>
+    ))}
+    {['nHs', 'nAB', 'nNA'].map((k) => (
+      <g data-k={k}><path class="ln" d={`M${X(0) + NW} 82 H${X(1) - 2}`} marker-end="url(#dsa-a-list-fig-arr)" /></g>
+    ))}
+    {['pAHs', 'pAN', 'pNH', 'pBA'].map((k) => (
+      <g data-k={k}><path class="ln dash" d={`M${X(1)} 100 H${X(0) + NW + 2}`} marker-end="url(#dsa-a-list-fig-arr)" /></g>
+    ))}
+    {['nHl', 'nNBl'].map((k) => (
+      <g data-k={k}><path class="ln" d={`M${X(0) + NW - 10} 70 C${X(0) + NW - 10} 30 ${X(2) + 10} 30 ${X(2) + 10} 67`} marker-end="url(#dsa-a-list-fig-arr)" /></g>
+    ))}
+    {['pAHl', 'pBNl'].map((k) => (
+      <g data-k={k}><path class="ln dash" d={`M${X(2) + 10} 110 C${X(2) + 10} 150 ${X(0) + NW - 10} 150 ${X(0) + NW - 10} 113`} marker-end="url(#dsa-a-list-fig-arr)" /></g>
+    ))}
+    <text class="t-sm t-muted" x="420" y="34">next: liền · prev: đứt</text>
+  </Stepper>
+</AlgoCard>

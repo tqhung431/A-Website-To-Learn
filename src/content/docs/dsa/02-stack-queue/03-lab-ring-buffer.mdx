@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import RingCard from '../../../../components/algo/dsa/RingCard.astro';
 
 ## Mục tiêu
 
@@ -187,6 +188,8 @@ Khác với bản C:
 
 - Bộ đếm `head`/`tail` vẫn là số 32 bit quay vòng như `uint32_t`: Python không tự tràn, nên bạn cắt bằng `& U32` sau mỗi lần tăng. Một test đặt bộ đếm ngay dưới 2^32 để kiểm tra.
 - Thứ tự "ghi byte trước, rồi mới tăng `head`" vẫn giữ nguyên. Trên CPython có GIL, mỗi phép gán số nguyên là nguyên tử và không có memory order để chọn; test hai luồng (`threading`) kiểm tra rằng không mất byte nào, còn bài học về acquire/release nằm ở bản C, C++ và Rust.
+
+<RingCard />
 
 ## Các bước thực hành
 

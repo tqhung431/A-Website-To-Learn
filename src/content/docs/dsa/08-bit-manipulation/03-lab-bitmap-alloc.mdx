@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import BitmapCard from '../../../../components/algo/dsa/BitmapCard.astro';
 
 ## Mục tiêu
 
@@ -179,6 +180,8 @@ Khác với bản C:
 - Vẫn làm việc từng word 64 bit, không từng bit. `WORD_MASK << k` lớn quá 64 bit trong Python, nên phải `& WORD_MASK` lại; một test kiểm tra mọi word luôn nằm trong 0 .. 2^64 - 1.
 - List dài đúng `words_for(size)`: đọc quá một word là `IndexError`. Test so toàn bộ bitmap với một mô hình là một số nguyên Python lớn.
 - Công cụ `make stats` (`cmasim`) chỉ có bản C, không có ở bản Python.
+
+<BitmapCard />
 
 ## Các bước thực hành
 

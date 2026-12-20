@@ -1,0 +1,64 @@
+---
+// Folded reminder for a first-fit bitmap allocator with alignment (bitmap_find_next_zero_area).
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const NB = 24, NR = 4, AL = 4, X = (b: number) => 20 + b * 24;
+const used = new Set([0, 1, 2, 6, 9]);
+const r = new Rec();
+for (let b = 0; b < NB; b++) r.def(`b${b}`, { s: used.has(b) ? 'bad' : '' });
+r.def('win', { x: X(0), s: 'hide' }).def('start', { x: X(0) });
+const code = [
+  'again:',
+  '    i = find_next_zero_bit(map, size, start);',
+  '    i = ALIGN(i, 4);                        // (i + 3) & ~3',
+  '    end = i + nr;  if (end > size) return size;   // no room',
+  '    k = find_next_bit(map, end, i);         // any used bit in [i, end)?',
+  '    if (k < end) { start = k + 1;  goto again; }',
+  '    return i;                               // then bitmap_set(map, i, nr)',
+];
+r.step(0, 'Bitmap 24 khối, đỏ là đang dùng. Cần 4 khối liền nhau, bắt đầu ở chỉ số chia hết cho 4 (ví dụ vùng DMA cần căn lề).');
+let start = 0;
+for (;;) {
+  let i = start;
+  while (used.has(i)) i++;
+  r.step(1, `Từ start = ${start}, bit trống đầu tiên là ${i}.`, { start: { x: X(start) }, [`b${i}`]: { s: 'act' } });
+  const a = Math.ceil(i / AL) * AL;
+  r.step(2, a === i ? `${i} đã chia hết cho 4.` : `Căn lề: ${i} lên ${a}. Các khối ${i}..${a - 1} bị bỏ qua dù đang trống.`, { win: { x: X(a), s: 'act' } });
+  const end = a + NR;
+  const k = [...Array(NR).keys()].map((d) => a + d).find((b) => used.has(b));
+  if (k !== undefined) {
+    r.step(5, `Trong [${a}, ${end}) có khối ${k} đang dùng: không đủ chỗ. Thử lại từ start = ${k + 1}, không phải ${a + 1}: mọi vị trí trước ${k + 1} đều chứa khối ${k}.`, { win: { s: 'bad' }, [`b${k}`]: { s: 'act' } });
+    start = k + 1;
+  } else {
+    r.step(6, `[${a}, ${end}) trống hết: trả về ${a}. bitmap_set đánh dấu 4 khối này đang dùng.`, { win: { s: 'ok' }, ...Object.fromEntries([...Array(NR).keys()].map((d) => [`b${a + d}`, { s: 'ok' }])) });
+    break;
+  }
+}
+r.step(6, 'Còn 15 khối trống (3, 4, 5, 7, 8, 10, 11, 16..23) nhưng phần lớn rời rạc: đó là phân mảnh. Mỗi lần tìm quét theo từ 64 bit, nên nhanh dù bitmap dài.');
+---
+<AlgoCard name="Bitmap allocator (first-fit)"
+  gist="Mỗi bit là một khối: 1 đang dùng, 0 trống. Tìm dãy bit 0 đầu tiên đủ dài, có căn lề."
+  facts={[
+    ['Bộ nhớ', 'một bit mỗi khối: 1 GiB khối 4 KiB chỉ cần 32 KiB bitmap.'],
+    ['Cấp phát', '`O(size / 64)` mỗi lần quét: `find_next_zero_bit` bỏ qua cả từ 64 bit bằng một phép so sánh với `~0UL`.'],
+    ['Giải phóng', '`O(nr)`: xoá bit; phải biết kích thước vùng (bitmap không lưu).'],
+    ['Căn lề', '`ALIGN(i, a) = (i + a - 1) & ~(a - 1)` với a là luỹ thừa của 2.'],
+    ['Dùng khi', 'cấp phát khối kích thước cố định: CMA, IRQ, minor number, ID, sector trong filesystem nhỏ.'],
+    ['Bẫy', 'đọc quá cuối mảng khi size không chia hết 64; giải phóng hai lần không bị phát hiện; first-fit để lại nhiều lỗ nhỏ (phân mảnh).'],
+  ]}>
+  <Stepper id="dsa-a-bitmap" w={600} h={140} code={code} init={r.init} steps={r.steps}
+    title="bitmap_find_next_zero_area: 4 khối, căn lề 4"
+    desc="Khối 0, 1, 2, 6, 9 đang dùng. Lần 1: bit trống đầu tiên 3, căn lề lên 4, vùng 4 tới 7 chứa khối 6. Lần 2 từ 7: căn lề lên 8, vùng 8 tới 11 chứa khối 9. Lần 3 từ 10: căn lề lên 12, vùng 12 tới 15 trống, trả về 12.">
+    <g data-k="win"><rect class="bx-acc" x="-4" y="30" width={NR * 24 + 6} height="44" rx="6" /></g>
+    {[...Array(NB)].map((_, b) => (
+      <>
+        <g data-k={`b${b}`}><rect class="bx" x={X(b)} y="36" width="20" height="32" rx="3" /></g>
+        {b % 4 === 0 && <text class="t-sm t-mono t-mid t-muted" x={X(b) + 10} y="90">{b}</text>}
+      </>
+    ))}
+    <g data-k="start"><path class="f1" d="M10 100 L3 112 L17 112 Z" /><text class="t-sm t-mono t-mid t-acc" x="10" y="128">start</text></g>
+    <text class="t-sm t-muted" x="300" y="20">đỏ: đang dùng · xanh: vừa cấp phát</text>
+  </Stepper>
+</AlgoCard>

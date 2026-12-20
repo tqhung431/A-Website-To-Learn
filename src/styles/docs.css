@@ -456,6 +456,10 @@ code, kbd, pre, .expressive-code { font-variant-ligatures: none; font-feature-se
 .stp [data-s='ok'] text { fill: var(--el-ok); }
 .stp [data-s='bad'] rect { fill: var(--el-bad-soft); stroke: var(--el-bad); stroke-width: 2; }
 .stp [data-s='bad'] text { fill: var(--el-bad); }
+.stp [data-s='act'] .ln { stroke: var(--el-accent); stroke-width: 2.5; }
+.stp [data-s='ok'] .ln { stroke: var(--el-ok); stroke-width: 2.5; }
+.stp [data-s='bad'] .ln { stroke: var(--el-bad); stroke-width: 2.5; }
+.stp [data-k] .ln { transition: stroke .3s; }
 .stp [data-s='dim'] { opacity: .3; }
 .stp [data-s='hide'] { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .stp [data-k], .stp [data-k] * { transition: none; } }

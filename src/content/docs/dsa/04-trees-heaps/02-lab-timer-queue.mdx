@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import HeapCard from '../../../../components/algo/dsa/HeapCard.astro';
 
 ## Mục tiêu
 
@@ -186,6 +187,8 @@ Khác với bản C:
 - Timer là object của người gọi, như struct timer trong driver; heap chỉ giữ tham chiếu trong một list cố định `cap` ô.
 - Tick là số 32 bit quay vòng: `tick_before` cho sẵn tính `(a - b) & 0xFFFFFFFF` rồi xem bit dấu, vì phép trừ Python không tự quay vòng.
 - Công cụ `make run` chỉ có bản C, không có ở bản Python.
+
+<HeapCard />
 
 ## Các bước thực hành
 

@@ -1,0 +1,75 @@
+---
+// Folded reminder for a chained hash table in the kernel's hlist style.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const NB = 4, BY = (b: number) => 34 + b * 44, NX = (j: number) => 130 + j * 100, NW = 74;
+const keys: [string, number][] = [['uart', 1], ['i2c', 3], ['spi', 1], ['gpio', 1], ['pwm', 0]];
+const r = new Rec();
+keys.forEach(([k]) => r.def(k, { x: NX(0), y: BY(0), s: 'hide' }));
+for (let b = 0; b < NB; b++) for (let j = 0; j < 3; j++) r.def(`a${b}${j}`, { s: 'hide' });
+r.def('st', { t: '' });
+const code = [
+  'u32 b = fnv1a(name) & (NBUCKET - 1);',
+  'hlist_add_head(&sym->node, &table[b]);      // insert at the front: O(1)',
+  'hlist_for_each_entry(s, &table[b], node)     // lookup: walk one chain',
+  '    if (strcmp(s->name, name) == 0) return s;',
+  'hlist_del(&s->node);                         // *pprev = next: O(1)',
+];
+const chain: string[][] = Array.from({ length: NB }, () => []);
+const layout = (b: number) => {
+  const set: Record<string, { x?: number; y?: number; s?: string }> = {};
+  chain[b].forEach((k, j) => (set[k] = { x: NX(j), y: BY(b) }));
+  for (let j = 0; j < 3; j++) set[`a${b}${j}`] = { s: j < chain[b].length ? '' : 'hide' };
+  return set;
+};
+let count = 0;
+const st = () => ({ t: `${count} phần tử / ${NB} bucket: load factor ${(count / NB).toFixed(2).replace('.', ',')}` });
+r.step(0, 'Bảng 4 bucket, mỗi bucket là đầu một danh sách. hlist_head chỉ có một con trỏ, nên bảng nhỏ bằng nửa so với list_head.', { st: st() });
+for (const [k, b] of keys) {
+  chain[b].unshift(k); count++;
+  r.step(1, `"${k}" băm vào bucket ${b}. Chèn vào đầu chuỗi: O(1), không cần đi tới cuối.${chain[b].length > 1 ? ' Các node cũ lùi ra sau.' : ''}`,
+    { ...layout(b), [k]: { x: NX(0), y: BY(b), s: 'act' }, st: st() });
+}
+r.step(0, 'Tìm "uart": băm ra bucket 1, chỉ đi chuỗi này, ba bucket kia không đụng tới.', { [`a10`]: { s: 'act' } });
+for (const k of chain[1]) {
+  const hit = k === 'uart';
+  r.step(3, hit ? `strcmp khớp "uart" ở node thứ 3. Chuỗi càng dài, tìm càng chậm: giữ load factor nhỏ.` : `"${k}" ≠ "uart": sang node kế.`,
+    { [k]: { s: hit ? 'ok' : 'act' } }, hit);
+}
+chain[1] = chain[1].filter((k) => k !== 'spi'); count--;
+r.step(4, 'Xoá "spi": node biết pprev, địa chỉ của con trỏ đang trỏ vào nó, nên *pprev = next mà không phải tìm node đứng trước.',
+  { ...layout(1), spi: { s: 'hide' }, uart: { x: NX(1), y: BY(1), s: '' }, st: st() });
+---
+<AlgoCard name="Hash table: chaining (hlist)"
+  gist="Mỗi ô của bảng là đầu một danh sách; các khoá trùng ô nằm chung một chuỗi."
+  facts={[
+    ['Tìm, thêm, xoá', 'trung bình `O(1 + n/m)` với n phần tử, m bucket; thêm vào đầu chuỗi luôn `O(1)`.'],
+    ['Bộ nhớ', 'một con trỏ mỗi bucket và hai con trỏ (`next`, `pprev`) mỗi node; node có thể là struct sẵn có (intrusive).'],
+    ['Xoá', 'thật sự gỡ node, không cần tombstone; `pprev` cho phép xoá `O(1)` không cần node trước.'],
+    ['Load factor', 'vượt quá được 1, bảng không bao giờ đầy; chỉ chậm dần.'],
+    ['Dùng khi', 'số phần tử không biết trước, phần tử là struct lớn đã có sẵn, cần xoá nhiều (bảng symbol, PID, inode của kernel).'],
+    ['Bẫy', 'hàm băm kém dồn mọi khoá vào một chuỗi (hash flooding); duyệt và xoá cùng lúc phải dùng `_safe`; quên khởi tạo bucket.'],
+  ]}>
+  <Stepper id="dsa-a-chain" w={500} h={220} code={code} init={r.init} steps={r.steps}
+    title="Chaining kiểu hlist"
+    desc="Chèn uart, spi, gpio vào bucket 1, i2c vào bucket 3, pwm vào bucket 0, luôn ở đầu chuỗi. Tìm uart đi qua gpio, spi rồi khớp. Xoá spi bằng pprev, uart lên thế chỗ.">
+    {Array.from({ length: NB }, (_, b) => (
+      <>
+        <rect class="bx-ghost" x="20" y={BY(b)} width="60" height="32" rx="4" />
+        <text class="t-sm t-mono t-mid t-muted" x="50" y={BY(b) + 21}>[{b}]</text>
+      </>
+    ))}
+    {Array.from({ length: NB }, (_, b) => Array.from({ length: 3 }, (_, j) => (
+      <g data-k={`a${b}${j}`}><path class="ln" d={`M${j === 0 ? 80 : NX(j - 1) + NW} ${BY(b) + 16} H${NX(j) - 2}`} marker-end="url(#dsa-a-chain-fig-arr)" /></g>
+    )))}
+    {keys.map(([k]) => (
+      <g data-k={k}>
+        <rect class="bx" x="0" y="0" width={NW} height="32" rx="4" />
+        <text class="t-mono t-mid t-b" x={NW / 2} y="21">{k}</text>
+      </g>
+    ))}
+    <g data-k="st"><text class="t-sm t-mono" x="20" y="14"></text></g>
+  </Stepper>
+</AlgoCard>

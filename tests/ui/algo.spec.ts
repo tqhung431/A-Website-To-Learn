@@ -4,6 +4,34 @@ import { LAB, THEMES, collectErrors, useTheme } from './helpers';
 
 // The folded reminder cards and their step-through animations (components/algo).
 const BSEARCH = 'dsa/06-sorting-searching/03-lab-addr2sym/';
+const CARD_PAGES = [
+  'dsa/00-getting-started/02-complexity-and-memory/',
+  'dsa/01-arrays-lists/01-arrays-and-lists/',
+  'dsa/01-arrays-lists/02-lab-dynamic-array/',
+  'dsa/01-arrays-lists/03-lab-intrusive-list/',
+  'dsa/02-stack-queue/01-stack-queue-ring-buffer/',
+  'dsa/02-stack-queue/02-lab-dts-checker/',
+  'dsa/02-stack-queue/03-lab-ring-buffer/',
+  'dsa/03-hash-tables/01-hash-tables/',
+  'dsa/03-hash-tables/02-lab-open-addressing/',
+  'dsa/03-hash-tables/03-lab-kconfig-merge/',
+  'dsa/04-trees-heaps/01-trees-and-heaps/',
+  'dsa/04-trees-heaps/02-lab-timer-queue/',
+  'dsa/04-trees-heaps/03-lab-memory-map/',
+  'dsa/05-graphs/01-graphs/',
+  'dsa/05-graphs/02-lab-task-order/',
+  'dsa/05-graphs/03-lab-mesh-routes/',
+  'dsa/06-sorting-searching/01-sorting-and-searching/',
+  'dsa/06-sorting-searching/02-lab-sort-algorithms/',
+  'dsa/06-sorting-searching/03-lab-addr2sym/',
+  'dsa/07-dynamic-programming/01-dynamic-programming/',
+  'dsa/07-dynamic-programming/02-lab-flash-budget/',
+  'dsa/07-dynamic-programming/03-lab-diff-typos/',
+  'dsa/08-bit-manipulation/01-bit-manipulation/',
+  'dsa/08-bit-manipulation/02-lab-register-bits/',
+  'dsa/08-bit-manipulation/03-lab-bitmap-alloc/',
+];
+
 
 test('reminder card: closed at first, opens on click, the stepper walks forward and back', async ({ page }) => {
   const errors = collectErrors(page);
@@ -52,3 +80,44 @@ for (const theme of THEMES) {
     }
   });
 }
+
+test('every step of every card: no script errors, drawing stays inside its frame', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // no transitions: boxes are final at once
+  const errors = collectErrors(page);
+  let checked = 0;
+  for (const path of CARD_PAGES) {
+    await page.goto(path);
+    const cards = page.locator('details.algo');
+    const n = await cards.count();
+    expect(n, path).toBeGreaterThan(0);
+    for (let c = 0; c < n; c++) {
+      await cards.nth(c).locator(':scope > summary').click();
+      const stp = cards.nth(c).locator('.stp');
+      if (!(await stp.count())) continue;
+      const last = Number(await stp.locator('input[type=range]').getAttribute('max'));
+      for (let k = 0; k <= last; k++) {
+        await stp.locator('input[type=range]').fill(String(k));
+        const bad = await stp.evaluate((root) => {
+          const svg = root.querySelector('svg')!;
+          const f = svg.getBoundingClientRect();
+          const out: string[] = [];
+          for (const g of root.querySelectorAll<SVGGElement>('[data-k]')) {
+            if (getComputedStyle(g).opacity === '0') continue;
+            for (const el of g.querySelectorAll<SVGGraphicsElement>('rect, text, path, line')) {
+              const b = el.getBoundingClientRect();
+              if (!b.width && !b.height) continue;
+              if (b.left < f.left - 1 || b.right > f.right + 1 || b.top < f.top - 1 || b.bottom > f.bottom + 1)
+                out.push(`${g.dataset.k} ${el.tagName} ${el.textContent ?? ''}`.trim());
+            }
+          }
+          return out;
+        });
+        expect(bad, `${path} ${await stp.getAttribute('id')} step ${k + 1}`).toEqual([]);
+        checked++;
+      }
+    }
+  }
+  expect(checked).toBeGreaterThan(200);
+  expect(errors).toEqual([]);
+});

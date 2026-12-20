@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import ProbeCard from '../../../../components/algo/dsa/ProbeCard.astro';
 
 ## Mục tiêu
 
@@ -188,6 +189,8 @@ Khác với bản C:
 - Bảng làm việc trên một list `Slot` do người gọi tạo sẵn, không tạo thêm gì khi `put`, giống mảng tĩnh của bản C. Đây là bài tập, không phải cách viết Python thường ngày: `dict` của CPython cũng là open addressing, viết bằng C.
 - `hash_golden` cho sẵn nhân rồi cắt `& 0xFFFFFFFF`, đúng như phép nhân `uint32_t`, trước khi lấy các bit cao.
 - Công cụ `make bench` chỉ có bản C, không có ở bản Python.
+
+<ProbeCard />
 
 ## Các bước thực hành
 

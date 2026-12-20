@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import DynArrayCard from '../../../../components/algo/dsa/DynArrayCard.astro';
 
 ## Mục tiêu
 
@@ -143,6 +144,8 @@ Khác với bản C:
 - `list` của Python đã tự lớn lên, nên lab không dùng nó làm mảng: bộ đệm là một list **cố định** `[None] * capacity`, và bạn chỉ được đọc/ghi ô theo chỉ số. Không `append`, `insert`, `pop`, `del` hay slicing trên `_slots`; một test kiểm tra kích thước bộ đệm chỉ đổi trong `_grow_to`.
 - Lỗi báo bằng exception chuẩn (`IndexError`, `OverflowError`).
 - Python không có `free`, nhưng vẫn có rò rỉ: một ô sau `len` còn trỏ tới phần tử cũ giữ nó sống mãi. Test dùng `weakref` để bắt lỗi đó, nên `pop` và `remove` phải gán lại `None`.
+
+<DynArrayCard />
 
 ## Các bước thực hành
 

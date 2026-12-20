@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import ChainCard from '../../../../components/algo/dsa/ChainCard.astro';
 
 ## Mục tiêu
 
@@ -182,6 +183,8 @@ Khác với bản C:
 - Python không lấy được địa chỉ của một con trỏ, nên `pprev` ở đây là **object** có trường `.next` đang trỏ vào node (node trước, hoặc đầu bucket). Đầu bucket cũng gọi trường đó là `next` (kernel gọi là `first`), nhờ vậy xoá luôn là `n.pprev.next = n.next` và node đầu không phải trường hợp riêng.
 - `fnv1a` băm các byte UTF-8 (`s.encode()`) và phải cắt `& 0xFFFFFFFF` sau mỗi phép nhân: không có `uint32_t` làm hộ.
 - Công cụ `make run` (`kcfgmerge`) chỉ có bản C, không có ở bản Python.
+
+<ChainCard />
 
 ## Các bước thực hành
 

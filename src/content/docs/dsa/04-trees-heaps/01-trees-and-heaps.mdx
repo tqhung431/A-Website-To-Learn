@@ -13,6 +13,8 @@ import HeapArray from '../../../../components/diagrams/dsa/HeapArray.astro';
 import BstDelete from '../../../../components/diagrams/dsa/BstDelete.astro';
 import TimerBench from '../../../../components/diagrams/dsa/TimerBench.astro';
 import TickWrap from '../../../../components/diagrams/dsa/TickWrap.astro';
+import BstCard from '../../../../components/algo/dsa/BstCard.astro';
+import HeapCard from '../../../../components/algo/dsa/HeapCard.astro';
 
 ## Hai bài toán, hai loại cây
 
@@ -63,6 +65,8 @@ kernel, điều đó sai: node nằm bên trong một struct mà code khác đan
 các con trỏ `left`, `right`, `parent` — chứ không chép dữ liệu.
 
 <BstDelete />
+
+<BstCard />
 
 ## Cây đỏ-đen và rbtree của kernel
 
@@ -134,6 +138,8 @@ lưu chỉ số của mình, và mọi lần dịch chuyển đều cập nhật
 
 Kernel có `include/linux/min_heap.h` cho heap trên mảng với hàm so sánh do người dùng cung cấp; perf dùng nó để trộn
 sự kiện từ nhiều nguồn theo thứ tự thời gian.
+
+<HeapCard />
 
 ## Hàng đợi timer
 

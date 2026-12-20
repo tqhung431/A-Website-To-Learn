@@ -1,0 +1,77 @@
+---
+// Folded reminder for a stack, through the bracket checker: push openers, pop on a matching closer.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const src = '{<(1)2>]';
+const S = 44, X = (i: number) => 20 + i * S;
+const SX = 440, SY = (d: number) => 158 - d * 42;
+const OPEN = '([{<', CLOSE = ')]}>';
+const r = new Rec();
+[...src].forEach((_, i) => r.def(`c${i}`, {}));
+[...src].forEach((c, i) => OPEN.includes(c) && r.def(`k${i}`, { x: X(i), y: 30, s: 'hide' }));
+r.def('cur', { x: X(0) });
+const code = [
+  'for (size_t i = 0; s[i]; i++) {',
+  '    char c = s[i];',
+  '    if (is_open(c)) { push(c); continue; }',
+  '    if (!is_close(c)) continue;',
+  '    if (empty() || top() != match(c)) return error(i);',
+  '    pop();',
+  '}',
+  'return empty() ? OK : error_unclosed();',
+];
+r.step(0, `Kiểm tra chuỗi ${src}: mỗi dấu mở phải được đóng bằng đúng loại, theo thứ tự ngược lại.`);
+const stack: number[] = [];
+for (let i = 0; i < src.length; i++) {
+  const c = src[i];
+  const at = { cur: { x: X(i) }, [`c${i}`]: { s: 'act' } };
+  if (OPEN.includes(c)) {
+    r.step(2, `'${c}' là dấu mở: push. Stack giờ cao ${stack.length + 1}.`, { ...at, [`k${i}`]: { x: SX, y: SY(stack.length), s: '' } });
+    stack.push(i);
+  } else if (CLOSE.includes(c)) {
+    const t = stack[stack.length - 1];
+    const want = OPEN[CLOSE.indexOf(c)];
+    if (t !== undefined && src[t] === want) {
+      stack.pop();
+      r.step(5, `'${c}' khớp với '${src[t]}' trên đỉnh stack: pop. Cặp này xong.`, { ...at, [`c${i}`]: { s: 'ok' }, [`c${t}`]: { s: 'ok' }, [`k${t}`]: { s: 'hide' } });
+    } else {
+      r.step(4, `'${c}' cần '${want}' trên đỉnh, nhưng đỉnh là '${src[t]}': lỗi ở cột ${i + 1}. Báo ngay chỗ này, không cần đọc tiếp.`,
+        { ...at, [`c${i}`]: { s: 'bad' }, [`k${t}`]: { s: 'bad' } });
+    }
+  } else {
+    r.step(3, `'${c}' không phải dấu ngoặc: bỏ qua.`, at);
+  }
+}
+---
+<AlgoCard name="Stack (LIFO)"
+  gist="Vào sau, ra trước: chỉ thao tác ở đỉnh. Hợp với mọi thứ lồng nhau: ngoặc, lời gọi hàm, undo."
+  facts={[
+    ['push, pop, top', '`O(1)`.'],
+    ['Cài đặt', 'mảng cố định và một chỉ số `top`; không cần `malloc`, kích thước biết trước khi build.'],
+    ['Bất biến', 'phần tử trên đỉnh là thứ mở gần nhất còn chưa đóng.'],
+    ['Dùng khi', 'kiểm tra ngoặc, duyệt DFS không đệ quy, phân tích biểu thức, lưu ngữ cảnh khi vào ngắt lồng nhau.'],
+    ['Bẫy', 'quên kiểm tra rỗng trước `pop`; quên kiểm tra đầy (tràn stack 64 phần tử là lỗi bảo mật); kết thúc mà stack chưa rỗng cũng là lỗi.'],
+  ]}>
+  <Stepper id="dsa-a-stack" w={520} h={200} code={code} init={r.init} steps={r.steps}
+    title="Stack kiểm tra ngoặc"
+    desc="Chuỗi {<(1)2>]. Push {, <, (. Gặp ) khớp với ( nên pop. Gặp > khớp với < nên pop. Gặp ] nhưng đỉnh stack là {, báo lỗi ở cột 8.">
+    {[...src].map((c, i) => (
+      <g data-k={`c${i}`}>
+        <rect class="bx" x={X(i)} y="30" width={S - 6} height="38" rx="4" />
+        <text class="t-mono t-mid t-b" x={X(i) + (S - 6) / 2} y="54">{c}</text>
+        <text class="t-sm t-mono t-mid t-muted" x={X(i) + (S - 6) / 2} y="84">{i + 1}</text>
+      </g>
+    ))}
+    <g data-k="cur"><path class="f1" d={`M${(S - 6) / 2} 92 L${(S - 6) / 2 - 7} 104 L${(S - 6) / 2 + 7} 104 Z`} /><text class="t-sm t-mono t-mid t-acc" x={(S - 6) / 2} y="120">i</text></g>
+    <rect class="bx-ghost" x={SX - 6} y="30" width={S + 6} height="174" rx="5" />
+    <text class="t-sm t-b t-mid" x={SX + 19} y="20">stack</text>
+    {[...src].map((c, i) => OPEN.includes(c) && (
+      <g data-k={`k${i}`}>
+        <rect class="bx-acc" x="0" y="0" width={S - 6} height="38" rx="4" />
+        <text class="t-mono t-mid t-b" x={(S - 6) / 2} y="24">{c}</text>
+      </g>
+    ))}
+  </Stepper>
+</AlgoCard>

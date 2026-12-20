@@ -12,6 +12,8 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import KahnCard from '../../../../components/algo/dsa/KahnCard.astro';
+import DfsCard from '../../../../components/algo/dsa/DfsCard.astro';
 
 ## Mục tiêu
 
@@ -138,6 +140,10 @@ Khác với bản C:
 - Python dừng đệ quy ở khoảng 1000 tầng, và một chuỗi phụ thuộc có thể dài hơn: `find_cycle` phải dùng stack tự quản lý `(node, vị trí successor tiếp theo)`. Một test có chuỗi 5000 task để kiểm tra.
 - Kết quả là list chỉ số node; hàng đợi của Kahn có thể là chính list kết quả cộng một chỉ số `head`.
 - Công cụ `make run` chỉ có bản C, không có ở bản Python.
+
+<KahnCard />
+
+<DfsCard />
 
 ## Các bước thực hành
 

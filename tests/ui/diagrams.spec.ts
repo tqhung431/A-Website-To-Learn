@@ -97,7 +97,9 @@ test('diagrams: named, described, unique ids, markers resolve, drawn inside the 
         const broken = refs.filter((r) => !document.getElementById(r!.slice(5, -1)));
         // Text that spills outside the viewBox is cut off.
         const vb = svg.viewBox.baseVal;
+        // Items of a step-through animation (inside [data-k]) are placed by a transform; algo.spec.ts checks those.
         const spill = [...svg.querySelectorAll('text')]
+          .filter((t) => !t.closest('[data-k]'))
           .map((t) => ({ t: t.textContent!.trim(), b: t.getBBox() }))
           .filter(({ b }) => b.width > 0 && (b.x < vb.x || b.y < vb.y || b.x + b.width > vb.x + vb.width || b.y + b.height > vb.y + vb.height))
           .map(({ t }) => t);

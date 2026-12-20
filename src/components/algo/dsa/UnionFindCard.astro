@@ -1,0 +1,76 @@
+---
+// Folded reminder for union-find with union by size and path halving.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const N = 8, NW = 60;
+const p = [...Array(N).keys()], size = Array(N).fill(1);
+const r = new Rec();
+const depth = (x: number) => { let d = 0; while (p[x] !== x) { x = p[x]; d++; } return d; };
+const root = (x: number) => { while (p[x] !== x) x = p[x]; return x; };
+const lay = () => {
+  const roots = [...new Set([...Array(N).keys()].map(root))].sort((a, b) => a - b);
+  const set: Record<string, { x?: number; y?: number; t?: string; s?: string }> = {};
+  let x = 10;
+  for (const rt of roots) {
+    const mem = [...Array(N).keys()].filter((i) => root(i) === rt);
+    const rows: number[][] = [];
+    for (const i of mem) (rows[depth(i)] ??= []).push(i);
+    const w = Math.max(...rows.map((row) => row.length)) * (NW + 8) - 8;
+    rows.forEach((row, d) => row.forEach((i, j) => (set[`n${i}`] = { x: x + j * (NW + 8), y: 40 + d * 44, t: p[i] === i ? `${i} (${size[i]})` : `${i} → ${p[i]}` })));
+    x += w + 16;
+  }
+  set.st = { t: `${roots.length} tập` };
+  return set;
+};
+for (let i = 0; i < N; i++) r.def(`n${i}`, { x: 10 + i * 72, y: 40, t: `${i} (1)` });
+r.def('st', { t: '8 tập' });
+const code = [
+  'int find(int x) {',
+  '    while (p[x] != x) { p[x] = p[p[x]];  x = p[x]; }   // path halving',
+  '    return x;',
+  '}',
+  'void unite(int a, int b) {',
+  '    a = find(a);  b = find(b);  if (a == b) return;',
+  '    if (size[a] < size[b]) swap(a, b);   // union by size',
+  '    p[b] = a;  size[a] += size[b];',
+  '}',
+];
+r.step(0, '8 router, mỗi router một tập. "3 → 2" nghĩa là p[3] = 2; "0 (4)" là gốc 0 của một tập 4 phần tử.');
+const unite = (a: number, b: number, note: string) => {
+  let ra = root(a), rb = root(b);
+  if (size[ra] < size[rb]) [ra, rb] = [rb, ra];
+  p[rb] = ra; size[ra] += size[rb];
+  r.step(7, note, { ...lay(), [`n${rb}`]: { ...lay()[`n${rb}`], s: 'act' } });
+};
+unite(0, 1, 'unite(0, 1): hai gốc khác nhau, cùng cỡ 1. Gắn gốc 1 vào gốc 0.');
+unite(2, 3, 'unite(2, 3): gắn 3 vào 2.');
+unite(0, 2, 'unite(0, 2): gốc 0 và gốc 2 cùng cỡ 2. Gắn 2 vào 0; 3 giờ cách gốc hai bước.');
+unite(4, 5, 'unite(4, 5): gắn 5 vào 4.');
+unite(6, 7, 'unite(6, 7): gắn 7 vào 6.');
+r.step(1, 'find(3): đi 3 → 2 → 0. Trên đường đi, p[3] = p[p[3]] = 0: lần sau find(3) chỉ một bước.', {}, true);
+p[3] = 0;
+r.step(1, 'Sau path halving, 3 trỏ thẳng vào gốc 0. Cây càng phẳng, find càng nhanh.', { ...lay(), n3: { ...lay().n3, s: 'act' } });
+unite(5, 3, 'unite(5, 3): find(5) = 4 (cỡ 2), find(3) = 0 (cỡ 4). Union by size: gắn cây nhỏ (4) vào cây lớn (0), cây không cao thêm.');
+unite(7, 1, 'unite(7, 1): gắn gốc 6 (cỡ 2) vào gốc 0 (cỡ 6). Còn một tập: mọi router liên lạc được với nhau.');
+r.step(5, 'Với union by size và path halving, mỗi thao tác gần như O(1) (hàm Ackermann ngược, nhỏ hơn 5 với mọi n thực tế).');
+---
+<AlgoCard name="Union-find (disjoint set)"
+  gist="Mỗi tập là một cây, gốc đại diện cho tập. find đi lên gốc; unite gắn gốc này vào gốc kia."
+  facts={[
+    ['find, unite', 'gần như `O(1)` mỗi thao tác với union by size (hoặc rank) và nén đường đi.'],
+    ['Bộ nhớ', 'hai mảng `p[]` và `size[]` kích thước n; không con trỏ, không cấp phát.'],
+    ['Làm được', 'hỏi "a và b có cùng nhóm không", đếm số nhóm, gộp nhóm; không tách nhóm được.'],
+    ['Dùng khi', 'đếm phần mạng còn liên lạc, Kruskal tìm cây khung nhỏ nhất, gộp vùng ảnh, phát hiện chu trình khi thêm cạnh vô hướng.'],
+    ['Bẫy', 'gắn `p[a] = b` mà không `find` trước (gắn nút giữa cây, không phải gốc); bỏ union by size, cây thành danh sách dài `O(n)`.'],
+  ]}>
+  <Stepper id="dsa-a-uf" w={590} h={210} code={code} init={r.init} steps={r.steps}
+    title="Union-find với union by size và path halving"
+    desc="8 phần tử. unite 0 với 1, 2 với 3, 0 với 2, 4 với 5, 6 với 7. find(3) rút đường 3 sang 2 sang 0 thành 3 sang 0. unite 5 với 3 gắn gốc 4 vào gốc 0, unite 7 với 1 gắn gốc 6 vào gốc 0: còn một tập.">
+    {Array.from({ length: N }, (_, i) => (
+      <g data-k={`n${i}`}><rect class="bx" x="0" y="0" width={NW} height="30" rx="4" /><text class="t-sm t-mono t-mid t-b" x={NW / 2} y="20">{i} (1)</text></g>
+    ))}
+    <g data-k="st"><text class="t-sm t-mono t-acc" x="10" y="20">8 tập</text></g>
+  </Stepper>
+</AlgoCard>

@@ -1,0 +1,73 @@
+---
+// Folded reminder for edit distance: a table where each cell is the cheapest way to turn one prefix into another.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const s = 'gpio', t = 'gipo';
+const CX = (j: number) => 110 + j * 52, RY = (i: number) => 48 + i * 34;
+const d: number[][] = [];
+for (let i = 0; i <= s.length; i++) {
+  d.push([]);
+  for (let j = 0; j <= t.length; j++) {
+    d[i][j] = i === 0 ? j : j === 0 ? i
+      : s[i - 1] === t[j - 1] ? d[i - 1][j - 1] : 1 + Math.min(d[i - 1][j], d[i][j - 1], d[i - 1][j - 1]);
+  }
+}
+const r = new Rec();
+for (let i = 0; i <= s.length; i++) for (let j = 0; j <= t.length; j++) r.def(`c${i}${j}`, { t: '' });
+const code = [
+  'd[i][0] = i;  d[0][j] = j;               // delete all / insert all',
+  'for (i = 1; i <= m; i++) for (j = 1; j <= n; j++)',
+  '    if (s[i-1] == t[j-1]) d[i][j] = d[i-1][j-1];          // same letter: free',
+  '    else d[i][j] = 1 + min(d[i-1][j],      // delete s[i-1]',
+  '                           d[i][j-1],      // insert t[j-1]',
+  '                           d[i-1][j-1]);   // replace',
+];
+const cell = (i: number, j: number, st = 'act') => ({ [`c${i}${j}`]: { t: String(d[i][j]), s: st } });
+const border: Record<string, { t: string; s: string }> = {};
+for (let i = 0; i <= s.length; i++) Object.assign(border, cell(i, 0));
+for (let j = 0; j <= t.length; j++) Object.assign(border, cell(0, j));
+r.step(0, `d[i][j] = số phép sửa ít nhất để biến ${s.length > 0 ? `i chữ đầu của "${s}"` : ''} thành j chữ đầu của "${t}". Hàng 0, cột 0: chèn hết hoặc xoá hết.`, border);
+r.step(2, 'd[1][1]: "g" và "g" giống nhau, miễn phí: lấy ô chéo trên trái, 0.', { c00: { s: 'act' }, ...cell(1, 1, 'ok') });
+const rowset = (i: number) => Object.fromEntries([...Array(t.length).keys()].map((j) => [`c${i}${j + 1}`, { t: String(d[i][j + 1]), s: 'act' }]));
+r.step(3, 'Hết hàng "g": mỗi chữ thêm của "gipo" là một lần chèn.', rowset(1));
+r.step(3, 'd[2][2]: "p" ≠ "i": 1 + min(trên 1, trái 1, chéo 0) = 1: thay p bằng i.', { c11: { s: 'act' }, c12: { s: 'act' }, c21: { s: 'act' }, ...cell(2, 2, 'ok') });
+r.step(3, 'Điền nốt hàng "p".', rowset(2));
+r.step(2, 'Hàng "i": d[3][2] lấy ô chéo vì "i" = "i".', rowset(3));
+r.step(2, 'Hàng "o": d[4][4] = d[3][3] vì "o" = "o".', rowset(4));
+// walk back
+const path: [number, number][] = [];
+let i = s.length, j = t.length;
+const ops: string[] = [];
+while (i > 0 || j > 0) {
+  path.push([i, j]);
+  if (i > 0 && j > 0 && s[i - 1] === t[j - 1] && d[i][j] === d[i - 1][j - 1]) { i--; j--; }
+  else if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + 1) { ops.push(`thay ${s[i - 1]} → ${t[j - 1]}`); i--; j--; }
+  else if (i > 0 && d[i][j] === d[i - 1][j] + 1) { ops.push(`xoá ${s[i - 1]}`); i--; }
+  else { ops.push(`chèn ${t[j - 1]}`); j--; }
+}
+path.push([0, 0]);
+r.step(5, `Ô cuối d[4][4] = ${d[s.length][t.length]}. Đi ngược từ đó: mỗi bước theo ô đã cho ra giá trị. Hai phép sửa: ${ops.reverse().join(', ')}. Đổi chỗ hai chữ cạnh nhau tốn 2 ở đây; Damerau tính là 1.`,
+  Object.fromEntries(path.map(([a, b]) => [`c${a}${b}`, { s: 'ok' }])));
+---
+<AlgoCard name="Quy hoạch động: edit distance"
+  gist="Bảng d[i][j] cho mọi cặp tiền tố: chữ giống nhau thì miễn phí, khác thì 1 cộng rẻ nhất của xoá, chèn, thay."
+  facts={[
+    ['Thời gian', '`O(m·n)` với hai chuỗi dài m, n.'],
+    ['Bộ nhớ', '`O(m·n)` để đi ngược ra danh sách phép sửa; chỉ cần khoảng cách thì hai hàng, `O(n)`.'],
+    ['Ba hướng', 'ô trên: xoá; ô trái: chèn; ô chéo: thay (hoặc giữ nguyên nếu giống nhau).'],
+    ['Dùng khi', 'gợi ý "ý bạn là CONFIG_…?" khi gõ sai tên, so khớp lệnh shell, diff từng dòng (LCS là họ hàng gần).'],
+    ['Bẫy', 'lệch một chỉ số giữa `d[i][j]` và `s[i-1]`; quên khởi tạo hàng, cột 0; đi ngược mà ưu tiên sai hướng cho ra danh sách phép sửa khác (vẫn đúng số lượng).'],
+  ]}>
+  <Stepper id="dsa-a-edit" w={400} h={220} code={code} init={r.init} steps={r.steps}
+    title="Edit distance giữa gpio và gipo"
+    desc="Bảng 5 nhân 5. Hàng và cột 0 là 0 tới 4. Chữ giống nhau lấy ô chéo, khác thì 1 cộng nhỏ nhất của ô trên, trái, chéo. Ô cuối là 2: thay p bằng i, thay i bằng p.">
+    {[...t].map((ch, j) => <text class="t-mono t-mid t-b" x={CX(j + 1) + 22} y="30">{ch}</text>)}
+    {[...s].map((ch, i) => <text class="t-mono t-mid t-b" x="70" y={RY(i + 1) + 19}>{ch}</text>)}
+    <text class="t-sm t-muted t-mid" x="70" y="30">s \ t</text>
+    {[...Array(s.length + 1)].map((_, i) => [...Array(t.length + 1)].map((_, j) => (
+      <g data-k={`c${i}${j}`}><rect class="bx" x={CX(j)} y={RY(i)} width="44" height="28" rx="3" /><text class="t-mono t-mid t-b" x={CX(j) + 22} y={RY(i) + 19}></text></g>
+    )))}
+  </Stepper>
+</AlgoCard>

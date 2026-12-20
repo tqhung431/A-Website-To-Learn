@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import ListCard from '../../../../components/algo/dsa/ListCard.astro';
 
 ## Mục tiêu
 
@@ -164,6 +165,8 @@ Khác với bản C:
 - Python có tham chiếu như con trỏ, nên lab giữ đúng thiết kế intrusive: `ListHead` nhúng trong object, một object nằm được trên nhiều danh sách, chuyển danh sách không cấp phát gì.
 - Python không có `offsetof`, nên mỗi node nhớ `owner` (object chứa nó) thay cho `container_of`.
 - `delete` là `list_del` (`del` là từ khoá của Python). Poison bằng `None`: dùng node sau khi xoá sẽ báo `AttributeError` thay vì phá danh sách.
+
+<ListCard />
 
 ## Các bước thực hành
 

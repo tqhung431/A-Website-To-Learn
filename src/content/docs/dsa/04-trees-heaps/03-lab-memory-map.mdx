@@ -12,6 +12,7 @@ lab:
 import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
 import Checkpoint from '../../../../components/Checkpoint.astro';
 import Quiz from '../../../../components/Quiz.astro';
+import BstCard from '../../../../components/algo/dsa/BstCard.astro';
 
 ## Mục tiêu
 
@@ -188,6 +189,8 @@ Khác với bản C:
 - Như bản C, liên kết `parent`/`left`/`right` nằm trong chính `Region` và cây trỏ thẳng vào các vùng. `erase` phải dời **node**, không chép `base`/`size`: test kiểm tra người gọi vẫn giữ đúng object.
 - Lỗi báo bằng exception: `ValueError` cho vùng rỗng hay vượt quá 2^64, `OverlapError` (mang theo vùng bị chồng) khi chồng lấn. Số nguyên không tràn, nên phải tự kiểm tra `last > 2**64 - 1`.
 - Công cụ `make run` chỉ có bản C, không có ở bản Python.
+
+<BstCard />
 
 ## Các bước thực hành
 

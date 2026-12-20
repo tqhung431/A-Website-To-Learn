@@ -1,0 +1,54 @@
+---
+// Folded reminder for changing one field of a register: read, clear the mask, OR in the new value, write once.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const NB = 16, X = (b: number) => 40 + (NB - 1 - b) * 33;
+const hex = (v: number) => '0x' + v.toString(16).toUpperCase().padStart(4, '0');
+const r = new Rec();
+for (let b = 0; b < NB; b++) r.def(`b${b}`, { t: '·' });
+r.def('mask', { s: 'hide' }).def('val', { t: 'v = ?' });
+const code = [
+  '#define MODE  GENMASK(6, 4)              // bits 6..4 = 0x0070',
+  'u32 v = readl(base + CTRL);              // read once',
+  'v &= ~MODE;                              // clear the field',
+  'v |= FIELD_PREP(MODE, 5);                // 5 << 4 = 0x0050',
+  'writel(v, base + CTRL);                  // write once',
+  'mode = FIELD_GET(MODE, v);               // (v & MODE) >> 4 = 5',
+];
+const bits = (v: number, changed: number) => Object.fromEntries([...Array(NB).keys()].map((b) => [`b${b}`, { t: String((v >> b) & 1), s: (changed >> b) & 1 ? 'act' : '' }]));
+let v = 0x1234;
+r.step(0, 'Trường MODE chiếm bit 6..4 của thanh ghi CTRL. GENMASK(6, 4) = 0x0070: các bit 1 đánh dấu trường. Các bit khác thuộc về trường khác, phải giữ nguyên.', { mask: { s: 'act' } }, true);
+r.step(1, `Đọc thanh ghi một lần: v = ${hex(v)}.`, { ...bits(v, 0), val: { t: `v = ${hex(v)}` } });
+let nv = v & ~0x70;
+r.step(2, `v &= ~MODE: AND với ${hex(~0x70 & 0xffff)} xoá đúng bit 6..4 về 0, mọi bit khác giữ nguyên. v = ${hex(nv)}.`, { ...bits(nv, v ^ nv), val: { t: `v = ${hex(nv)}` } });
+v = nv; nv = v | (5 << 4);
+r.step(3, `FIELD_PREP(MODE, 5) dịch 5 (101) vào đúng vị trí: 0x0050. OR vào v: v = ${hex(nv)}. FIELD_PREP còn báo lỗi lúc biên dịch nếu giá trị không vừa trường.`, { ...bits(nv, v ^ nv), val: { t: `v = ${hex(nv)}` } });
+v = nv;
+r.step(4, `Ghi ${hex(v)} một lần. Nếu xoá rồi đặt bằng hai lần ghi, phần cứng sẽ thấy trạng thái trung gian MODE = 0 trong một khoảnh khắc.`);
+r.step(5, 'Đọc trường: (v & MODE) >> 4 = 0x0050 >> 4 = 5. Read-modify-write không nguyên tử: ngắt hay CPU khác ghi cùng thanh ghi giữa readl và writel sẽ bị ghi đè, nên cần khoá hoặc thanh ghi SET/CLR riêng.', { mask: { s: 'ok' } });
+---
+<AlgoCard name="Bit field: read-modify-write"
+  gist="Đổi một trường trong thanh ghi: đọc, xoá các bit của trường bằng mask, OR giá trị mới đã dịch, ghi một lần."
+  facts={[
+    ['Mask', '`GENMASK(h, l)` có bit l..h bằng 1; `BIT(n)` là `1UL << n`.'],
+    ['Đặt, xoá, đảo', '`v |= m`, `v &= ~m`, `v ^= m`; kiểm tra: `(v & m) != 0`.'],
+    ['Trường', '`FIELD_PREP(m, x)` dịch x vào trường, `FIELD_GET(m, v)` lấy ra; tự tính vị trí từ mask.'],
+    ['Nguyên tử', 'read-modify-write không nguyên tử; thanh ghi SET/CLR (ghi 1 để đặt, ghi 1 để xoá) tránh được, W1C xoá cờ bằng cách ghi 1.'],
+    ['Dùng khi', 'cấu hình ngoại vi, cờ trạng thái, gói nhiều giá trị nhỏ vào một từ (giao thức, nén).'],
+    ['Bẫy', '`1 << 31` với `int` là undefined behavior (dùng `1U`); dịch bằng hoặc quá độ rộng kiểu; `~m` với m kiểu hẹp bị nâng kiểu; quên `volatile`/`readl` khi truy cập thanh ghi.'],
+  ]}>
+  <Stepper id="dsa-a-bits" w={580} h={150} code={code} init={r.init} steps={r.steps}
+    title="Đổi trường MODE (bit 6..4) bằng read-modify-write"
+    desc="Thanh ghi đọc được 0x1234. Xoá bit 6..4 bằng AND với not mask được 0x1204. OR với FIELD_PREP(MODE, 5) bằng 0x0050 được 0x1254. Ghi một lần. FIELD_GET trả lại 5.">
+    <g data-k="mask"><rect class="bx-acc" x={X(6) - 4} y="26" width={3 * 33 + 2} height="58" rx="6" /><text class="t-sm t-mono t-mid t-acc" x={X(5) + 14} y="20">MODE</text></g>
+    {[...Array(NB)].map((_, b) => (
+      <>
+        <g data-k={`b${b}`}><rect class="bx" x={X(b)} y="34" width="28" height="34" rx="3" /><text class="t-mono t-mid t-b" x={X(b) + 14} y="56">·</text></g>
+        <text class="t-sm t-mono t-mid t-muted" x={X(b) + 14} y="100">{b}</text>
+      </>
+    ))}
+    <g data-k="val"><text class="t-mono t-b" x="40" y="136">v = ?</text></g>
+  </Stepper>
+</AlgoCard>

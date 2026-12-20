@@ -1,0 +1,68 @@
+---
+// Folded reminder for heapsort: build a max-heap in place, then move the largest to the end, n − 1 times.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const start = [4, 10, 3, 5, 1];
+const N = start.length, X = (i: number) => 60 + i * 90, BASE = 150;
+const r = new Rec();
+start.forEach((v, i) => r.def(`b${v}`, { x: X(i) }));
+r.def('end', { x: X(N) - 20 });
+const code = [
+  'for (int i = n / 2 - 1; i >= 0; i--) sift_down(a, i, n);   // build a max-heap: O(n)',
+  'for (size_t end = n - 1; end > 0; end--) {',
+  '    swap(&a[0], &a[end]);          // the largest goes to its final place',
+  '    sift_down(a, 0, end);          // restore the heap on a[0..end)',
+  '}',
+];
+const a = [...start];
+const place = (look: Record<number, string> = {}) =>
+  Object.fromEntries(a.map((v, i) => [`b${v}`, look[v] === undefined ? { x: X(i) } : { x: X(i), s: look[v] }]));
+r.step(0, 'Mảng 4, 10, 3, 5, 1. Coi mảng là cây: con của i ở 2i+1, 2i+2. Max-heap: cha ≥ con.');
+const sift = (i: number, n: number, line: number) => {
+  for (;;) {
+    const l = 2 * i + 1, rr = l + 1;
+    if (l >= n) return;
+    const c = rr < n && a[rr] > a[l] ? rr : l;
+    if (a[c] <= a[i]) { r.step(line, `sift_down: ${a[i]} ≥ con lớn hơn ${a[c]}: đúng chỗ, dừng.`, { [`b${a[i]}`]: { s: 'act' } }); return; }
+    const u = a[i], w = a[c];
+    [a[i], a[c]] = [w, u];
+    r.step(line, `sift_down: con lớn hơn của ${u} là ${w}: đổi chỗ, ${u} xuống ô ${c}.`, place({ [u]: 'act', [w]: 'act' }));
+    i = c;
+  }
+};
+for (let i = Math.floor(N / 2) - 1; i >= 0; i--) sift(i, N, 0);
+r.step(0, `Max-heap xong: [${a.join(', ')}]. Phần tử lớn nhất ở a[0].`, { [`b${a[0]}`]: { s: 'act' } });
+for (let end = N - 1; end > 0; end--) {
+  const top = a[0], last = a[end];
+  [a[0], a[end]] = [last, top];
+  r.step(2, `Đổi a[0] = ${top} với a[${end}] = ${last}: ${top} về đúng chỗ cuối cùng, vùng heap thu lại còn ${end} ô.`,
+    { ...place({ [top]: 'ok' }), end: { x: X(end) - 20 } });
+  sift(0, end, 3);
+}
+r.step(4, `Xong: [${a.join(', ')}]. O(n log n) mọi trường hợp, tại chỗ, không đệ quy; nhưng không ổn định và nhảy cóc trong mảng nên chậm hơn quicksort về cache.`,
+  { [`b${a[0]}`]: { s: 'ok' } });
+---
+<AlgoCard name="Heapsort"
+  gist="Dựng max-heap ngay trong mảng, rồi lặp lại: đổi phần tử lớn nhất về cuối, thu nhỏ heap, sift-down."
+  facts={[
+    ['Thời gian', '`O(n log n)` mọi trường hợp; dựng heap `O(n)`.'],
+    ['Bộ nhớ', '`O(1)` thêm, không đệ quy: hợp với stack nhỏ của MCU và code trong ngắt.'],
+    ['Ổn định', 'không: phép đổi chỗ đưa phần tử đi xa, phá thứ tự của các phần tử bằng nhau.'],
+    ['Dùng khi', 'cần chặn trên `O(n log n)` mà không có bộ nhớ thêm; là phương án dự phòng của introsort khi quicksort đệ quy quá sâu.'],
+    ['Bẫy', 'sift-down so với cả con không tồn tại (`2i + 2 >= n`); vòng dựng heap dùng `size_t i` và `i >= 0` (luôn đúng); quên thu vùng heap sau mỗi lần đổi.'],
+  ]}>
+  <Stepper id="dsa-a-heapsort" w={520} h={190} code={code} init={r.init} steps={r.steps}
+    title="Heapsort trên 5 phần tử"
+    desc="Mảng 4, 10, 3, 5, 1. Dựng max-heap thành 10, 5, 3, 4, 1. Lặp: đổi a[0] với cuối vùng heap rồi sift-down: 10, rồi 5, 4, 3 về chỗ. Kết quả 1, 3, 4, 5, 10.">
+    {start.map((v) => (
+      <g data-k={`b${v}`}>
+        <rect class="bx" x="0" y={BASE - v * 12} width="56" height={v * 12} rx="4" />
+        <text class="t-mono t-mid t-b" x="28" y={BASE + 20}>{v}</text>
+      </g>
+    ))}
+    <line class="axis" x1="40" y1={BASE} x2="520" y2={BASE} />
+    <g data-k="end"><line class="ln-acc dash" x1="0" y1="10" x2="0" y2={BASE + 8} /><text class="t-sm t-acc t-end" x="-6" y="20">heap</text></g>
+  </Stepper>
+</AlgoCard>

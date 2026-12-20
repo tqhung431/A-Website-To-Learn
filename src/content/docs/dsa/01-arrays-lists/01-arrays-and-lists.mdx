@@ -12,6 +12,8 @@ import LinkedList from '../../../../components/diagrams/dsa/LinkedList.astro';
 import CircularList from '../../../../components/diagrams/dsa/CircularList.astro';
 import ContainerOf from '../../../../components/diagrams/dsa/ContainerOf.astro';
 import VecGrowth from '../../../../components/diagrams/dsa/VecGrowth.astro';
+import DynArrayCard from '../../../../components/algo/dsa/DynArrayCard.astro';
+import ListCard from '../../../../components/algo/dsa/ListCard.astro';
 
 ## Mảng: liền nhau trong bộ nhớ
 
@@ -60,6 +62,8 @@ v->data = realloc(v->data, new_cap * sizeof(*v->data));   /* SAI hai chỗ */
    `new_cap > SIZE_MAX / sizeof(*v->data)` trước khi nhân. Lỗi kiểu này từng là lỗ hổng bảo mật thật trong nhiều
    thư viện, và test của Lab 1.1 cố tình kiểm tra nó.
 
+<DynArrayCard />
+
 ## Danh sách liên kết
 
 Mỗi phần tử (node) nằm ở một chỗ bất kỳ trong bộ nhớ và giữ con trỏ tới node kế tiếp.
@@ -84,6 +88,8 @@ node không chứa dữ liệu, chỉ làm mốc. Danh sách rỗng là head tr�
 
 Nhờ vòng + head giả, **không có trường hợp đặc biệt** nào: thêm vào đầu, vào cuối, xoá phần tử đầu hay cuối đều là
 cùng một đoạn code sửa bốn con trỏ, không có `if (head == NULL)`.
+
+<ListCard />
 
 ## Danh sách "nhúng" và `container_of`
 

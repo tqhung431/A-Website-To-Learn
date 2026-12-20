@@ -1,0 +1,77 @@
+---
+// Folded reminder for a growable array: double the capacity when full, so a push costs O(1) amortised.
+import AlgoCard from '../AlgoCard.astro';
+import Stepper from '../Stepper.astro';
+import { Rec } from '../kit';
+
+const S = 46, X0 = 110, ROW = [30, 110];
+const X = (i: number) => X0 + i * S;
+const caps = [1, 2, 4, 8];
+const vals = [10, 20, 30, 40, 50];
+const r = new Rec();
+caps.forEach((c) => r.def(`buf${c}`, { y: ROW[0], s: c === 1 ? '' : 'hide' }));
+vals.forEach((v, i) => r.def(`e${v}`, { x: X(i), y: ROW[0], s: i === 0 ? '' : 'hide' }));
+r.def('ptr', { y: ROW[0] });
+r.def('st', { t: 'len = 1, cap = 1, đã chép: 0' });
+const code = [
+  'void vec_push(struct vec *v, int x) {',
+  '    if (v->len == v->cap) {',
+  '        int *p = malloc(2 * v->cap * sizeof *p);',
+  '        memcpy(p, v->data, v->len * sizeof *p);',
+  '        free(v->data);  v->data = p;  v->cap *= 2;',
+  '    }',
+  '    v->data[v->len++] = x;',
+  '}',
+];
+r.step(0, 'Vec đang có một phần tử, cap = 1. Thêm lần lượt 20, 30, 40, 50.');
+let len = 1, cap = 1, row = 0, copies = 0;
+const st = () => ({ t: `len = ${len}, cap = ${cap}, đã chép: ${copies}` });
+for (const x of vals.slice(1)) {
+  if (len === cap) {
+    r.step(1, `len == cap == ${cap}: hết chỗ. Vùng nhớ hiện tại không nới ra được, phải xin vùng mới lớn gấp đôi.`);
+    const nr = 1 - row;
+    r.step(2, `malloc ${2 * cap} ô ở chỗ khác trong heap.`, { [`buf${2 * cap}`]: { y: ROW[nr], s: 'act' } });
+    const mv: Record<string, { x?: number; y?: number; s?: string }> = {};
+    vals.slice(0, len).forEach((v, i) => (mv[`e${v}`] = { x: X(i), y: ROW[nr], s: 'act' }));
+    copies += len;
+    r.step(3, `Chép ${len} phần tử sang vùng mới. Tổng đã chép: ${copies}.`, { ...mv, st: st() });
+    cap *= 2; row = nr;
+    r.step(4, 'free vùng cũ, data trỏ sang vùng mới. Con trỏ nào còn giữ địa chỉ trong vùng cũ giờ trỏ vào bộ nhớ đã free.',
+      { [`buf${cap / 2}`]: { s: 'hide' }, ptr: { y: ROW[row] }, st: st() });
+  } else {
+    r.step(1, `len = ${len} < cap = ${cap}: còn chỗ, không cấp phát gì.`);
+  }
+  len++;
+  r.step(6, `Ghi ${x} vào ô ${len - 1}, len = ${len}.`, { [`e${x}`]: { x: X(len - 1), y: ROW[row], s: 'act' }, st: st() });
+}
+r.step(6, `5 lần push, ${copies} lần chép (1 + 2 + 4). Tổng số lần chép luôn nhỏ hơn 2n, nên trung bình mỗi push là O(1) (khấu hao), dù một lần push riêng lẻ có thể tốn O(n).`);
+---
+<AlgoCard name="Mảng động (vector)"
+  gist="Mảng liền nhau trong bộ nhớ; khi đầy thì xin vùng lớn gấp đôi, chép sang, bỏ vùng cũ."
+  facts={[
+    ['Truy cập', '`a[i]` là `O(1)`: địa chỉ = gốc + i × kích thước phần tử.'],
+    ['Thêm cuối', '`O(1)` khấu hao; lần nào phải nới thì `O(n)` vì chép cả mảng.'],
+    ['Chèn, xoá giữa', '`O(n)`: phải dời mọi phần tử phía sau.'],
+    ['Bộ nhớ', 'tới 2 lần số phần tử cần; nhân 1,5 thay cho 2 thì phí ít hơn nhưng chép nhiều hơn.'],
+    ['Dùng khi', 'hầu hết mọi lúc: duyệt tuần tự nhanh nhất vì cache đọc trước được.'],
+    ['Bẫy', '`p = realloc(p, n)` lỗi thì mất luôn vùng cũ; con trỏ vào mảng mất hiệu lực sau mỗi lần nới; `len * size` có thể tràn số.'],
+  ]}>
+  <Stepper id="dsa-a-vec" w={560} h={200} code={code} init={r.init} steps={r.steps}
+    title="Mảng động nới gấp đôi khi đầy"
+    desc="Thêm 20, 30, 40, 50 vào vec có cap 1. Mỗi lần đầy, cấp phát vùng gấp đôi, chép các phần tử sang, free vùng cũ: cap 1 lên 2, lên 4, lên 8. Tổng 7 lần chép cho 5 phần tử.">
+    {[1, 2, 4, 8].map((c) => (
+      <g data-k={`buf${c}`}>
+        <rect class="bx-ghost" x={X0 - 5} y="-5" width={c * S + 4} height="50" rx="6" />
+        <text class="t-sm t-muted" x={X0 + c * S + 8} y="25">cap = {c}</text>
+      </g>
+    ))}
+    {vals.map((v) => (
+      <g data-k={`e${v}`}>
+        <rect class="bx" x="0" y="0" width={S - 4} height="40" rx="4" />
+        <text class="t-mono t-mid t-b" x={(S - 4) / 2} y="25">{v}</text>
+      </g>
+    ))}
+    <g data-k="ptr"><text class="t-sm t-mono t-acc" x="0" y="25">data →</text></g>
+    <g data-k="st"><text class="t-sm t-mono" x="0" y="192">len = 1, cap = 1, đã chép: 0</text></g>
+  </Stepper>
+</AlgoCard>

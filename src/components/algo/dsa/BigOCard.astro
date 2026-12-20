@@ -1,0 +1,17 @@
+---
+// Folded reminder: the cost of common operations on the data structures of this track.
+import AlgoCard from '../AlgoCard.astro';
+---
+<AlgoCard name="Bảng chi phí các cấu trúc dữ liệu"
+  gist="Tra nhanh độ phức tạp trung bình (xấu nhất trong ngoặc) của những thao tác hay dùng."
+  facts={[
+    ['Mảng, mảng động', 'truy cập `O(1)`; tìm `O(n)`, `O(log n)` nếu đã sắp xếp; thêm cuối `O(1)` khấu hao; chèn giữa `O(n)`.'],
+    ['Danh sách liên kết', 'chèn, xoá khi có con trỏ `O(1)`; tìm `O(n)`; duyệt chậm vì cache miss.'],
+    ['Stack, queue, ring', 'push, pop, put, get `O(1)`.'],
+    ['Hash table', 'tìm, thêm, xoá `O(1)` (`O(n)`); không có thứ tự.'],
+    ['BST cân bằng (rbtree)', 'tìm, thêm, xoá `O(log n)`; có thứ tự, truy vấn khoảng; BST thường thoái hoá `O(n)`.'],
+    ['Binary heap', 'xem nhỏ nhất `O(1)`; push, pop `O(log n)`; tìm bất kỳ `O(n)`.'],
+    ['Đồ thị (BFS, DFS, topo)', '`O(V + E)`; union-find gần `O(1)` mỗi thao tác.'],
+    ['Sắp xếp', 'insertion `O(n²)` (`O(n)` khi gần sắp xếp); merge, heap `O(n log n)`; quicksort `O(n log n)` (`O(n²)`).'],
+    ['Nhớ', 'Big-O bỏ hằng số: với n nhỏ hoặc dữ liệu nằm gọn trong cache, `O(n)` tuần tự có thể nhanh hơn `O(log n)` nhảy cóc.'],
+  ]} />
