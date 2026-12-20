@@ -1,0 +1,156 @@
+---
+title: Yêu cầu — user story và tiêu chí chấp nhận
+description: Bốn tầng yêu cầu; chức năng và phi chức năng; một yêu cầu tốt trông ra sao và những từ mơ hồ cần tránh; user story, INVEST và cách chia nhỏ; tiêu chí chấp nhận Given/When/Then; quy tắc nghiệp vụ; yêu cầu phi chức năng có số.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import ReqLevels from '../../../../components/diagrams/ba/ReqLevels.astro';
+import StoryCard from '../../../../components/diagrams/ba/StoryCard.astro';
+
+## Từ quy trình tới yêu cầu
+
+Sơ đồ TO-BE nói **điều gì sẽ xảy ra**. Yêu cầu nói **giải pháp phải làm được gì** để điều đó xảy ra, đủ rõ để một đội
+phần mềm xây được, một tester kiểm được, và anh Quân đọc mà hiểu được mình trả tiền cho cái gì.
+
+## Bốn tầng yêu cầu
+
+<ReqLevels />
+
+- **Nghiệp vụ**: mục tiêu SMART của Lab 0.1. Ít, ổn định, do nhà tài trợ sở hữu.
+- **Stakeholder**: nhu cầu của từng nhóm người, từ Module 1–2. Chưa nói hệ thống.
+- **Giải pháp**: hệ thống làm gì (**chức năng**) và làm tốt tới mức nào (**phi chức năng**: nhanh, sẵn sàng, an toàn,
+  dễ dùng...).
+- **Chuyển đổi**: những việc chỉ cần để *chuyển sang* cách mới, rồi hết: đào tạo, chuyển dữ liệu, chạy song song.
+
+## Một yêu cầu tốt
+
+| Tính chất | Câu hỏi kiểm tra | Ví dụ hỏng → sửa |
+| --- | --- | --- |
+| Rõ | Hai người đọc có hiểu giống nhau? | "Hệ thống nhanh" → "Danh sách món hiện trong ≤ 2 giây trên 4G" |
+| Kiểm được | Tester có viết được bài kiểm tra? | "Dễ dùng" → "8/10 khách lần đầu đặt xong trong ≤ 90 giây không cần hướng dẫn" |
+| Cần thiết | Nối được lên yêu cầu nghiệp vụ nào? | "Đổi màu theo mùa" → không nối được, cắt |
+| Không áp giải pháp | Có tả *cách* thay vì *cái gì*? | "Dùng Firebase để báo" → "Khách nhận thông báo khi đồ đã xong" |
+| Một ý | Có chữ "và" nối hai yêu cầu? | Tách làm hai |
+
+Những từ nên dừng lại khi thấy: *nhanh, dễ, thân thiện, linh hoạt, hiện đại, tối ưu, hỗ trợ, v.v., v.v.* Mỗi từ là một
+câu hỏi chưa ai trả lời: nhanh là bao nhiêu? Hỗ trợ nghĩa là làm gì?
+
+## User story
+
+Trong các dự án làm theo kiểu Agile, yêu cầu chức năng thường viết thành **user story**: một câu ngắn từ góc nhìn người
+dùng.
+
+```text
+Là <vai trò>, tôi muốn <làm được gì>, để <được lợi gì>.
+```
+
+Phần "để" quan trọng nhất và hay bị bỏ nhất: nó nói **vì sao**, nên đội phần mềm có thể đề xuất cách khác tốt hơn mà
+vẫn đạt mục đích.
+
+<StoryCard />
+
+<AlgoCard name="INVEST" gist="Sáu tiêu chí của một user story tốt."
+  facts={[
+    ['I — Independent', 'Làm và giao được riêng, không phải chờ story khác.'],
+    ['N — Negotiable', 'Là lời mời trao đổi, không phải hợp đồng chi tiết.'],
+    ['V — Valuable', 'Có giá trị cho một người dùng hay khách hàng thật, không chỉ cho đội kỹ thuật.'],
+    ['E — Estimable', 'Đội ước lượng được công sức. Không ước lượng được thường là vì chưa rõ.'],
+    ['S — Small', 'Làm xong trong vài ngày. Lớn hơn thì là epic, cần chia.'],
+    ['T — Testable', 'Có tiêu chí chấp nhận để biết khi nào xong.'],
+  ]} />
+
+### Chia nhỏ một story lớn
+
+Một story quá lớn (gọi là **epic**), như "Là khách, tôi muốn đặt trước", được chia theo một trong các cách:
+
+| Cách chia | Ví dụ |
+| --- | --- |
+| Theo bước quy trình | chọn món · chọn giờ · trả tiền · nhận thông báo |
+| Theo quy tắc | khung bình thường · khung giờ cao điểm có giới hạn thấp hơn |
+| Theo biến thể dữ liệu | một ly · nhiều ly · đơn công ty 15 ly |
+| Đường chính / ngoại lệ | thanh toán thành công · thanh toán thất bại · bị trừ tiền mà không có đơn |
+| Theo vai trò | khách đặt · pha chế xem đơn · cửa hàng trưởng tạm ngưng |
+
+**Không** chia theo tầng kỹ thuật ("làm database", "làm giao diện"): những mảnh đó không có giá trị riêng cho ai.
+
+## Tiêu chí chấp nhận
+
+Mỗi story có 3–8 **tiêu chí chấp nhận** (acceptance criteria). Dạng dễ đọc và dễ biến thành bài kiểm tra nhất là
+**Given / When / Then**:
+
+```gherkin
+Given <bối cảnh, trạng thái ban đầu>
+When  <hành động>
+Then  <kết quả quan sát được>
+```
+
+<AlgoCard name="Given / When / Then" gist="Viết tiêu chí chấp nhận mà tester chạy được."
+  facts={[
+    ['Given', 'Trạng thái cụ thể, có số: "khung 7:30 còn 3 ly", không phải "khung còn chỗ".'],
+    ['When', 'Một hành động của người dùng hay một sự kiện.'],
+    ['Then', 'Điều nhìn thấy được: thông báo, số thay đổi, đơn ở trạng thái gì.'],
+    ['Biên', 'Viết cả các trường hợp ở biên: còn đúng 2 ly mà đặt 2, còn 2 mà đặt 3.'],
+    ['Đường không vui', 'Ít nhất một kịch bản thất bại cho mỗi story.'],
+    ['Không viết', 'Chi tiết giao diện ("nút xanh bên phải") trừ khi đó là yêu cầu thật.'],
+  ]} />
+
+### Quy tắc nghiệp vụ
+
+Một số điều đúng với **nhiều** story: "mỗi khung 15 phút", "khung giờ cao điểm tối đa 8 ly". Đó là **quy tắc nghiệp
+vụ** (business rule). Viết chúng **một lần** trong một danh sách có mã (`BR-03`), rồi các tiêu chí chấp nhận tham chiếu
+mã đó. Khi chị Lan đổi 8 thành 10, bạn sửa một chỗ.
+
+## Yêu cầu phi chức năng
+
+Phi chức năng (NFR) là nơi sự mơ hồ gây hại nhiều nhất, vì không ai phản đối "hệ thống phải nhanh". Mỗi NFR cần **một
+con số** và **điều kiện đo**:
+
+| Loại | Ví dụ có số |
+| --- | --- |
+| Hiệu năng | Đặt món thành công trong ≤ 3 giây ở p95, với 100 đơn mỗi 15 phút |
+| Sẵn sàng | 99,5 % trong 6:30–11:00 mỗi ngày |
+| Bảo mật | Không lưu số thẻ; thanh toán qua cổng có chứng nhận PCI DSS |
+| Dễ dùng | 8/10 khách lần đầu đặt xong trong ≤ 90 giây |
+| Chịu lỗi | Màn hình pha chế vẫn hiện đơn đã tải khi mất mạng ≤ 10 phút |
+
+Nếu bạn học track System design: đây chính là các con số đầu vào của Module 0 (p95, tải mỗi giây) và Module 8 (SLO).
+
+## Tự kiểm tra
+
+<Quiz
+  q="“Là quản trị viên, tôi muốn có bảng orders trong database.” Story này hỏng tiêu chí INVEST nào rõ nhất?"
+  options={['Independent', 'Valuable — nó là một mảnh kỹ thuật, không có giá trị riêng cho người dùng', 'Small', 'Estimable']}
+  answer={1}
+>
+Bảng database là cách làm, không phải điều người dùng nhận được. Viết lại từ nhu cầu: ai cần xem đơn, để làm gì?
+</Quiz>
+
+<Quiz
+  q="Tiêu chí nào viết tốt nhất?"
+  options={[
+    'Hệ thống xử lý khung giờ đúng',
+    'Given khung 7:30 còn 2 ly, When khách đặt 3 ly cho 7:30, Then đơn bị từ chối và hệ thống gợi ý 7:15 và 7:45',
+    'Khách không đặt quá số ly cho phép',
+    'Nút chọn giờ màu xanh',
+  ]}
+  answer={1}
+>
+Nó có trạng thái cụ thể, hành động, kết quả quan sát được, và nằm đúng ở biên (đặt nhiều hơn số còn lại).
+</Quiz>
+
+<Quiz
+  q="“Màn hình đặt món phải tải nhanh” — sửa thế nào?"
+  options={[
+    'Màn hình đặt món phải tải rất nhanh',
+    'Dùng CDN để tải nhanh',
+    'Màn hình đặt món hiện đủ danh sách món trong ≤ 2 giây ở p95 trên mạng 4G',
+    'Bỏ yêu cầu này vì không đo được',
+  ]}
+  answer={2}
+>
+Có con số, có percentile, có điều kiện đo. "Dùng CDN" là giải pháp kỹ thuật, không phải yêu cầu.
+</Quiz>

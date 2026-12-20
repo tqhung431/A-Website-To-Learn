@@ -1,0 +1,105 @@
+---
+/**
+ * A small BPMN-style process diagram with swimlanes.
+ *
+ *   <Swimlane id="ba-asis" w={720} title="..." desc="..." caption="..."
+ *     lanes={['Khách', 'Thu ngân', 'Barista']}
+ *     nodes={[{ id: 's', lane: 0, x: 100, kind: 'start' }, { id: 'a', lane: 0, x: 180, text: ['Xếp hàng'] }, ...]}
+ *     edges={[['s', 'a'], ['a', 'b', 'có'], ...]} />
+ *
+ * kind: task (default), start, end, gw (exclusive gateway), msg (intermediate message/timer event).
+ * below: true puts a gateway's question under it, when edges leave from its top.
+ * cls on a node: 'bad' marks a pain point, 'acc' a new or changed step, 'ok' a good outcome.
+ * An edge goes right from its source; when lanes differ it turns once at the midpoint between the two nodes.
+ * `via` gives explicit points for loops and back edges.
+ */
+import Figure from '../Figure.astro';
+
+type Node = { id: string; lane: number; x: number; kind?: 'task' | 'start' | 'end' | 'gw' | 'msg'; text?: string[]; cls?: string; note?: string; below?: boolean };
+type Edge = [string, string, string?] | { from: string; to: string; label?: string; via?: [number, number][]; dash?: boolean; lx?: number; ly?: number };
+interface Props { id: string; w: number; title: string; desc: string; caption?: string; lanes: string[]; nodes: Node[]; edges: Edge[]; laneH?: number; minWidth?: number }
+const { id, w, title, desc, caption, lanes, nodes, edges, laneH = 92, minWidth = 620 } = Astro.props;
+
+const HEAD = 74, TOP = 4;
+const h = TOP + lanes.length * laneH + 4;
+const cy = (lane: number) => TOP + lane * laneH + laneH / 2;
+const TW = 104, TH = 46, GW = 18, ER = 13;
+const half = (n: Node) => (n.kind === 'gw' ? GW : n.kind && n.kind !== 'task' ? ER : TW / 2);
+const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+const boxCls = (c?: string) => (c === 'bad' ? 'bx-bad' : c === 'acc' ? 'bx-acc' : c === 'ok' ? 'bx-ok' : 'bx');
+
+const paths = edges.map((e) => {
+  const E = Array.isArray(e) ? { from: e[0], to: e[1], label: e[2] } : e;
+  const a = byId[E.from], b = byId[E.to];
+  if (!a || !b) throw new Error(`Swimlane ${id}: unknown node in edge ${E.from} -> ${E.to}`);
+  const ay = cy(a.lane), by = cy(b.lane);
+  let d: string, lx: number, ly: number;
+  if (E.via) {
+    const pts = E.via;
+    d = `M ${a.x} ${ay} ` + pts.map(([x, y]) => `L ${x} ${y}`).join(' ');
+    const [ex, ey] = pts[pts.length - 1];
+    // Enter the target from the side the last point is on.
+    const tx = ey === by ? (ex < b.x ? b.x - half(b) - 2 : b.x + half(b) + 2) : b.x;
+    const ty = ey === by ? by : ey < by ? by - (b.kind === 'task' || !b.kind ? TH / 2 : half(b)) - 2 : by + (b.kind === 'task' || !b.kind ? TH / 2 : half(b)) + 2;
+    d += ` L ${tx} ${ty}`;
+    // Start from the node edge rather than its centre.
+    const [fx, fy] = pts[0];
+    const sx = fy === ay ? (fx > a.x ? a.x + half(a) : a.x - half(a)) : a.x;
+    const sy = fy === ay ? ay : fy > ay ? ay + (a.kind === 'task' || !a.kind ? TH / 2 : half(a)) : ay - (a.kind === 'task' || !a.kind ? TH / 2 : half(a));
+    d = `M ${sx} ${sy} ` + d.slice(d.indexOf('L'));
+    [lx, ly] = pts[Math.floor(pts.length / 2)];
+  } else if (a.lane === b.lane) {
+    const x1 = a.x + half(a), x2 = b.x - half(b) - 2;
+    d = `M ${x1} ${ay} L ${x2} ${by}`;
+    lx = (x1 + x2) / 2; ly = ay - 6;
+  } else {
+    const x1 = a.x + half(a), x2 = b.x - half(b) - 2;
+    const mx = Math.round((x1 + x2) / 2);
+    d = `M ${x1} ${ay} L ${mx} ${ay} L ${mx} ${by} L ${x2} ${by}`;
+    lx = mx + 4; ly = (ay + by) / 2;
+  }
+  return { d, label: E.label, lx: E.lx ?? lx, ly: E.ly ?? ly, dash: E.dash, mid: !E.via && a.lane === b.lane };
+});
+---
+<Figure id={id} w={w} h={h} title={title} desc={desc} caption={caption} minWidth={minWidth}>
+  {lanes.map((name, i) => (
+    <>
+      <rect class="bx-ghost" x="0" y={TOP + i * laneH} width={w} height={laneH} rx="6" />
+      {name.split('|').map((part, j, all) => <text class="t-b t-sm" x="10" y={cy(i) + 4 + (j - (all.length - 1) / 2) * 14}>{part}</text>)}
+    </>
+  ))}
+  <line class="grid" x1={HEAD - 6} y1={TOP} x2={HEAD - 6} y2={TOP + lanes.length * laneH} />
+  {paths.map((p) => (
+    <>
+      <path class={`ln${p.dash ? ' dash' : ''}`} d={p.d} marker-end={`url(#${id}-arr)`} />
+      {p.label && <text class={`t-sm t-muted${p.mid ? ' t-mid' : ''}`} x={p.lx} y={p.ly}>{p.label}</text>}
+    </>
+  ))}
+  {nodes.map((n) => {
+    const y = cy(n.lane);
+    const lines = n.text ?? [];
+    if (n.kind === 'start' || n.kind === 'end' || n.kind === 'msg')
+      return (
+        <>
+          <circle class={n.kind === 'end' ? boxCls(n.cls ?? 'ok') : boxCls(n.cls)} cx={n.x} cy={y} r={ER} style={n.kind === 'end' ? 'stroke-width:3' : undefined} />
+          {n.kind === 'msg' && <circle class="bx-ghost" cx={n.x} cy={y} r={ER - 4} />}
+          {lines.map((t, i) => <text class="t-sm t-mid" x={n.x} y={y + ER + 13 + i * 13}>{t}</text>)}
+        </>
+      );
+    if (n.kind === 'gw')
+      return (
+        <>
+          <path class={boxCls(n.cls)} d={`M ${n.x} ${y - GW} L ${n.x + GW} ${y} L ${n.x} ${y + GW} L ${n.x - GW} ${y} Z`} />
+          <text class="t-b t-mid" x={n.x} y={y + 5}>×</text>
+          {lines.map((t, i) => <text class="t-sm t-mid" x={n.x} y={n.below ? y + GW + 14 + i * 13 : y - GW - 6 - (lines.length - 1 - i) * 13}>{t}</text>)}
+        </>
+      );
+    return (
+      <>
+        <rect class={boxCls(n.cls)} x={n.x - TW / 2} y={y - TH / 2} width={TW} height={TH} rx="8" />
+        {lines.map((t, i) => <text class="t-sm t-mid" x={n.x} y={y + 4 - ((lines.length - 1) * 13) / 2 + i * 13}>{t}</text>)}
+        {n.note && <text class={`t-sm t-mid ${n.cls === 'bad' ? 't-bad' : 't-acc'}`} x={n.x} y={y + TH / 2 + 13}>{n.note}</text>}
+      </>
+    );
+  })}
+</Figure>

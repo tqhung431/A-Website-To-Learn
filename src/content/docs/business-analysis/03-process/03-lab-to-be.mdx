@@ -1,0 +1,172 @@
+---
+title: "Lab 3.2: Thiết kế quy trình mới (TO-BE)"
+description: Theo hướng anh Quân vừa duyệt, vẽ quy trình TO-BE cho đặt trước có khung giờ lấy và đơn công ty, gắn mỗi thay đổi với một nguyên nhân gốc, lập bảng ít nhất tám ngoại lệ, và so sánh AS-IS với TO-BE bằng số.
+sidebar:
+  order: 3
+lab:
+  duration: 60 phút
+  level: Trung bình
+  requires: ['Lab 3.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+import ToBe from '../../../../components/diagrams/ba/ToBe.astro';
+
+## Mục tiêu
+
+- Vẽ **TO-BE** cho đường chính của khách đặt trước, đánh dấu bước mới.
+- Gắn **mỗi thay đổi** với nguyên nhân gốc của Lab 2.2.
+- Lập **bảng ngoại lệ**: chuyện gì có thể sai, và quy trình xử lý thế nào.
+- **So sánh bằng số** AS-IS và TO-BE.
+
+## Lý thuyết cần biết
+
+Đọc phần TO-BE của bài "Mô hình quy trình". Bạn có sơ đồ AS-IS (Lab 3.1) và bảng chấm phương án (Lab 2.2).
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Email" title="Chốt hướng" from="Anh Quân, CEO · gửi BA, cc chị Lan, chị Hà, anh Tuấn">
+
+Anh đọc bản phân tích rồi, hợp lý. Chốt:
+
+1. Làm ngay bảng menu đầu hàng ở 12 quán.
+2. Đặt trước có **khung giờ lấy 15 phút** và trả tiền trước. Chạy thử ở **Láng Hạ và Trần Duy Hưng trước Tết**.
+3. Đơn công ty đi cùng hệ thống đặt trước, có giờ lấy, không nhận qua điện thoại nữa ở 2 quán chạy thử.
+4. Khách tại chỗ vẫn gọi ở quầy như cũ. Không bỏ tiền mặt.
+5. Chưa mua máy. Chạy thử xong xem số rồi tính.
+
+Em vẽ quy trình mới để anh Tuấn mang đi hỏi giá các bên làm phần mềm.
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Gạch AS-IS.** Trên bản AS-IS của Lab 3.1, gạch những bước sẽ biến mất với khách đặt trước và với đơn công ty.
+
+2. **Vẽ đường chính TO-BE** của khách đặt trước: từ "muốn cà phê" tới "lấy đồ". Làn gợi ý: khách, hệ thống, pha chế.
+   Tô màu các bước mới. Ghi rõ lúc nào đơn hiện ra cho pha chế.
+
+3. **Bảng truy vết thay đổi**: mỗi bước mới hoặc đổi → nguyên nhân gốc (1, 2, 3 của Lab 2.2) mà nó gỡ.
+
+4. **Đơn công ty** trong TO-BE: vẽ thêm hoặc ghi chú khác biệt so với khách lẻ đặt trước (số ly lớn, giờ lấy, ai trả
+   tiền).
+
+5. **Bảng ngoại lệ** — ít nhất 8 dòng:
+
+   | Ngoại lệ | Khi nào xảy ra | Quy trình xử lý | Ai làm |
+   | --- | --- | --- | --- |
+
+   Gợi ý các nhóm: thanh toán, khung giờ, khách tới sớm / muộn / không tới, hết món, máy hỏng, đơn lớn, mất mạng.
+
+6. **So sánh bằng số**: số chuyển giao, số lần nhập liệu, thời gian ở quầy, và ước tính số khách phải qua quầy mỗi 15
+   phút nếu 30 % khách đặt trước.
+
+</Steps>
+
+<Aside type="caution" title="Đường chính là phần dễ">
+Mọi người sẽ đồng ý ngay với đường chính. Giá trị của bạn nằm ở bảng ngoại lệ: mỗi dòng ở đó là một câu hỏi mà đội phần
+mềm sẽ phải hỏi lại nếu bạn không trả lời trước — thường là vào lúc gấp nhất.
+</Aside>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Đường chính TO-BE không có bước nào đi qua quầy cho khách đặt trước.',
+  'Có bước chọn giờ lấy và một cổng kiểm tra khung còn chỗ, với nhánh khi hết chỗ.',
+  'Đơn hiện cho pha chế theo giờ lấy (không ngay lúc đặt).',
+  'Mỗi bước mới gắn với ít nhất một nguyên nhân gốc.',
+  'Đơn công ty có giờ lấy và không còn bước nghe điện thoại.',
+  'Bảng ngoại lệ có ít nhất 8 dòng, có cả "khách không tới lấy".',
+  'Có ngoại lệ cho thanh toán lỗi hoặc bị trừ tiền mà đơn không tạo.',
+  'So sánh có số chuyển giao và số khách qua quầy mỗi 15 phút.',
+  'Khách tại chỗ được ghi là giữ đường cũ, không bị quên.',
+]} />
+
+<ModelAnswer title="Lab 3.2 — một lời giải tốt">
+
+**2. Đường chính**
+
+<ToBe />
+
+**3. Truy vết thay đổi**
+
+| Bước mới / đổi | Gỡ nguyên nhân gốc |
+| --- | --- |
+| Chọn món và giờ lấy trên điện thoại | 1 (không qua quầy), 3 (quán biết trước giờ tới) |
+| Kiểm tra khung còn chỗ, gợi ý khung khác | 2 (không dồn quá công suất máy) |
+| Trả tiền online | 1 (không thu tiền ở quầy) |
+| Đơn hiện cho pha chế 5 phút trước giờ lấy | 3 (pha đúng lúc: không đá tan, không chờ) |
+| Kệ đặt trước, báo khách | 1 (không gọi tên, không chen hàng) |
+
+**4. Đơn công ty:** cùng luồng, nhưng một đơn được tính bằng số ly vào sức chứa của khung, nên đơn 12 ly thường phải
+chọn khung 7:00–7:15 hoặc sau 8:15. Người đặt hộ trả tiền online cho cả đơn. Quầy không nhận điện thoại đặt đơn ở 2 quán
+chạy thử; số điện thoại trả lời bằng tin nhắn có link đặt.
+
+**5. Ngoại lệ**
+
+| Ngoại lệ | Xử lý | Ai |
+| --- | --- | --- |
+| Thanh toán thất bại | Đơn không được tạo, khung không bị giữ; khách thử lại hoặc chọn cách khác | Hệ thống |
+| Tiền bị trừ nhưng đơn không tạo | Tự hoàn tiền trong 24 giờ; quầy xem được giao dịch để xử lý tại chỗ | Hệ thống, cửa hàng trưởng |
+| Hết chỗ ở khung muốn | Gợi ý hai khung gần nhất còn chỗ | Hệ thống |
+| Hết món sau khi khách đã đặt | Pha chế đánh dấu hết; hệ thống báo khách đổi món hoặc hoàn tiền món đó | Pha chế, hệ thống |
+| Khách tới sớm hơn khung | Đơn chưa pha; khách chờ tới khung, hoặc quầy cho pha sớm nếu máy rảnh | Pha chế |
+| Khách tới muộn (≤ 15 phút) | Đồ vẫn trên kệ | — |
+| Khách không tới sau 30 phút | Đơn chuyển "không tới lấy", không hoàn tiền; ghi nhận để xem tỉ lệ | Hệ thống |
+| Máy hỏng, quán quá tải | Cửa hàng trưởng tạm ngưng nhận đơn mới cho khung kế tiếp (ý tưởng của anh Đức) | Cửa hàng trưởng |
+| Mất mạng ở quán | Màn hình đơn giữ danh sách đã tải; in danh sách khung kế tiếp lúc 6:45 làm dự phòng | Cửa hàng trưởng |
+| Lấy nhầm ly trên kệ | Ly có tên và mã 3 số; khách đọc mã khi lấy | Pha chế |
+
+**6. So sánh**
+
+| Chỉ số | AS-IS | TO-BE (khách đặt trước) |
+| --- | --- | --- |
+| Chuyển giao (khách lẻ) | 3 | 2 (hệ thống → pha chế → kệ) |
+| Chuyển giao (đơn công ty) | 4 | 2 |
+| Nhập liệu | 1 (lẻ), 2 (công ty) | 1 (khách tự nhập) |
+| Thời gian ở quầy | ≈ 30 s | 0 |
+| Khách qua quầy mỗi 15 phút (khung đông nhất) | 41 | ≈ 29 nếu 30 % đặt trước — vừa dưới công suất quầy 30 |
+
+Khách tại chỗ vẫn xếp hàng ở quầy, nhưng hàng ngắn hơn vì 30 % khách đã đi đường khác, và quầy không còn bị đóng vì
+điện thoại.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Đơn đi thẳng tới pha chế ngay khi đặt.** Đó là AS-IS với app gắn vào: khách đặt lúc 7:00 cho giờ lấy 8:00 sẽ có ly
+  đá tan. Đơn phải hiện theo giờ lấy.
+- **Bảng ngoại lệ chỉ có lỗi kỹ thuật.** Phần lớn ngoại lệ là chuyện người: tới sớm, tới muộn, không tới, đổi ý.
+- **Quên khách tại chỗ.** Họ vẫn là đa số. Ghi rõ đường của họ giữ nguyên, và kiểm tra thay đổi không làm họ tệ đi (đó
+  là guardrail của Lab 0.1).
+
+## Bài tập mở rộng
+
+1. Ngoại lệ "khách không tới lấy": không hoàn tiền có công bằng không? Viết hai phương án (giữ tiền / hoàn tiền một
+   phần) và stakeholder nào sẽ ủng hộ mỗi phương án.
+2. Vẽ TO-BE cho **cửa hàng trưởng** lúc 6:45: chuẩn bị gì cho một sáng có đặt trước?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao đơn chỉ hiện cho pha chế 5 phút trước giờ lấy, không ngay khi khách đặt?"
+  options={['Để hệ thống nhẹ hơn', 'Để pha đúng lúc khách tới: không đá tan, không chờ', 'Để giấu đơn khỏi pha chế', 'Vì thanh toán cần 5 phút']}
+  answer={1}
+>
+Nguyên nhân gốc 3 của Lab 2.2 và phát hiện D của Lab 2.1: đặt trước chỉ rút ngắn chờ nếu lúc pha khớp lúc khách tới.
+</Quiz>
+
+<Quiz
+  q="Ngoại lệ nào dễ bị quên nhất và gây thiệt hại tiền thật?"
+  options={['Khách tới muộn 5 phút', 'Tiền bị trừ nhưng đơn không được tạo', 'Khách đổi tên hiển thị', 'Màu nút không đẹp']}
+  answer={1}
+>
+Khách mất tiền mà không có đơn sẽ đến quầy lúc đông, bực, và nhân viên không có cách kiểm tra. Ngoại lệ này cần quy trình
+hoàn tiền và một cách cho quầy tra giao dịch.
+</Quiz>

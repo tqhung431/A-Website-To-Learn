@@ -1,0 +1,137 @@
+---
+title: Thu thập thông tin và tìm nguyên nhân gốc
+description: Các kỹ thuật thu thập thông tin và khi nào dùng; kiểm chứng chéo; từ ghi chép rời rạc tới nhóm vấn đề có bằng chứng; 5 Whys, sơ đồ xương cá, và tìm nút thắt bằng phép tính công suất.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import FiveWhys from '../../../../components/diagrams/ba/FiveWhys.astro';
+import Fishbone from '../../../../components/diagrams/ba/Fishbone.astro';
+
+## Thu thập thông tin là gì?
+
+**Elicitation** (thu thập, hay "khơi gợi" thông tin) là việc lấy ra những gì stakeholder biết, kể cả những gì họ chưa
+nhận ra là mình biết. Từ "khơi gợi" quan trọng: người ta hiếm khi đưa yêu cầu cho bạn sẵn sàng; bạn phải hỏi, xem, và
+thử để nó lộ ra.
+
+## Chọn kỹ thuật
+
+| Kỹ thuật | Dùng khi | Điểm mạnh | Cạm bẫy |
+| --- | --- | --- | --- |
+| Phỏng vấn | Cần hiểu sâu một vai trò, lý do, ngoại lệ | Đào sâu được "vì sao" | Người ta kể phiên bản đẹp của công việc |
+| Quan sát | Việc làm bằng tay, lặp lại, có thời gian | Thấy điều không ai kể | Người bị quan sát làm khác thường ngày |
+| Workshop | Nhiều bên cần thống nhất, có mâu thuẫn | Ra quyết định chung, nhanh | Người to tiếng nhất thắng |
+| Khảo sát | Cần con số từ nhiều người | Rẻ, rộng | Chỉ trả lời câu bạn đã nghĩ ra |
+| Phân tích tài liệu | Có quy định, báo cáo, dữ liệu hệ thống | Khách quan, có lịch sử | Tài liệu cũ, không khớp thực tế |
+| Prototype | Người dùng khó mô tả giao diện mong muốn | "Thấy mới biết mình muốn gì" | Bị hiểu là sản phẩm đã gần xong |
+
+Một quy tắc đơn giản: **hỏi để hiểu lý do, xem để biết sự thật, đếm để biết quy mô.** Dự án Cà phê Mây đã dùng cả ba
+trong ngày 7/1 ở Láng Hạ: quan sát lúc đông, phỏng vấn sau đó, và hỏi nhanh vài khách.
+
+## Kiểm chứng chéo
+
+Một nguồn là một **giả thuyết**. Hai nguồn *khác loại* nói cùng một điều mới là một **phát hiện**. Ở Lab 0.1, chị Lan
+nói "máy espresso là nút thắt" — một nguồn, loại ý kiến. Nếu số liệu quan sát cũng cho thấy máy không theo kịp, đó là
+phát hiện; nếu không, đó là một ý kiến cần ghi lại nhưng chưa dùng để quyết định.
+
+<Aside type="tip" title="Mâu thuẫn là tin tốt">
+Khi hai người nói ngược nhau (chị Lan: "máy chậm"; anh Đức: "máy không phải vấn đề"), đừng chọn phe. Mâu thuẫn thường
+có nghĩa là cả hai đều đúng một phần, ở những thời điểm hoặc điều kiện khác nhau. Tìm số liệu cho thấy *khi nào* mỗi
+người đúng.
+</Aside>
+
+## Từ ghi chép tới vấn đề
+
+Sau một ngày thu thập, bạn có hàng chục ghi chép rời rạc. Bốn bước biến chúng thành thứ dùng được:
+
+1. **Gắn nhãn** mỗi ghi chép: *sự kiện* (đo hoặc thấy được), *ý kiến*, *khó khăn* (pain), *ý tưởng giải pháp*, *trích
+   nguyên văn*.
+2. **Gom nhóm theo độ giống** (affinity grouping): viết mỗi ghi chép lên một thẻ, xếp các thẻ nói về cùng một chuyện
+   vào một chỗ, rồi mới đặt tên nhóm. Đừng đặt tên nhóm trước, bạn sẽ ép dữ liệu vào giả định của mình.
+3. **Đếm bằng chứng**: mỗi nhóm có bao nhiêu ghi chép, từ bao nhiêu người, bao nhiêu loại nguồn.
+4. **Viết thành câu vấn đề** (pain statement):
+
+```text
+<Ai> gặp khó khăn <gì> khi <tình huống>, vì <lý do>, dẫn tới <hậu quả>.
+Bằng chứng: <nguồn 1>, <nguồn 2>, ...
+```
+
+Ý tưởng giải pháp mà stakeholder nói ra ("làm nút tạm ngưng nhận đơn") vẫn được giữ, nhưng đặt riêng: hỏi *nó giải
+quyết khó khăn nào?* rồi gắn nó vào nhóm đó.
+
+## Nguyên nhân gốc
+
+Một vấn đề thường là **triệu chứng**. Sửa triệu chứng (thêm ghế chờ) thì dễ, nhưng vấn đề quay lại. **Nguyên nhân gốc**
+là nguyên nhân sâu nhất mà dự án có thể tác động, và sửa nó thì triệu chứng hết.
+
+### 5 Whys
+
+Hỏi "vì sao?" lặp lại, mỗi câu trả lời phải dựa trên bằng chứng, không phải đoán. Số 5 chỉ là ước lệ: dừng khi tới một
+nguyên nhân hành động được.
+
+<FiveWhys />
+
+### Sơ đồ xương cá
+
+5 Whys đi theo **một** nhánh. Sơ đồ xương cá (Ishikawa) bắt bạn nhìn **mọi** nhóm nguyên nhân trước khi chọn: con
+người, quy trình, máy móc, thanh toán hoặc nguyên liệu, môi trường, đo lường.
+
+<Fishbone />
+
+<AlgoCard name="5 Whys và xương cá" gist="Hai công cụ bổ sung nhau để đi từ triệu chứng tới nguyên nhân gốc."
+  facts={[
+    ['Xương cá trước', 'Liệt kê rộng theo 6 nhóm, để không bỏ sót. Mỗi xương là một giả thuyết.'],
+    ['5 Whys sau', 'Đi sâu theo nhánh có nhiều bằng chứng nhất.'],
+    ['Mỗi "vì sao"', 'Phải có bằng chứng: số đo, quan sát, nhiều người cùng nói.'],
+    ['Dừng khi', 'Tới nguyên nhân mà dự án tác động được, và sửa nó thì triệu chứng hết.'],
+    ['Bẫy', 'Dừng ở "vì nhân viên chậm" — đổ lỗi cho người thay vì hỏi vì sao hệ thống làm họ chậm.'],
+  ]} />
+
+### Tìm nút thắt bằng phép nhân
+
+Với vấn đề chờ đợi, có một công cụ rất mạnh mà chỉ cần phép nhân: so **số khách tới** với **công suất** của từng bước.
+
+```text
+công suất một bước (khách / 15 phút) = 900 giây / thời gian mỗi khách ở bước đó
+```
+
+Bước nào có công suất **thấp hơn** số khách tới thì hàng đợi mọc ra ở trước bước đó, và dài thêm mỗi phút. Bước đó là
+**nút thắt** (bottleneck). Cải thiện mọi bước khác đều vô ích cho tới khi nút thắt được gỡ. Đây cũng là bài học của
+track System design Module 0 (định luật Little), ở thang phút thay vì mili giây.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Barista nói “khách đọc menu lâu ở quầy”. Bạn chỉ có câu này. Nó là gì?"
+  options={['Một phát hiện, vì người làm việc thật nói ra', 'Một giả thuyết, cần nguồn khác loại xác nhận', 'Một yêu cầu', 'Nguyên nhân gốc']}
+  answer={1}
+>
+Một nguồn là giả thuyết. Bấm giờ gọi món trong buổi quan sát, hoặc hỏi khách xem họ có xem menu trước không, sẽ biến nó
+thành phát hiện (hoặc bác bỏ nó).
+</Quiz>
+
+<Quiz
+  q="Quầy phục vụ 30 khách mỗi 15 phút, máy 34, khách tới 41. Nếu ta mua thêm một máy espresso, thời gian chờ thay đổi thế nào?"
+  options={['Giảm mạnh', 'Gần như không đổi, vì nút thắt là quầy', 'Tăng', 'Không tính được']}
+  answer={1}
+>
+Hàng đợi mọc trước bước chậm nhất (quầy, 30). Máy nhanh hơn không giúp khách qua quầy nhanh hơn. Phải gỡ quầy trước;
+khi đó máy (34 &lt; 41) sẽ thành nút thắt kế tiếp.
+</Quiz>
+
+<Quiz
+  q="Chuỗi 5 Whys dừng ở “vì barista làm chậm”. Vấn đề là gì?"
+  options={[
+    'Không có vấn đề, đó là nguyên nhân gốc',
+    'Nó đổ lỗi cho người; cần hỏi tiếp vì sao hệ thống làm họ chậm',
+    'Phải hỏi đúng 5 lần',
+    'Phải dùng xương cá thay vì 5 Whys',
+  ]}
+  answer={1}
+>
+"Người chậm" hầu như không bao giờ là nguyên nhân gốc. Hỏi tiếp: họ chậm vì phải làm ba việc một lúc? Vì đơn công ty
+đến bất ngờ? Câu trả lời đó mới là thứ thiết kế lại được.
+</Quiz>

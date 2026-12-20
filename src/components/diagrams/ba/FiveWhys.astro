@@ -1,0 +1,29 @@
+---
+// Module 2: five whys from the symptom to a cause the project can act on.
+import Figure from '../Figure.astro';
+const rows: [string, string][] = [
+  ['Khách chờ 9 phút', 'triệu chứng'],
+  ['Hàng ở quầy dài', 'vì sao?'],
+  ['Quầy phục vụ chậm hơn khách tới', 'vì sao?'],
+  ['Mỗi khách mất ≈ 30 giây gọi món và trả tiền', 'vì sao?'],
+  ['Gọi món, trả tiền, nghe điện thoại cùng một quầy', 'vì sao?'],
+  ['Mọi đơn — tại chỗ, điện thoại, Zalo — đều phải đi qua quầy', 'nguyên nhân gốc'],
+];
+---
+<Figure id="ba-whys" w={720} h={300}
+  title="5 Whys: từ triệu chứng tới nguyên nhân gốc"
+  desc="Sáu dòng nối nhau bằng câu hỏi vì sao. Khách chờ 9 phút. Vì hàng ở quầy dài. Vì quầy phục vụ chậm hơn khách tới. Vì mỗi khách mất khoảng 30 giây gọi món và trả tiền. Vì gọi món, trả tiền, nghe điện thoại cùng một quầy. Nguyên nhân gốc: mọi đơn, tại chỗ, điện thoại hay Zalo, đều phải đi qua quầy."
+  caption="Dừng lại khi tới một nguyên nhân mà dự án có thể tác động và sửa nó thì triệu chứng hết. “Vì khách thích cà phê” cũng là một câu trả lời đúng, nhưng không ai làm gì được với nó.">
+  {rows.map(([t, tag], i) => {
+    const y = 8 + i * 48, x = 30 + i * 26;
+    const last = i === rows.length - 1;
+    return (
+      <>
+        <rect class={i === 0 ? 'bx-bad' : last ? 'bx-acc' : 'bx'} x={x} y={y} width="420" height="34" rx="8" />
+        <text class={last ? 't-b' : ''} x={x + 14} y={y + 22}>{t}</text>
+        <text class={`t-sm ${last ? 't-acc t-b' : 't-muted'}`} x={x + 432} y={y + 22}>{tag}</text>
+        {i > 0 && <path class="ln" d={`M ${x - 20} ${y - 14} L ${x - 20} ${y + 17} L ${x - 4} ${y + 17}`} marker-end="url(#ba-whys-arr)" />}
+      </>
+    );
+  })}
+</Figure>

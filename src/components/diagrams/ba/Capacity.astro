@@ -1,0 +1,30 @@
+---
+// Lab 2.2 model answer: customers arriving per 15 minutes against what each step can serve (Láng Hạ, 7:30–7:45).
+import Figure from '../Figure.astro';
+const rows: [string, string, number, string][] = [
+  ['Khách tới', 'đo 7:30–7:45', 41, 'f2'],
+  ['Máy espresso', '22 s/ly × 1,2 ly/khách', 34, 'f3'],
+  ['Quầy, không có điện thoại', '30 s/khách', 30, 'f1'],
+  ['Quầy, có 1 cuộc gọi 3 phút', '12 phút mở / 15', 24, 'f1'],
+];
+const X0 = 230, S = 9;
+---
+<Figure id="ba-cap" w={720} h={230}
+  title="Khách tới và công suất từng bước trong 15 phút đông nhất"
+  desc="Khách tới: 41 trong 15 phút. Máy espresso phục vụ được 34 khách. Quầy gọi món và trả tiền phục vụ được 30 khách khi không có điện thoại, 24 khách nếu có một cuộc gọi 3 phút. Quầy là bước chậm nhất, rồi tới máy."
+  caption="Bước nào có công suất thấp hơn số khách tới thì hàng đợi mọc ở trước bước đó. Quầy thiếu 11–17 khách mỗi 15 phút; máy cũng thiếu 7. Gỡ nút quầy xong, máy sẽ thành nút thắt kế tiếp.">
+  {rows.map(([name, sub, v, f], i) => {
+    const y = 14 + i * 46;
+    return (
+      <>
+        <text class="t-b t-end" x={X0 - 12} y={y + 14}>{name}</text>
+        <text class="t-sm t-muted t-end" x={X0 - 12} y={y + 29}>{sub}</text>
+        <rect class={f} x={X0} y={y + 2} width={v * S} height="28" rx="3" />
+        <text class="t-b" x={X0 + v * S + 8} y={y + 21}>{v}</text>
+      </>
+    );
+  })}
+  <line class="ln-bad dash" x1={X0 + 41 * S} y1="8" x2={X0 + 41 * S} y2="200" />
+  <text class="t-sm t-bad" x={X0 + 41 * S + 6} y="214">khách tới = 41</text>
+  <text class="t-sm t-muted" x={X0} y="214">khách / 15 phút</text>
+</Figure>

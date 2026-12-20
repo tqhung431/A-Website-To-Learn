@@ -1,0 +1,48 @@
+---
+// Module 2: a fishbone (Ishikawa) diagram of the Cà phê Mây waiting time, causes grouped in six categories.
+import Figure from '../Figure.astro';
+const top: [string, string[]][] = [
+  ['Con người', ['2 barista cho cả quầy và máy', 'rời quầy nghe điện thoại']],
+  ['Quy trình', ['gọi món, trả tiền ở một quầy', 'đơn công ty không có lịch']],
+  ['Máy móc', ['1 máy espresso (8/12 quán)', 'máy xay chậm khi nóng']],
+];
+const bottom: [string, string[]][] = [
+  ['Thanh toán', ['40 % trả tiền mặt', 'thối tiền lẻ mất thời gian']],
+  ['Môi trường', ['khách đọc menu ở quầy', 'gần nhiều văn phòng']],
+  ['Đo lường', ['POS không ghi lúc xếp hàng', 'chỉ đo 2/12 cửa hàng']],
+];
+const SPINE = 150, HEADX = 722, TOPY = 30, BOTY = 270, DX = 70;
+const bx = (i: number) => 180 + i * 230;
+// x of a bone at height y
+const at = (i: number, y: number, top: boolean) => bx(i) + DX * (top ? (y - TOPY) / (SPINE - TOPY) : (BOTY - y) / (BOTY - SPINE));
+---
+<Figure id="ba-fish" w={860} h={300} minWidth={640}
+  title="Sơ đồ xương cá: vì sao khách chờ lâu giờ cao điểm"
+  desc="Đầu cá: khách chờ 9 phút giờ cao điểm. Sáu nhóm nguyên nhân. Con người: 2 barista cho cả quầy và máy, rời quầy nghe điện thoại. Quy trình: gọi món và trả tiền ở một quầy, đơn công ty không có lịch. Máy móc: 1 máy espresso ở 8 trên 12 quán, máy xay chậm khi nóng. Thanh toán: 40 phần trăm trả tiền mặt, thối tiền lẻ mất thời gian. Môi trường: khách đọc menu ở quầy, gần nhiều văn phòng. Đo lường: POS không ghi lúc xếp hàng, chỉ đo 2 trên 12 cửa hàng."
+  caption="Xương cá dùng để không bỏ sót nhóm nguyên nhân nào, không phải để chọn nguyên nhân. Mỗi xương là một giả thuyết; bước sau là tìm số liệu cho từng cái.">
+  <line class="ln" x1="20" y1={SPINE} x2={HEADX - 4} y2={SPINE} style="stroke-width:2.5" />
+  <rect class="bx-bad" x={HEADX} y={SPINE - 34} width="132" height="68" rx="10" />
+  <text class="t-b t-mid" x={HEADX + 66} y={SPINE - 8}>Khách chờ</text>
+  <text class="t-b t-mid" x={HEADX + 66} y={SPINE + 8}>9 phút</text>
+  <text class="t-sm t-muted t-mid" x={HEADX + 66} y={SPINE + 24}>7:00–8:30</text>
+  {top.map(([name, causes], i) => (
+    <>
+      <line class="ln" x1={bx(i)} y1={TOPY} x2={bx(i) + DX} y2={SPINE} />
+      <text class="t-b t-acc t-mid" x={bx(i)} y={TOPY - 10}>{name}</text>
+      {causes.map((c, j) => {
+        const y = 66 + j * 40, x = at(i, y, true);
+        return (<><line class="grid" x1={x - 8} y1={y} x2={x} y2={y} /><text class="t-sm t-end" x={x - 12} y={y + 4}>{c}</text></>);
+      })}
+    </>
+  ))}
+  {bottom.map(([name, causes], i) => (
+    <>
+      <line class="ln" x1={bx(i)} y1={BOTY} x2={bx(i) + DX} y2={SPINE} />
+      <text class="t-b t-acc t-mid" x={bx(i)} y={BOTY + 22}>{name}</text>
+      {causes.map((c, j) => {
+        const y = 196 + j * 40, x = at(i, y, false);
+        return (<><line class="grid" x1={x - 8} y1={y} x2={x} y2={y} /><text class="t-sm t-end" x={x - 12} y={y + 4}>{c}</text></>);
+      })}
+    </>
+  ))}
+</Figure>

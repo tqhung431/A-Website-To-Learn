@@ -38,6 +38,11 @@ const THEORY = [
   '00-foundations/01-what-ba-does/',
   '01-stakeholders/01-stakeholders/',
   '01-stakeholders/02-lab-stakeholder-map/',
+  '02-elicitation/01-elicitation/',
+  '02-elicitation/03-lab-root-cause/',
+  '03-process/01-process-modelling/',
+  '03-process/03-lab-to-be/',
+  '04-requirements/01-requirements/',
 ].map((p) => `business-analysis/${p}`), ...[
   '00-getting-started/01-what-is-bsp/',
   '01-foundations/01-boot-process/',

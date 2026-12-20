@@ -1,0 +1,29 @@
+---
+// Module 3: the seven BPMN symbols this track uses.
+import Figure from '../Figure.astro';
+---
+<Figure id="ba-bpmn" w={720} h={200}
+  title="Bảy ký hiệu BPMN đủ dùng"
+  desc="Sự kiện bắt đầu: vòng tròn mảnh. Sự kiện kết thúc: vòng tròn đậm. Sự kiện chờ thông điệp hoặc thời gian: vòng tròn đôi. Công việc: hộp bo góc, tên là động từ cộng danh từ. Cổng rẽ nhánh loại trừ: hình thoi có dấu nhân, ghi một câu hỏi, mỗi nhánh ghi câu trả lời. Luồng tuần tự: mũi tên liền. Làn: một hàng ngang cho mỗi vai trò."
+  caption="Với bảy ký hiệu này bạn vẽ được hầu hết quy trình nghiệp vụ. BPMN đầy đủ có hơn trăm ký hiệu; người đọc sơ đồ của bạn thì không biết hết, nên dùng ít ký hiệu là một ưu điểm.">
+  <circle class="bx" cx="50" cy="56" r="14" />
+  <text class="t-sm t-mid" x="50" y="94">bắt đầu</text>
+  <circle class="bx-ok" cx="130" cy="56" r="14" style="stroke-width:3" />
+  <text class="t-sm t-mid" x="130" y="94">kết thúc</text>
+  <circle class="bx" cx="210" cy="56" r="14" /><circle class="bx-ghost" cx="210" cy="56" r="10" />
+  <text class="t-sm t-mid" x="210" y="94">chờ tin / giờ</text>
+  <rect class="bx" x="270" y="33" width="110" height="46" rx="8" />
+  <text class="t-sm t-mid" x="325" y="60">Thu tiền</text>
+  <text class="t-sm t-mid" x="325" y="94">công việc</text>
+  <text class="t-sm t-muted t-mid" x="325" y="110">động từ + danh từ</text>
+  <path class="bx" d="M 450 38 L 468 56 L 450 74 L 432 56 Z" /><text class="t-b t-mid" x="450" y="61">×</text>
+  <text class="t-sm t-mid" x="450" y="94">rẽ nhánh</text>
+  <text class="t-sm t-muted t-mid" x="450" y="110">hỏi một câu</text>
+  <line class="ln" x1="510" y1="56" x2="590" y2="56" marker-end="url(#ba-bpmn-arr)" />
+  <text class="t-sm t-mid" x="550" y="94">luồng</text>
+  <rect class="bx-ghost" x="620" y="30" width="96" height="52" rx="6" />
+  <text class="t-b t-sm" x="628" y="60">Quầy</text>
+  <text class="t-sm t-mid" x="668" y="94">làn (vai trò)</text>
+  <text class="t-sm t-muted" x="20" y="150">Quy tắc: một sự kiện bắt đầu cho mỗi luồng · mỗi công việc thuộc đúng một làn · mỗi nhánh ra khỏi cổng có nhãn</text>
+  <text class="t-sm t-muted" x="20" y="170">· vẽ đường chính (happy path) trước, ngoại lệ sau · không quá 15 công việc trên một sơ đồ, nhiều hơn thì tách.</text>
+</Figure>

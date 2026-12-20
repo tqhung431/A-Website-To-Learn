@@ -1,0 +1,162 @@
+---
+title: "Lab 3.1: Vẽ quy trình hiện tại (AS-IS)"
+description: Từ lời kể và số liệu quan sát ở Láng Hạ, lập bảng các bước có người làm và thời gian, vẽ sơ đồ AS-IS có làn theo vai trò, đánh dấu chỗ đau kèm bằng chứng, và đếm chuyển giao, lần nhập liệu và chỗ chờ.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Cơ bản
+  requires: ['Lab 2.2', 'Bài "Mô hình quy trình"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+import AsIs from '../../../../components/diagrams/ba/AsIs.astro';
+
+## Mục tiêu
+
+- Chuyển lời kể thành **bảng bước**: ai làm, làm gì, mất bao lâu, nhận gì và giao gì.
+- Vẽ **sơ đồ AS-IS** bằng bảy ký hiệu BPMN, mỗi vai trò một làn.
+- **Đánh dấu chỗ đau** bằng bằng chứng từ Lab 2.1, và **đếm** lãng phí.
+
+## Lý thuyết cần biết
+
+Đọc bài "Mô hình quy trình", phần AS-IS và năm loại lãng phí. Vẽ trên giấy, draw.io (miễn phí, có bộ ký hiệu BPMN),
+hoặc bất kỳ công cụ nào bạn quen. Đừng cố vẽ đẹp ở lần đầu: vẽ bằng bút chì, sửa, rồi mới vẽ lại.
+
+## Tài liệu đầu vào
+
+Bảng quan sát và các nhóm vấn đề của Lab 2.1, cộng thêm:
+
+<CaseFile kind="Lời kể" title="Một buổi sáng ở Láng Hạ, theo lời Mai" from="Ghi lại từ buổi phỏng vấn 7/1, đã gửi Mai xác nhận">
+
+Khách vào thì xếp hàng trước quầy. Tới lượt, khách gọi món — nhiều người lúc đó mới nhìn menu. Em bấm món vào máy POS,
+thu tiền: tiền mặt thì đếm, thối; QR thì chờ khách quét và chờ báo "ting". Em lấy bút ghi tên món lên cốc rồi đẩy sang
+cho Khoa. Khoa pha, đặt ly lên quầy nhận và gọi tên. Khách cầm ly đi.
+
+Nếu khách thấy hàng dài quá thì có người đứng một lúc rồi đi luôn.
+
+Điện thoại hay Zalo kêu thì em phải nghe, vì khách công ty hay gọi giờ đó. Em ghi đơn ra giấy, dán lên máy pha cho Khoa,
+rồi mới quay lại quầy. Lúc nào rảnh em nhập đơn đó vào POS. Khoa pha cả đơn, xếp ra khay để trên quầy. Người bên công ty
+tới lấy và trả tiền — có hôm 8:30 mới tới.
+
+</CaseFile>
+
+## Các bước thực hành
+
+Mở tài liệu `ca-phe-may-03-as-is.md`, và một trang vẽ.
+
+<Steps>
+
+1. **Lập bảng bước** theo thứ tự thời gian, một dòng một việc:
+
+   | # | Vai trò | Việc (động từ + danh từ) | Nhận gì | Giao gì cho ai | Thời gian đo | Ghi chú |
+   | --- | --- | --- | --- | --- | --- | --- |
+
+2. **Chọn làn.** Mỗi vai trò khác nhau một làn. Khách lẻ và khách công ty có nên là hai làn không? Viết một câu lý do.
+
+3. **Vẽ đường chính** của khách lẻ: từ "tới quán" tới "nhận đồ". Rồi thêm nhánh "bỏ về" bằng một cổng rẽ nhánh.
+
+4. **Vẽ luồng đơn công ty**: điện thoại hoặc Zalo → quầy → máy → khách công ty tới lấy. Chú ý chỗ hai luồng dùng
+   chung một nguồn lực.
+
+5. **Đánh dấu chỗ đau** (tô đỏ hoặc ghi dấu ⚠) và ghi mã bằng chứng Lab 2.1 bên cạnh. Ghi thời gian đo cạnh các bước có
+   số liệu.
+
+6. **Đếm lãng phí** theo năm loại: chờ, chuyển giao, làm lại, nhập hai lần, tranh giành nguồn lực. Ghi số cụ thể cho
+   luồng khách lẻ và luồng đơn công ty.
+
+</Steps>
+
+<Aside type="tip" title="Kiểm tra sơ đồ bằng cách đọc to">
+Chỉ tay vào điểm bắt đầu và kể theo mũi tên: "khách tới quán, xếp hàng, nếu chờ nổi thì…". Nếu có chỗ bạn phải nói
+"rồi thì đại khái là…", sơ đồ thiếu một bước hoặc một nhánh.
+</Aside>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Bảng bước có ít nhất 10 dòng, mỗi việc là động từ + danh từ.',
+  'Có ít nhất 3 làn; khách lẻ và khách công ty tách làn (hoặc có lý do rõ nếu gộp).',
+  'Có cổng "chờ nổi?" với hai nhánh có nhãn, nhánh "không" đi tới một kết thúc.',
+  'Có bước nghe điện thoại / ghi giấy nằm trong làn quầy.',
+  'Có chỗ hai luồng cùng dùng máy pha (hoặc cùng dùng quầy) được đánh dấu.',
+  'Ít nhất 4 chỗ đau, mỗi chỗ có mã bằng chứng.',
+  'Có thời gian đo cạnh bước quầy (≈ 30 s) và bước pha (≈ 22 s/ly).',
+  'Đếm được nhập liệu hai lần ở luồng đơn công ty (giấy rồi POS).',
+  'Sơ đồ không chứa bước "nên làm" — chỉ điều đang xảy ra.',
+]} />
+
+<ModelAnswer title="Lab 3.1 — một lời giải tốt">
+
+**1. Bảng bước (rút gọn)**
+
+| # | Vai trò | Việc | Giao cho | Thời gian | Ghi chú |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Khách lẻ | Xếp hàng | — | 5–10 phút | Q: hàng dài nhất 14 người |
+| 2 | Khách lẻ | Quyết định chờ hay bỏ về | — | — | 31 người bỏ về/sáng |
+| 3 | Khách lẻ | Đọc menu, gọi món | Quầy | ≈ 10–15 s | 11/18 đọc menu tại quầy |
+| 4 | Quầy | Nhập món vào POS, thu tiền | — | ≈ 30 s cả bước 3–4 | tiền mặt tới 45 s |
+| 5 | Quầy | Ghi tên món lên cốc | Pha chế | vài giây | |
+| 6 | Pha chế | Pha | — | ≈ 22 s/ly | |
+| 7 | Pha chế | Gọi tên khách | Khách lẻ | — | |
+| 8 | Khách lẻ | Nhận đồ | — | — | |
+| 9 | Khách công ty | Gọi điện / nhắn Zalo | Quầy | — | 4 lần/sáng |
+| 10 | Quầy | Nghe máy, ghi đơn ra giấy, dán lên máy | Pha chế | 2–3 phút | quầy đóng |
+| 11 | Quầy | Nhập đơn vào POS lúc rảnh | — | — | nhập lần hai |
+| 12 | Pha chế | Pha cả đơn, xếp khay | Quầy | ≈ 4,4 phút/12 ly | khoá máy |
+| 13 | Khách công ty | Tới lấy, trả tiền | — | có khi 40 phút sau | đá tan, pha lại |
+
+**2. Làn:** khách lẻ và khách công ty là **hai làn**, vì họ có điểm bắt đầu khác (đến quầy, gọi điện), nhu cầu khác,
+và chính sự tranh giành giữa hai luồng là vấn đề cần thấy trên sơ đồ.
+
+**3–5. Sơ đồ**
+
+<AsIs />
+
+**6. Lãng phí**
+
+| Loại | Khách lẻ | Đơn công ty |
+| --- | --- | --- |
+| Chờ | Xếp hàng 5–10 phút | Đơn xong chờ khách tới tới 40 phút |
+| Chuyển giao | 3 (khách → quầy → pha chế → khách) | 4 (khách → quầy → giấy → pha chế → khay → khách) |
+| Làm lại | — | Pha lại ly đá tan; ly bị sót |
+| Nhập hai lần | — | Giấy rồi POS |
+| Tranh giành | Quầy và máy dùng chung với đơn công ty | Quầy và máy dùng chung với khách lẻ |
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Mỗi người một làn (Mai, Khoa).** Làn là vai trò. Ngày mai Mai pha và Khoa đứng quầy thì sơ đồ vẫn phải đúng.
+- **Ô "Xử lý đơn".** Quá chung: không ai biết bước đó gồm những gì. Tách thành các việc có động từ cụ thể.
+- **Không có nhánh "bỏ về".** Đường không vui là một phần của quy trình thật, và ở đây nó xảy ra 31 lần mỗi sáng.
+- **Vẽ luôn app vào.** App là TO-BE (Lab 3.2). AS-IS không có thứ chưa tồn tại.
+
+## Bài tập mở rộng
+
+1. Vẽ AS-IS của **quy trình đối soát tiền cuối ngày** (cần hỏi kế toán cửa hàng — viết ra 5 câu hỏi bạn sẽ hỏi trước).
+2. Tính "thời gian giá trị" của khách lẻ: trong 9 phút, bao nhiêu giây là việc thật sự tạo ra ly cà phê (gọi món, pha)?
+   Phần còn lại là chờ.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bước “nhập đơn Zalo vào POS lúc rảnh” là loại lãng phí nào?"
+  options={['Chờ', 'Nhập hai lần', 'Làm lại', 'Không phải lãng phí']}
+  answer={1}
+>
+Đơn đã được ghi ra giấy, giờ được nhập lại vào POS: cùng một thông tin ghi hai lần, mỗi lần là một cơ hội sai.
+</Quiz>
+
+<Quiz
+  q="Vì sao bài mẫu vẽ khách công ty thành một làn riêng?"
+  options={['Vì họ là khách quan trọng hơn', 'Vì mỗi người một làn', 'Vì họ có luồng riêng, và sự tranh giành giữa hai luồng là vấn đề cần nhìn thấy', 'Vì BPMN bắt buộc']}
+  answer={2}
+>
+Làn nhóm theo vai trò. Khách công ty bắt đầu ở chỗ khác, đi đường khác, và chỗ hai luồng gặp nhau (quầy, máy) chính là
+nguyên nhân gốc 1 và 2 của Lab 2.2.
+</Quiz>

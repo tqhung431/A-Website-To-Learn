@@ -1,0 +1,35 @@
+---
+// Module 3: the AS-IS morning process at Cà phê Mây Láng Hạ, with the pain points from Lab 2.1.
+import Swimlane from './Swimlane.astro';
+const L = 92, cy = (i: number) => 4 + i * L + L / 2;
+---
+<Swimlane id="ba-asis" w={780}
+  title="Quy trình hiện tại (AS-IS) giờ cao điểm ở Láng Hạ"
+  desc="Bốn làn: khách lẻ, quầy, pha chế, khách công ty. Khách lẻ tới quán, xếp hàng 5 đến 10 phút, nếu không chờ nổi thì bỏ về; nếu chờ được thì quầy nhận order và thu tiền, khoảng 30 giây mỗi khách. Pha chế pha, 22 giây mỗi ly, gọi tên, khách nhận đồ. Khách công ty gọi điện hoặc nhắn Zalo; quầy phải nghe máy và ghi giấy, quầy đóng 2 đến 3 phút; đơn 12 ly lên máy; khách công ty tới lấy, có khi 40 phút sau. Các bước đỏ là chỗ đau."
+  caption="Ô đỏ là chỗ đau, mỗi chỗ có bằng chứng từ Lab 2.1. Chú ý mọi mũi tên đều đi qua quầy hoặc máy: đó là hai nguồn lực dùng chung bị tranh giành lúc 7:30–8:00."
+  lanes={['Khách lẻ', 'Quầy', 'Pha chế', 'Khách|công ty']}
+  nodes={[
+    { id: 's', lane: 0, x: 100, kind: 'start', text: ['tới quán'] },
+    { id: 'q', lane: 0, x: 196, text: ['Xếp hàng'], cls: 'bad', note: '5–10 phút' },
+    { id: 'g', lane: 0, x: 300, kind: 'gw', text: ['chờ nổi?'] },
+    { id: 'x', lane: 0, x: 384, kind: 'end', cls: 'bad', text: ['bỏ về'] },
+    { id: 'o', lane: 1, x: 400, text: ['Nhận order,', 'thu tiền'], cls: 'bad', note: '≈ 30 s/khách' },
+    { id: 'p', lane: 1, x: 196, text: ['Nghe máy,', 'ghi giấy', '(2–3 phút)'], cls: 'bad' },
+    { id: 'b', lane: 2, x: 540, text: ['Pha'], note: '22 s/ly' },
+    { id: 'c', lane: 2, x: 670, text: ['Gọi tên'] },
+    { id: 'r', lane: 0, x: 670, text: ['Nhận đồ'] },
+    { id: 'e', lane: 0, x: 752, kind: 'end' },
+    { id: 's2', lane: 3, x: 100, kind: 'start', text: ['gọi điện / Zalo'] },
+    { id: 't', lane: 3, x: 670, text: ['Tới lấy'], cls: 'bad', note: 'có khi 40 phút sau' },
+  ]}
+  edges={[
+    ['s', 'q'], ['q', 'g'],
+    { from: 'g', to: 'x', label: 'không' },
+    { from: 'g', to: 'o', label: 'có', via: [[300, cy(1)]], lx: 306, ly: cy(1) - 30 },
+    ['o', 'b'], ['b', 'c'],
+    { from: 'c', to: 'r', via: [[670, cy(1)]] },
+    ['r', 'e'],
+    ['s2', 'p'],
+    { from: 'p', to: 'b', label: 'đơn 12 ly', via: [[196, cy(2)]], lx: 300, ly: cy(2) - 6 },
+    { from: 'b', to: 't', label: 'đơn công ty' },
+  ]} />

@@ -142,6 +142,9 @@ export default defineConfig({
             { label: 'Tổng quan & lộ trình', slug: 'business-analysis' },
             mod('Module 0 — BA làm gì', 'business-analysis/00-foundations'),
             mod('Module 1 — Các bên liên quan', 'business-analysis/01-stakeholders'),
+            mod('Module 2 — Thu thập thông tin', 'business-analysis/02-elicitation'),
+            mod('Module 3 — Mô hình quy trình', 'business-analysis/03-process'),
+            mod('Module 4 — Yêu cầu', 'business-analysis/04-requirements'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

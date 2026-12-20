@@ -1,0 +1,111 @@
+---
+title: Mô hình quy trình — AS-IS và TO-BE
+description: Vì sao vẽ quy trình; bảy ký hiệu BPMN đủ dùng; làn theo vai trò; vẽ AS-IS trung thực và đánh dấu chỗ đau; thiết kế TO-BE gắn với nguyên nhân gốc; đường chính trước, ngoại lệ sau; năm loại lãng phí.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import BpmnLegend from '../../../../components/diagrams/ba/BpmnLegend.astro';
+import AsIs from '../../../../components/diagrams/ba/AsIs.astro';
+
+## Vì sao vẽ quy trình?
+
+Sau Module 2, bạn có nguyên nhân gốc bằng chữ: *"mọi đơn đều phải đi qua quầy"*. Một sơ đồ quy trình biến câu đó thành
+thứ ai cũng **nhìn thấy**: mọi mũi tên dồn vào một ô. Sơ đồ tốt làm được ba việc mà văn bản khó làm:
+
+- Cho mọi người **cùng một bức tranh**. Anh Quân, chị Lan và đội phần mềm đọc cùng một sơ đồ và chỉ vào cùng một ô.
+- Lộ ra **chỗ chuyển giao** (handoff) — mỗi lần việc đổi tay là một chỗ có thể chờ, sót, hoặc hiểu sai.
+- Cho biết **phạm vi**: bước nào thay đổi, bước nào giữ nguyên, ai bị ảnh hưởng.
+
+## Bảy ký hiệu đủ dùng
+
+**BPMN** (Business Process Model and Notation) là chuẩn vẽ quy trình phổ biến nhất. Bạn chỉ cần bảy ký hiệu:
+
+<BpmnLegend />
+
+<AlgoCard name="Vẽ quy trình BPMN" gist="Quy tắc tối thiểu để sơ đồ đọc được."
+  facts={[
+    ['Làn', 'Một làn cho mỗi vai trò (không phải mỗi người). Việc thuộc làn của người làm nó.'],
+    ['Công việc', 'Động từ + danh từ: "Thu tiền", không phải "Thu ngân" hay "Tiền".'],
+    ['Rẽ nhánh', 'Ghi một câu hỏi ("chờ nổi?"); mỗi nhánh ra ghi câu trả lời ("có", "không").'],
+    ['Bắt đầu, kết thúc', 'Mỗi luồng có điểm bắt đầu rõ; mọi nhánh đều đi tới một kết thúc.'],
+    ['Thứ tự vẽ', 'Đường chính (happy path) trước, rồi mới thêm ngoại lệ.'],
+    ['Cỡ', 'Quá 15 công việc thì tách thành sơ đồ con.'],
+  ]} />
+
+## AS-IS: vẽ điều đang xảy ra
+
+Sơ đồ **AS-IS** mô tả quy trình **như nó đang diễn ra**, không phải như quy định viết hay như quản lý nghĩ. Nguồn tốt
+nhất là quan sát (Lab 2.1), không phải phỏng vấn quản lý.
+
+<AsIs />
+
+Ba thói quen giúp AS-IS có ích:
+
+1. **Đánh dấu chỗ đau** (màu đỏ) và gắn mã bằng chứng — ô "Nghe máy, ghi giấy" có bằng chứng Q, M2, M3.
+2. **Ghi thời gian** cạnh từng bước có đo: 30 giây ở quầy, 22 giây mỗi ly. Một sơ đồ có số là một sơ đồ tranh luận được.
+3. **Vẽ cả đường không vui**: "bỏ về" là một kết thúc thật, xảy ra 31 lần mỗi sáng.
+
+<Aside type="caution" title="Đừng sửa AS-IS khi đang vẽ">
+Rất dễ vẽ luôn "điều nên làm" vào AS-IS. Đừng: nếu AS-IS đã đẹp, sẽ không ai thấy lý do để đổi. Giữ nó trung thực,
+kể cả những bước ngớ ngẩn như "ghi giấy dán lên máy".
+</Aside>
+
+## Tìm lãng phí
+
+Nhìn AS-IS và tìm năm loại lãng phí (từ lean):
+
+| Loại | Câu hỏi | Ở Cà phê Mây |
+| --- | --- | --- |
+| Chờ | Ở đâu việc đứng yên? | Xếp hàng 5–10 phút; 12 ly chờ trên quầy 40 phút |
+| Chuyển giao | Việc đổi tay bao nhiêu lần? | Khách → quầy → giấy → máy → quầy → khách |
+| Làm lại | Cái gì phải làm lần hai? | Pha lại ly đá tan; pha thiếu ly bị sót |
+| Nhập hai lần | Thông tin được ghi lại bao nhiêu lần? | Đơn Zalo: đọc, ghi giấy, nhập POS |
+| Tranh giành nguồn lực | Hai luồng dùng chung một thứ? | Khách lẻ và đơn công ty cùng dùng quầy và máy |
+
+## TO-BE: thiết kế quy trình mới
+
+Sơ đồ **TO-BE** là quy trình **sau thay đổi**. Mỗi thay đổi phải trả lời được: *"nó gỡ nguyên nhân gốc nào?"*. Các
+bước mới hoặc thay đổi được tô màu khác, để người xem thấy ngay phạm vi thay đổi.
+
+Cách làm đơn giản:
+
+1. Bắt đầu từ AS-IS, gạch các bước lãng phí.
+2. Với mỗi nguyên nhân gốc, thêm hoặc đổi bước để gỡ nó.
+3. Vẽ đường chính, rồi liệt kê **ngoại lệ**: chuyện gì xảy ra khi thanh toán lỗi? Khi khách tới muộn? Khi hết món? Mỗi
+   ngoại lệ là một nhánh trên sơ đồ hoặc một dòng trong bảng ngoại lệ.
+4. Đếm lại: số chuyển giao, số lần nhập liệu, thời gian ở quầy. TO-BE phải tốt hơn AS-IS bằng số.
+
+Ngoại lệ là nơi các dự án phần mềm hỏng: đường chính thì ai cũng nghĩ tới, còn "khách đặt 7:30 mà 8:10 mới tới" thì
+không. Một BA tốt dành nhiều thời gian cho ngoại lệ hơn cho đường chính.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Ô nào đặt tên công việc đúng quy tắc?"
+  options={['Thu ngân', 'Tiền mặt', 'Thu tiền', 'Bước 3']}
+  answer={2}
+>
+Công việc là động từ + danh từ. "Thu ngân" là vai trò (thuộc về tên làn), "Tiền mặt" là dữ liệu.
+</Quiz>
+
+<Quiz
+  q="Khi vẽ AS-IS, chị Lan nói “theo quy định thì đơn Zalo phải nhập POS ngay”. Quan sát cho thấy nhân viên ghi giấy. Vẽ gì?"
+  options={['Nhập POS ngay, vì đó là quy định', 'Ghi giấy, vì đó là điều thật sự xảy ra; ghi chú khác biệt với quy định', 'Bỏ bước này ra', 'Vẽ cả hai như hai nhánh']}
+  answer={1}
+>
+AS-IS vẽ điều thật sự xảy ra. Khoảng cách giữa quy định và thực tế là một phát hiện đáng giá: vì sao nhân viên không
+làm theo quy định? Thường là vì quy định không làm được lúc đông.
+</Quiz>
+
+<Quiz
+  q="Thay đổi nào trong TO-BE gỡ nguyên nhân gốc “quán không biết trước khi nào khách tới”?"
+  options={['Trả tiền online', 'Chọn giờ lấy khi đặt', 'Bảng menu đầu hàng', 'Mua thêm máy']}
+  answer={1}
+>
+Giờ lấy cho quán biết trước khách tới khi nào, nên đơn được pha 5 phút trước, không sớm (đá tan) và không muộn (khách
+chờ). Trả tiền online gỡ một nguyên nhân khác: đơn không phải đi qua quầy.
+</Quiz>

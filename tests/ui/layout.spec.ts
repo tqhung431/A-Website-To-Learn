@@ -10,6 +10,7 @@ const PAGES = [
   'system-design/01-load-balancing/02-lab-balancing-algorithms/',
   'system-design/01-load-balancing/01-load-balancing/', // diagrams
   'business-analysis/01-stakeholders/02-lab-stakeholder-map/', // wide tables in a model answer
+  'business-analysis/02-elicitation/02-lab-interview-notes/', // wide observation table
 ];
 
 for (const width of WIDTHS) {

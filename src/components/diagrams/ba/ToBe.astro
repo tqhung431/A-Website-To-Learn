@@ -1,0 +1,32 @@
+---
+// Module 3: the TO-BE pre-order process with pickup slots. Walk-in customers keep the AS-IS path at the counter.
+import Swimlane from './Swimlane.astro';
+const L = 92, cy = (i: number) => 4 + i * L + L / 2;
+---
+<Swimlane id="ba-tobe" w={780}
+  title="Quy trình mới (TO-BE): đặt trước có khung giờ lấy"
+  desc="Ba làn: khách đặt trước, hệ thống, pha chế. Khách muốn cà phê, chọn món và chọn giờ lấy. Hệ thống kiểm tra khung giờ còn chỗ không; nếu không, khách quay lại chọn khung khác được gợi ý; nếu còn, khách trả tiền online. Hệ thống xếp đơn vào khung giờ. 5 phút trước giờ lấy, đơn hiện cho pha chế, pha chế pha, đặt lên kệ và báo khách. Khách lấy ở kệ, không xếp hàng."
+  caption="Ô cam là bước mới hoặc thay đổi. Đơn đặt trước không còn đi qua quầy (gỡ nguyên nhân gốc 1), số ly mỗi khung bị giới hạn theo công suất máy (nguyên nhân 2), và quán biết trước giờ khách tới nên pha đúng lúc (nguyên nhân 3). Khách tại chỗ vẫn đi đường cũ ở quầy."
+  lanes={['Khách|đặt trước', 'Hệ thống', 'Pha chế']}
+  nodes={[
+    { id: 's', lane: 0, x: 100, kind: 'start', text: ['muốn cà phê'] },
+    { id: 'a', lane: 0, x: 196, text: ['Chọn món,', 'chọn giờ lấy'], cls: 'acc' },
+    { id: 'g', lane: 1, x: 300, kind: 'gw', text: ['khung còn chỗ?'], below: true },
+    { id: 'pay', lane: 0, x: 410, text: ['Trả tiền', 'online'], cls: 'acc' },
+    { id: 'q', lane: 1, x: 530, text: ['Xếp đơn vào', 'khung giờ'], cls: 'acc' },
+    { id: 'b', lane: 2, x: 530, text: ['Pha'] },
+    { id: 'sh', lane: 2, x: 660, text: ['Đặt lên kệ,', 'báo khách'], cls: 'acc' },
+    { id: 'k', lane: 0, x: 660, text: ['Lấy ở kệ,', 'không xếp hàng'], cls: 'ok' },
+    { id: 'e', lane: 0, x: 752, kind: 'end' },
+  ]}
+  edges={[
+    ['s', 'a'],
+    { from: 'a', to: 'g', via: [[196, cy(1)]] },
+    { from: 'g', to: 'a', label: 'không', via: [[300, cy(0)]], lx: 266, ly: cy(0) + 44 },
+    { from: 'g', to: 'pay', label: 'có', lx: 350, ly: cy(1) - 20 },
+    ['pay', 'q'],
+    { from: 'q', to: 'b', label: '5 phút trước giờ lấy', via: [[530, cy(1) + 40]], lx: 538, ly: cy(1) + 46 },
+    ['b', 'sh'],
+    { from: 'sh', to: 'k', via: [[660, cy(1)]] },
+    ['k', 'e'],
+  ]} />

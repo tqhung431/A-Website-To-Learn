@@ -1,0 +1,230 @@
+---
+title: "Lab 4.2: Quy tắc nghiệp vụ, tiêu chí chấp nhận và yêu cầu phi chức năng"
+description: Biến tin nhắn quy tắc của vận hành thành danh sách quy tắc nghiệp vụ có mã, viết tiêu chí chấp nhận Given/When/Then cho bốn story quan trọng nhất kể cả các trường hợp ở biên, và biến những mong muốn như "phải nhanh, không được sập" thành yêu cầu phi chức năng có số.
+sidebar:
+  order: 3
+lab:
+  duration: 60–75 phút
+  level: Trung bình
+  requires: ['Lab 4.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+
+## Mục tiêu
+
+- Tách **quy tắc nghiệp vụ** ra khỏi story, mỗi quy tắc một mã.
+- Viết **tiêu chí chấp nhận** Given/When/Then có số, gồm **trường hợp ở biên** và **đường không vui**.
+- Biến mong muốn mơ hồ thành **yêu cầu phi chức năng** có con số và điều kiện đo.
+
+## Lý thuyết cần biết
+
+Đọc phần "Tiêu chí chấp nhận", "Quy tắc nghiệp vụ" và "Yêu cầu phi chức năng" của bài "Yêu cầu". Bạn dùng story S-02,
+S-03, S-08, S-12 của Lab 4.1.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Tin nhắn" title="Mấy quy định cho đặt trước" from="Chị Lan, vận hành">
+
+Chị với anh Đức chốt thế này cho 2 quán chạy thử:
+
+- Nhận đặt trước cho lấy từ 6:45 tới 10:45, mỗi khung 15 phút.
+- Giờ cao điểm là các khung 7:15, 7:30, 7:45, 8:00: mỗi khung tối đa 8 ly đặt trước. Các khung khác 20 ly.
+- Phải đặt trước ít nhất 15 phút so với đầu khung.
+- Một đơn tối đa 15 ly.
+- Đặt cho sáng mai thì mở từ 6 giờ tối hôm trước.
+- Quá 30 phút từ đầu khung mà không tới lấy thì coi như không lấy, không hoàn tiền.
+- Huỷ trước đầu khung 30 phút thì hoàn đủ, sau đó thì không huỷ được.
+
+Cửa hàng trưởng được đổi số ly tối đa mỗi khung trong ngày nếu thiếu người.
+
+</CaseFile>
+
+<CaseFile kind="Ghi chép" title="Họp với anh Tuấn về yêu cầu kỹ thuật" from="IT nội bộ · 14/1">
+
+- "Phải nhanh, khách sáng không có kiên nhẫn đâu."
+- "Không được sập lúc 7–8 giờ, sập lúc đó là chết."
+- "An toàn, đừng để lộ thông tin thẻ."
+- "Chạy được trên điện thoại cũ, nhân viên quán dùng máy tính bảng Android đời cũ."
+- "Mạng ở Trần Duy Hưng hay chập chờn."
+- Ước tính chị Lan: chạy thử tối đa khoảng 100 đơn mỗi 15 phút cho cả 2 quán lúc đông nhất.
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Danh sách quy tắc nghiệp vụ.** Viết lại tin nhắn của chị Lan thành các quy tắc `BR-01…`, mỗi quy tắc một ý, đủ chính
+   xác để không cần hỏi lại. Ghi các câu hỏi còn mở (ví dụ: "đặt ít nhất 15 phút" tính tới phút hay tới giây?).
+
+2. **Tiêu chí cho S-02** (chọn khung giờ): ít nhất 6 kịch bản, phải có:
+   khung còn đủ chỗ · đặt vừa đúng số chỗ còn lại · đặt nhiều hơn số còn lại · đúng 15 phút trước đầu khung · ít hơn 15
+   phút · đơn 16 ly.
+
+3. **Tiêu chí cho S-03** (gợi ý khung khác), **S-08** (pha chế thấy đơn theo giờ lấy) và **S-12** (tạm ngưng nhận đơn):
+   3–4 kịch bản mỗi story.
+
+4. **Kiểm tra từng kịch bản**: Given có số cụ thể? Then quan sát được? Có tham chiếu mã BR thay vì lặp lại quy tắc?
+
+5. **Yêu cầu phi chức năng.** Biến sáu ghi chép của anh Tuấn thành NFR, mỗi cái có con số, điều kiện đo, và cách kiểm.
+
+</Steps>
+
+<Aside type="tip" title="Biên là nơi lỗi sống">
+Nếu quy tắc là "tối đa 8 ly", lỗi hầu như luôn nằm ở 8 (đúng giới hạn) và 9, không phải ở 3. Viết kịch bản cho đúng
+giới hạn và vượt giới hạn một đơn vị. Với thời gian cũng vậy: đúng 15 phút và 14 phút.
+</Aside>
+
+## Checkpoint
+
+<Rubric pass={8} items={[
+  'Có ít nhất 8 quy tắc BR, mỗi quy tắc một ý.',
+  'Quy tắc sức chứa tính bằng **ly**, không phải bằng đơn.',
+  'Có câu hỏi mở về cách tính "15 phút trước đầu khung" hoặc về huỷ đơn ngay ở mốc 30 phút.',
+  'S-02 có kịch bản đặt **vừa đúng** số chỗ còn lại và kịch bản đặt **vượt** một đơn vị.',
+  'S-02 có kịch bản biên thời gian: đúng 15 phút và 14 phút trước đầu khung.',
+  'S-02 có kịch bản đơn 16 ly bị từ chối (BR về tối đa 15 ly).',
+  'S-08 có kịch bản đơn **chưa** hiện khi còn hơn 5 phút tới đầu khung.',
+  'Mỗi Then là điều quan sát được (thông báo, số còn lại, trạng thái đơn).',
+  'Mỗi NFR có con số và điều kiện đo; không còn chữ "nhanh", "an toàn" trơn.',
+  'Có NFR cho mất mạng ở quán và cho máy tính bảng đời cũ.',
+]} />
+
+<ModelAnswer title="Lab 4.2 — một lời giải tốt">
+
+**1. Quy tắc nghiệp vụ**
+
+| Mã | Quy tắc |
+| --- | --- |
+| BR-01 | Khung lấy dài 15 phút. Khung đầu tiên 6:45–7:00, khung cuối 10:30–10:45. |
+| BR-02 | Sức chứa mặc định (ly đặt trước mỗi khung): 8 ly cho các khung bắt đầu 7:15, 7:30, 7:45, 8:00; 20 ly cho các khung khác. |
+| BR-03 | Cửa hàng trưởng được đổi sức chứa của một khung trong ngày; không thấp hơn số ly đã được đặt trong khung đó. |
+| BR-04 | Chỉ đặt được một khung nếu thời điểm đặt sớm hơn đầu khung ít nhất 15 phút. |
+| BR-05 | Đặt cho ngày hôm sau mở từ 18:00 hôm trước. |
+| BR-06 | Một đơn có từ 1 tới 15 ly. Một đơn thuộc đúng một khung. |
+| BR-07 | Một đơn chỉ được nhận nếu số ly của đơn ≤ sức chứa còn lại của khung. |
+| BR-08 | Đơn chưa được lấy sau 30 phút kể từ đầu khung chuyển sang "không tới lấy"; không hoàn tiền. |
+| BR-09 | Huỷ được và hoàn 100 % nếu huỷ sớm hơn đầu khung ít nhất 30 phút; sau mốc đó không huỷ được. |
+| BR-10 | Đơn hiện trên màn hình pha chế từ 5 phút trước đầu khung. |
+
+Câu hỏi mở: BR-04 tính tới phút (đặt lúc 7:15:40 cho khung 7:30 có được không?) — đề xuất: tính theo giây, 7:15:00 là
+mốc cuối. BR-09 đúng mốc 30 phút thì sao — đề xuất: "ít nhất 30 phút" là vẫn huỷ được. Hai đề xuất gửi chị Lan duyệt.
+
+**2. S-02 — chọn khung giờ**
+
+```gherkin
+Scenario: khung còn đủ chỗ
+  Given khung 7:30 có sức chứa 8 ly và đã đặt 3 ly
+  And   bây giờ là 7:05
+  When  tôi đặt 2 ly cho khung 7:30
+  Then  đơn được nhận
+  And   khung 7:30 còn 3 ly
+
+Scenario: đặt vừa đúng số chỗ còn lại
+  Given khung 7:30 còn 2 ly
+  When  tôi đặt 2 ly cho khung 7:30
+  Then  đơn được nhận
+  And   khung 7:30 hiện "đã đầy" với khách khác
+
+Scenario: đặt vượt số chỗ còn lại (BR-07)
+  Given khung 7:30 còn 2 ly
+  When  tôi đặt 3 ly cho khung 7:30
+  Then  đơn không được nhận
+  And   tôi thấy "Khung 7:30 chỉ còn 2 ly" và các khung gợi ý (S-03)
+
+Scenario: đúng 15 phút trước đầu khung (BR-04)
+  Given bây giờ là 7:15:00
+  When  tôi xem các khung có thể chọn
+  Then  khung 7:30 có trong danh sách
+
+Scenario: ít hơn 15 phút trước đầu khung (BR-04)
+  Given bây giờ là 7:15:01
+  When  tôi xem các khung có thể chọn
+  Then  khung sớm nhất là 7:45
+
+Scenario: đơn quá 15 ly (BR-06)
+  Given tôi đã thêm 15 ly vào đơn
+  When  tôi thêm ly thứ 16
+  Then  ly không được thêm
+  And   tôi thấy "Một đơn tối đa 15 ly"
+```
+
+**3. S-03, S-08, S-12 (rút gọn)**
+
+```gherkin
+# S-03 gợi ý khung khác
+Scenario: gợi ý hai khung gần nhất còn đủ chỗ
+  Given khung 7:30 còn 0 ly, 7:15 còn 1 ly, 7:45 còn 4 ly, 8:15 còn 20 ly
+  When  tôi muốn đặt 3 ly cho khung 7:30
+  Then  tôi được gợi ý 7:45 và 8:15
+  And   không được gợi ý 7:15
+
+# S-08 pha chế thấy đơn theo giờ lấy (BR-10)
+Scenario: đơn chưa hiện khi còn sớm
+  Given có đơn cho khung 8:00
+  When  bây giờ là 7:54
+  Then  đơn không có trên màn hình pha chế
+Scenario: đơn hiện 5 phút trước đầu khung
+  Given có đơn cho khung 8:00
+  When  bây giờ là 7:55
+  Then  đơn có trên màn hình pha chế, xếp sau các đơn của khung 7:45
+
+# S-12 tạm ngưng nhận đơn
+Scenario: tạm ngưng các khung sắp tới
+  Given các khung 7:45 và 8:00 còn chỗ
+  When  cửa hàng trưởng tạm ngưng nhận đơn tới 8:15
+  Then  khách không chọn được khung 7:45 và 8:00
+  And   các đơn đã đặt cho 7:45 và 8:00 vẫn giữ nguyên
+```
+
+**5. Yêu cầu phi chức năng**
+
+| Mã | Từ ghi chép | Yêu cầu | Cách kiểm |
+| --- | --- | --- | --- |
+| NFR-01 | "Phải nhanh" | Từ lúc mở tới khi thấy menu ≤ 2 giây, đặt thành công ≤ 3 giây, ở p95, trên mạng 4G | Đo trên 3 điện thoại thật, 50 lần mỗi máy |
+| NFR-02 | "Không được sập 7–8 giờ" | Sẵn sàng 99,5 % trong 6:30–11:00 mỗi ngày (tối đa ~1,3 phút lỗi mỗi buổi sáng tính trung bình theo tháng) | Đo bằng giám sát từ bên ngoài mỗi phút |
+| NFR-03 | (chị Lan) | Chịu 100 đơn mỗi 15 phút cho 2 quán mà vẫn đạt NFR-01; kiểm thử tải ở 300 đơn | Kiểm thử tải trước chạy thử |
+| NFR-04 | "An toàn" | Không lưu số thẻ hay thông tin ngân hàng; thanh toán qua cổng có chứng nhận PCI DSS; dữ liệu khách chỉ gồm tên, số điện thoại | Rà soát thiết kế, kiểm cơ sở dữ liệu |
+| NFR-05 | "Máy tính bảng đời cũ" | Màn hình pha chế chạy được trên Android 9 trở lên, màn hình 8 inch | Kiểm trên đúng thiết bị của 2 quán |
+| NFR-06 | "Mạng chập chờn" | Màn hình pha chế vẫn hiện và cập nhật trạng thái các đơn đã tải khi mất mạng ≤ 10 phút; đồng bộ khi có mạng lại | Rút mạng 10 phút trong kiểm thử |
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Given không có số.** "Given khung còn chỗ" không kiểm được biên. Ghi rõ còn bao nhiêu ly.
+- **Lặp lại quy tắc trong mọi kịch bản.** Viết "theo BR-07" thay vì chép lại "số ly ≤ sức chứa còn lại".
+- **Then là ý định, không phải kết quả.** "Then hệ thống xử lý đúng" — đúng là gì? Thông báo gì, số nào đổi, trạng
+  thái nào?
+- **NFR 100 %.** Không hệ thống nào sẵn sàng 100 %. Con số không đạt được làm mọi người bỏ qua cả yêu cầu.
+
+## Bài tập mở rộng
+
+1. Viết tiêu chí chấp nhận cho S-07 (bị trừ tiền mà không có đơn). Ai được thông báo, sau bao lâu, và khách thấy gì?
+2. BR-03 cho phép giảm sức chứa nhưng không thấp hơn số đã đặt. Viết kịch bản cho trường hợp cửa hàng trưởng muốn giảm
+   xuống thấp hơn: hệ thống nói gì?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Quy tắc “tối đa 8 ly mỗi khung”. Ba kịch bản nào kiểm biên tốt nhất (khung đã có 5 ly)?"
+  options={['Đặt 1, 2, 3 ly', 'Đặt 3 ly (vừa đầy) và 4 ly (vượt một)', 'Đặt 0 ly', 'Đặt 100 ly']}
+  answer={1}
+>
+Còn 3 ly: đặt 3 là đúng giới hạn (phải được nhận), đặt 4 là vượt một đơn vị (phải bị từ chối). Lỗi viết `≤` thành `<`
+chỉ lộ ra ở đúng hai kịch bản này.
+</Quiz>
+
+<Quiz
+  q="Vì sao bài mẫu đặt quy tắc sức chứa theo ly chứ không theo đơn?"
+  options={['Vì dễ lập trình hơn', 'Vì máy pha giới hạn số ly; một đơn 12 ly và một đơn 1 ly tốn công suất rất khác nhau', 'Vì chị Lan viết như vậy', 'Vì khách thích đếm ly']}
+  answer={1}
+>
+Lab 2.2 cho thấy máy là nút thắt thứ hai, và một đơn 12 ly khoá máy hơn 4 phút. Giới hạn theo đơn sẽ để lọt đúng loại
+đơn gây vấn đề.
+</Quiz>

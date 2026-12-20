@@ -1,0 +1,191 @@
+---
+title: "Lab 4.1: Viết user story"
+description: Sửa một danh sách mong muốn thô từ các stakeholder, viết user story cho năm vai trò từ quy trình TO-BE, kiểm tra từng story theo INVEST, chia một epic theo năm cách, và gắn mỗi story với nhu cầu nó phục vụ.
+sidebar:
+  order: 2
+lab:
+  duration: 60 phút
+  level: Trung bình
+  requires: ['Lab 3.2', 'Bài "Yêu cầu — user story và tiêu chí chấp nhận"']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+
+## Mục tiêu
+
+- Nhận ra mong muốn **không phải** user story: giải pháp kỹ thuật, ý kiến, story không có "để".
+- Viết **user story** từ sơ đồ TO-BE cho từng vai trò.
+- Kiểm tra bằng **INVEST** và **chia** một epic.
+- Gắn mỗi story với **nhu cầu** (nhóm vấn đề Lab 2.1 hay nguyên nhân gốc Lab 2.2) — story không gắn được là ứng viên
+  để cắt.
+
+## Lý thuyết cần biết
+
+Đọc bài "Yêu cầu", phần user story, INVEST và chia nhỏ. Bạn dùng sơ đồ TO-BE và bảng ngoại lệ của Lab 3.2.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Bảng tính" title="Mong muốn thu được (chưa xử lý)" from="Tổng hợp từ email, tin nhắn và ghi chép tuần 11–15/1">
+
+| # | Từ ai | Mong muốn, nguyên văn |
+| --- | --- | --- |
+| W1 | Anh Quân | App phải đẹp như app của mấy chuỗi lớn. |
+| W2 | Chị Lan | Barista phải thấy đơn theo giờ lấy, không phải theo giờ đặt. |
+| W3 | Anh Tuấn | Dùng React Native để sau này làm cả iOS và Android. |
+| W4 | Vy | Có tích điểm, mỗi ly 1 điểm, 10 điểm đổi 1 ly. |
+| W5 | Anh Đức | Một nút để tạm ngưng nhận đơn khi quán quá tải. |
+| W6 | Chị Thư (đặt hộ) | Đặt cho cả phòng một lần, mỗi người một món, trả một lần. |
+| W7 | Chị Thư | Đặt từ tối hôm trước cho sáng mai. |
+| W8 | Khách K2 | Biết khi nào đồ xong để không phải đứng chờ. |
+| W9 | Chị Hà | Biết mỗi ngày bao nhiêu tiền qua cổng thanh toán, khớp với POS. |
+| W10 | Mai | Đơn đặt trước phải hiện chung với đơn quầy, không phải nhìn hai chỗ. |
+| W11 | Anh Quân | Hệ thống phải xử lý được mọi trường hợp. |
+| W12 | Kế toán | Xuất được hoá đơn điện tử cho đơn công ty. |
+| W13 | Anh Tuấn | Đơn phải vào POS SaoPOS để báo cáo doanh thu không bị lệch. |
+| W14 | Khoa | Ly trên kệ phải có tên và mã để khách không cầm nhầm. |
+
+</CaseFile>
+
+## Các bước thực hành
+
+Mở tài liệu `ca-phe-may-04-stories.md` hoặc một bảng tính có các cột: `ID · Vai trò · Story · Phục vụ nhu cầu · INVEST ·
+Ghi chú`.
+
+<Steps>
+
+1. **Phân loại W1–W14**: user story được / quy tắc nghiệp vụ / yêu cầu phi chức năng / ràng buộc kỹ thuật / ngoài phạm
+   vi / mơ hồ cần hỏi lại. Với mỗi cái "mơ hồ", viết câu hỏi bạn sẽ hỏi.
+
+2. **Liệt kê vai trò** dùng hệ thống trong TO-BE. Gợi ý: có ít nhất năm.
+
+3. **Viết story** cho từng vai trò, đủ để phủ đường chính và các ngoại lệ quan trọng của Lab 3.2. Mục tiêu: 14–20 story.
+   Mỗi story có phần "để".
+
+4. **Kiểm tra INVEST** từng story. Story nào không qua, ghi lý do và sửa (thường là chia nhỏ hoặc viết lại phần "để").
+
+5. **Chia epic** "Là người đặt hộ, tôi muốn đặt cho cả phòng" (W6) theo ít nhất ba cách khác nhau từ bảng của bài lý
+   thuyết. Chọn cách bạn thấy hợp nhất và giải thích.
+
+6. **Gắn nhu cầu**: mỗi story → nhóm vấn đề (A–F, Lab 2.1) hoặc nguyên nhân gốc (1–3, Lab 2.2) hoặc yêu cầu nghiệp vụ.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={8} items={[
+  'W3 được xếp là ràng buộc / quyết định kỹ thuật, không phải user story.',
+  'W1 và W11 được xếp là mơ hồ, có câu hỏi cụ thể để hỏi lại.',
+  'W4 (tích điểm) được xếp ngoài phạm vi, nhắc tới Lab 0.1.',
+  'W9, W13 trở thành story hoặc yêu cầu có vai trò rõ (tài chính, IT), không bị bỏ.',
+  'Có ít nhất 5 vai trò, trong đó có pha chế và cửa hàng trưởng.',
+  'Có ít nhất 14 story, tất cả có phần "để".',
+  'Có story cho ít nhất 3 ngoại lệ của Lab 3.2 (thanh toán lỗi, hết chỗ, không tới lấy...).',
+  'Không có story chia theo tầng kỹ thuật ("làm API", "làm database").',
+  'Epic W6 được chia theo ít nhất 3 cách.',
+  'Mỗi story gắn được với một nhu cầu hoặc nguyên nhân gốc.',
+]} />
+
+<ModelAnswer title="Lab 4.1 — một lời giải tốt">
+
+**1. Phân loại**
+
+| # | Loại | Xử lý |
+| --- | --- | --- |
+| W1 | Mơ hồ | Hỏi: "Đẹp" nghĩa là đúng màu thương hiệu? Ít bước? Anh chỉ cho em 2 app anh thích và điều anh thích ở đó. |
+| W2 | Story | S-08 |
+| W3 | Ràng buộc kỹ thuật | Chuyển cho anh Tuấn và đơn vị làm phần mềm; ghi nhận nhu cầu thật là "chạy trên cả iPhone và Android" (NFR). |
+| W4 | Ngoài phạm vi | Theo phạm vi Lab 0.1; đưa vào danh sách "sau chạy thử". |
+| W5 | Story | S-12 |
+| W6 | Epic | Chia ở bước 5. |
+| W7 | Story + quy tắc | S-06, BR-05 |
+| W8 | Story | S-05 |
+| W9 | Story | S-15 |
+| W10 | Mơ hồ / mâu thuẫn | Mâu thuẫn với W2 (đơn quầy theo giờ đặt, đơn trước theo giờ lấy)? Hỏi Mai: "chung" là cùng màn hình hay cùng danh sách? Đề xuất: cùng màn hình, hai cột. |
+| W11 | Mơ hồ | Không kiểm được. Trả lời bằng bảng ngoại lệ Lab 3.2: "đây là các trường hợp ta xử lý; trường hợp nào anh thấy còn thiếu?" |
+| W12 | Story, có thể ngoài pilot | S-17; hỏi chị Hà có cần cho chạy thử không. |
+| W13 | Story (tích hợp) | S-16 |
+| W14 | Story | S-10 |
+
+**2–4. Story (rút gọn)**
+
+| ID | Vai trò | Story | Phục vụ |
+| --- | --- | --- | --- |
+| S-01 | Khách | Tôi muốn xem menu và giá trên điện thoại, để chọn trước khi tới quán. | B (đọc menu ở quầy) |
+| S-02 | Khách | Tôi muốn chọn một khung giờ lấy 15 phút còn chỗ, để tới là lấy được ngay. | C, D; gốc 3 |
+| S-03 | Khách | Khi khung tôi muốn đã đầy, tôi muốn thấy các khung gần nhất còn chỗ, để không phải thử từng khung. | gốc 2 |
+| S-04 | Khách | Tôi muốn trả tiền bằng QR ngân hàng hoặc ví khi đặt, để không phải qua quầy. | B; gốc 1 |
+| S-05 | Khách | Tôi muốn được báo khi đồ đã lên kệ, để không phải đứng chờ. | C |
+| S-06 | Người đặt hộ | Tôi muốn đặt từ tối hôm trước cho sáng mai, để không phải nhớ đặt lúc sáng vội. | A |
+| S-07 | Khách | Khi thanh toán lỗi mà tiền đã bị trừ, tôi muốn được hoàn tự động và thấy trạng thái hoàn tiền, để không phải ra quầy hỏi. | ngoại lệ |
+| S-08 | Pha chế | Tôi muốn thấy đơn đặt trước 5 phút trước giờ lấy, xếp theo giờ lấy, để pha đúng lúc. | D; gốc 3 |
+| S-09 | Pha chế | Tôi muốn đánh dấu một món đã hết, để khách không đặt được món đó nữa. | ngoại lệ |
+| S-10 | Pha chế | Tôi muốn in hoặc ghi tên và mã 3 số lên ly, để khách lấy đúng ly ở kệ. | E |
+| S-11 | Pha chế | Tôi muốn đánh dấu đơn đã lên kệ, để hệ thống báo khách. | C |
+| S-12 | Cửa hàng trưởng | Tôi muốn tạm ngưng nhận đơn cho các khung sắp tới, để quán không bị quá tải khi máy hỏng. | gốc 2; ngoại lệ |
+| S-13 | Cửa hàng trưởng | Tôi muốn đặt số ly tối đa cho từng khung, để giữ đơn trong công suất máy. | gốc 2 |
+| S-14 | Cửa hàng trưởng | Tôi muốn xem danh sách đơn không tới lấy trong ngày, để xử lý khiếu nại và theo dõi tỉ lệ. | ngoại lệ |
+| S-15 | Tài chính | Tôi muốn một báo cáo hằng ngày tiền qua cổng thanh toán, theo quán, khớp với POS, để đối soát trong 10 phút. | stakeholder chị Hà |
+| S-16 | IT | Tôi muốn mỗi đơn đặt trước được ghi vào POS như một hoá đơn, để báo cáo doanh thu một nguồn. | stakeholder anh Tuấn |
+| S-17 | Người đặt hộ | Tôi muốn nhận hoá đơn điện tử theo tên công ty, để phòng kế toán thanh toán lại cho tôi. | stakeholder kế toán |
+
+**INVEST:** S-15 ban đầu là "tôi muốn có báo cáo" — không qua V và T (báo cáo gì, để làm gì). Đã thêm "khớp với POS,
+đối soát trong 10 phút". S-16 lớn và phụ thuộc vào API của SaoPOS (chưa biết giá) — đánh dấu rủi ro, cần anh Tuấn ước
+lượng.
+
+**5. Chia epic W6**
+
+| Cách chia | Các story |
+| --- | --- |
+| Theo bước | tạo đơn nhóm · thêm món cho từng người · trả một lần · chia sẻ link để đồng nghiệp tự chọn |
+| Theo biến thể dữ liệu | đơn ≤ 8 ly (vừa một khung) · đơn 9–15 ly (cần khung ngoài giờ cao điểm) |
+| Theo vai trò | người đặt hộ tạo đơn · đồng nghiệp tự thêm món qua link |
+
+Chọn **theo biến thể dữ liệu** trước: story "đơn ≤ 8 ly" giao được sớm và phục vụ đa số đơn công ty; đơn lớn và link chia
+sẻ làm sau khi có số liệu chạy thử.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **"Là người dùng, tôi muốn…".** Ai? Khách, pha chế và cửa hàng trưởng muốn những thứ rất khác nhau. Vai trò cụ thể
+  dẫn tới story cụ thể.
+- **Phần "để" lặp lại phần "muốn".** "Tôi muốn chọn giờ, để chọn được giờ." Phần "để" nói kết quả trong đời thật: tới là
+  lấy được ngay.
+- **Viết story cho mọi thứ.** Quy tắc ("khung 15 phút") và NFR ("tải ≤ 2 giây") không phải story; chúng đi vào danh sách
+  riêng (Lab 4.2).
+- **Bỏ mong muốn của tài chính và IT** vì "không phải người dùng app". Họ là stakeholder có quyền chặn dự án.
+
+## Bài tập mở rộng
+
+1. Viết 3 story cho **khách tại quầy** (không đặt trước): hệ thống mới có thay đổi gì cho họ không? Nếu không có story
+   nào, đó có phải vấn đề?
+2. Chọn hai story bạn thấy rủi ro nhất và viết vì sao (phụ thuộc bên ngoài, chưa rõ quy tắc, khó đo).
+
+## Tự kiểm tra
+
+<Quiz
+  q="“Dùng React Native để sau này làm cả iOS và Android.” Xếp vào đâu?"
+  options={['User story của IT', 'Ràng buộc kỹ thuật; nhu cầu thật là chạy được trên cả iPhone và Android', 'Ngoài phạm vi', 'Quy tắc nghiệp vụ']}
+  answer={1}
+>
+Cách làm thuộc về đội kỹ thuật. BA giữ lại nhu cầu phía sau (hai nền tảng) như một yêu cầu phi chức năng, để đội phần
+mềm tự chọn công nghệ đáp ứng.
+</Quiz>
+
+<Quiz
+  q="Vì sao bài mẫu chia epic đơn nhóm theo số ly trước, thay vì theo bước?"
+  options={[
+    'Vì chia theo bước sai luật',
+    'Vì đơn ≤ 8 ly giao được sớm, phục vụ đa số, và tránh quy tắc khung khó trong lần đầu',
+    'Vì đơn lớn không quan trọng',
+    'Vì chị Thư yêu cầu',
+  ]}
+  answer={1}
+>
+Cách chia tốt nhất là cách cho ra mảnh nhỏ nhất vẫn có giá trị thật. Đơn ≤ 8 ly vừa một khung giờ cao điểm, nên không
+cần logic đặt nhiều khung, và vẫn gỡ phần lớn vấn đề đơn công ty.
+</Quiz>

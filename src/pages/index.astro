@@ -77,6 +77,9 @@ const sysd: Mod[] = [
 const ba: Mod[] = [
   { n: '00', dir: 'business-analysis/00-foundations', title: 'BA làm gì', note: 'Problem statement, mục tiêu SMART' },
   { n: '01', dir: 'business-analysis/01-stakeholders', title: 'Các bên liên quan', note: 'Lưới quyền lực, RACI, phỏng vấn' },
+  { n: '02', dir: 'business-analysis/02-elicitation', title: 'Thu thập thông tin', note: 'Gom nhóm ghi chép, 5 Whys, nút thắt' },
+  { n: '03', dir: 'business-analysis/03-process', title: 'Mô hình quy trình', note: 'BPMN, AS-IS và TO-BE' },
+  { n: '04', dir: 'business-analysis/04-requirements', title: 'Yêu cầu', note: 'User story, Given/When/Then, NFR' },
 ];
 const withLinks = (mods: Mod[]) =>
   mods
@@ -165,7 +168,7 @@ const sessions: { key: string; label: string; title: string; lines: Line[]; capt
 /* BA card: one request walked down the ladder, from the Lab 0.1 case. */
 const baLadder: [string, string][] = [
   ['Yêu cầu', '“Làm app đặt trước, trước Tết”'],
-  ['Vấn đề', 'Giờ cao điểm chờ 9 phút, ~14 % khách bỏ về'],
+  ['Vấn đề', 'Giờ cao điểm chờ 9 phút, ≈ 14 % khách bỏ về'],
   ['Nhu cầu', 'Nhận đồ uống trong ≤ 4 phút lúc 7:00–8:30'],
   ['Yêu cầu rõ', 'Đặt, trả trước, chọn giờ lấy; quầy thấy hàng đợi'],
   ['Giải pháp', 'App? Web? Thêm một quầy pha chế?'],

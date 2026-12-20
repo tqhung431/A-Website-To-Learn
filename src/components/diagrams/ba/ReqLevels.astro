@@ -1,0 +1,28 @@
+---
+// Module 4: four levels of requirements, each with a Cà phê Mây example, from why to what to how to switch over.
+import Figure from '../Figure.astro';
+const rows: [string, string, string, string][] = [
+  ['Nghiệp vụ', 'vì sao làm', 'Giảm chờ trung vị giờ cao điểm từ 9 xuống ≤ 4 phút trước 30/6/2027', 'bx-acc'],
+  ['Stakeholder', 'ai cần gì', 'Khách văn phòng cần biết trước lúc nào lấy được đồ', 'bx'],
+  ['Giải pháp', 'hệ thống làm gì', 'Chức năng: khách chọn khung giờ 15 phút còn chỗ', 'bx'],
+  ['', '', 'Phi chức năng: màn hình đặt món tải ≤ 2 giây trên 4G', 'bx'],
+  ['Chuyển đổi', 'để chuyển sang', 'Đào tạo barista 2 quán chạy thử trong 30 phút trước ca', 'bx-ghost'],
+];
+---
+<Figure id="ba-levels" w={720} h={262}
+  title="Bốn tầng yêu cầu"
+  desc="Yêu cầu nghiệp vụ, vì sao làm: giảm chờ trung vị giờ cao điểm từ 9 xuống tối đa 4 phút trước 30 tháng 6 năm 2027. Yêu cầu stakeholder, ai cần gì: khách văn phòng cần biết trước lúc nào lấy được đồ. Yêu cầu giải pháp, hệ thống làm gì: chức năng, khách chọn khung giờ 15 phút còn chỗ; phi chức năng, màn hình đặt món tải tối đa 2 giây trên 4G. Yêu cầu chuyển đổi: đào tạo barista 2 quán chạy thử trong 30 phút trước ca."
+  caption="Mỗi tầng trả lời một câu hỏi khác nhau và phải nối được lên tầng trên: một yêu cầu giải pháp không nối được về yêu cầu nghiệp vụ nào là ứng viên để cắt.">
+  {rows.map(([name, q, ex, cls], i) => {
+    const y = 8 + i * 50;
+    return (
+      <>
+        {name && <text class="t-b" x="10" y={y + 20}>{name}</text>}
+        {q && <text class="t-sm t-muted" x="10" y={y + 36}>{q}</text>}
+        <rect class={cls} x="140" y={y} width="570" height="40" rx="8" />
+        <text class="t-sm" x="156" y={y + 25}>{ex}</text>
+        {i > 0 && i !== 3 && <line class="ln" x1="160" y1={y} x2="160" y2={y - 10} marker-end="url(#ba-levels-arr)" />}
+      </>
+    );
+  })}
+</Figure>

@@ -1,0 +1,194 @@
+---
+title: "Lab 2.2: Tìm nguyên nhân gốc và nút thắt"
+description: Dùng số liệu quan sát để tính công suất quầy và máy espresso so với số khách tới, giải quyết mâu thuẫn "máy có phải nút thắt không", dựng sơ đồ xương cá và chuỗi 5 Whys, rồi chấm các phương án giải pháp theo nguyên nhân gốc mà chúng gỡ.
+sidebar:
+  order: 3
+lab:
+  duration: 45–60 phút
+  level: Trung bình
+  requires: ['Lab 2.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+import Capacity from '../../../../components/diagrams/ba/Capacity.astro';
+
+## Mục tiêu
+
+- Tính **công suất** từng bước từ số liệu quan sát và tìm **nút thắt**.
+- Giải quyết một mâu thuẫn giữa stakeholder bằng số, không bằng phe.
+- Dựng **sơ đồ xương cá** và một chuỗi **5 Whys** có bằng chứng ở mỗi bước.
+- Chấm các phương án giải pháp theo **nguyên nhân gốc** mà chúng gỡ — và nhận ra khi nào phương án tốt nhất không phải
+  phần mềm.
+
+## Lý thuyết cần biết
+
+Đọc phần "Nguyên nhân gốc" của bài lý thuyết Module 2, đặc biệt "Tìm nút thắt bằng phép nhân". Bạn dùng lại bảng quan
+sát và các nhóm vấn đề của Lab 2.1.
+
+## Tài liệu đầu vào
+
+Bảng quan sát ở Lab 2.1, cộng thêm:
+
+<CaseFile kind="Tin nhắn" title="Mấy phương án mọi người đang nói" from="Chị Lan, vận hành · sau khi đọc bản tóm tắt Lab 2.1">
+
+Anh Quân hỏi tuần này chốt hướng được chưa. Đang có mấy ý:
+
+1. App đặt trước và trả tiền trước (ý ban đầu của anh Quân).
+2. Mua thêm máy espresso cho 8 quán chỉ có 1 máy (≈ 45 triệu/máy).
+3. Thêm một người ca sáng 7:00–9:00 (≈ 4 triệu/tháng/quán).
+4. Bảng menu to đặt ở đầu hàng, để khách chọn trước khi tới quầy.
+5. Kênh riêng cho đơn công ty: đặt trước qua một form, có giờ lấy, không gọi điện.
+6. Chỉ nhận QR, bỏ tiền mặt giờ cao điểm.
+
+Em xem cái nào đáng làm nhé.
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Tính trung bình** thời gian gọi + trả tiền mỗi khách và thời gian pha mỗi ly từ 18 lần bấm giờ trong bảng quan sát.
+   Dùng 1,2 ly mỗi khách.
+
+2. **Tính công suất mỗi 15 phút** của quầy và của máy:
+
+   ```text
+   công suất = 900 giây / thời gian mỗi khách ở bước đó
+   ```
+
+   So với số khách tới trong khung đông nhất (7:30–7:45). Bước nào là nút thắt? Tính lại công suất quầy khi có một
+   cuộc gọi 3 phút trong khung đó.
+
+3. **Tính tác động của một đơn 12 ly** lên máy: nó chiếm máy bao nhiêu phút? Trong thời gian đó có bao nhiêu khách
+   lẻ tới (ở nhịp 41 khách / 15 phút)?
+
+4. **Giải quyết mâu thuẫn** của Lab 2.1 bằng một đoạn ba câu: chị Lan đúng ở đâu, anh Đức đúng ở đâu.
+
+5. **Dựng xương cá** sáu nhóm (con người, quy trình, máy móc, thanh toán, môi trường, đo lường), mỗi nhóm ít nhất một
+   nguyên nhân, mỗi nguyên nhân ghi mã thẻ bằng chứng từ Lab 2.1.
+
+6. **Viết 5 Whys** cho nhánh có nhiều bằng chứng nhất, đến một nguyên nhân gốc. Chọn 2–3 nguyên nhân gốc chính.
+
+7. **Chấm sáu phương án** của chị Lan: mỗi phương án gỡ nguyên nhân gốc nào, tác động lên công suất ra sao, chi phí
+   và rủi ro. Đề xuất một tổ hợp.
+
+</Steps>
+
+<Aside type="tip" title="BA có được đề xuất giải pháp không phải phần mềm?">
+Có, và nên. Bạn được thuê để giải quyết vấn đề của tổ chức, không để bảo vệ một dự án phần mềm. Một BA nói "bảng menu
+đầu hàng giải quyết một phần ba vấn đề với giá 2 triệu" là đang làm đúng việc.
+</Aside>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Trung bình gọi + trả tiền ≈ 29–30 giây, pha ≈ 22 giây/ly.',
+  'Công suất quầy ≈ 30 khách/15 phút, máy ≈ 34 khách/15 phút, so với 41 khách tới.',
+  'Kết luận đúng: **quầy** là nút thắt thứ nhất, **máy** là nút thắt thứ hai.',
+  'Đơn 12 ly chiếm máy ≈ 4–5 phút, trong lúc đó ≈ 11–13 khách lẻ tới.',
+  'Đoạn giải quyết mâu thuẫn nói cả hai bên cùng đúng một phần, có số.',
+  'Xương cá có đủ 6 nhóm, mỗi nguyên nhân có mã bằng chứng.',
+  '5 Whys không dừng ở lỗi của một người.',
+  'Phương án "thêm máy" được chỉ ra là không giảm chờ nếu quầy chưa được gỡ.',
+  'Tổ hợp đề xuất gồm ít nhất một phương án không phải phần mềm.',
+]} />
+
+<ModelAnswer title="Lab 2.2 — một lời giải tốt">
+
+**1–2. Công suất**
+
+- Gọi + trả: tổng 18 lần = 527 giây → **29,3 giây/khách**, làm tròn 30.
+- Pha: tổng 18 lần = 394 giây → **21,9 giây/ly**; × 1,2 ly = 26,3 giây/khách.
+- Quầy: 900 / 30 = **30 khách/15 phút**. Máy: 900 / 26,3 ≈ **34 khách/15 phút**. Khách tới 7:30–7:45: **41**.
+- Có một cuộc gọi 3 phút: quầy chỉ mở 12/15 phút → 720 / 30 = **24 khách**.
+
+<Capacity />
+
+**3. Một đơn 12 ly**
+
+12 × 22 giây = 264 giây ≈ **4,4 phút** chiếm máy. Ở nhịp 41 khách/15 phút, trong 4,4 phút có ≈ **12 khách lẻ** tới,
+và 12 người đó không nhận được ly nào cho tới khi đơn công ty xong. Đây là lý do khung 7:30–7:45 có 8 người bỏ về.
+
+**4. Mâu thuẫn**
+
+Anh Đức đúng khi nói máy không chậm: với khách lẻ, máy (34) nhanh hơn quầy (30), nên hàng đợi mọc ở quầy chứ không ở
+máy. Chị Lan đúng khi nói máy là vấn đề: máy cũng dưới số khách tới (34 &lt; 41), và mỗi đơn công ty khoá máy hơn 4 phút.
+Gỡ quầy xong mà không làm gì với đơn công ty và nhịp pha, nút thắt chỉ dời sang máy.
+
+**5. Xương cá** — như sơ đồ ở bài lý thuyết, với mã bằng chứng: con người (M2, Q rời quầy ×4), quy trình (D1, K1, M3),
+máy móc (Q: 34 &lt; 41, K1), thanh toán (D3, Q thối tiền 40 s, C4), môi trường (Q: 11/18 đọc menu tại quầy), đo lường
+(D6, POS).
+
+**6. 5 Whys (nhánh quầy)**
+
+1. Khách chờ 9 phút → vì hàng ở quầy dài (Q: hàng 14 người lúc 7:30–7:45).
+2. Vì quầy phục vụ 30 khách/15 phút mà 41 khách tới (tính ở bước 2).
+3. Vì mỗi khách mất ≈ 30 giây ở quầy và quầy còn bị đóng khi nghe điện thoại (Q, M1, M2).
+4. Vì khách chọn món, trả tiền, và đơn điện thoại đều phải xử lý ở cùng một quầy, cùng một người (Q, M1–M3).
+5. → **Nguyên nhân gốc 1:** *mọi đơn đều phải đi qua quầy, tại thời điểm đông nhất.*
+
+**Nguyên nhân gốc 2:** *đơn số lượng lớn tới không báo trước và chiếm máy vào giờ đông nhất* (nhánh máy).
+**Nguyên nhân gốc 3:** *quán không biết trước khi nào ai tới lấy* — nên không thể pha đúng lúc (Lab 2.1, nhóm C và D).
+
+**7. Chấm phương án**
+
+| Phương án | Gỡ nguyên nhân | Tác động công suất | Chi phí | Rủi ro / ghi chú |
+| --- | --- | --- | --- | --- |
+| 1. App đặt và trả trước | 1, 3 (nếu có giờ lấy) | Khách đặt trước bỏ qua quầy: nếu 30 % đặt trước, quầy chỉ còn ≈ 29 khách → vừa đủ | Cao | Chỉ hiệu quả khi có giờ lấy; không tự giải quyết máy |
+| 2. Thêm máy | 2 một phần | Máy 34 → ≈ 60, nhưng chờ không giảm vì quầy vẫn 30 | 360 triệu (8 máy) | Làm sau, khi quầy đã gỡ |
+| 3. Thêm người 7:00–9:00 | 1 một phần | Một người nhận điện thoại và đơn ngoài → quầy không còn bị đóng | ≈ 48 triệu/tháng | Chi phí lặp lại |
+| 4. Bảng menu đầu hàng | 1 một phần | Gọi món nhanh hơn vài giây mỗi khách | ≈ 2 triệu/quán | Rẻ, làm ngay được |
+| 5. Kênh đơn công ty có giờ lấy | 1, 2, 3 | Quầy không bị đóng; đơn lớn được xếp vào lúc 7:00 hoặc sau 8:15 | Thấp (form) → trung bình | Cần người đặt hộ đồng ý đặt trước |
+| 6. Chỉ nhận QR giờ cao điểm | 1 một phần | Bỏ phần thối tiền | ≈ 0 | Mất khách như K3; trái guardrail |
+
+**Đề xuất:** làm ngay **4** (menu đầu hàng) và **5** (kênh đơn công ty có giờ lấy) — rẻ, gỡ cả ba nguyên nhân một
+phần, và đo được trong 2 tuần. Song song, thiết kế **1** (đặt trước) nhưng **bắt buộc có khung giờ lấy** và giới hạn số
+ly mỗi khung theo công suất máy. Hoãn **2** tới khi số liệu sau chạy thử cho thấy máy là nút thắt. Không làm **6**.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Lấy trung bình của trung bình.** Cộng 18 lần bấm giờ rồi chia 18, đừng lấy trung bình từng khung rồi trung bình
+  tiếp (ở đây ra gần giống nhau, nhưng không phải lúc nào cũng vậy).
+- **Quên nhân số ly mỗi khách.** Máy pha *ly*, quầy phục vụ *khách*. Đổi về cùng đơn vị trước khi so.
+- **Chấm phương án theo cảm tình.** Cột đầu tiên luôn là "gỡ nguyên nhân gốc nào". Phương án không gỡ nguyên nhân nào
+  thì dù rẻ cũng không đáng làm.
+- **Kết luận "không cần app".** Bằng chứng nói app *một mình* không đủ, và phải có khung giờ lấy. Đó là một yêu cầu
+  cho app, không phải lý do bỏ nó.
+
+## Bài tập mở rộng
+
+1. Nếu 30 % khách đặt trước và có khung giờ, mỗi khung 15 phút được nhận tối đa bao nhiêu ly đặt trước để máy không
+   quá tải (giả sử khách tại quầy vẫn 70 % của 41)? Gợi ý: máy pha được 900 / 22 ≈ 41 ly mỗi 15 phút.
+2. Viết một email năm câu gửi anh Quân: hướng đề xuất, vì sao, và việc làm được trong tuần tới.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Quầy 30, máy 34, khách tới 41 (mỗi 15 phút). Nếu bảng menu giúp quầy lên 36, nút thắt bây giờ ở đâu?"
+  options={['Vẫn ở quầy', 'Ở máy, vì 34 < 36', 'Không còn nút thắt', 'Ở cửa ra vào']}
+  answer={1}
+>
+Bước chậm nhất bây giờ là máy (34), vẫn dưới số khách tới (41). Hàng đợi dời từ quầy sang chỗ nhận đồ. Đây là lý do
+không bao giờ chỉ gỡ một nút thắt rồi tuyên bố thắng.
+</Quiz>
+
+<Quiz
+  q="Vì sao bài mẫu yêu cầu app đặt trước phải có khung giờ lấy và giới hạn số ly mỗi khung?"
+  options={[
+    'Để app trông chuyên nghiệp hơn',
+    'Để quán pha đúng lúc khách tới và không dồn quá công suất máy vào một khung',
+    'Vì đối thủ có tính năng này',
+    'Để thu thêm dữ liệu khách hàng',
+  ]}
+  answer={1}
+>
+Nguyên nhân gốc 2 và 3: đơn dồn vào máy và quán không biết khi nào khách tới. Khung giờ cho quán biết trước; giới hạn
+mỗi khung giữ tổng số ly dưới công suất máy.
+</Quiz>

@@ -1,0 +1,211 @@
+---
+title: "Lab 2.1: Phân tích ghi chép phỏng vấn và quan sát"
+description: Từ bảng quan sát giờ cao điểm, ba buổi phỏng vấn và sáu khách hỏi nhanh ở Láng Hạ, gắn nhãn từng ghi chép, gom nhóm theo độ giống, đếm bằng chứng, viết câu vấn đề, và tìm các mâu thuẫn cần giải quyết.
+sidebar:
+  order: 2
+lab:
+  duration: 60 phút
+  level: Cơ bản
+  requires: ['Lab 1.2', 'Bài "Thu thập thông tin và tìm nguyên nhân gốc"']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+
+## Mục tiêu
+
+- Gắn nhãn ghi chép: sự kiện, ý kiến, khó khăn, ý tưởng giải pháp, trích nguyên văn.
+- **Gom nhóm theo độ giống** mà không đặt tên nhóm trước.
+- **Đếm bằng chứng** cho từng nhóm và xếp hạng các nhóm.
+- Viết **câu vấn đề** có bằng chứng, và tìm **mâu thuẫn** giữa các nguồn.
+
+## Lý thuyết cần biết
+
+Đọc bài "Thu thập thông tin và tìm nguyên nhân gốc", phần "Từ ghi chép tới vấn đề". Ngày 7/1 ở Láng Hạ đã diễn ra đúng
+kế hoạch của Lab 1.2. Đây là những gì bạn mang về.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Quan sát" title="Láng Hạ, thứ Năm 7/1/2027, 7:00–8:30" from="Ghi bởi BA, đứng cạnh quầy nhận đồ">
+
+| Khung giờ | Người tới quầy | Bỏ về | Hàng dài nhất | Gọi + trả tiền (giây) | Pha một ly (giây) | Rời quầy | Ghi chú |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 7:00–7:15 | 30 | 2 | 5 | 26 · 31 · 22 | 21 · 23 · 20 | 0 | |
+| 7:15–7:30 | 35 | 4 | 9 | 34 · 25 · 29 | 22 · 22 · 24 | 1 | Mai nghe điện thoại 2,5 phút (đơn công ty 12 ly) |
+| 7:30–7:45 | 41 | 8 | 14 | 38 · 27 · 30 | 21 · 23 · 22 | 1 | Đơn 12 ly lên máy; khách lẻ chờ ≈ 5 phút ở chỗ nhận |
+| 7:45–8:00 | 39 | 8 | 13 | 45 · 24 · 28 | 23 · 22 · 21 | 2 | Một khách trả tiền mặt tờ 500k, thối mất ≈ 40 giây |
+| 8:00–8:15 | 37 | 6 | 11 | 29 · 31 · 26 | 22 · 21 · 23 | 0 | Anh Đức vào ca, đứng thu ngân |
+| 8:15–8:30 | 32 | 3 | 6 | 27 · 30 · 25 | 22 · 20 · 22 | 0 | 12 ly đơn công ty còn chờ trên quầy, người tới lấy lúc 8:25 |
+
+Thêm: 11/18 lần gọi món được bấm giờ, khách đứng đọc bảng menu trước khi gọi. Trung bình 1,2 ly mỗi khách.
+
+</CaseFile>
+
+<CaseFile kind="Ghi chép" title="Phỏng vấn anh Đức, cửa hàng trưởng — 9:00–9:30">
+
+- "Đơn công ty là đau nhất. Một lần 12–15 ly, gọi lúc 7:30–8:00, ai cũng muốn lấy trước 8:15."
+- Ca sáng: Mai và Khoa từ 6:30, anh vào lúc 8:00 (đi lấy hàng trước).
+- "Khách quen lớn tuổi trả tiền mặt nhiều. Cả quán chắc 40 % tiền mặt."
+- "Máy không phải vấn đề đâu em, máy mình hai họng, Khoa pha liền tay."
+- Muốn có "nút tạm ngưng nhận đơn" khi quá tải.
+- "Đo hiệu quả á? Cuối ngày nhìn doanh thu thôi."
+- Còn ai nên gặp: "chị Thư bên công ty bảo hiểm tầng 5, chị ấy đặt hộ cả phòng".
+
+</CaseFile>
+
+<CaseFile kind="Ghi chép" title="Phỏng vấn Mai (thu ngân, pha chế) — 11:00–11:20">
+
+- "Lúc đông em vừa nhận order vừa thối tiền. Khách đứng trước quầy mới đọc menu, lâu lắm."
+- "Điện thoại kêu là em phải nghe, không thì bị chị khách công ty mắng."
+- "Đơn Zalo em ghi ra giấy dán lên máy, có hôm sót mất một ly."
+- "Khách cứ hỏi bao giờ xong, em không biết trả lời sao."
+- Trích: *"Sáng nào cũng như chạy giặc, mà không phải do pha đâu anh."*
+
+</CaseFile>
+
+<CaseFile kind="Ghi chép" title="Phỏng vấn Khoa (pha chế) — 11:25–11:45">
+
+- "Máy hai họng, pha liền tay được. Nhưng đơn 12 ly lên là cả hàng phải đợi mấy phút."
+- "Nhiều hôm pha xong đơn công ty mà 8:30 người ta mới tới lấy, đá tan, phải pha lại."
+- "App hay không em không quan tâm, miễn đơn ra đúng thứ tự."
+- Ý tưởng: "Đơn công ty đặt từ tối hôm trước thì em pha sẵn lúc 7:00 khi còn vắng."
+
+</CaseFile>
+
+<CaseFile kind="Hỏi nhanh" title="Sáu khách mua mang đi, trước cửa quán, 8:30–8:50">
+
+| Khách | Ghi chép |
+| --- | --- |
+| K1, nam ≈ 30 | "Chờ lâu. Không biết bao giờ xong nên không dám đi mua bánh mì." |
+| K2, nữ ≈ 25 | Đã thử app quán đối diện: "đặt trước thì nhanh, nhưng tới nơi vẫn phải chờ vì họ chưa pha." |
+| K3, nam ≈ 55 | "Tôi trả tiền mặt, không cài app đâu." Không thấy chờ lâu là vấn đề. |
+| K4, nữ ≈ 35 | "Chỉ muốn quét QR cho nhanh." Đọc menu khi tới quầy. |
+| K5, nữ ≈ 28 | Chờ lâu; không biết bao giờ xong; "hôm qua bỏ về một lần". |
+| K6, nam ≈ 40 | Chờ lâu; không biết bao giờ xong; đọc menu khi tới quầy. |
+
+</CaseFile>
+
+## Các bước thực hành
+
+Mở tài liệu `ca-phe-may-02-findings.md` hoặc một bảng tính.
+
+<Steps>
+
+1. **Tách thành thẻ.** Mỗi ý (một dòng ghi chép, một quan sát đáng chú ý) là một thẻ, đánh số `Q1, Q2…` cho quan sát,
+   `D1…` anh Đức, `M1…` Mai, `K1…` Khoa, `C1…` khách. Mục tiêu: 30–40 thẻ.
+
+2. **Gắn nhãn** mỗi thẻ: sự kiện / ý kiến / khó khăn / ý tưởng / trích dẫn. Một thẻ có thể có hai nhãn.
+
+3. **Gom nhóm.** Xếp các thẻ nói về cùng một chuyện vào cùng chỗ (trên giấy, Miro, hay bằng cột "nhóm" trong bảng
+   tính). Chỉ đặt tên nhóm **sau** khi đã xếp xong. Thường ra 4–7 nhóm.
+
+4. **Đếm bằng chứng** cho mỗi nhóm: số thẻ, số người, số loại nguồn (quan sát, phỏng vấn, khách). Xếp hạng nhóm.
+
+5. **Viết câu vấn đề** cho 4 nhóm đầu, theo khung của bài lý thuyết, có dòng bằng chứng.
+
+6. **Liệt kê mâu thuẫn và ý tưởng.** Hai nguồn nói ngược nhau ở đâu? Mỗi ý tưởng giải pháp được nêu giải quyết nhóm
+   nào? Thêm người mới vào sổ stakeholder.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Có ít nhất 30 thẻ, mỗi thẻ có mã nguồn.',
+  'Ý tưởng giải pháp ("nút tạm ngưng", "đặt từ tối hôm trước") được gắn nhãn **ý tưởng**, không lẫn vào khó khăn.',
+  'Có nhóm về **đơn công ty** và nó đứng trong hai nhóm đầu.',
+  'Có nhóm **"không biết bao giờ xong"**, với ít nhất 3 khách làm bằng chứng.',
+  'Có nhóm về **quầy gọi món và trả tiền** (đọc menu, tiền mặt), có số liệu quan sát.',
+  'Mỗi câu vấn đề có dòng bằng chứng nêu ít nhất hai loại nguồn.',
+  'Ghi được mâu thuẫn "máy là nút thắt" (chị Lan) với "máy không phải vấn đề" (anh Đức, Mai).',
+  'Ghi được phát hiện từ K2: đặt trước mà quán chưa pha thì khách vẫn chờ.',
+  'Chị Thư (người đặt hộ) được thêm vào sổ stakeholder.',
+]} />
+
+<ModelAnswer title="Lab 2.1 — một lời giải tốt">
+
+**Các nhóm, xếp theo bằng chứng**
+
+| # | Nhóm | Thẻ | Người | Loại nguồn | Ví dụ |
+| --- | --- | --- | --- | --- | --- |
+| A | Đơn công ty phá nhịp giờ cao điểm | 9 | 4 | quan sát, phỏng vấn | Q (4 lần rời quầy, đơn 12 ly lên máy lúc 7:30), D1, M2, M3, K1, K2 |
+| B | Quầy gọi món và trả tiền chậm | 8 | 5 | quan sát, phỏng vấn, khách | Q (gọi + trả 22–45 s, 11/18 đọc menu tại quầy, thối tiền 40 s), D3, M1, C4, C6 |
+| C | Khách không biết bao giờ xong | 5 | 4 | phỏng vấn, khách | M4, C1, C5, C6, (C2) |
+| D | Đặt trước chỉ nhanh nếu quán pha đúng lúc | 3 | 2 | phỏng vấn, khách | C2, K2 (pha sớm thì đá tan), Q (12 ly chờ từ 7:45 tới 8:25) |
+| E | Đơn ngoài quầy bị sót, sai thứ tự | 3 | 2 | phỏng vấn | M3 (giấy dán lên máy), K3 |
+| F | Cửa hàng không đo hiệu quả | 2 | 1 | phỏng vấn | D6, và POS không ghi lúc xếp hàng (Lab 0.1) |
+
+**Câu vấn đề**
+
+- **A.** *Barista ca sáng gặp khó khăn khi đơn công ty 12–15 ly tới qua điện thoại hoặc Zalo lúc 7:30–8:00, vì phải rời
+  quầy để nhận và đơn chiếm máy nhiều phút, dẫn tới hàng khách lẻ đứng yên và người bỏ về tăng.*
+  Bằng chứng: quan sát (4 lần rời quầy; 7:30–7:45 có 8 người bỏ về, cao nhất), anh Đức, Mai, Khoa.
+- **B.** *Khách lẻ mất trung bình ≈ 30 giây ở quầy (tới 45 giây khi trả tiền mặt), vì phần lớn chỉ đọc menu khi tới lượt
+  và 40 % trả tiền mặt, dẫn tới quầy phục vụ chậm hơn số khách tới.*
+  Bằng chứng: quan sát (18 lần bấm giờ), anh Đức, Mai, K4, K6.
+- **C.** *Khách mang đi không biết khi nào đồ uống xong, nên không dám rời hàng và cảm thấy chờ lâu hơn thực tế.*
+  Bằng chứng: K1, K5, K6, Mai.
+- **D.** *Đặt trước chỉ rút ngắn thời gian chờ nếu đồ được pha khớp lúc khách tới: pha sớm thì đá tan, pha muộn thì
+  khách vẫn đứng chờ.* Bằng chứng: K2 (trải nghiệm app đối thủ), Khoa, quan sát 8:15–8:30.
+
+**Mâu thuẫn cần giải quyết**
+
+- Chị Lan: "máy là nút thắt". Anh Đức, Mai, Khoa: "không phải máy". Cả hai đều có thể đúng: máy không chậm với khách
+  lẻ, nhưng một đơn 12 ly chiếm máy ≈ 4–5 phút. Cần phép tính công suất (Lab 2.2).
+- K3 không thấy chờ lâu là vấn đề, và không cài app. Không mâu thuẫn, nhưng là một **nhóm khách khác**: giải pháp
+  không được làm chậm khách trả tiền mặt tại quầy.
+
+**Ý tưởng được nêu, gắn vào nhóm**
+
+| Ý tưởng | Nguồn | Giải quyết nhóm |
+| --- | --- | --- |
+| Nút tạm ngưng nhận đơn khi quá tải | Anh Đức | A, D |
+| Đơn công ty đặt từ tối hôm trước, pha lúc 7:00 | Khoa | A (nhưng có thể gây D: pha sớm, đá tan) |
+| Quét QR cho nhanh | K4 | B |
+
+**Stakeholder mới:** chị Thư (người đặt hộ, công ty bảo hiểm tầng 5) — quyền thấp, quan tâm rất cao, đại diện cho
+nhóm khách công ty. Lên lịch phỏng vấn 20 phút.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Đặt tên nhóm trước, rồi nhét thẻ vào.** Bạn sẽ ra đúng những nhóm mình đã nghĩ từ đầu ("app", "thanh toán"). Xếp
+  thẻ trước, đặt tên sau.
+- **Nhóm "Khác" to nhất.** Nghĩa là còn một hai nhóm chưa được nhận ra. Đọc lại các thẻ trong đó và tìm điểm chung.
+- **Đếm thẻ mà không đếm người.** Mai nói ba lần về một chuyện không mạnh bằng ba người khác nhau nói một lần.
+- **Bỏ K3 vì "không phải khách mục tiêu".** Khách lớn tuổi trả tiền mặt vẫn là khách. Họ tạo ra một ràng buộc.
+
+## Bài tập mở rộng
+
+1. Viết bộ câu hỏi 20 phút cho chị Thư (người đặt hộ). Bạn muốn biết điều gì mà chưa ai trong quán biết?
+2. Từ bảng quan sát, vẽ một biểu đồ đường "người tới quầy" và "người bỏ về" theo khung 15 phút. Khung nào tệ nhất, và
+   điều gì xảy ra trong khung đó?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Nhóm A (đơn công ty) có 9 thẻ từ 4 người. Nhóm C có 5 thẻ từ 4 người. Nhóm nào có bằng chứng mạnh hơn?"
+  options={['A, vì nhiều thẻ hơn', 'Ngang nhau, vì cùng số người', 'A, vì có thêm quan sát trực tiếp — hai loại nguồn', 'C, vì đến từ khách hàng']}
+  answer={2}
+>
+Số người bằng nhau, nhưng A có cả quan sát tận mắt lẫn phỏng vấn, tức hai loại nguồn độc lập. C chỉ dựa trên lời kể.
+Cả hai đều đủ mạnh để giữ, nhưng A chắc chắn hơn.
+</Quiz>
+
+<Quiz
+  q="K2 kể: “đặt trước app quán đối diện thì nhanh, nhưng tới nơi vẫn phải chờ vì họ chưa pha.” Điều này quan trọng vì sao?"
+  options={[
+    'Nó chứng minh app đặt trước không hiệu quả',
+    'Nó cho thấy giải pháp phải khớp lúc pha với lúc khách tới, không chỉ cho đặt sớm',
+    'Nó không quan trọng, chỉ là một khách',
+    'Nó cho thấy nên copy app của đối thủ',
+  ]}
+  answer={1}
+>
+Một khách là bằng chứng yếu, nhưng nó trùng với Khoa (pha sớm đá tan) và quan sát (12 ly chờ 40 phút). Đây là một yêu
+cầu quan trọng sắp xuất hiện: khung giờ lấy, và quán pha theo khung giờ.
+</Quiz>
