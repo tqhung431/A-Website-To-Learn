@@ -75,14 +75,14 @@ const sysd: Mod[] = [
   { n: '09', dir: 'system-design/09-case-study', title: 'Ghép lại', note: 'Dịch vụ rút gọn link' },
 ];
 const ba: Mod[] = [
-  { n: '00', dir: 'business-analysis/00-foundations', title: 'BA làm gì', note: 'Problem statement, mục tiêu SMART' },
+  { n: '00', dir: 'business-analysis/00-foundations', title: 'IT BA làm gì', note: 'Vai trò, tài liệu, mục tiêu SMART' },
   { n: '01', dir: 'business-analysis/01-stakeholders', title: 'Các bên liên quan', note: 'Lưới quyền lực, RACI, phỏng vấn' },
   { n: '02', dir: 'business-analysis/02-elicitation', title: 'Thu thập thông tin', note: 'Gom nhóm ghi chép, 5 Whys, nút thắt' },
   { n: '03', dir: 'business-analysis/03-process', title: 'Mô hình quy trình', note: 'BPMN, AS-IS và TO-BE' },
-  { n: '04', dir: 'business-analysis/04-requirements', title: 'Yêu cầu', note: 'User story, Given/When/Then, NFR' },
-  { n: '05', dir: 'business-analysis/05-prioritisation', title: 'Ưu tiên & MVP', note: 'MoSCoW, story map, lát cắt' },
-  { n: '06', dir: 'business-analysis/06-data-ui', title: 'Dữ liệu & giao diện', note: 'ERD, vòng đời đơn, wireframe' },
-  { n: '07', dir: 'business-analysis/07-validation', title: 'Kiểm chứng & thay đổi', note: 'Truy vết, UAT, change request' },
+  { n: '04', dir: 'business-analysis/04-requirements', title: 'Yêu cầu', note: 'User story, Given/When/Then, use case' },
+  { n: '05', dir: 'business-analysis/05-prioritisation', title: 'Ưu tiên & sprint', note: 'Story map, MVP, ticket Jira' },
+  { n: '06', dir: 'business-analysis/06-data-ui', title: 'Dữ liệu, giao diện & API', note: 'ERD, wireframe, đặc tả API' },
+  { n: '07', dir: 'business-analysis/07-validation', title: 'Kiểm chứng & SQL', note: 'UAT, change request, SQL' },
   { n: '08', dir: 'business-analysis/08-capstone', title: 'Ghép lại', note: 'BRD một trang, trình bày' },
 ];
 const withLinks = (mods: Mod[]) =>
@@ -467,9 +467,9 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
             <a class="card card--ba" href={url('business-analysis')} data-reveal data-labs={JSON.stringify(baT.labIds)}>
               <div class="card__head">
                 <span class="card__k">Track 05 · {baT.mods.length} module</span>
-                <h3>Business analysis</h3>
+                <h3>Business analysis (IT BA)</h3>
                 <p>
-                  Biến “làm cho anh cái app” thành vấn đề có số liệu, mục tiêu đo được và yêu cầu cả hai bên cùng hiểu. Một tình huống xuyên suốt, tài liệu đầu vào thật, khung để điền, rubric tự chấm và bài mẫu để so.
+                  BA trong dự án phần mềm: biến “làm cho anh cái app” thành user story, use case, đặc tả API mà đội dev xây được, rồi đo kết quả bằng SQL. Một dự án xuyên suốt, tài liệu đầu vào thật, rubric tự chấm và bài mẫu để so.
                 </p>
               </div>
               <ol class="ladder">

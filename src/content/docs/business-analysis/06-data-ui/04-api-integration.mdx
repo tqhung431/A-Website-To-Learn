@@ -1,0 +1,111 @@
+---
+title: Hệ thống, API và tích hợp — điều IT BA cần biết
+description: Vì sao IT BA phải hiểu tích hợp; sơ đồ ngữ cảnh; API là gì — request, response, JSON, mã trạng thái; gọi đồng bộ và callback; timeout, gọi lại và xử lý trùng; sơ đồ tuần tự; bản đặc tả tích hợp của BA gồm những gì; đọc Swagger và thử bằng Postman.
+sidebar:
+  order: 4
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import SystemContext from '../../../../components/diagrams/ba/SystemContext.astro';
+import PaySequence from '../../../../components/diagrams/ba/PaySequence.astro';
+
+## Vì sao BA phải hiểu tích hợp
+
+Hệ thống đặt trước không đứng một mình: nó gọi cổng thanh toán, gửi OTP qua SMS, xuất file cho kế toán, và sau này ghi
+vào SaoPOS. Ở Lab 4.3 bạn đã thấy: **một nửa ngoại lệ của UC-01 đến từ cổng thanh toán**. Kiến trúc sư giải pháp (SA)
+quyết *kết nối thế nào*; BA chịu trách nhiệm *dữ liệu nào đi qua, nghĩa là gì, và nghiệp vụ làm gì khi có lỗi*. Không ai
+khác trong đội trả lời được câu "tiền đã trừ mà đơn không tạo thì quán làm gì".
+
+<SystemContext />
+
+## API trong năm phút
+
+**API** là cách một hệ thống nhờ hệ thống khác làm việc, qua mạng. Hầu hết API ngày nay là **REST** với dữ liệu
+**JSON**. Một lần gọi gồm:
+
+| Phần | Ví dụ | BA cần hiểu |
+| --- | --- | --- |
+| Method + endpoint | `POST /v1/payments` | Đang *tạo* (POST), *đọc* (GET), *sửa* (PUT/PATCH) hay *xoá* (DELETE) cái gì |
+| Request body | `{"merchant_order_id": "LH-0127-427", "amount": 67000}` | Mỗi trường lấy từ dữ liệu nào của mình |
+| Status code | `201` tạo xong · `400` dữ liệu sai · `404` không thấy · `409` trùng · `500`/`503` lỗi phía họ | Mỗi mã dẫn tới hành vi nghiệp vụ nào |
+| Response body | `{"payment_id": "pm_8f2…", "qr_data": "…", "expires_at": "…"}` | Mình lưu gì, hiện gì cho khách |
+
+```json
+POST /v1/payments
+{
+  "merchant_order_id": "LH-0127-427",
+  "amount": 67000,
+  "description": "CAFE MAY LH 427",
+  "expires_in": 600,
+  "callback_url": "https://datcho.caphemay.vn/api/payment-callback"
+}
+```
+
+Bạn không cần viết code. Bạn cần đọc được đoạn trên và hỏi đúng: *"`amount` là trước hay sau khuyến mãi? `expires_in`
+600 giây khớp quy tắc 10 phút chưa?"*
+
+## Đồng bộ, callback, và những điều sẽ hỏng
+
+Có hai kiểu nói chuyện. **Đồng bộ**: gọi và chờ trả lời ngay (tạo yêu cầu thanh toán). **Bất đồng bộ / callback
+(webhook)**: hệ thống kia *gọi lại* mình khi có kết quả (khách đã trả). Thanh toán QR luôn có phần callback, vì khách
+trả ở app ngân hàng, ngoài tầm nhìn của mình.
+
+<PaySequence />
+
+<AlgoCard name="Năm câu hỏi cho mọi tích hợp" gist="Mỗi mũi tên trong sơ đồ tuần tự có thể chậm, hỏng, hoặc tới hai lần."
+  facts={[
+    ['Timeout', 'Bên kia không trả lời trong bao lâu thì coi là lỗi? Khi đó khách thấy gì?'],
+    ['Gọi lại (retry)', 'Bên nào gọi lại, mấy lần, cách nhau bao lâu?'],
+    ['Trùng (idempotency)', 'Cùng một kết quả tới hai lần thì sao? Không được tạo hai đơn hay hoàn tiền hai lần.'],
+    ['Lệch trạng thái', 'Hai bên ghi khác nhau (cổng: đã trả; mình: lỗi) thì ai đúng, ai sửa, khi nào phát hiện?'],
+    ['Đối soát', 'Cuối ngày, so dữ liệu hai bên thế nào để bắt mọi lệch còn sót?'],
+  ]} />
+
+## Bản đặc tả tích hợp của BA
+
+SA và dev viết đặc tả kỹ thuật (endpoint, bảo mật, định dạng). BA viết phần **nghiệp vụ**, thường là một trang
+Confluence cho mỗi tích hợp:
+
+1. **Mục đích và kích hoạt**: tích hợp này phục vụ use case nào, bước nào; khi nào gọi.
+2. **Ánh xạ dữ liệu** (field mapping): trường bên kia ↔ dữ liệu bên mình, kiểu, bắt buộc, ví dụ, quy tắc.
+3. **Hành vi nghiệp vụ theo kết quả**: với mỗi trạng thái và mỗi mã lỗi, đơn chuyển sang trạng thái nào, khách thấy gì,
+   ai được báo.
+4. **Yêu cầu phi chức năng**: thời gian chờ, số lượng mỗi giờ cao điểm, dữ liệu không được lưu.
+5. **Câu hỏi mở** cho nhà cung cấp và SA.
+
+<Aside type="tip" title="Swagger và Postman">
+Tài liệu API thường ở dạng **OpenAPI / Swagger**: một trang liệt kê endpoint, trường, mã lỗi, có nút "Try it out". Với
+**Postman**, BA tự gửi một request tới môi trường thử để xem response thật — cách nhanh nhất để kiểm tài liệu có nói
+đúng không, trước khi viết đặc tả dựa vào nó.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Cổng thanh toán gọi callback SUCCESS hai lần cho cùng một giao dịch (lần hai là gọi lại vì mạng chập). Hệ thống nên làm gì ở lần hai?"
+  options={['Tạo thêm một đơn mới cho chắc', 'Nhận biết đã xử lý, không làm gì thêm, trả 200', 'Hoàn tiền lần hai vì có thể khách trả hai lần', 'Báo lỗi 409 để cổng dừng gọi lại']}
+  answer={1}
+>
+Đó là *idempotency*: cùng một thông điệp xử lý một lần hay nhiều lần cho cùng kết quả. Trả 200 để cổng không gọi lại
+nữa. Đây là quy tắc nghiệp vụ (không tạo đơn hay hoàn tiền lặp), nên BA ghi vào đặc tả, dù dev là người cài.
+</Quiz>
+
+<Quiz
+  q="Tài liệu cổng ghi expires_in mặc định 900 giây. UC-01 nói hết hạn sau 10 phút. BA làm gì?"
+  options={['Để mặc định, 15 phút cũng không sao', 'Ghi expires_in = 600, dẫn UC-01', 'Sửa UC-01 thành 15 phút cho khớp cổng', 'Để dev tự chọn giá trị khi viết code']}
+  answer={1}
+>
+Mặc định của nhà cung cấp không phải quy tắc của mình. 10 phút đã được chọn vì lý do (giữ chỗ trong khung), nên ánh xạ
+phải ghi giá trị và nguồn của nó. Nếu muốn đổi thành 15, đó là một quyết định nghiệp vụ, không phải tiện tay.
+</Quiz>
+
+<Quiz
+  q="Trong sơ đồ tuần tự, bước nào backend không thể biết lúc nó xảy ra?"
+  options={['Bước 3: gọi tạo yêu cầu thanh toán', 'Bước 6: khách trả trong app ngân hàng', 'Bước 8: trả lời 200 cho cổng', 'Bước 9: web app hỏi trạng thái đơn']}
+  answer={1}
+>
+Khách trả ở ngoài hệ thống. Backend chỉ biết qua callback (bước 7) hoặc khi tự hỏi cổng. Vì vậy cần thời hạn, gọi lại,
+và tra cứu khi callback không tới.
+</Quiz>

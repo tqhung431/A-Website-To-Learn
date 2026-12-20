@@ -1,6 +1,6 @@
 ---
 title: Kiểm chứng — truy vết, nghiệm thu và kiểm soát thay đổi
-description: Làm đúng cách và làm đúng thứ; rà soát yêu cầu; ma trận truy vết; nghiệm thu người dùng (UAT) với tiêu chí vào, ra và kịch bản từ tiêu chí chấp nhận; lỗi khác yêu cầu thay đổi thế nào; phân tích tác động và quy trình kiểm soát thay đổi.
+description: Làm đúng cách và làm đúng thứ; rà soát yêu cầu; ma trận truy vết; nghiệm thu người dùng (UAT) với tiêu chí vào, ra và kịch bản từ tiêu chí chấp nhận; lỗi khác yêu cầu thay đổi thế nào; phân tích tác động và quy trình kiểm soát thay đổi; đo kết quả bằng SQL.
 sidebar:
   order: 1
 ---
@@ -90,6 +90,24 @@ nhanh nhất để mất lòng tin của đội phần mềm; gọi một lỗi 
 "Tăng sức chứa giờ cao điểm từ 8 lên 10 ly" là một thay đổi nhỏ nếu số liệu tuần đầu cho thấy máy còn dư. Cùng thay đổi đó
 là một canh bạc nếu chưa có số liệu. Khi có thể, đề nghị thử thay đổi ở một quán, đo, rồi mới áp cho cả hai.
 </Aside>
+
+## Đo kết quả bằng dữ liệu: SQL cho BA
+
+Sau khi đưa vào dùng, câu hỏi "có đạt mục tiêu không" cần số. Một phần số nằm sẵn trong cơ sở dữ liệu của hệ thống mới.
+IT BA tự lấy được những số đó bằng **SQL** thì không phải xếp hàng chờ dev viết báo cáo — và hiểu số liệu đủ sâu để
+không bị nó đánh lừa.
+
+<AlgoCard name="SQL đủ dùng cho BA" gist="Năm mệnh đề trả lời phần lớn câu hỏi đo lường."
+  facts={[
+    ['SELECT … FROM', 'Lấy cột nào, từ bảng nào: SELECT store_id, cups FROM orders'],
+    ['WHERE', 'Lọc dòng: WHERE status IN (\'picked_up\', \'no_show\')'],
+    ['GROUP BY + COUNT / SUM / AVG', 'Gộp theo nhóm: mỗi quán bao nhiêu đơn, bao nhiêu ly'],
+    ['JOIN … ON', 'Ghép hai bảng: đơn đặt trước với tổng đơn từ POS, để ra tỉ lệ'],
+    ['ORDER BY', 'Sắp xếp kết quả cho dễ đọc'],
+  ]} />
+
+Hai cái bẫy hay gặp: **đếm sai tập** (đếm cả đơn thanh toán lỗi như đơn thật), và **đo cái dễ thay vì cái đúng** —
+hệ thống biết đơn đặt trước pha mất bao lâu, nhưng **không** biết khách tại quầy chờ bao lâu. G-1 vẫn cần đo tại quán.
 
 ## Tự kiểm tra
 

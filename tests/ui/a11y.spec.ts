@@ -15,6 +15,8 @@ const PAGES = [
   'business-analysis/03-process/03-lab-to-be/', // swimlane diagram
   'business-analysis/04-requirements/03-lab-acceptance-criteria/', // gherkin blocks
   'business-analysis/06-data-ui/03-lab-wireframe/', // phone wireframes
+  'business-analysis/04-requirements/04-lab-use-case/', // use case spec table
+  'business-analysis/07-validation/04-lab-sql/', // SQL blocks, download link
   LAB,
   'dsa/00-getting-started/03-lab-test-harness/',
   'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',

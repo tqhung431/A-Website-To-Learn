@@ -1,0 +1,174 @@
+---
+title: "Lab 4.3: Đặc tả use case và mục lục SRS"
+description: Hai công ty phần mềm cần đặc tả luồng đặt đơn để báo giá giá cố định — vẽ sơ đồ use case, viết đặc tả UC-01 "Đặt đơn theo khung" với luồng chính, luồng thay thế, ngoại lệ và tương tác với cổng thanh toán, rồi lập mục lục SRS từ những gì đã có.
+sidebar:
+  order: 4
+lab:
+  duration: 60–75 phút
+  level: Trung bình
+  requires: ['Lab 4.2', 'Bài "Yêu cầu" — phần "Use case và SRS"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+
+## Mục tiêu
+
+- Vẽ **sơ đồ use case**: tác nhân người, tác nhân hệ thống, ranh giới.
+- Viết **đặc tả use case** đủ để một đội dev chưa từng gặp quán báo giá và xây được.
+- Ghép mọi thứ đã có thành **mục lục SRS**, và thấy chỗ còn trống.
+
+## Lý thuyết cần biết
+
+Đọc phần "Use case và SRS" của bài "Yêu cầu". Bạn dùng story của Lab 4.1, quy tắc BR-01…BR-10 của Lab 4.2, và bảng
+ngoại lệ của Lab 3.2. Hôm nay là thứ Ba 12/1/2027. Công cụ ngoài đời: draw.io cho sơ đồ, Confluence hoặc Word cho đặc tả.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Email" title="Đặc tả cho báo giá" from="Anh Tuấn, IT · gửi BA">
+
+Hai công ty vào vòng cuối: **Bến Software** và **Lục Lạc Tech**. Cả hai báo giá **giá cố định**, nên cần đặc tả phần
+khó nhất — khách đặt đơn và trả tiền — đủ rõ để họ không phải đoán. Gửi họ trước thứ Sáu 15/1:
+
+1. sơ đồ use case cả hệ thống,
+2. đặc tả UC-01 "Đặt đơn theo khung" theo mẫu bên dưới,
+3. mục lục SRS, để họ biết những gì sẽ có tiếp.
+
+Bên nào hiểu sai phạm vi thì báo giá sai, và mình là người trả.
+
+</CaseFile>
+
+<CaseFile kind="Mẫu" title="Mẫu đặc tả use case" from="Bến Software · gửi kèm hồ sơ dự thầu">
+
+| Mục | Nội dung |
+| --- | --- |
+| Mã, tên | |
+| Tác nhân chính / phụ | |
+| Mục tiêu | |
+| Tiền điều kiện | |
+| Kích hoạt | |
+| Luồng chính | 1. … |
+| Luồng thay thế | 3a. … |
+| Ngoại lệ | 6b. … |
+| Hậu điều kiện (thành công / thất bại) | |
+| Quy tắc, story, NFR liên quan | |
+| Câu hỏi mở | |
+
+</CaseFile>
+
+<CaseFile kind="Ghi chú" title="Cổng thanh toán hoạt động thế nào" from="Anh Tuấn · sau khi gọi nhà cung cấp cổng">
+
+- Hệ thống gửi yêu cầu thanh toán (số tiền, mã đơn); cổng trả về mã QR.
+- Khách quét QR bằng app ngân hàng hoặc ví. Hệ thống **không** thấy bước này.
+- Cổng báo kết quả về hệ thống (thành công / thất bại), thường trong vài giây. Nếu sau **10 phút** chưa trả, yêu cầu
+  hết hạn.
+- Hiếm khi: khách đã bị trừ tiền nhưng báo kết quả tới chậm hoặc không tới. Cổng có API tra cứu giao dịch và API hoàn
+  tiền.
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Sơ đồ use case.** Liệt kê tác nhân (người và hệ thống), rồi các mục tiêu của họ. Mỗi mục tiêu một hình ê-líp. Vẽ
+   ranh giới hệ thống.
+
+2. **Luồng chính UC-01.** Từ lúc khách mở trang tới lúc đơn ở trạng thái "Đã trả". Xen kẽ khách ↔ hệ thống ↔ cổng.
+   Viết ý định, không viết nút bấm.
+
+3. **Luồng thay thế** cho mọi chỗ khách vẫn đạt được mục tiêu theo cách khác (khung đầy, đặt cho ngày mai…).
+
+4. **Ngoại lệ** cho mọi chỗ không đạt mục tiêu. Với mỗi cái: hệ thống làm gì để kết thúc an toàn (tiền, chỗ trong khung).
+
+5. **Tham chiếu**: gắn BR, S, NFR vào bước tương ứng. Ghi câu hỏi mở.
+
+6. **Mục lục SRS.** Mỗi mục: đã có ở lab nào, hay còn trống.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Sơ đồ có cả tác nhân hệ thống (cổng thanh toán, POS), không chỉ người.',
+  'Luồng chính 6–12 bước, xen kẽ tác nhân và hệ thống, không nhắc tới nút hay màu.',
+  'Kiểm sức chứa (BR-07) ở **hai** chỗ: lúc chọn khung và ngay trước khi xác nhận đơn sau thanh toán.',
+  'Có luồng thay thế khung đầy → gợi ý (S-03), và đặt cho ngày mai (BR-05).',
+  'Có ngoại lệ thanh toán lỗi / hết hạn 10 phút: đơn không tạo, chỗ được trả lại.',
+  'Có ngoại lệ tiền đã trừ mà kết quả không về: tra cứu giao dịch, hoàn tiền (S-07).',
+  'Hậu điều kiện ghi cả trường hợp thành công và thất bại.',
+  'Câu hỏi giữ chỗ trong lúc chờ trả tiền được ghi là câu hỏi mở, có đề xuất.',
+  'Mục lục SRS chỉ ra mục còn trống: dữ liệu, giao diện ngoài (API), màn hình.',
+]} />
+
+<ModelAnswer title="Lab 4.3 — một lời giải tốt">
+
+**1. Sơ đồ use case** — như hình trong bài lý thuyết: 5 tác nhân người (khách, người đặt hộ là một loại khách, pha chế,
+cửa hàng trưởng, kế toán), 2 tác nhân hệ thống (cổng thanh toán, SaoPOS), 6 use case.
+
+**2–5. Đặc tả UC-01**
+
+| Mục | Nội dung |
+| --- | --- |
+| Mã, tên | UC-01 Đặt đơn theo khung |
+| Tác nhân | Chính: khách (gồm người đặt hộ). Phụ: cổng thanh toán. |
+| Mục tiêu | Có một đơn đã trả tiền, sẽ sẵn trên kệ ở khung giờ khách chọn. |
+| Tiền điều kiện | Khách đã xác minh số điện thoại. Cửa hàng không tạm ngưng nhận đơn (S-12). |
+| Kích hoạt | Khách mở trang đặt của một cửa hàng. |
+| Luồng chính | 1. Hệ thống hiện menu còn món của cửa hàng (S-01, S-09). 2. Khách chọn món, số lượng, tuỳ chọn. 3. Hệ thống hiện các khung hôm nay còn đặt được — bắt đầu sau ít nhất 15 phút (BR-04) — và số ly còn lại. 4. Khách chọn một khung. 5. Hệ thống kiểm số ly đơn ≤ 15 (BR-06) và ≤ số còn lại của khung (BR-07), hiện tóm tắt: khung, tổng tiền, hạn huỷ (BR-09). 6. Khách chọn phương thức và xác nhận trả tiền. 7. Hệ thống tạo đơn "chờ trả tiền", gửi yêu cầu thanh toán tới cổng. 8. Cổng trả mã QR; hệ thống hiện QR. 9. Khách trả trong app ngân hàng. 10. Cổng báo thành công. 11. Hệ thống kiểm lại sức chứa, chuyển đơn sang "Đã trả", cộng số ly vào khung, hiện mã lấy 3 số. |
+| Luồng thay thế | 3a. Khung muốn đã đầy: hệ thống gợi ý hai khung gần nhất còn đủ chỗ (S-03); khách chọn một, tiếp bước 5. · 3b. Sau 18:00: khách chọn ngày mai; hệ thống hiện khung ngày mai (BR-05). · 5a. Đơn > 15 ly: hệ thống báo giới hạn, khách sửa số lượng. |
+| Ngoại lệ | 10a. Cổng báo thất bại, hoặc 10 phút không có kết quả: đơn sang "Thanh toán lỗi", không cộng số ly; khách có thể đặt lại. · 10b. Khách báo đã bị trừ tiền nhưng đơn không thành công: hệ thống tra cứu giao dịch ở cổng; nếu đã trừ thì hoàn tiền tự động trong 24 giờ (S-07) và báo khách. · 11a. Lúc thanh toán xong, khung đã đầy (người khác trả trước): hệ thống hoàn tiền, báo khách, gợi ý khung khác. · 1a. Cửa hàng vừa tạm ngưng: hệ thống báo, không cho đặt. |
+| Hậu điều kiện | Thành công: đơn "Đã trả", khung tăng số ly, khách có mã lấy, đơn sẽ hiện cho pha chế 5 phút trước khung (BR-10). Thất bại: không đơn nào ở "Đã trả", khung không đổi, mọi khoản đã trừ được hoàn. |
+| Liên quan | S-01–S-04, S-07, S-09, S-12; BR-04–BR-07, BR-09, BR-10; NFR-01 (≤ 3 giây đặt thành công), NFR-04 (không lưu thông tin thẻ). |
+| Câu hỏi mở | (1) Có giữ chỗ trong lúc chờ trả tiền không? Đề xuất: giữ tối đa 10 phút — bằng hạn QR — để ngoại lệ 11a hiếm xảy ra. Cần chị Lan duyệt. (2) Một khách được có mấy đơn chưa lấy cùng lúc? |
+
+**6. Mục lục SRS**
+
+| Mục | Nguồn | Trạng thái |
+| --- | --- | --- |
+| 1. Giới thiệu, mục đích, phạm vi | Lab 0.1 | Có |
+| 2. Mô tả tổng quan: người dùng, quy trình TO-BE, ràng buộc, giả định | Lab 1.1, Lab 3.2 | Có |
+| 3. Yêu cầu chức năng: sơ đồ use case, UC-01…UC-06, story | Lab 4.1, Lab 4.3 | UC-01 có; UC-02…06 còn viết |
+| 4. Quy tắc nghiệp vụ | Lab 4.2 | Có |
+| 5. Yêu cầu phi chức năng | Lab 4.2 | Có |
+| 6. Yêu cầu dữ liệu: thực thể, từ điển dữ liệu | — | **Trống** (Module 6) |
+| 7. Giao diện: màn hình, giao diện ngoài (cổng thanh toán, POS) | — | **Trống** (Module 6) |
+| 8. Phụ lục: thuật ngữ, câu hỏi mở | Lab 4.3 | Có một phần |
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **"Khách bấm nút Đặt màu cam."** Đặc tả ý định, không phải giao diện. Giao diện đổi; ý định thì không.
+- **Chỉ có luồng chính.** Báo giá dựa trên luồng chính sẽ thiếu một nửa công sức. Phần lớn công của dev nằm ở ngoại lệ.
+- **Kiểm sức chứa một lần.** Giữa bước 5 và bước 11 có vài phút. Người khác có thể trả trước. Kiểm lại ở bước 11.
+- **Quên tác nhân hệ thống.** Cổng thanh toán không phải "chi tiết kỹ thuật": nó quyết định một nửa ngoại lệ.
+
+## Bài tập mở rộng
+
+1. Viết đặc tả UC-03 "Huỷ đơn, hoàn tiền" theo cùng mẫu, với BR-09 và các mốc biên 30 / 29 phút.
+2. Lục Lạc Tech hỏi: "đơn của khách đã xác minh mà cửa hàng tạm ngưng giữa bước 6 và 10 thì sao?". Trả lời bằng một
+   luồng ngoại lệ mới.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao bài mẫu kiểm sức chứa cả ở bước 5 lẫn bước 11?"
+  options={['Để chắc chắn: kiểm càng nhiều càng an toàn', 'Người khác có thể trả trước trong lúc chờ', 'Cổng thanh toán yêu cầu kiểm hai lần', 'BR-07 ghi rõ phải kiểm đúng hai lần']}
+  answer={1}
+>
+Thanh toán qua QR mất từ vài giây tới 10 phút. Trong lúc đó, khung có thể đầy. Bước 11 là chỗ quyết định thật; bước 5
+giúp khách không phí công trả tiền cho khung đã đầy.
+</Quiz>
+
+<Quiz
+  q="Dự án outsource giá cố định. Vì sao use case hữu ích hơn chỉ một danh sách user story?"
+  options={['Vì use case là chuẩn bắt buộc của mọi hợp đồng', 'Vì nó ghi đủ luồng, ngoại lệ và hệ thống khác để báo giá', 'Vì user story không được dùng trong outsource', 'Vì use case ngắn hơn và dễ đọc hơn story']}
+  answer={1}
+>
+Báo giá cố định cần biết hết công việc trước. Story tốt cho bàn bạc; use case ghi những gì một đội ở xa không thể hỏi
+lại mỗi ngày: ngoại lệ, tương tác với cổng thanh toán, hậu điều kiện khi thất bại.
+</Quiz>

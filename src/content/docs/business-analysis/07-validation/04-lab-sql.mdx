@@ -1,0 +1,188 @@
+---
+title: "Lab 7.3: SQL để đo kết quả chạy thử"
+description: Tự lấy số liệu tuần T5 từ cơ sở dữ liệu của hệ thống đặt trước bằng SQL — số đơn, tỉ lệ đặt trước trên tổng đơn, tỉ lệ không tới lấy, khung đầy lúc mấy giờ, thời gian từ lúc đơn hiện tới lúc lên kệ — rồi đọc kết quả như một BA, kể cả điều dữ liệu không nói được.
+sidebar:
+  order: 4
+lab:
+  duration: 60–90 phút
+  level: Trung bình
+  requires: ['Lab 7.2', 'Lab 6.1', 'Bài "Kiểm chứng" — phần "SQL cho BA"']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+
+## Mục tiêu
+
+- Viết truy vấn **SELECT, WHERE, GROUP BY, JOIN** để trả lời câu hỏi nghiệp vụ.
+- Chọn **đúng tập dữ liệu** để đếm (đơn đã trả, khung giờ cao điểm).
+- Đọc kết quả thành **phát hiện**, và nói rõ dữ liệu **không** trả lời được gì.
+
+## Lý thuyết cần biết
+
+Đọc phần "Đo kết quả bằng dữ liệu: SQL cho BA" của bài "Kiểm chứng", và xem lại từ điển dữ liệu của Lab 6.1. Hôm nay là
+thứ Sáu 12/3/2027, cuối tuần T5. Thứ Hai anh Quân họp quyết định mở rộng (Lab 8.1, 8.2). Anh Tuấn cấp cho bạn quyền đọc
+bản sao cơ sở dữ liệu.
+
+## Chuẩn bị
+
+Tải dữ liệu: [pilot-t5.sql](/A-Website-To-Learn/ba/pilot-t5.sql) — bốn bảng, khoảng 750 dòng, dữ liệu dựng cho tình
+huống. Mở bằng một trong ba cách:
+
+- **sqlite3** trên máy: `sqlite3 pilot.db < pilot-t5.sql`, rồi `sqlite3 pilot.db`.
+- **DB Browser for SQLite** (miễn phí): *File → Import → Database from SQL file*.
+- Một trang **SQLite chạy trên trình duyệt**: dán nội dung file và chạy.
+
+Nếu đã clone repo của trang này, bài lab có sẵn bộ kiểm: viết truy vấn vào `queries.sql` rồi chạy `make` để biết từng câu
+đúng hay sai.
+
+```bash
+cd ~/elab/labs/business-analysis/00-sql-pilot
+make
+```
+
+<CaseFile kind="Lược đồ" title="Bốn bảng" from="Anh Tuấn · bản sao chỉ đọc, tuần 8–12/3">
+
+| Bảng | Một dòng là | Cột chính |
+| --- | --- | --- |
+| `stores` | một quán | `id` ('LH', 'TDH'), `name` |
+| `slots` | một khung 15 phút của một quán trong một ngày | `store_id`, `day`, `start_time` ('07:30'), `capacity`, `booked` (ly), `full_at` (lúc đầy, NULL nếu không đầy) |
+| `orders` | một lần đặt trước | `id`, `store_id`, `day`, `slot_start`, `cups`, `amount`, `status`, `paid_at`, `shown_at`, `shelved_at`, `picked_at` |
+| `pos_daily` | tổng đơn một quán một ngày | `store_id`, `day`, `orders_7_830` — **mọi** đơn 7:00–8:30 từ POS, tại quầy và đặt trước |
+
+`status` là một trong: `picked_up` (đã lấy), `no_show` (không tới lấy), `cancelled` (đã huỷ), `payment_failed` (trả
+tiền không thành công — chưa bao giờ là đơn thật).
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Làm quen.** `SELECT * FROM orders LIMIT 10;` và `SELECT status, COUNT(*) FROM orders GROUP BY status;`. Ghi lại:
+   tập nào là "đơn đặt trước đã trả"?
+
+2. **Q1.** Mỗi quán có bao nhiêu đơn đặt trước đã trả trong tuần, bao nhiêu ly?
+
+3. **Q2.** Tỉ lệ đặt trước trên **tổng** đơn 7:00–8:30 (khung bắt đầu từ 07:00 tới 08:15), theo quán. Cần JOIN với
+   `pos_daily`.
+
+4. **Q3.** Tỉ lệ không tới lấy, theo quán.
+
+5. **Q4.** Những khung nào đã đầy, đầy sớm nhất và muộn nhất lúc mấy giờ, mấy ngày trong tuần. Gợi ý:
+   `substr(full_at, 12, 5)` lấy ra 'HH:MM'.
+
+6. **Q5.** Từ lúc đơn hiện cho pha chế tới lúc lên kệ, khung 07:00–08:15: trung bình bao nhiêu giây, bao nhiêu đơn quá
+   5 phút. Gợi ý: `(julianday(shelved_at) - julianday(shown_at)) * 86400` là số giây.
+
+7. **Đọc kết quả.** Năm câu, mỗi câu một phát hiện cho BRD của Lab 8.1. Thêm một câu: dữ liệu này **không** đo được gì?
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'Mọi câu chỉ đếm đơn đã trả (picked_up, no_show) — không đếm cancelled, payment_failed.',
+  'Q2 dùng JOIN với pos_daily và khung 07:00–08:15, ra 31,5 % (Láng Hạ) và 19,0 % (Trần Duy Hưng).',
+  'Q3 ra tỉ lệ không tới lấy dưới 4 % ở cả hai quán.',
+  'Q4 cho thấy bốn khung cao điểm đầy mỗi ngày ở cả hai quán, muộn nhất 7:05.',
+  'Q4 phát hiện khung 07:00 ở Láng Hạ (sức chứa 20) cũng đầy 2 ngày.',
+  'Q5 cho thấy Láng Hạ có đơn quá 5 phút, Trần Duy Hưng không có — và nối điều đó với sức chứa 10 ly.',
+  'Mỗi kết quả được viết thành một câu nghiệp vụ, không chỉ là bảng số.',
+  'Nói rõ dữ liệu hệ thống không đo được thời gian chờ ở quầy (G-1) hay khách bỏ về (G-2).',
+  'Truy vấn đọc được: tên cột rõ, có ORDER BY.',
+]} />
+
+<ModelAnswer title="Lab 7.3 — một lời giải tốt">
+
+Truy vấn mẫu đầy đủ nằm ở `labs/business-analysis/00-sql-pilot/solution/queries.sql`. Hai câu tiêu biểu:
+
+```sql
+-- Q2: tỉ lệ đặt trước trên tổng đơn 7:00–8:30
+SELECT o.store_id,
+       COUNT(*) AS preorders,
+       p.total AS all_orders,
+       ROUND(100.0 * COUNT(*) / p.total, 1) AS share_pct
+FROM orders o
+JOIN (SELECT store_id, SUM(orders_7_830) AS total FROM pos_daily GROUP BY store_id) p
+  ON p.store_id = o.store_id
+WHERE o.status IN ('picked_up', 'no_show')
+  AND o.slot_start BETWEEN '07:00' AND '08:15'
+GROUP BY o.store_id
+ORDER BY o.store_id;
+
+-- Q5: từ lúc hiện tới lúc lên kệ
+SELECT store_id,
+       COUNT(*) AS orders,
+       ROUND(AVG((julianday(shelved_at) - julianday(shown_at)) * 86400)) AS avg_s,
+       SUM((julianday(shelved_at) - julianday(shown_at)) * 86400 > 300) AS over_5_min
+FROM orders
+WHERE shelved_at IS NOT NULL
+  AND slot_start BETWEEN '07:00' AND '08:15'
+GROUP BY store_id
+ORDER BY store_id;
+```
+
+**Kết quả**
+
+| | Láng Hạ | Trần Duy Hưng |
+| --- | --- | --- |
+| Q1 đơn / ly đã trả cả tuần | 344 / 529 | 178 / 265 |
+| Q2 đặt trước / tổng đơn 7:00–8:30 | 236 / 750 = **31,5 %** | 143 / 753 = **19,0 %** |
+| Q3 không tới lấy | 13 / 344 = 3,8 % | 6 / 178 = 3,4 % |
+| Q4 khung 7:15–8:00 đầy | 5/5 ngày, muộn nhất 7:05 | 5/5 ngày, muộn nhất 7:05 |
+| Q4 khung 7:00 (20 ly) đầy | 2 ngày, lúc 6:39 | không |
+| Q5 trung bình hiện → kệ | 258 giây (4 phút 18 giây) | 214 giây (3 phút 34 giây) |
+| Q5 quá 5 phút | 9 / 236 = 3,8 % | 0 |
+
+**Phát hiện cho BRD**
+
+1. Láng Hạ đạt giả định 30 % đặt trước của Lab 2.2; Trần Duy Hưng mới 19 % — phù hợp với việc quán này chưa đạt G-1.
+2. Mọi khung cao điểm đầy trước 7:05 ở **cả hai** quán: cầu vẫn lớn hơn sức chứa. Ở Trần Duy Hưng, sức chứa 8 ly là giới
+   hạn của tỉ lệ đặt trước — lý do đề xuất thử 10 ly ở Lab 8.2.
+3. Ở Láng Hạ, khung 7:00 bắt đầu đầy: cầu dời sang khung trước giờ cao điểm.
+4. Láng Hạ có 3,8 % đơn quá 5 phút từ lúc hiện tới lúc lên kệ — tức là lên kệ sau giờ khung bắt đầu. Máy pha gần hết sức ở
+   10 ly; **không** nên tăng thêm. Trần Duy Hưng còn dư khoảng 1,5 phút mỗi đơn.
+5. Không tới lấy dưới 4 %: quy tắc giữ tiền (BR-08) chưa gây vấn đề.
+
+**Dữ liệu không nói được:** thời gian khách tại quầy chờ (G-1) và số người bỏ về (G-2) — những khách đó không có trong
+hệ thống. Hai chỉ số này vẫn phải đo tại quán, như chị Lan đang làm. Dữ liệu cũng không cho biết bao nhiêu khách
+*muốn* đặt mà thấy khung đầy rồi bỏ đi — cần thêm một sự kiện "xem khung đầy" vào hệ thống nếu muốn đo.
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Đếm cả `payment_failed`.** Đó là lần thử, không phải đơn. Tỉ lệ sẽ sai mà không báo lỗi gì.
+- **Chia cho số ngày sai.** Q2 chia cả tuần cho cả tuần. Trộn trung bình ngày với tổng tuần là lỗi hay gặp.
+- **So chuỗi giờ như số.** `'7:30' < '10:00'` sai với chuỗi; dữ liệu dùng '07:30' có số 0 đầu để so được.
+- **Tin con số mà không hỏi nó đo gì.** "Thời gian pha" ở đây tính từ lúc đơn *hiện*, không phải lúc pha chế bắt đầu.
+
+## Bài tập mở rộng
+
+1. Tính phân vị 90 của thời gian hiện → kệ ở Láng Hạ bằng hàm cửa sổ (`ROW_NUMBER() OVER (ORDER BY …)`).
+2. Viết truy vấn tìm giờ trong ngày mà đơn được trả tiền nhiều nhất cho khung 7:30. Điều đó gợi ý gì cho thông báo
+   marketing của Vy?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Muốn tính tỉ lệ đặt trước trên tổng đơn, vì sao cần JOIN với pos_daily?"
+  options={['Vì bảng orders không có cột store_id', 'Vì orders chỉ có đơn đặt trước; tổng đơn nằm ở POS', 'Vì SQLite không đếm được hai lần trong một bảng', 'Vì pos_daily có cột trạng thái của đơn']}
+  answer={1}
+>
+Hệ thống đặt trước chỉ thấy đơn của nó. Mẫu số — mọi đơn, kể cả tại quầy — nằm ở hệ thống khác. Biết dữ liệu nào nằm ở
+đâu là phần việc của BA trước khi viết dòng SQL đầu tiên.
+</Quiz>
+
+<Quiz
+  q="Truy vấn cho thấy Láng Hạ có 3,8 % đơn quá 5 phút. Kết luận nào đúng nhất?"
+  options={['Pha chế Láng Hạ làm chậm, cần đào tạo lại', 'Máy gần hết sức ở 10 ly; không nên tăng thêm sức chứa', 'Hệ thống tính sai thời gian, cần báo lỗi', 'Nên giảm sức chứa Láng Hạ về 8 ly ngay']}
+  answer={1}
+>
+Trung bình vẫn dưới 5 phút, nhưng đuôi đã chạm giới hạn: đúng dấu hiệu của một nút thắt sắp đầy (Lab 2.2). Đổ lỗi cho
+người là bẫy của 5 Whys; giảm ngay về 8 thì bỏ mất cải thiện đã có.
+</Quiz>

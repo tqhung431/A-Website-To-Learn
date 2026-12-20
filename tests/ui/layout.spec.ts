@@ -12,6 +12,8 @@ const PAGES = [
   'business-analysis/01-stakeholders/02-lab-stakeholder-map/', // wide tables in a model answer
   'business-analysis/02-elicitation/02-lab-interview-notes/', // wide observation table
   'business-analysis/07-validation/03-lab-change-requests/', // wide impact table
+  'business-analysis/05-prioritisation/03-lab-sprint-backlog/', // ticket and sprint tables
+  'business-analysis/06-data-ui/05-lab-api-spec/', // field mapping and behaviour tables
   'business-analysis/08-capstone/03-lab-presentation/', // options table, pilot chart
 ];
 

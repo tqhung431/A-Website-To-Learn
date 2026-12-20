@@ -1,0 +1,42 @@
+---
+// Module 6: sequence diagram of paying for a pre-order through the payment gateway, with the asynchronous callback.
+import Figure from '../Figure.astro';
+const who = ['Khách', 'Web app', 'Backend', 'Cổng thanh toán'];
+const X = (i: number) => 90 + i * 190;
+// [from, to, y, label, kind]
+const msgs: [number, number, number, string, string][] = [
+  [0, 1, 74, '1. xác nhận trả tiền', ''],
+  [1, 2, 104, '2. tạo đơn (món, khung)', ''],
+  [2, 3, 134, '3. POST /payments (mã đơn, số tiền)', 'acc'],
+  [3, 2, 164, '4. 201: payment_id, QR', 'ret'],
+  [2, 1, 194, '5. đơn "chờ trả tiền", QR', 'ret'],
+  [3, 2, 254, '7. callback: SUCCESS', 'acc'],
+  [2, 3, 284, '8. 200 OK (trong 5 giây)', 'ret'],
+  [1, 2, 314, '9. hỏi trạng thái', ''],
+  [2, 1, 344, '10. "Đã trả", mã lấy 427', 'ret'],
+];
+---
+<Figure id="ba-seq" w={760} h={390} minWidth={640}
+  title="Sơ đồ tuần tự: trả tiền một đơn đặt trước"
+  desc="Bốn bên: khách, web app, backend, cổng thanh toán. 1, khách xác nhận trả tiền. 2, web app gửi tạo đơn cho backend. 3, backend gọi cổng: tạo yêu cầu thanh toán với mã đơn và số tiền. 4, cổng trả payment_id và mã QR. 5, backend trả web app đơn ở trạng thái chờ trả tiền và QR. 6, khách quét QR bằng app ngân hàng, bên ngoài hệ thống. 7, cổng gọi callback về backend báo thành công. Backend kiểm lại sức chứa và chuyển đơn sang đã trả. 8, backend trả lời 200 trong 5 giây. 9, web app hỏi trạng thái. 10, backend trả đã trả và mã lấy 427."
+  caption="Đọc từ trên xuống theo thời gian. Bước 6 xảy ra ngoài hệ thống, nên backend không biết kết quả cho tới khi cổng gọi lại (bước 7) — đó là chỗ của mọi câu hỏi “nếu không gọi lại thì sao, nếu gọi hai lần thì sao”.">
+  {who.map((w, i) => (
+    <>
+      <rect class={i === 2 ? 'bx-acc' : 'bx'} x={X(i) - 70} y="12" width="140" height="36" rx="8" />
+      <text class="t-b t-mid" x={X(i)} y="35">{w}</text>
+      <line class="grid" x1={X(i)} y1="48" x2={X(i)} y2="368" />
+    </>
+  ))}
+  {msgs.map(([a, b, y, label, kind]) => (
+    <>
+      <line class={kind === 'ret' ? 'ln dash' : kind === 'acc' ? 'ln-acc' : 'ln'} x1={X(a)} y1={y} x2={X(b) + (b > a ? -2 : 2)} y2={y} marker-end={`url(#ba-seq-arr${kind === 'acc' ? '-acc' : ''})`} />
+      <text class={`t-sm t-mid ${kind === 'acc' ? 't-acc' : ''}`} x={(X(a) + X(b)) / 2} y={y - 6}>{label}</text>
+    </>
+  ))}
+  <rect class="bx-ghost" x={X(0) - 66} y="208" width={X(3) - X(0) + 132} height="24" rx="6" />
+  <text class="t-sm t-muted t-mid" x={(X(0) + X(3)) / 2} y="224">6. khách quét QR bằng app ngân hàng — ngoài hệ thống, có thể vài giây tới 10 phút</text>
+  <rect class="bx-ok" x={X(2) - 4} y="262" width="8" height="18" />
+  <text class="t-sm t-ok" x={X(2) + 10} y="300">kiểm lại sức chứa,</text>
+  <text class="t-sm t-ok" x={X(2) + 10} y="314">đơn → "Đã trả"</text>
+  <text class="t-sm t-muted t-mid" x="380" y="384">nét liền: gọi · nét đứt: trả lời · cam: gọi qua hệ thống khác</text>
+</Figure>

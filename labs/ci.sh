@@ -10,6 +10,7 @@
 #   labs/ci.sh rtos       RTOS labs on FreeRTOS / bare metal (QEMU mps2-an385)
 #   labs/ci.sh zephyr     RTOS labs on Zephyr (needs PYTHON with Zephyr's packages)
 #   labs/ci.sh system-design  System design labs (Python 3.11 or later)
+#   labs/ci.sh business-analysis  Business analysis SQL lab (Python 3.11 or later)
 #
 # Each lab's output goes to a log; it is printed only when the lab is wrong.
 set -u
@@ -87,8 +88,11 @@ zephyr)
 system-design)
 	for d in system-design/[0-9][0-9]-*/; do check "${d%/}"; done
 	;;
+business-analysis)
+	for d in business-analysis/[0-9][0-9]-*/; do check "${d%/}"; done
+	;;
 *)
-	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | dsa-python | rtos | zephyr | system-design" >&2
+	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | dsa-python | rtos | zephyr | system-design | business-analysis" >&2
 	exit 2
 	;;
 esac

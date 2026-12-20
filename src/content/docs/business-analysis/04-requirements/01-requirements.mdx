@@ -1,6 +1,6 @@
 ---
 title: Yêu cầu — user story và tiêu chí chấp nhận
-description: Bốn tầng yêu cầu; chức năng và phi chức năng; một yêu cầu tốt trông ra sao và những từ mơ hồ cần tránh; user story, INVEST và cách chia nhỏ; tiêu chí chấp nhận Given/When/Then; quy tắc nghiệp vụ; yêu cầu phi chức năng có số.
+description: Bốn tầng yêu cầu; chức năng và phi chức năng; một yêu cầu tốt trông ra sao và những từ mơ hồ cần tránh; user story, INVEST và cách chia nhỏ; tiêu chí chấp nhận Given/When/Then; quy tắc nghiệp vụ; yêu cầu phi chức năng có số; use case UML, đặc tả use case và SRS.
 sidebar:
   order: 1
 ---
@@ -10,6 +10,7 @@ import Quiz from '../../../../components/Quiz.astro';
 import AlgoCard from '../../../../components/algo/AlgoCard.astro';
 import ReqLevels from '../../../../components/diagrams/ba/ReqLevels.astro';
 import StoryCard from '../../../../components/diagrams/ba/StoryCard.astro';
+import UseCase from '../../../../components/diagrams/ba/UseCase.astro';
 
 ## Từ quy trình tới yêu cầu
 
@@ -119,6 +120,44 @@ con số** và **điều kiện đo**:
 
 Nếu bạn học track System design: đây chính là các con số đầu vào của Module 0 (p95, tải mỗi giây) và Module 8 (SLO).
 
+## Use case và SRS
+
+User story ngắn để đội Agile bàn và chia nhỏ. Nhưng nhiều dự án phần mềm — nhất là outsource giá cố định, ngân hàng,
+dự án nhà nước — cần một bản đặc tả **đầy đủ và ký được**: luồng nào, ngoại lệ nào, hệ thống nào khác tham gia. Đó là
+việc của **use case** và **SRS** (Software Requirements Specification — đặc tả yêu cầu phần mềm).
+
+<UseCase />
+
+Sơ đồ use case (UML) chỉ là mục lục. Phần giá trị là **bản đặc tả** của từng use case:
+
+<AlgoCard name="Đặc tả use case" gist="Một use case = một mục tiêu của tác nhân, từ lúc bắt đầu tới lúc đạt (hoặc thất bại rõ ràng)."
+  facts={[
+    ['Tác nhân, mục tiêu', 'Ai bắt đầu, muốn đạt gì. Tác nhân có thể là người hoặc hệ thống khác.'],
+    ['Tiền điều kiện', 'Điều phải đúng trước khi bắt đầu: "khách đã mở trang đặt, đang trong giờ nhận đơn".'],
+    ['Luồng chính', 'Các bước đánh số, xen kẽ tác nhân ↔ hệ thống, khi mọi thứ suôn sẻ. 5–12 bước.'],
+    ['Luồng thay thế', 'Cách khác vẫn đạt mục tiêu: "3a. Khung đầy → hệ thống gợi ý khung gần nhất".'],
+    ['Ngoại lệ', 'Không đạt mục tiêu, nhưng kết thúc an toàn: "6b. Thanh toán lỗi → đơn không tạo, chỗ được trả lại".'],
+    ['Hậu điều kiện', 'Điều đúng sau khi xong: "đơn ở trạng thái Đã trả; khung giảm số ly còn lại".'],
+    ['Tham chiếu', 'Quy tắc (BR-xx), story (S-xx), NFR, màn hình — để truy vết.'],
+  ]} />
+
+| | User story | Use case |
+| --- | --- | --- |
+| Độ dài | Một câu + tiêu chí | Một tới ba trang |
+| Hợp với | Agile, đội ngồi gần, hỏi lại dễ | Hợp đồng, đội xa, nhiều hệ thống tham gia |
+| Mạnh ở | Giá trị cho ai, chia nhỏ để giao | Luồng đầy đủ, ngoại lệ, tương tác giữa các hệ thống |
+| Đi cùng | Backlog trong Jira | SRS trong Confluence hoặc Word |
+
+Hai thứ không loại trừ nhau: nhiều đội viết story trong Jira, và gắn link tới đặc tả use case cho những luồng phức tạp.
+Một **SRS** thường gồm: giới thiệu và phạm vi; mô tả tổng quan (người dùng, ràng buộc, giả định); yêu cầu chức năng
+(theo use case hoặc theo tính năng); yêu cầu phi chức năng; yêu cầu dữ liệu; giao diện ngoài (API, hệ thống khác); phụ
+lục (thuật ngữ, quy tắc). Bạn đã có gần đủ nội dung cho mọi mục — Lab 4.3 ghép chúng lại.
+
+<Aside type="caution" title="Đừng viết giao diện vào luồng chính">
+"Khách bấm nút xanh ở góc phải" sẽ sai ngay khi UX đổi thiết kế. Viết ý định: "Khách chọn khung giờ". Giao diện nằm ở
+wireframe (Module 6).
+</Aside>
+
 ## Tự kiểm tra
 
 <Quiz
@@ -158,4 +197,13 @@ Nó có trạng thái cụ thể, hành động, kết quả quan sát được,
   answer={2}
 >
 Có con số, có percentile, có điều kiện đo. "Dùng CDN" là giải pháp kỹ thuật, không phải yêu cầu.
+</Quiz>
+
+<Quiz
+  q="Thanh toán lỗi và đơn không được tạo. Trong đặc tả use case, điều này thuộc phần nào?"
+  options={['Luồng chính, ở bước cuối cùng', 'Ngoại lệ, kết thúc an toàn', 'Luồng thay thế của bước trả tiền', 'Hậu điều kiện khi thất bại']}
+  answer={1}
+>
+Khách không có đơn, nên mục tiêu không đạt: đó là ngoại lệ. Phần quan trọng là "kết thúc an toàn": không trừ tiền, chỗ
+trong khung được trả lại. Luồng thay thế dành cho cách khác *vẫn* đạt mục tiêu, như chọn khung gợi ý.
 </Quiz>

@@ -1,6 +1,6 @@
 ---
 title: Ưu tiên — MoSCoW, story map và MVP
-description: Vì sao luôn phải chọn; MoSCoW và quy tắc 60 %; lưới giá trị và công sức; phụ thuộc và rủi ro; story map và đường cắt; MVP, chạy thử và cách làm tay thay thế; nói "chưa" mà không làm mất lòng.
+description: Vì sao luôn phải chọn; MoSCoW và quy tắc 60 %; lưới giá trị và công sức; phụ thuộc và rủi ro; story map và đường cắt; MVP, chạy thử và cách làm tay thay thế; nói "chưa" mà không làm mất lòng; Scrum, Definition of Ready / Done, ticket Jira.
 sidebar:
   order: 1
 ---
@@ -10,6 +10,7 @@ import Quiz from '../../../../components/Quiz.astro';
 import AlgoCard from '../../../../components/algo/AlgoCard.astro';
 import ValueEffort from '../../../../components/diagrams/ba/ValueEffort.astro';
 import StoryMap from '../../../../components/diagrams/ba/StoryMap.astro';
+import SprintCycle from '../../../../components/diagrams/ba/SprintCycle.astro';
 
 ## Luôn có nhiều mong muốn hơn thời gian
 
@@ -89,6 +90,41 @@ liệu khách quay lại" dễ nghe hơn nhiều so với "không làm tích đi
 có lý do, và có đường quay lại.
 </Aside>
 
+## Từ lát cắt tới sprint: BA trong đội Scrum
+
+Lát cắt cho biết *làm gì trước*. Đội dev cần thêm: *làm gì trong hai tuần tới, và mỗi việc rõ tới mức bắt tay vào được
+chưa*. Phần lớn đội phần mềm ở Việt Nam chạy **Scrum**: làm theo **sprint** (thường 2 tuần), bắt đầu bằng planning, kết
+thúc bằng demo.
+
+<SprintCycle />
+
+<AlgoCard name="Definition of Ready và Definition of Done" gist="Hai cửa: story vào sprint khi đủ rõ, ra sprint khi thật sự xong."
+  facts={[
+    ['DoR — sẵn sàng để làm', 'Có tiêu chí Given/When/Then; quy tắc có mã; wireframe nếu có màn hình; phụ thuộc đã rõ; đội ước lượng được và đủ nhỏ cho một sprint.'],
+    ['DoD — xong thật', 'Code đã review; test của QA đạt mọi tiêu chí; chạy trên môi trường thử; BA hoặc PO đã xem demo; tài liệu cập nhật.'],
+    ['Ai giữ', 'Đội cùng đặt; BA chịu trách nhiệm phần “rõ” của DoR — đó là thước đo công việc của BA trong sprint.'],
+  ]} />
+
+Story nằm trong một **ticket Jira**. Một ticket tốt đọc được mà không cần hỏi BA:
+
+| Trường | Ví dụ cho S-02 |
+| --- | --- |
+| Summary | Khách chọn khung giờ lấy còn chỗ |
+| Type, epic | Story · Epic "Đặt đơn" |
+| Description | Câu user story + bối cảnh 2–3 dòng (vì sao) |
+| Acceptance criteria | Các kịch bản Given/When/Then của Lab 4.2 |
+| Business rules | BR-02, BR-04, BR-07 — link tới trang quy tắc |
+| Links | UC-01, wireframe màn chọn giờ, story phụ thuộc |
+| Estimate, priority | Đội ước lượng; PO đặt thứ tự |
+
+Ước lượng là việc của **đội làm**, không phải của BA. Nhiều đội dùng **story point** (độ lớn tương đối) thay vì ngày
+công; bản chất giống nhau: đủ để biết bao nhiêu việc vừa một sprint.
+
+<Aside type="tip" title="Câu hỏi của dev là quà">
+Mỗi câu hỏi trong refinement là một yêu cầu thiếu được tìm ra **trước** khi thành code sai. Ghi câu trả lời vào ticket,
+không chỉ trả lời miệng — người test sẽ cần nó.
+</Aside>
+
 ## Tự kiểm tra
 
 <Quiz
@@ -131,4 +167,13 @@ Lát cắt phải đi trọn từ trái sang phải. Thiếu trả tiền thì k
 >
 Story rủi ro cao hoặc phải làm sớm, hoặc phải ra khỏi lần giao. Làm cuối là tệ nhất: nếu hỏng thì hỏng lúc không còn
 thời gian. Cách làm tay chịu được ở 2 quán, và việc hỏi giá chạy song song cho quyết định mở rộng.
+</Quiz>
+
+<Quiz
+  q="Trong refinement, dev hỏi: “S-08 xếp theo giờ lấy, vậy cùng khung thì xếp theo gì?”. BA làm gì?"
+  options={['Bảo dev tự chọn cách hợp lý nhất', 'Có câu trả lời, rồi ghi vào ticket', 'Chuyển story sang sprint sau cho chắc', 'Để trả lời ở buổi demo cuối sprint']}
+  answer={1}
+>
+Câu trả lời phải nằm trong ticket để QA test đúng và người sau đọc được. Nếu BA không tự quyết được (đây là cách làm
+việc của pha chế), hỏi anh Đức hoặc chị Lan — và story chưa đạt DoR cho tới khi có câu trả lời.
 </Quiz>

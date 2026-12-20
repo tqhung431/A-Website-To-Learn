@@ -47,6 +47,7 @@ const THEORY = [
   '05-prioritisation/02-lab-story-map/',
   '06-data-ui/01-data-and-ui/',
   '06-data-ui/03-lab-wireframe/',
+  '06-data-ui/04-api-integration/',
   '07-validation/01-validation/',
   '08-capstone/01-brd-and-presenting/',
   '08-capstone/03-lab-presentation/',

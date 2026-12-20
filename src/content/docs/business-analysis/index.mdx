@@ -1,14 +1,14 @@
 ---
-title: Business analysis — tổng quan & lộ trình
-description: Học làm Business Analyst theo kiểu lab, bằng một tình huống xuyên suốt — chuỗi cà phê muốn "làm app đặt trước" — từ tìm đúng vấn đề, các bên liên quan, phỏng vấn, mô hình quy trình, user story tới nghiệm thu.
+title: Business analysis (IT BA) — tổng quan & lộ trình
+description: Học làm IT Business Analyst trong dự án phần mềm theo kiểu lab, bằng một tình huống xuyên suốt — chuỗi cà phê làm app đặt trước với một đội dev thuê ngoài — từ vấn đề, stakeholder, quy trình, user story, use case, backlog và sprint, đặc tả API, tới UAT và SQL đo kết quả.
 ---
 
 import { Aside, LinkCard, CardGrid, Steps } from '@astrojs/starlight/components';
 
-Track này dạy **phân tích nghiệp vụ** (business analysis): biến một câu như *"làm cho anh cái app"* thành một vấn đề
-rõ ràng, những yêu cầu đo được, và một giải pháp mà cả bên kinh doanh lẫn đội kỹ thuật cùng đồng ý. Đây là việc của
-Business Analyst, nhưng cũng là việc hằng ngày của product owner, tech lead, và bất kỳ kỹ sư nào phải hỏi lại
-"thật ra mình đang giải bài toán gì?".
+Track này dạy nghề **IT Business Analyst**: BA trong dự án phần mềm, người biến một câu như *"làm cho anh cái app"*
+thành vấn đề rõ ràng, user story và use case mà đội dev xây được, đặc tả API mà dev tích hợp được, kịch bản mà QA và
+người dùng nghiệm thu được — rồi chứng minh bằng số liệu là nó giải đúng vấn đề. Đó là việc của BA ở công ty phần mềm,
+khối IT của ngân hàng hay chuỗi bán lẻ, và cũng là việc hằng ngày của product owner và tech lead.
 
 ## Cách học: dễ nhưng hiệu quả
 
@@ -17,8 +17,9 @@ nên tới cuối track bạn có một bộ hồ sơ dự án hoàn chỉnh, đ
 
 <Steps>
 
-1. **Một tình huống xuyên suốt.** Chuỗi **Cà phê Mây** (12 cửa hàng) than khách bỏ về vì xếp hàng giờ cao điểm và
-   muốn "làm app đặt trước". Mọi lab dùng cùng công ty, cùng những con người, nên bạn không phải học lại bối cảnh.
+1. **Một dự án phần mềm xuyên suốt.** Chuỗi **Cà phê Mây** (12 cửa hàng) than khách bỏ về vì xếp hàng giờ cao điểm
+   và muốn "làm app đặt trước". Bạn là BA của phòng Công nghệ; đội dev thuê ngoài **Bến Software** xây app theo Scrum.
+   Mọi lab dùng cùng công ty, cùng những con người, nên bạn không phải học lại bối cảnh.
 2. **Lý thuyết ngắn.** Mỗi bài lý thuyết đọc trong khoảng 15 phút, chỉ gồm thứ bạn sắp dùng, có thẻ **Nhắc nhanh** để
    mở lại khi cần.
 3. **Tài liệu đầu vào thật.** Mỗi lab cho bạn email, ghi chép phỏng vấn, số liệu bán hàng... với đủ chi tiết thừa và
@@ -29,27 +30,28 @@ nên tới cuối track bạn có một bộ hồ sơ dự án hoàn chỉnh, đ
 
 </Steps>
 
-Không cần phần mềm đặc biệt: giấy, Google Docs hoặc Word, một bảng tính, và (từ Module 3) một công cụ vẽ sơ đồ miễn phí
-như draw.io. Mỗi lab mất khoảng 30–60 phút.
+Không cần phần mềm đặc biệt: giấy, Google Docs hoặc Word, một bảng tính, (từ Module 3) một công cụ vẽ sơ đồ miễn phí
+như draw.io, và (Lab 7.3) một công cụ SQLite miễn phí. Mỗi lab ghi công cụ tương ứng ngoài đời — Jira, Confluence,
+Figma, Swagger, Postman. Mỗi lab mất khoảng 30–90 phút.
 
 ## Lộ trình
 
 | Module | Nội dung | Lab | Trạng thái |
 | --- | --- | --- | --- |
-| 0 | BA làm gì: vấn đề trước giải pháp, nhu cầu và yêu cầu, mục tiêu SMART | Lab 0.1 problem statement và mục tiêu SMART | Có bài |
+| 0 | BA làm gì: IT BA trong dự án phần mềm — vai trò, tài liệu, Agile và Waterfall; vấn đề trước giải pháp, mục tiêu SMART | Lab 0.1 problem statement và mục tiêu SMART | Có bài |
 | 1 | Các bên liên quan: tìm ai, xếp theo quyền lực và quan tâm, RACI, chuẩn bị phỏng vấn | Lab 1.1 bản đồ stakeholder và RACI · Lab 1.2 kế hoạch phỏng vấn | Có bài |
 | 2 | Thu thập thông tin: phỏng vấn, quan sát, workshop; 5 Whys và sơ đồ xương cá | Lab 2.1 phân tích ghi chép phỏng vấn · Lab 2.2 tìm nguyên nhân gốc | Có bài |
 | 3 | Mô hình quy trình: AS-IS và TO-BE, BPMN cơ bản với swimlane | Lab 3.1 vẽ quy trình gọi món hiện tại · Lab 3.2 quy trình mới | Có bài |
-| 4 | Yêu cầu: chức năng và phi chức năng, user story theo INVEST, tiêu chí chấp nhận Given/When/Then | Lab 4.1 viết user story · Lab 4.2 tiêu chí chấp nhận | Có bài |
-| 5 | Ưu tiên: MoSCoW, story map, chọn MVP | Lab 5.1 story map và lát cắt MVP | Có bài |
-| 6 | Dữ liệu và giao diện: từ điển dữ liệu, ERD đơn giản, use case, wireframe | Lab 6.1 mô hình dữ liệu đơn hàng · Lab 6.2 wireframe màn đặt món | Có bài |
-| 7 | Kiểm chứng: ma trận truy vết, UAT, yêu cầu thay đổi | Lab 7.1 kịch bản UAT · Lab 7.2 xử lý yêu cầu thay đổi | Có bài |
+| 4 | Yêu cầu: user story theo INVEST, tiêu chí Given/When/Then, phi chức năng; use case UML và SRS | Lab 4.1 viết user story · Lab 4.2 tiêu chí chấp nhận · Lab 4.3 đặc tả use case và mục lục SRS | Có bài |
+| 5 | Ưu tiên và Scrum: MoSCoW, story map, MVP; backlog, Definition of Ready, ticket Jira, sprint | Lab 5.1 story map và lát cắt MVP · Lab 5.2 refinement với đội dev và hai sprint | Có bài |
+| 6 | Dữ liệu, giao diện, API: từ điển dữ liệu, ERD, wireframe; sơ đồ ngữ cảnh, REST/JSON, sơ đồ tuần tự, đặc tả tích hợp | Lab 6.1 mô hình dữ liệu đơn hàng · Lab 6.2 wireframe màn đặt món · Lab 6.3 đặc tả tích hợp cổng thanh toán | Có bài |
+| 7 | Kiểm chứng: ma trận truy vết, UAT, yêu cầu thay đổi, SQL đo kết quả | Lab 7.1 kịch bản UAT · Lab 7.2 xử lý yêu cầu thay đổi · Lab 7.3 SQL trên dữ liệu chạy thử | Có bài |
 | 8 | Ghép lại: tài liệu yêu cầu một trang và buổi trình bày với ban giám đốc | Lab 8.1 BRD một trang · Lab 8.2 trình bày để có quyết định | Có bài |
 
 ## Bạn cần gì?
 
-- **Không cần nền kỹ thuật.** Track viết cho cả người làm kinh doanh, vận hành, và kỹ sư. Chỗ nào chạm tới kỹ thuật
-  (dữ liệu, API) sẽ được giải thích ngay tại chỗ.
+- **Không cần biết lập trình.** IT BA không viết code, nhưng phải đọc được ERD, JSON, tài liệu API và viết được SQL
+  đơn giản. Track giải thích từng thứ ngay tại chỗ, đủ để làm việc với dev và QA.
 - Viết tiếng Việt rõ ràng là đủ; các thuật ngữ BA thông dụng (stakeholder, user story, UAT...) được giữ tiếng Anh vì
   đó là từ bạn sẽ gặp trong công việc và tin tuyển dụng.
 - Một thư mục để giữ bài làm: mỗi lab tạo ra một tài liệu, và lab sau dùng lại kết quả của lab trước.

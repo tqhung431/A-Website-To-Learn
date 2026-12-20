@@ -92,3 +92,13 @@ jobs:
         with:
           python-version: '3.12'
       - run: labs/ci.sh system-design
+
+  business-analysis:
+    name: Business analysis (SQL)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: labs/ci.sh business-analysis

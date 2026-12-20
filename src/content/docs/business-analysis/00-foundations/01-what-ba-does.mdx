@@ -1,6 +1,6 @@
 ---
 title: BA làm gì — vấn đề trước giải pháp
-description: Business Analyst làm gì và không làm gì; đi từ "làm cái app" tới vấn đề, nhu cầu, yêu cầu; năm câu hỏi đầu tiên; problem statement; mục tiêu SMART và phạm vi.
+description: Business Analyst làm gì và không làm gì; IT BA trong dự án phần mềm — vai trò, tài liệu, công cụ; đi từ "làm cái app" tới vấn đề, nhu cầu, yêu cầu; năm câu hỏi đầu tiên; problem statement; mục tiêu SMART và phạm vi.
 sidebar:
   order: 1
 ---
@@ -10,6 +10,7 @@ import Quiz from '../../../../components/Quiz.astro';
 import AlgoCard from '../../../../components/algo/AlgoCard.astro';
 import BaBridge from '../../../../components/diagrams/ba/BaBridge.astro';
 import ProblemLadder from '../../../../components/diagrams/ba/ProblemLadder.astro';
+import Sdlc from '../../../../components/diagrams/ba/Sdlc.astro';
 
 ## Business Analyst là ai?
 
@@ -31,6 +32,49 @@ Một BA dành phần lớn thời gian cho bốn việc:
 BA **không** phải người quyết định thay sếp, không phải người viết code, và không phải "thư ký ghi yêu cầu". Một
 BA chỉ chép lại "khách muốn app có tích điểm" là chưa làm việc; một BA hỏi "tích điểm để giải quyết điều gì, và ta sẽ
 đo nó thế nào" thì đã bắt đầu.
+
+## BA trong dự án phần mềm (IT BA)
+
+Track này học nghề **IT BA**: BA trong một dự án phần mềm, ngồi cùng đội dev và QA, viết thứ họ xây và kiểm. Có hai chỗ
+làm thường gặp, kỹ năng giống nhau:
+
+- **BA phía doanh nghiệp** (khối IT của ngân hàng, chuỗi bán lẻ...): hiểu nghiệp vụ từ bên trong, làm việc với đội dev
+  nội bộ hoặc thuê ngoài.
+- **BA ở công ty phần mềm** (outsource, công ty sản phẩm): nhận yêu cầu từ khách hàng, viết đặc tả cho đội dev của công ty.
+
+Trong tình huống của track, bạn là **BA của phòng Công nghệ Cà phê Mây**. Từ Module 5, một đội thuê ngoài — **Bến
+Software** — xây app; bạn viết user story, use case, đặc tả API cho họ, trả lời câu hỏi của dev, và nghiệm thu cùng QA.
+
+<Sdlc />
+
+| Vai trò | Chịu trách nhiệm | Khác BA ở đâu |
+| --- | --- | --- |
+| Product owner (PO) | Giá trị sản phẩm, thứ tự backlog | PO quyết *làm gì trước*; BA làm rõ *làm gì, đúng thế nào*. Ở đội nhỏ, một người làm cả hai. |
+| Project manager (PM) | Tiến độ, ngân sách, rủi ro | PM hỏi "khi nào xong"; BA hỏi "xong cái gì" |
+| Solution architect, tech lead | Thiết kế kỹ thuật, công nghệ | Họ quyết *xây thế nào*; BA đưa yêu cầu và ràng buộc |
+| Developer | Viết code | Đọc story, use case, đặc tả API của BA; hỏi lại khi chưa rõ |
+| QA / tester | Test case, kiểm thử | Viết test case từ tiêu chí chấp nhận của BA; cùng BA phân loại lỗi |
+| UX / UI designer | Giao diện, trải nghiệm | Vẽ từ wireframe và luồng của BA |
+
+<AlgoCard name="Tài liệu của IT BA" gist="Mỗi tài liệu có một người đọc chính; track này tập viết từng cái."
+  facts={[
+    ['BRD', 'Vì sao làm, mục tiêu, phạm vi — cho người quyết định. Module 0, 8.'],
+    ['User story + tiêu chí', 'Đơn vị công việc trong Jira — cho dev và QA. Module 4.'],
+    ['Use case, SRS', 'Luồng chính, luồng phụ, ngoại lệ; đặc tả đầy đủ khi dự án cần hợp đồng rõ. Module 4.'],
+    ['Backlog, ticket Jira', 'Thứ tự, Definition of Ready, sprint. Module 5.'],
+    ['ERD, wireframe, đặc tả API', 'Dữ liệu, màn hình, tích hợp — cho dev, UX, SA. Module 6.'],
+    ['Kịch bản UAT, SQL đo kết quả', 'Nghiệm thu và chứng minh mục tiêu đạt. Module 7.'],
+  ]} />
+
+Công cụ hay gặp trong tin tuyển dụng: **Jira, Confluence** (backlog, tài liệu), **draw.io, Figma** (sơ đồ, wireframe),
+**Swagger, Postman** (đọc và thử API), **SQL** (lấy số liệu), Excel. Track này không bắt bạn cài công cụ nào — giấy và
+bảng tính là đủ — nhưng mỗi lab ghi công cụ tương ứng ngoài đời.
+
+<Aside type="note" title="Waterfall hay Agile?">
+Dự án theo hợp đồng giá cố định (hay gặp ở outsource) thường đi Waterfall: SRS được ký trước rồi mới code. Đội sản phẩm
+thường đi Agile (Scrum): backlog story, sprint 2 tuần. BA giỏi làm được cả hai; tài liệu khác nhau về độ dày, không khác
+về tư duy.
+</Aside>
 
 ## Vấn đề trước giải pháp
 
@@ -133,10 +177,10 @@ Mỗi module để lại một sản phẩm, và sản phẩm sau dựa trên s�
 | 1 | Bản đồ stakeholder, bảng RACI, kế hoạch phỏng vấn |
 | 2 | Ghi chép đã phân tích, nguyên nhân gốc |
 | 3 | Quy trình AS-IS và TO-BE |
-| 4 | User story và tiêu chí chấp nhận |
-| 5 | Story map, MVP |
-| 6 | Từ điển dữ liệu, wireframe |
-| 7 | Ma trận truy vết, kịch bản UAT |
+| 4 | User story, tiêu chí chấp nhận, use case và mục lục SRS |
+| 5 | Story map, MVP, backlog sprint 1 với ticket Jira |
+| 6 | Từ điển dữ liệu, wireframe, đặc tả API tích hợp thanh toán |
+| 7 | Ma trận truy vết, kịch bản UAT, truy vấn SQL đo kết quả |
 | 8 | BRD một trang và bài trình bày |
 
 ## Tự kiểm tra

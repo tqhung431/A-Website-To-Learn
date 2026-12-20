@@ -1,0 +1,30 @@
+---
+// Module 0: where the BA works in each phase of a software project, and how Agile repeats the middle phases.
+import Figure from '../Figure.astro';
+const phases: [string, string[]][] = [
+  ['Khám phá', ['problem statement', 'stakeholder', 'BRD, phạm vi']],
+  ['Phân tích', ['AS-IS, TO-BE', 'user story, use case', 'SRS, quy tắc, NFR']],
+  ['Thiết kế', ['wireframe với UX', 'ERD, API với SA', 'trả lời câu hỏi']],
+  ['Xây dựng', ['refinement, DoR', 'làm rõ cho dev', 'xử lý thay đổi']],
+  ['Kiểm thử', ['xem test case QA', 'kịch bản UAT', 'phân loại lỗi']],
+  ['Triển khai', ['đào tạo, hướng dẫn', 'đo bằng SQL', 'đề xuất tiếp theo']],
+];
+const W = 118, G = 8, X = (i: number) => 4 + i * (W + G);
+---
+<Figure id="ba-sdlc" w={760} h={262} minWidth={640}
+  title="BA trong vòng đời một dự án phần mềm"
+  desc="Sáu giai đoạn và việc của BA trong từng giai đoạn. Khám phá: problem statement, stakeholder, BRD và phạm vi. Phân tích: quy trình AS-IS và TO-BE, user story và use case, SRS, quy tắc và yêu cầu phi chức năng. Thiết kế: wireframe cùng UX, ERD và API cùng kiến trúc sư giải pháp, trả lời câu hỏi. Xây dựng: refinement và Definition of Ready, làm rõ cho lập trình viên, xử lý thay đổi. Kiểm thử: xem test case của QA, kịch bản UAT, phân loại lỗi. Triển khai: đào tạo, đo kết quả bằng SQL, đề xuất bước tiếp theo. Với Agile, phân tích tới kiểm thử lặp lại mỗi sprint hai tuần cho từng phần nhỏ."
+  caption="Với Waterfall, mỗi giai đoạn làm một lần cho cả hệ thống. Với Agile (Scrum), phần giữa lặp lại mỗi sprint cho từng phần nhỏ: BA luôn phân tích trước đội dev một hai sprint, nên story sẵn sàng khi đội cần.">
+  {phases.map(([p, acts], i) => (
+    <>
+      <rect class={i === 0 || i === 5 ? 'bx' : 'bx-acc'} x={X(i)} y="14" width={W} height="40" rx="8" />
+      <text class="t-b t-mid" x={X(i) + W / 2} y="39">{p}</text>
+      {i < 5 && <line class="ln" x1={X(i) + W} y1="34" x2={X(i + 1) - 1} y2="34" marker-end="url(#ba-sdlc-arr)" />}
+      <rect class="bx-ghost" x={X(i)} y="66" width={W} height="82" rx="6" />
+      {acts.map((a, j) => <text class="t-sm t-mid" x={X(i) + W / 2} y={88 + j * 22}>{a}</text>)}
+    </>
+  ))}
+  <path class="ln-acc dash" d={`M ${X(4) + W / 2} 160 Q ${X(4) + W / 2} 200 ${X(3)} 200 L ${X(1) + W} 200 Q ${X(1) + W / 2} 200 ${X(1) + W / 2} 162`} fill="none" marker-end="url(#ba-sdlc-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x={X(2) + W + G / 2} y="222">Agile: lặp lại mỗi sprint (thường 2 tuần) cho từng phần nhỏ</text>
+  <text class="t-sm t-muted t-mid" x="380" y="250">BA làm việc ở mọi giai đoạn — nhiều nhất ở hai giai đoạn đầu, nhưng không biến mất khi dev bắt đầu code</text>
+</Figure>

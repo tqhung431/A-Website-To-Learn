@@ -1,0 +1,195 @@
+---
+title: "Lab 5.2: Refinement với đội dev và backlog hai sprint"
+description: Buổi refinement đầu tiên với Bến Software — kiểm 11 story của lát cắt theo Definition of Ready, viết ticket Jira hoàn chỉnh, trả lời câu hỏi của dev và QA (hoặc biết ai phải trả lời), và chia lát cắt thành hai sprint theo phụ thuộc và năng lực.
+sidebar:
+  order: 3
+lab:
+  duration: 60–75 phút
+  level: Trung bình
+  requires: ['Lab 5.1', 'Lab 4.3']
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import CaseFile from '../../../../components/ba/CaseFile.astro';
+import ModelAnswer from '../../../../components/ba/ModelAnswer.astro';
+import Rubric from '../../../../components/ba/Rubric.astro';
+
+## Mục tiêu
+
+- Đánh giá story theo **Definition of Ready**, và biết story nào chưa được vào sprint.
+- Viết **ticket Jira** mà dev và QA dùng được không cần hỏi lại.
+- Phân loại câu hỏi của đội: BA trả lời được, hay phải hỏi người có quyền.
+- Chia lát cắt thành **sprint** theo phụ thuộc, năng lực và rủi ro.
+
+## Lý thuyết cần biết
+
+Đọc phần "Từ lát cắt tới sprint" của bài "Ưu tiên". Bạn dùng lát cắt 11 story, 25 ngày công của Lab 5.1, và UC-01 của
+Lab 4.3. Hôm nay là thứ Sáu 15/1, buổi refinement 90 phút với Bến Software. Công cụ ngoài đời: Jira.
+
+## Tài liệu đầu vào
+
+<CaseFile kind="Quy ước" title="Definition of Ready của đội" from="Anh Phong, tech lead Bến Software">
+
+Một story vào sprint khi:
+
+1. có câu user story và tiêu chí Given/When/Then, gồm đường không vui;
+2. quy tắc nghiệp vụ liên quan có mã và link;
+3. có wireframe nếu story có màn hình;
+4. không phụ thuộc vào thứ chưa có (story khác, quyết định, tài khoản của bên thứ ba);
+5. đội đã ước lượng, và ≤ 5 ngày công.
+
+"Bản phác" wireframe đủ cho DoR; bản chỉnh sau khi thử với người dùng được cập nhật vào ticket.
+
+Kế hoạch: **Sprint 1** 18–22/1, **Sprint 2** 25–29/1, mỗi sprint 15 ngày công (3 người). UAT 28–29/1 (Lab 7.1).
+
+</CaseFile>
+
+<CaseFile kind="Bảng tính" title="Tình trạng 11 story lúc 15/1" from="BA">
+
+| Story | Ngày công | Tiêu chí | Wireframe | Ghi chú |
+| --- | --- | --- | --- | --- |
+| S-01 Xem menu | 2 | có | bản phác | |
+| S-02 Chọn khung | 4 | có (Lab 4.2) | bản phác | cần khung giờ đã được cấu hình |
+| S-03 Gợi ý khung | 2 | có | bản phác | |
+| S-04 Trả QR / ví | 5 | có | bản phác | tài khoản thử của cổng thanh toán: chị Hà đang ký, dự kiến 20/1 |
+| S-05 Báo đã xong | 3 | **chưa** | bản phác | |
+| S-06 Đặt tối trước | 1 | có | bản phác | |
+| S-08 Màn hình pha | 4 | có (Lab 4.2) | bản phác | ngồi với pha chế 19/1 |
+| S-09 Báo hết món | 1 | có | **chưa** | |
+| S-11 Đánh dấu kệ | 1 | có | bản phác | |
+| S-12 Tạm ngưng | 1 | có (Lab 4.2) | **chưa** | |
+| S-14 Không tới lấy | 1 | có | không cần (danh sách) | |
+
+</CaseFile>
+
+<CaseFile kind="Biên bản" title="Câu hỏi trong refinement" from="Bến Software">
+
+- **Q1 · Nam (backend):** Cổng thanh toán có thể báo kết quả hai lần cho cùng giao dịch. Lần hai mình làm gì?
+- **Q2 · Trang (QA):** S-08 "xếp theo giờ lấy". Trong cùng một khung thì xếp theo gì?
+- **Q3 · Anh Phong:** S-13 (sửa sức chứa) đã ra khỏi lát cắt. Vậy ai tạo khung giờ và sức chứa cho 2 quán? S-02 không
+  chạy được nếu không có khung.
+- **Q4 · Trang (QA):** S-05 báo bằng thông báo trên trình duyệt. Nếu khách không cho phép thông báo thì sao?
+- **Q5 · Nam:** Mã lấy 3 số có cần khó đoán không, hay tăng dần 001, 002…?
+
+</CaseFile>
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Kiểm DoR** cho 11 story: đạt / chưa, và nếu chưa thì thiếu gì, ai bổ sung, khi nào.
+
+2. **Viết ticket Jira** đầy đủ cho S-02 và S-04 theo bảng trong bài lý thuyết.
+
+3. **Trả lời Q1–Q5.** Với mỗi câu: BA trả lời ngay (từ tài liệu đã có), hay cần ai quyết. Ghi câu trả lời sẽ vào ticket
+   nào.
+
+4. **Chia sprint.** Sprint 1 nên cho ra một hành trình chạy được từ đầu tới cuối để demo. Tôn trọng phụ thuộc
+   (S-03 cần S-02, S-05 cần S-04 và S-11…), năng lực 15 ngày công mỗi sprint, và ngày có tài khoản thử của cổng.
+
+5. **Rủi ro** của kế hoạch và cách giảm.
+
+</Steps>
+
+## Checkpoint
+
+<Rubric pass={7} items={[
+  'S-05, S-09, S-12 được đánh dấu chưa đạt DoR, có người và hạn bổ sung.',
+  'S-04 được nhận ra phụ thuộc tài khoản thử của cổng (20/1), không chỉ phụ thuộc story.',
+  'Q3 được nhận ra là phụ thuộc thật: cần dữ liệu khung giờ cấu hình sẵn theo BR-01, BR-02 — cách làm tay của S-13.',
+  'Q1 trả lời theo nguyên tắc: xử lý lần hai không tạo đơn hay hoàn tiền lặp lại.',
+  'Q2 và Q4 được chuyển cho người có quyền (anh Đức / chị Lan), kèm đề xuất của BA.',
+  'Ticket S-02 có tiêu chí, quy tắc có mã, link UC-01 và wireframe.',
+  'Sprint 1 cho ra một hành trình demo được: xem menu → chọn khung → trả tiền → đơn hiện cho pha chế.',
+  'Không sprint nào vượt 15 ngày công; Sprint 2 còn chỗ đệm cho sửa lỗi UAT.',
+  'Câu trả lời được ghi vào ticket, không chỉ nói trong họp.',
+]} />
+
+<ModelAnswer title="Lab 5.2 — một lời giải tốt">
+
+**1. Definition of Ready**
+
+| Story | DoR | Thiếu gì · ai · khi nào |
+| --- | --- | --- |
+| S-01, S-02, S-03, S-06, S-08, S-11, S-14 | Đạt | S-02 cần dữ liệu khung (Q3) — xem dưới |
+| S-04 | Đạt, có rủi ro | Tài khoản thử của cổng 20/1 — chị Hà. Dev làm phần không cần cổng trước. |
+| S-05 | **Chưa** | Tiêu chí, nhất là khi khách tắt thông báo (Q4) — BA, 19/1 |
+| S-09 | **Chưa** | Wireframe nút báo hết món trên màn pha — BA phác, 19/1 |
+| S-12 | **Chưa** | Wireframe thanh trên — BA phác, 19/1 |
+
+**2. Ticket S-02**
+
+| Trường | Nội dung |
+| --- | --- |
+| Summary | Khách chọn khung giờ lấy còn chỗ |
+| Type, epic | Story · Epic "Đặt đơn" |
+| Description | Là khách, tôi muốn chọn một khung giờ lấy 15 phút còn chỗ, để tới là lấy được ngay. Bối cảnh: quán cần biết trước khách tới khi nào (nguyên nhân gốc 3) và không nhận quá sức máy mỗi khung (nguyên nhân gốc 2). |
+| Acceptance criteria | 6 kịch bản của Lab 4.2: đủ chỗ; vừa đúng; vượt một ly (từ chối); đúng 15 phút / 14 phút trước khung; 16 ly. |
+| Business rules | BR-01, BR-02, BR-04, BR-06, BR-07 |
+| Links | UC-01 bước 3–5, 11; wireframe màn 2; phụ thuộc: dữ liệu khung (Q3); S-03 phụ thuộc story này |
+| Estimate · priority | 4 ngày · Must |
+
+**Ticket S-04** tương tự: tiêu chí QR thành công, thất bại, hết hạn 10 phút; NFR-04; link UC-01 bước 6–11 và ngoại lệ
+10a, 10b, 11a; phụ thuộc tài khoản thử của cổng (20/1).
+
+**3. Câu hỏi**
+
+| # | Trả lời | Ai | Ghi vào |
+| --- | --- | --- | --- |
+| Q1 | Lần báo thứ hai cho cùng mã giao dịch không làm gì: không tạo đơn mới, không cộng ly, không hoàn tiền thêm. (Dev gọi là *idempotent*.) | BA — suy ra từ hậu điều kiện UC-01 | S-04 |
+| Q2 | Đề xuất: trong khung, đơn nhiều ly trước (pha lâu hơn), rồi theo giờ trả tiền. Cần anh Đức xác nhận với Mai, Khoa. | Anh Đức | S-08 |
+| Q3 | Phụ thuộc thật. Cách làm tay của S-13: Bến Software nạp sẵn khung 6:45–10:45 cho 2 quán theo BR-01, BR-02 (task cấu hình, 0,5 ngày), cửa hàng trưởng gửi ticket khi cần đổi. | BA, anh Phong | Task mới trong Sprint 1 |
+| Q4 | Đề xuất: màn đơn của khách luôn hiện trạng thái và tự làm mới; thông báo chỉ là thêm. Cần chị Lan đồng ý. | Chị Lan | S-05 |
+| Q5 | Mã lấy chỉ để khách nhận đúng ly ở kệ, không phải để bảo mật; tăng dần trong ngày là đủ (Lab 6.1 câu 6). | BA | S-11 |
+
+**4. Hai sprint**
+
+| Sprint | Story | Ngày công | Demo cuối sprint |
+| --- | --- | --- | --- |
+| 1 · 18–22/1 | S-01, S-02, S-04, S-08 + cấu hình khung (Q3) | 2 + 4 + 5 + 4 = 15, cấu hình 0,5 lấy từ đệm của Sprint 2 | Khách xem menu, chọn khung, trả QR thử, đơn hiện trên màn pha |
+| 2 · 25–29/1 | S-03, S-05, S-06, S-09, S-11, S-12, S-14 | 2 + 3 + 1 + 1 + 1 + 1 + 1 = 10, còn ≈ 4,5 ngày đệm | UAT 28–29/1 và sửa lỗi |
+
+**5. Rủi ro**
+
+| Rủi ro | Cách giảm |
+| --- | --- |
+| Tài khoản thử của cổng trễ sau 20/1 | S-04 làm phần giao diện và trạng thái trước; chị Hà theo dõi hằng ngày; nếu trễ quá 21/1, đổi S-04 với S-03 + S-11 |
+| Sprint 1 đầy 15/15, không đệm | Đệm của Sprint 2 lớn; demo 22/1 cho biết sớm |
+| Wireframe đổi sau buổi với pha chế (19/1) và thử với khách (21/1) | Bản phác đủ cho DoR; BA gom thay đổi, cập nhật ticket trước planning Sprint 2, thay đổi lớn đi qua CR |
+| S-05, S-09, S-12 chưa đạt DoR | BA hoàn tất 19/1, trước planning Sprint 2 |
+
+</ModelAnswer>
+
+## Gỡ lỗi thường gặp
+
+- **Cho story chưa đạt DoR vào sprint "vì gấp".** Dev sẽ đoán, QA sẽ test theo cách khác, và lỗi lộ ra ở UAT.
+- **BA tự ước lượng.** Ước lượng là của đội làm. BA cung cấp thông tin để họ ước lượng đúng.
+- **Sprint 1 toàn nền móng, không demo được.** Một hành trình mỏng chạy từ đầu tới cuối cho phản hồi thật sớm.
+- **Trả lời trong họp, không ghi.** Hai tuần sau không ai nhớ ai nói gì.
+
+## Bài tập mở rộng
+
+1. Viết ticket lỗi (bug) cho F1 của Lab 7.1 theo mẫu: tóm tắt, bước tái hiện, kết quả mong đợi, kết quả thực tế,
+   severity, priority, môi trường.
+2. Viết Definition of Done cho đội, thêm hai điều kiện BA cần để nghiệm thu được.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Câu hỏi Q3 (ai tạo khung giờ khi S-13 đã ra khỏi lát cắt) cho thấy điều gì?"
+  options={['Lát cắt sai, phải đưa S-13 vào lại', 'Phụ thuộc ẩn, cần một task cấu hình', 'Dev chưa đọc kỹ story map của BA', 'S-02 phải chuyển sang Sprint 2']}
+  answer={1}
+>
+Cách làm tay của S-13 ("gửi ticket cho Bến Software sửa cấu hình") ngầm cần cấu hình ban đầu. Refinement làm lộ ra nó;
+một task cấu hình nhỏ giải quyết, không cần kéo cả story vào.
+</Quiz>
+
+<Quiz
+  q="Vì sao Sprint 1 có S-01, S-02, S-04, S-08 mà không có S-03 (gợi ý khung, chỉ 2 ngày)?"
+  options={['Vì S-03 có độ ưu tiên thấp nhất', 'Để có hành trình đầu-cuối để demo', 'Vì S-03 chưa đạt Definition of Ready', 'Vì QA không kịp test S-03 trong tuần']}
+  answer={1}
+>
+Bốn story này tạo một hành trình mỏng nhưng trọn: xem, chọn, trả, pha. Demo được ngày 22/1 nghĩa là chị Lan và anh Đức
+góp ý sớm một tuần. S-03 làm hành trình tốt hơn, không làm nó chạy được.
+</Quiz>

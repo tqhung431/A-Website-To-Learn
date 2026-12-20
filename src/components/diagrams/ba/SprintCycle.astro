@@ -1,0 +1,33 @@
+---
+// Module 5: one Scrum sprint and where the BA works in it.
+import Figure from '../Figure.astro';
+const steps: [string, string, string, string][] = [
+  ['Backlog', 'sản phẩm', 'thêm, sắp xếp', 'cùng PO'],
+  ['Refinement', 'làm rõ, ước lượng', 'đưa story đạt', 'DoR'],
+  ['Sprint planning', 'chọn story', 'trả lời câu hỏi', 'của đội'],
+  ['Sprint · 2 tuần', 'code, test, daily', 'làm rõ khi dev', 'hỏi, xử lý CR'],
+  ['Review, demo', 'cho stakeholder', 'kiểm với tiêu chí', 'ghi phản hồi'],
+];
+const W = 136, G = 14, X = (i: number) => 4 + i * (W + G);
+---
+<Figure id="ba-sprint" w={750} h={244} minWidth={640}
+  title="Một sprint Scrum và việc của BA"
+  desc="Năm bước. Backlog sản phẩm: BA thêm và sắp xếp cùng PO. Refinement: làm rõ và ước lượng, BA đưa story đạt Definition of Ready. Sprint planning: đội chọn story, BA trả lời câu hỏi. Sprint hai tuần: code, test và họp daily; BA làm rõ khi dev hỏi và xử lý thay đổi. Review và demo cho stakeholder: BA kiểm với tiêu chí chấp nhận và ghi phản hồi. Phản hồi và yêu cầu thay đổi quay về backlog. BA thường phân tích trước đội một tới hai sprint."
+  caption="BA không đợi sprint bắt đầu mới viết story. Trong khi đội xây sprint này, BA làm rõ story cho sprint sau — nên refinement luôn có story “sẵn sàng” để chọn. Kết thúc sprint là phần chạy được đạt Definition of Done, không phải tài liệu.">
+  <rect class="bx-ghost" x={X(0) - 2} y="6" width={2 * W + G + 4} height="22" rx="6" />
+  <text class="t-sm t-acc t-mid" x={X(0) + W + G / 2} y="21">BA làm trước 1–2 sprint</text>
+  {steps.map(([n, a, b, c], i) => (
+    <>
+      <rect class={i === 3 ? 'bx-acc' : 'bx'} x={X(i)} y="36" width={W} height="40" rx="8" />
+      <text class="t-b t-mid" x={X(i) + W / 2} y="61">{n}</text>
+      {i < 4 && <line class="ln" x1={X(i) + W} y1="56" x2={X(i + 1) - 1} y2="56" marker-end="url(#ba-sprint-arr)" />}
+      <text class="t-sm t-muted t-mid" x={X(i) + W / 2} y="96">{a}</text>
+      <rect class="bx-ghost" x={X(i)} y="108" width={W} height="50" rx="6" />
+      <text class="t-sm t-mid" x={X(i) + W / 2} y="128">{b}</text>
+      <text class="t-sm t-mid" x={X(i) + W / 2} y="146">{c}</text>
+    </>
+  ))}
+  <path class="ln-acc dash" d={`M ${X(4) + W / 2} 160 L ${X(4) + W / 2} 190 L ${X(0) + W / 2} 190 L ${X(0) + W / 2} 162`} fill="none" marker-end="url(#ba-sprint-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x="375" y="208">phản hồi và yêu cầu thay đổi quay về backlog</text>
+  <text class="t-sm t-muted t-mid" x="375" y="234">sau mỗi sprint: phần chạy được đạt Definition of Done (DoD), và họp retro để đội làm tốt hơn</text>
+</Figure>

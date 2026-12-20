@@ -6,7 +6,7 @@ sidebar:
 lab:
   duration: 60–90 phút
   level: Nâng cao
-  requires: ['Lab 7.2', 'Bài "Ghép lại — BRD một trang"']
+  requires: ['Lab 7.2', 'Lab 7.3', 'Bài "Ghép lại — BRD một trang"']
 ---
 
 import { Steps } from '@astrojs/starlight/components';
@@ -41,8 +41,16 @@ Mọi sản phẩm của bạn từ Lab 0.1 tới Lab 7.2. Nếu bỏ qua lab n�
 | T4 · 1–5/3 | 3,9 / 4,6 % | 4,4 / 5,8 % | |
 | T5 · 8–12/3 | 3,8 / 4,4 % | 4,3 / 5,5 % | |
 
-Đặt trước / tổng đơn T5: Láng Hạ 31 %, Trần Duy Hưng 19 %. Điểm đồ uống: 4,3 và 4,2 (trước 4,3 và 4,3). Thời gian từ lúc đơn
-hiện tới lúc lên kệ ở Láng Hạ T5: trung vị 4 phút 20 giây, phân vị 90 là 4 phút 55 giây (giới hạn: 5 phút, vì đơn hiện 5 phút trước khung theo BR-10).
+Điểm đồ uống: 4,3 và 4,2 (trước 4,3 và 4,3).
+
+</CaseFile>
+
+<CaseFile kind="Truy vấn" title="Số liệu từ hệ thống, tuần T5" from="BA · kết quả Lab 7.3">
+
+Đặt trước / tổng đơn 7:00–8:30: Láng Hạ 31,5 %, Trần Duy Hưng 19,0 %. Khung 7:15–8:00 đầy mỗi ngày ở cả hai quán, muộn
+nhất 7:05. Từ lúc đơn hiện tới lúc lên kệ ở Láng Hạ: trung bình 4 phút 18 giây, phân vị 90 là 4 phút 52 giây, 3,8 % đơn
+quá 5 phút (giới hạn 5 phút, vì đơn hiện 5 phút trước khung theo BR-10). Trần Duy Hưng: trung bình 3 phút 34 giây, không
+đơn nào quá 5 phút. Không tới lấy: 3,8 % và 3,4 %.
 
 </CaseFile>
 
@@ -86,7 +94,7 @@ hiện tới lúc lên kệ ở Láng Hạ T5: trung vị 4 phút 20 giây, phâ
   'Nhận ra điều kiện "3 tuần liền" **chưa** đạt: Láng Hạ mới 2 tuần.',
   'Guardrail điểm đồ uống được ghi và đang giữ.',
   'Ngoài phạm vi ghi rõ "lần sau" hay "không": tích điểm, API POS, giao hàng…',
-  'Rủi ro thời gian pha ở Láng Hạ (phân vị 90 sát 5 phút) được nêu, có người theo dõi.',
+  'Rủi ro máy pha ở Láng Hạ (3,8 % đơn lên kệ quá 5 phút) được nêu, có người theo dõi.',
   'Có ngưỡng mở rộng **và** ngưỡng dừng.',
   'Ghi rõ quyết định nào cần anh Quân trong buổi 15/3.',
 ]} />
@@ -128,7 +136,7 @@ phút; tối đa 15 ly/đơn; không tới sau 30 phút = không nhận → [BR-
 
 | Rủi ro | Người theo dõi | Cách giảm |
 | --- | --- | --- |
-| Máy thành nút thắt khi tăng sức chứa (Láng Hạ phân vị 90 = 4:55, sát 5:00) | Chị Lan | Không tăng quá 10 ly; theo dõi hằng ngày |
+| Máy thành nút thắt khi tăng sức chứa (Láng Hạ: phân vị 90 = 4:52, 3,8 % đơn quá 5 phút) | Chị Lan | Không tăng quá 10 ly; theo dõi hằng ngày |
 | Trần Duy Hưng chưa đạt; đối thủ có app gần đó | Anh Đức | Thử 10 ly từ 15/3 như Láng Hạ |
 | Quán mới chỉ 1 máy | Anh Tuấn | Đợt 1 chỉ chọn 4 quán có 2 máy |
 | Phụ thuộc SaoPOS, hợp đồng hết 9/2027 | Chị Hà | Đưa yêu cầu API vào đàm phán |
