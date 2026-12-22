@@ -7,17 +7,26 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 ## Trang này dành cho ai?
 
-- Bạn biết **C cơ bản** và dùng được **dòng lệnh Linux** (cd, ls, grep, sửa file bằng vim/nano).
-- Bạn muốn trở thành **BSP / firmware / embedded Linux developer**, hoặc đang làm mà muốn hiểu
-  "phía dưới" Yocto thực sự xảy ra chuyện gì.
-- Bạn làm **phần mềm** nói chung và muốn nền DSA chắc tay (track DSA), muốn bước sang **vi điều khiển và RTOS**
-  (track RTOS), hoặc muốn thiết kế **hệ thống web chịu tải** (track System design).
-- Bạn **chưa cần có board**. Ta sẽ dùng QEMU (máy ảo giả lập ARM) cho đến khi bắt buộc phải có phần cứng.
+Mỗi track có điểm xuất phát riêng — chọn track theo việc bạn muốn làm:
+
+| Bạn muốn… | Track | Cần biết trước |
+| --- | --- | --- |
+| Làm **BSP / firmware / embedded Linux**, hiểu "phía dưới" Yocto | [BSP & Firmware](../bsp/00-getting-started/01-what-is-bsp/) | C cơ bản, dòng lệnh Linux |
+| Có nền **cấu trúc dữ liệu & giải thuật** chắc tay | [DSA](../dsa/) | Một trong C, C++, Rust, Python |
+| Bước sang **vi điều khiển và RTOS** | [RTOS](../rtos/) | C cơ bản |
+| Thiết kế **hệ thống web chịu tải** | [System design](../system-design/) | Python cơ bản |
+| Làm **IT Business Analyst** trong dự án phần mềm | [Business analysis](../business-analysis/) | Không cần code |
+| Hiểu **AI** từ nền tảng tới LLM | [AI nền tảng](../ai/) | Python cơ bản, toán phổ thông |
+| Giữ **tiếng Anh** mỗi ngày | [Tiếng Anh](../english/) | Tiếng Anh giao tiếp cơ bản |
+| Học **tiếng Trung** từ đầu | [Tiếng Trung](../chinese/) | Không cần gì |
+
+Bạn **không cần mua board** nào: phần cứng được giả lập bằng QEMU cho tới khi bắt buộc phải có (Raspberry Pi 4 ở
+cuối track BSP, không bắt buộc).
 
 ## Triết lý: lab trước, thuộc lòng sau
 
-Embedded Linux có rất nhiều khái niệm (bootloader, device tree, toolchain, sysroot, recipe, layer...).
-Đọc định nghĩa thì nhanh quên. Vì vậy mỗi khái niệm ở đây đều đi kèm một việc **bạn tự tay làm**
+Kỹ thuật nào cũng có rất nhiều khái niệm (bootloader, device tree, scheduler, cache, gradient...). Đọc định nghĩa thì
+nhanh quên. Vì vậy mỗi khái niệm ở đây đều đi kèm một việc **bạn tự tay làm**
 và một **kết quả bạn nhìn thấy được** trên màn hình.
 
 ## Cấu trúc một bài lab
@@ -40,6 +49,14 @@ Mỗi bài lab đều theo cùng một khuôn:
 - Khi copy lệnh, **đừng copy ký tự `$`**.
 - `~/yocto` là thư mục làm việc chung cho mọi lab Yocto.
 </Aside>
+
+Hai track ngoại ngữ đi theo cùng tinh thần, chỉ khác "lab" là **nói thành tiếng**: nghe mẫu, nói theo, ghi âm và so.
+
+## Track BSP & Firmware
+
+Track đầu tiên dạy làm **BSP với Yocto**: quá trình boot, cross-compile, layer và recipe, tuỳ biến image, kernel, device
+tree, U-Boot, BSP layer và MACHINE riêng, driver, SDK và debug, rồi OTA và secure boot. Một máy ảo `mylab-qemu` đi xuyên
+suốt; cuối track chạy được trên Raspberry Pi 4. Xem [lộ trình chi tiết](#lộ-trình-track-bsp--firmware) ở cuối trang.
 
 ## Track DSA
 

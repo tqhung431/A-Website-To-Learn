@@ -301,7 +301,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tech Lab — Học BSP, DSA, RTOS, system design, IT BA, AI, tiếng Anh và tiếng Trung</title>
+    <title>Lab Tự Học — Học BSP, DSA, RTOS, system design, IT BA, AI, tiếng Anh và tiếng Trung</title>
     <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, system design cho hệ thống web, business analysis cho dự án phần mềm, AI nền tảng từ hồi quy tới LLM và RAG, cùng tiếng Anh mỗi ngày một cụm từ và tiếng Trung từ con số 0, viết bằng tiếng Việt. Mỗi bài là một lab chạy được hoặc một bài luyện nói có giọng đọc." />
     <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <script is:inline>
@@ -317,9 +317,9 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 
     <header class="nav">
       <div class="wrap nav__inner">
-        <a class="brand" href={`${base}/`} aria-label="Tech Lab — trang chủ">
+        <a class="brand" href={`${base}/`} aria-label="Lab Tự Học — trang chủ">
           <span class="brand__mark" set:html={logo} />
-          <span>Tech Lab</span>
+          <span>Lab Tự Học</span>
         </a>
         <nav class="nav__links" aria-label="Chính">
           <a href={url('introduction')}>BSP</a>
@@ -694,13 +694,14 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
             <a class="btn btn--primary" href={firstLab}>Dựng máy host <span aria-hidden="true">→</span></a>
             <a class="btn btn--ghost" href={firstPage('dsa/00-getting-started')}>Hoặc bắt đầu DSA</a>
           </div>
+          <p class="final__lang">Học ngoại ngữ? <a href={url('english/today')}>Cụm từ tiếng Anh hôm nay</a> · <a href={url('chinese')}>Tiếng Trung từ con số 0</a></p>
         </div>
       </section>
     </main>
 
     <footer class="foot">
       <div class="wrap foot__inner">
-        <span class="brand brand--sm"><span class="brand__mark" set:html={logo} />Tech Lab</span>
+        <span class="brand brand--sm"><span class="brand__mark" set:html={logo} />Lab Tự Học</span>
         <nav aria-label="Chân trang">
           <a href={url('introduction')}>Giới thiệu</a>
           <a href={url('contributing')}>Đóng góp</a>
@@ -1172,6 +1173,9 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .tones4__c b { font: 400 1.9rem / 1 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; color: var(--el-text); }
   .tones4__c i { font: 500 var(--el-text-sm) var(--el-font-mono); font-style: normal; color: var(--el-text-muted); }
   .card--zh:hover .tones4__c svg { stroke: var(--el-accent-strong); }
+
+  .final__lang { margin: var(--el-space-6) 0 0; color: var(--el-text-muted); }
+  .final__lang a { color: var(--el-accent-strong); font-weight: 600; text-underline-offset: 0.2em; }
 
   /* How + quote */
   .how { padding-block: var(--el-section); }

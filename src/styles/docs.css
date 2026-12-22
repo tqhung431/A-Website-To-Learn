@@ -266,6 +266,8 @@ h1#_top {
   border: 1px solid var(--el-border);
   border-radius: var(--el-radius-md);
   background: var(--el-surface);
+  /* Long identifiers (configMAX_SYSCALL_INTERRUPT_PRIORITY) must wrap, not widen the page on a phone. */
+  overflow-wrap: anywhere;
 }
 .quiz-eyebrow {
   margin: 0 0 0.4rem;

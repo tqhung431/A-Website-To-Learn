@@ -22,7 +22,7 @@ export default defineConfig({
   redirects: withBase(redirects),
   integrations: [
     starlight({
-      title: 'Tech Lab',
+      title: 'Lab Tự Học',
       description: 'Học BSP, Yocto, firmware, DSA, RTOS, system design, IT business analysis và AI nền tảng theo dạng lab, cùng tiếng Anh mỗi ngày một cụm từ và tiếng Trung từ con số 0 — bằng tiếng Việt.',
       // The site content is Vietnamese; the repository (folders, code, docs) is English.
       defaultLocale: 'root',

@@ -247,10 +247,10 @@
 .shadow__vi { color: var(--el-text-muted); font-size: var(--el-text-sm); }
 
 /* ---------- Chinese: vocabulary ---------- */
-.vocab { margin: 1.25rem 0; }
+.vocab { margin: 1.25rem 0; min-width: 0; max-width: 100%; }
 .vocab__bar { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.5rem; }
 .vocab__title { margin-right: auto; }
-.vocab__scroll { overflow-x: auto; border: 1px solid var(--el-border); border-radius: var(--el-radius-sm); }
+.vocab__scroll { position: relative; max-width: 100%; overflow-x: auto; border: 1px solid var(--el-border); border-radius: var(--el-radius-sm); }
 .vocab table { width: 100%; border-collapse: collapse; margin: 0; font-size: var(--el-text-sm); display: table; }
 .vocab th, .vocab td { padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--el-border); text-align: left; vertical-align: middle; }
 .vocab tr:last-child td { border-bottom: 0; }
@@ -259,6 +259,10 @@
 .vocab td.py { color: var(--el-accent-strong); white-space: nowrap; }
 .vocab td.hv { color: var(--el-text-muted); font-style: italic; }
 .vocab td:last-child { width: 2.5rem; }
+@media (max-width: 400px) {
+  .vocab th, .vocab td { padding: 0.4rem 0.35rem; }
+  .vocab td.zh { font-size: 1.25rem; }
+}
 .vocab.hide-vi td[data-col='vi']:not(.peek), .vocab.hide-py td[data-col='py']:not(.peek) {
   color: transparent;
   background: repeating-linear-gradient(-45deg, var(--el-surface), var(--el-surface) 6px, var(--el-surface-2) 6px, var(--el-surface-2) 12px);
