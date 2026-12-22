@@ -70,6 +70,12 @@ test.describe('English daily phrase', () => {
     await expect(page.locator('.phrase__en')).toContainText(phrases[6].phrase);
     await page.goto('english/today/#ngay-99'); // a future day opens today instead
     await expect(page.locator('.daily__no')).toHaveText('Ngày 8');
+
+    // Day 181 (20 June 2027) is the first phrase of the second batch.
+    await page.clock.setFixedTime(new Date(2027, 5, 20, 8, 0));
+    await page.goto('english/today/');
+    await expect(page.locator('.daily__no')).toHaveText('Ngày 181');
+    await expect(page.locator('.phrase__en')).toContainText(phrases[180].phrase);
     expect(errors).toEqual([]);
   });
 
