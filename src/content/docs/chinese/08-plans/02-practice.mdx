@@ -1,0 +1,54 @@
+---
+title: Luyện nói — hẹn gặp, gọi điện
+description: Nhập vai từ chối khéo và hẹn lại, nghe lời mời, xếp câu có 一起 và 给, nói theo gợi ý.
+sidebar:
+  order: 2
+---
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import ListenQuiz from '../../../../components/lang/ListenQuiz.astro';
+import BuildSentence from '../../../../components/lang/BuildSentence.astro';
+import SayIt from '../../../../components/lang/SayIt.astro';
+
+<VoiceBar lang="zh-CN" />
+
+## 1. Nhập vai: từ chối và hẹn lại
+
+Một người bạn gọi rủ bạn đi xem phim tối nay, nhưng bạn bận. Từ chối khéo và hẹn ngày khác.
+
+<Dialogue roles={['你 Bạn', '朋友 Bạn bè']} lines={[
+  [1, '喂，今天晚上你有空吗？', 'Wéi, jīntiān wǎnshang nǐ yǒu kòng ma?', 'A lô, tối nay bạn rảnh không?'],
+  [0, '什么事？', 'Shénme shì?', 'Có chuyện gì thế?'],
+  [1, '我们一起去看电影吧！', 'Wǒmen yìqǐ qù kàn diànyǐng ba!', 'Mình cùng đi xem phim nhé!'],
+  [0, '不好意思，今天晚上我要加班。', 'Bù hǎoyìsi, jīntiān wǎnshang wǒ yào jiābān.', 'Ngại quá, tối nay tôi phải tăng ca.', ['不好意思，今天晚上我有事。']],
+  [1, '那明天呢？', 'Nà míngtiān ne?', 'Thế còn ngày mai?'],
+  [0, '明天可以。几点见？', 'Míngtiān kěyǐ. Jǐ diǎn jiàn?', 'Mai thì được. Mấy giờ gặp?', ['明天有空。几点见？']],
+  [1, '晚上七点，在电影院门口。', 'Wǎnshang qī diǎn, zài diànyǐngyuàn ménkǒu.', 'Bảy giờ tối, ở cổng rạp chiếu phim.'],
+  [0, '好的，明天见！', 'Hǎo de, míngtiān jiàn!', 'Được, mai gặp nhé!'],
+]} />
+
+Từ mới: 要 + động từ = *phải, sẽ* (要加班 phải tăng ca), 加班 *jiābān* (tăng ca — *gia ban*), 那 *nà* (thế thì), 电影院 *diànyǐngyuàn*
+(rạp chiếu phim — *điện ảnh viện*).
+
+## 2. Nghe hiểu
+
+<ListenQuiz zh="你什么时候有空？" py="Nǐ shénme shíhou yǒu kòng?" options={['Khi nào bạn rảnh?', 'Bây giờ bạn rảnh không?', 'Bạn bận đến mấy giờ?']} answer={0} />
+<ListenQuiz zh="我一会儿给你打电话。" py="Wǒ yíhuìr gěi nǐ dǎ diànhuà." options={['Lát nữa tôi gọi cho bạn.', 'Bạn gọi cho tôi lát nữa nhé.', 'Hôm qua tôi đã gọi cho bạn.']} answer={0} />
+<ListenQuiz zh="对不起，我明天不能来。" py="Duìbuqǐ, wǒ míngtiān bù néng lái." options={['Xin lỗi, mai tôi không đến được.', 'Xin lỗi, hôm nay tôi không đến được.', 'Xin lỗi, mai tôi đến muộn.']} answer={0} />
+
+## 3. Xếp câu
+
+<BuildSentence vi="Cuối tuần mình cùng đi chạy bộ nhé!" words={['周末', '我们', '一起', '去', '跑步', '吧']} py="Zhōumò wǒmen yìqǐ qù pǎobù ba!" alt={['我们周末一起去跑步吧']} />
+<BuildSentence vi="Tối nay tôi gọi điện cho bạn." words={['今天晚上', '我', '给', '你', '打', '电话']} py="Jīntiān wǎnshang wǒ gěi nǐ dǎ diànhuà." alt={['我今天晚上给你打电话']} />
+<BuildSentence vi="Tôi biết nói một chút tiếng Trung." words={['我', '会', '说', '一点儿', '中文']} py="Wǒ huì shuō yìdiǎnr Zhōngwén." />
+
+## 4. Nói theo gợi ý
+
+<SayIt items={[
+  { vi: 'Tối mai bạn rảnh không?', zh: '你明天晚上有空吗？', py: 'Nǐ míngtiān wǎnshang yǒu kòng ma?' },
+  { vi: 'Mình cùng đi ăn nhé!', zh: '我们一起去吃饭吧！', py: 'Wǒmen yìqǐ qù chī fàn ba!' },
+  { vi: 'Bảy giờ gặp ở ga tàu điện, được không?', zh: '七点在地铁站见，怎么样？', py: 'Qī diǎn zài dìtiě zhàn jiàn, zěnmeyàng?' },
+  { vi: 'Ngại quá, tôi có việc.', zh: '不好意思，我有事。', py: 'Bù hǎoyìsi, wǒ yǒu shì.' },
+  { vi: 'Để lần sau nhé!', zh: '下次吧！', py: 'Xià cì ba!' },
+  { vi: 'A lô, xin hỏi Minh có đó không?', zh: '喂，请问王明在吗？', py: 'Wéi, qǐngwèn Wáng Míng zài ma?' },
+]} />

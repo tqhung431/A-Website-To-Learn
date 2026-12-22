@@ -1,0 +1,62 @@
+---
+title: Luyện thanh điệu
+description: Nghe và phân biệt bốn thanh tiếng Trung, luyện cặp thanh và biến điệu bằng bài tập có giọng đọc.
+sidebar:
+  order: 2
+---
+import { Aside } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import ToneDrill from '../../../../components/lang/ToneDrill.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+import ListenQuiz from '../../../../components/lang/ListenQuiz.astro';
+import Say from '../../../../components/lang/Say.astro';
+
+Mười lăm phút mỗi ngày trong tuần đầu, tai bạn sẽ quen bốn thanh. Trang này có ba bài: nghe một âm tiết và đoán thanh, luyện
+**cặp thanh** (vì trong từ hai âm tiết, thanh nghe khác khi đứng riêng), và nghe hiểu vài từ đầu tiên.
+
+<VoiceBar lang="zh-CN" />
+
+## Bài 1 — Nghe và chọn thanh
+
+Bấm **Nghe âm**, chọn thanh, rồi bấm **Âm tiếp theo**. Làm đến khi đúng 9 trên 10 liên tiếp.
+
+<ToneDrill items={[
+  ['妈', 'mā', 1], ['麻', 'má', 2], ['马', 'mǎ', 3], ['骂', 'mà', 4],
+  ['七', 'qī', 1], ['骑', 'qí', 2], ['起', 'qǐ', 3], ['气', 'qì', 4],
+  ['汤', 'tāng', 1], ['糖', 'táng', 2], ['躺', 'tǎng', 3], ['烫', 'tàng', 4],
+  ['衣', 'yī', 1], ['姨', 'yí', 2], ['椅', 'yǐ', 3], ['意', 'yì', 4],
+  ['乌', 'wū', 1], ['无', 'wú', 2], ['五', 'wǔ', 3], ['雾', 'wù', 4],
+  ['飞', 'fēi', 1], ['肥', 'féi', 2], ['匪', 'fěi', 3], ['费', 'fèi', 4],
+]} />
+
+<Aside type="tip" title="Không nghe ra thanh 2 và thanh 3?">
+Đây là cặp khó nhất. Thanh 2 **đi lên ngay** từ đầu; thanh 3 **xuống trước** rồi mới lên (hoặc chỉ xuống thấp). Nghe chậm
+từng cặp: <Say text="麻" show /> và <Say text="马" show />, <Say text="糖" show /> và <Say text="躺" show />.
+</Aside>
+
+## Bài 2 — Cặp thanh trong từ hai âm tiết
+
+Phần lớn từ tiếng Trung có hai âm tiết. Shadow từng từ: nghe, nói đè theo ba lần, ghi âm và so sánh. Để ý từ có hai thanh 3
+(你好, 很好): thanh 3 đầu đọc thành thanh 2.
+
+<Shadow lang="zh-CN" text="中国" sub="Zhōngguó · 1 + 2" vi="Trung Quốc" />
+<Shadow lang="zh-CN" text="咖啡" sub="kāfēi · 1 + 1" vi="cà phê" />
+<Shadow lang="zh-CN" text="学生" sub="xuésheng · 2 + nhẹ" vi="học sinh" />
+<Shadow lang="zh-CN" text="越南" sub="Yuènán · 4 + 2" vi="Việt Nam" />
+<Shadow lang="zh-CN" text="你好" sub="nǐ hǎo → ní hǎo · 3 + 3" vi="xin chào" />
+<Shadow lang="zh-CN" text="谢谢" sub="xièxie · 4 + nhẹ" vi="cảm ơn" />
+<Shadow lang="zh-CN" text="工作" sub="gōngzuò · 1 + 4" vi="công việc, làm việc" />
+<Shadow lang="zh-CN" text="电话" sub="diànhuà · 4 + 4" vi="điện thoại" />
+
+## Bài 3 — Biến điệu trong câu ngắn
+
+<Shadow lang="zh-CN" text="我很好。" sub="Wǒ hěn hǎo. → Wó hén hǎo." vi="Tôi khoẻ. (Ba thanh 3 liền nhau: hai thanh đầu thành thanh 2.)" />
+<Shadow lang="zh-CN" text="不是。" sub="Bú shì." vi="Không phải." />
+<Shadow lang="zh-CN" text="一个人。" sub="Yí ge rén." vi="Một người." />
+
+## Nghe hiểu
+
+<ListenQuiz zh="谢谢" py="xièxie" options={['cảm ơn', 'xin chào', 'tạm biệt']} answer={0} />
+<ListenQuiz zh="越南" py="Yuènán" options={['Việt Nam', 'Trung Quốc', 'Hà Nội']} answer={0} />
+<ListenQuiz zh="咖啡" py="kāfēi" options={['cà phê', 'trà', 'nước']} answer={0} />
+<ListenQuiz zh="再见" py="zàijiàn" options={['tạm biệt', 'cảm ơn', 'xin lỗi']} answer={0} />

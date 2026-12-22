@@ -1,0 +1,80 @@
+---
+title: Bài cuối — giới thiệu bản thân trong một phút
+description: Ghép mọi module thành một đoạn tự giới thiệu một phút, luyện nói trôi chảy, và lộ trình học tiếp sau track này.
+sidebar:
+  order: 2
+---
+import { Aside, Steps } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+import SayIt from '../../../../components/lang/SayIt.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+Mục tiêu cuối track: nói **một phút không dừng** về bản thân — tên, quê, gia đình, công việc, một ngày, sở thích, vì sao học
+tiếng Trung. Đoạn này dùng lại kiến thức của mọi module, và là câu mở đầu của gần như mọi cuộc trò chuyện với người mới quen.
+
+<VoiceBar lang="zh-CN" />
+
+## Đoạn mẫu
+
+Shadow từng câu trước, rồi cả đoạn. Sau đó thay thông tin của bạn vào và tập đến khi nói liền được.
+
+<Shadow lang="zh-CN" text="大家好！我叫阮兰，今年二十八岁，是越南人。" sub="Dàjiā hǎo! Wǒ jiào Ruǎn Lán, jīnnián èrshíbā suì, shì Yuènán rén." vi="Chào mọi người! Tôi tên Nguyễn Lan, năm nay 28 tuổi, là người Việt Nam." />
+<Shadow lang="zh-CN" text="我家有四口人：爸爸、妈妈、弟弟和我。" sub="Wǒ jiā yǒu sì kǒu rén: bàba, māma, dìdi hé wǒ." vi="Nhà tôi có bốn người: bố, mẹ, em trai và tôi." />
+<Shadow lang="zh-CN" text="我是软件工程师，在胡志明市的一家公司工作。" sub="Wǒ shì ruǎnjiàn gōngchéngshī, zài Húzhìmíng Shì de yì jiā gōngsī gōngzuò." vi="Tôi là kỹ sư phần mềm, làm việc ở một công ty tại TP Hồ Chí Minh." />
+<Shadow lang="zh-CN" text="我每天早上七点起床，九点上班。" sub="Wǒ měitiān zǎoshang qī diǎn qǐchuáng, jiǔ diǎn shàngbān." vi="Mỗi sáng tôi dậy lúc bảy giờ, chín giờ vào làm." />
+<Shadow lang="zh-CN" text="周末我喜欢跑步、看书，有时候和朋友去喝咖啡。" sub="Zhōumò wǒ xǐhuan pǎobù, kàn shū, yǒu shíhou hé péngyou qù hē kāfēi." vi="Cuối tuần tôi thích chạy bộ, đọc sách, thỉnh thoảng đi uống cà phê với bạn." />
+<Shadow lang="zh-CN" text="我们公司有很多中国客户，所以我在学习中文。" sub="Wǒmen gōngsī yǒu hěn duō Zhōngguó kèhù, suǒyǐ wǒ zài xuéxí Zhōngwén." vi="Công ty tôi có nhiều khách hàng Trung Quốc, nên tôi đang học tiếng Trung." />
+<Shadow lang="zh-CN" text="我的中文不太好，请多多指教！" sub="Wǒ de Zhōngwén bú tài hǎo, qǐng duōduō zhǐjiào!" vi="Tiếng Trung của tôi chưa tốt lắm, mong mọi người chỉ bảo thêm!" />
+
+Từ mới: 大家 *dàjiā* (mọi người — *đại gia*), 很多 (rất nhiều), 客户 *kèhù* (khách hàng — *khách hộ*), 所以 *suǒyǐ* (nên — *sở
+dĩ*), 请多多指教 *qǐng duōduō zhǐjiào* (câu khiêm tốn quen thuộc khi giới thiệu: “mong được chỉ giáo”).
+
+## Đoạn của bạn
+
+<Steps>
+
+1. Viết ra giấy (hoặc ghi chú) bảy câu như trên, thay thông tin của bạn. Dùng bảng từ vựng của các module.
+2. Đọc to từng câu ba lần, kiểm tra từng câu bằng nút Chấm phát âm ở trang nào có câu tương tự.
+3. Nói cả đoạn, ghi âm bằng điện thoại. Nghe lại: chỗ nào bạn dừng lâu?
+4. Mỗi ngày nói một lần, không nhìn giấy. Sau một tuần, bạn sẽ nói trôi chảy.
+
+</Steps>
+
+## Phản xạ nhanh
+
+Người mới quen thường hỏi những câu này. Trả lời **ngay**, không cần nghĩ — đó là mục tiêu.
+
+<SayIt title="Trả lời nhanh" items={[
+  { vi: '(Họ hỏi 你叫什么名字？) — Tôi tên Nguyễn Lan.', zh: '我叫阮兰。', py: 'Wǒ jiào Ruǎn Lán.' },
+  { vi: '(你是哪国人？) — Tôi là người Việt Nam.', zh: '我是越南人。', py: 'Wǒ shì Yuènán rén.' },
+  { vi: '(你做什么工作？) — Tôi là kỹ sư phần mềm.', zh: '我是软件工程师。', py: 'Wǒ shì ruǎnjiàn gōngchéngshī.' },
+  { vi: '(你的中文很好！) — Đâu có, tôi mới học.', zh: '哪里哪里，我刚开始学。', py: 'Nǎli nǎli, wǒ gāng kāishǐ xué.', alt: ['哪里哪里。'] },
+  { vi: '(你学中文多长时间了？) — Ba tháng rồi.', zh: '三个月了。', py: 'Sān ge yuè le.' },
+  { vi: '(Không nghe rõ) — Xin lỗi, bạn nói chậm một chút được không?', zh: '对不起，你能说慢一点儿吗？', py: 'Duìbuqǐ, nǐ néng shuō màn yìdiǎnr ma?' },
+  { vi: '(Không hiểu một từ) — … nghĩa là gì?', zh: '这是什么意思？', py: 'Zhè shì shénme yìsi?' },
+]} />
+
+<Aside type="tip" title="Hai câu cứu cánh">
+**你能说慢一点儿吗？** (nói chậm chút được không?) và **…是什么意思？** (… nghĩa là gì?) giúp bạn duy trì mọi cuộc trò chuyện
+dù chưa hiểu hết. Học thuộc hai câu này trước tất cả.
+</Aside>
+
+## Học tiếp sau track này
+
+- **HSK 1 → HSK 2**: track này phủ gần hết từ vựng HSK 1 và một phần HSK 2. Muốn có chứng chỉ, ôn theo danh sách từ HSK chính
+  thức và làm đề mẫu.
+- **Nghe nhiều hơn**: video ngắn có phụ đề tiếng Trung (vlog đời sống, nấu ăn), bật tốc độ 0,75×. Khi nghe ra một câu hay, dừng
+  lại và shadow câu đó.
+- **Nói với người thật**: ứng dụng trao đổi ngôn ngữ, đồng nghiệp người Trung Quốc. Bắt đầu bằng đoạn giới thiệu một phút ở
+  trên.
+- **Gõ tiếng Trung**: thêm bàn phím *Pinyin giản thể* trên điện thoại, gõ pinyin không dấu rồi chọn chữ. Nhắn tin bằng tiếng
+  Trung là cách tốt nhất để nhận mặt chữ.
+
+<Quiz
+  q="Người Trung Quốc khen 你的中文很好！. Câu trả lời khiêm tốn, tự nhiên nhất là…"
+  options={['哪里哪里。', '对，我的中文很好。', '谢谢，我是越南人。']}
+  answer={0}
+>
+哪里哪里 (nǎli nǎli — “đâu có, đâu có”) là cách đáp khiêm tốn quen thuộc. Ngày nay nói 谢谢 cũng hoàn toàn được.
+</Quiz>

@@ -1,0 +1,115 @@
+---
+title: Hẹn gặp và gọi điện
+description: Rủ đi chơi, hẹn giờ và chỗ, từ chối khéo, gọi điện — 有空, 一起…吧, 什么时候, 能 / 会 / 可以, 喂.
+sidebar:
+  order: 1
+---
+import { Aside } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Vocab from '../../../../components/lang/Vocab.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+**Sau bài này bạn nói được:** mai bạn rảnh không, cùng đi ăn nhé, mấy giờ gặp ở đâu, xin lỗi hôm đó tôi bận, để lần sau; nghe
+và gọi một cuộc điện thoại đơn giản.
+
+<VoiceBar lang="zh-CN" />
+
+## Từ vựng
+
+<Vocab words={[
+  ['有空', 'yǒu kòng', 'hữu không', 'rảnh'],
+  ['一起', 'yìqǐ', 'nhất khởi', 'cùng nhau'],
+  ['什么时候', 'shénme shíhou', '', 'khi nào'],
+  ['见面', 'jiànmiàn', 'kiến diện', 'gặp mặt'],
+  ['等', 'děng', 'đẳng', 'đợi'],
+  ['能', 'néng', 'năng', 'có thể (điều kiện cho phép)'],
+  ['会', 'huì', 'hội', 'biết (làm gì); sẽ'],
+  ['可以', 'kěyǐ', 'khả dĩ', 'được phép, có thể'],
+  ['不好意思', 'bù hǎoyìsi', '', 'xin lỗi, ngại quá'],
+  ['下次', 'xià cì', 'hạ thứ', 'lần sau'],
+  ['没问题', 'méi wèntí', 'một vấn đề', 'không vấn đề gì'],
+  ['打电话', 'dǎ diànhuà', 'đả điện thoại', 'gọi điện'],
+  ['喂', 'wéi', '', 'a lô'],
+  ['给', 'gěi', 'cấp', 'cho, tới (ai)'],
+  ['时间', 'shíjiān', 'thời gian', 'thời gian'],
+  ['怎么样', 'zěnmeyàng', '', 'thế nào'],
+]} />
+
+## Mẫu câu
+
+### 1. Rủ: 有空吗？ — 一起 … 吧！
+
+<Shadow lang="zh-CN" text="你明天晚上有空吗？" sub="Nǐ míngtiān wǎnshang yǒu kòng ma?" vi="Tối mai bạn rảnh không?" />
+<Shadow lang="zh-CN" text="我们一起去吃火锅吧！" sub="Wǒmen yìqǐ qù chī huǒguō ba!" vi="Mình cùng đi ăn lẩu nhé!" />
+
+一起 đứng **trước** động từ: *cùng + đi ăn*. 吧 biến câu thành lời rủ.
+
+### 2. Hẹn giờ và chỗ
+
+<Shadow lang="zh-CN" text="我们几点见？在哪儿见？" sub="Wǒmen jǐ diǎn jiàn? Zài nǎr jiàn?" vi="Mình gặp lúc mấy giờ? Gặp ở đâu?" />
+<Shadow lang="zh-CN" text="七点在地铁站见，怎么样？" sub="Qī diǎn zài dìtiě zhàn jiàn, zěnmeyàng?" vi="Bảy giờ gặp ở ga tàu điện, được không?" />
+<Shadow lang="zh-CN" text="没问题，不见不散！" sub="Méi wèntí, bú jiàn bú sàn!" vi="Không vấn đề, không gặp không về!" />
+
+Câu hỏi đề xuất: đưa ra ý, rồi thêm **怎么样？** (thế nào?) ở cuối.
+
+### 3. Từ chối khéo
+
+<Shadow lang="zh-CN" text="不好意思，明天我有事。" sub="Bù hǎoyìsi, míngtiān wǒ yǒu shì." vi="Ngại quá, mai tôi có việc." />
+<Shadow lang="zh-CN" text="下次吧！" sub="Xià cì ba!" vi="Để lần sau nhé!" />
+
+有事 *yǒu shì* = có việc bận, đủ lịch sự mà không cần giải thích thêm.
+
+### 4. 能, 会, 可以 — ba kiểu “có thể”
+
+| Từ | Nghĩa | Ví dụ |
+| --- | --- | --- |
+| 会 | **biết** làm (học mới biết) | 我会说一点儿中文。 *Tôi biết nói chút tiếng Trung.* |
+| 能 | **có thể** (điều kiện, khả năng lúc đó) | 明天我不能来。 *Mai tôi không đến được.* |
+| 可以 | **được phép** / xin phép | 我可以进来吗？ *Tôi vào được không?* |
+
+<Shadow lang="zh-CN" text="我会说一点儿中文。" sub="Wǒ huì shuō yìdiǎnr Zhōngwén." vi="Tôi biết nói một chút tiếng Trung." />
+
+### 5. Gọi điện
+
+<Shadow lang="zh-CN" text="喂，你好！请问王明在吗？" sub="Wéi, nǐ hǎo! Qǐngwèn Wáng Míng zài ma?" vi="A lô, xin chào! Xin hỏi Vương Minh có đó không?" />
+<Shadow lang="zh-CN" text="我一会儿给你打电话。" sub="Wǒ yíhuìr gěi nǐ dǎ diànhuà." vi="Lát nữa tôi gọi cho bạn." />
+
+**给 + người + 打电话** = gọi điện **cho ai** — người nhận đứng **trước** động từ, ngược tiếng Việt.
+
+<Aside type="tip" title="喂 trên điện thoại">
+Nhấc máy, người Trung Quốc nói **喂** *wéi* (thanh 2, như a lô). Trên điện thoại, 喂 thường đọc thanh 2; trong lời gọi người
+khác ngoài đời (“này!”) nó là thanh 4 *wèi* và hơi thiếu lịch sự.
+</Aside>
+
+## Hội thoại: rủ đi ăn lẩu
+
+<Dialogue title="一起吃火锅吧！ — Cùng đi ăn lẩu nhé!" roles={['兰 Lan', '王明 Minh']} lines={[
+  [0, '喂，王明，你星期六有空吗？', 'Wéi, Wáng Míng, nǐ xīngqīliù yǒu kòng ma?', 'A lô, Minh, thứ Bảy bạn rảnh không?'],
+  [1, '星期六上午有事，下午有空。什么事？', 'Xīngqīliù shàngwǔ yǒu shì, xiàwǔ yǒu kòng. Shénme shì?', 'Sáng thứ Bảy có việc, chiều thì rảnh. Có chuyện gì thế?'],
+  [0, '我们一起去吃火锅吧！', 'Wǒmen yìqǐ qù chī huǒguō ba!', 'Mình cùng đi ăn lẩu nhé!'],
+  [1, '好啊！几点？在哪儿见？', 'Hǎo a! Jǐ diǎn? Zài nǎr jiàn?', 'Được đó! Mấy giờ? Gặp ở đâu?'],
+  [0, '晚上六点半，在公司门口见，怎么样？', 'Wǎnshang liù diǎn bàn, zài gōngsī ménkǒu jiàn, zěnmeyàng?', 'Sáu rưỡi tối, gặp ở cổng công ty, được không?'],
+  [1, '没问题。我能带一个朋友吗？', 'Méi wèntí. Wǒ néng dài yí ge péngyou ma?', 'Không vấn đề. Mình dẫn theo một người bạn được không?'],
+  [0, '当然可以！不见不散！', 'Dāngrán kěyǐ! Bú jiàn bú sàn!', 'Tất nhiên là được! Không gặp không về!'],
+]} />
+
+Từ mới: 火锅 *huǒguō* (lẩu — *hoả oa*), 门口 *ménkǒu* (cổng, cửa — *môn khẩu*), 带 *dài* (dẫn theo, mang theo — *đới*), 当然
+*dāngrán* (tất nhiên — *đương nhiên*).
+
+<Quiz
+  q="Bạn muốn xin phép: “Tôi ngồi đây được không?” Dùng từ nào?"
+  options={['我可以坐这儿吗？', '我会坐这儿吗？', '我坐这儿会吗？']}
+  answer={0}
+>
+Xin phép → **可以**. 会 là *biết làm* (kỹ năng) hoặc *sẽ*: 我会坐这儿吗 nghe như “Tôi sẽ ngồi đây à?”.
+</Quiz>
+
+<Quiz
+  q="“Tối nay tôi gọi điện cho bạn.” Câu nào đúng?"
+  options={['今天晚上我给你打电话。', '今天晚上我打电话你。', '我打电话今天晚上给你。']}
+  answer={0}
+>
+给 + người đứng trước 打电话, thời gian đứng trước cả hai. 打电话 không nhận người làm tân ngữ trực tiếp, nên 打电话你 là sai.
+</Quiz>

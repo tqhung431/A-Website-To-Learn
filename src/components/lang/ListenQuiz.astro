@@ -1,0 +1,47 @@
+---
+/**
+ * Listening check: hear a Chinese sentence (text hidden), pick its meaning.
+ * <ListenQuiz zh="你喝什么？" py="Nǐ hē shénme?" options={['...', '...', '...']} answer={0} />
+ * Options are shuffled at build time like Quiz.astro, so write the right one anywhere.
+ */
+import { ICON } from './speech';
+import { seededOrder } from './shuffle';
+interface Props { zh: string; py: string; options: string[]; answer: number; lang?: string }
+const { zh, py, options, answer, lang = 'zh-CN' } = Astro.props;
+const order = seededOrder(zh, options.length);
+---
+<div class="quiz lq not-content" data-answer={answer}>
+  <p class="quiz-eyebrow">Nghe hiểu</p>
+  <p class="quiz-q lq__q">
+    <button type="button" class="sp-btn" data-say={zh} data-lang={lang}><Fragment set:html={ICON.play} /><span>Nghe</span></button>
+    <button type="button" class="sp-btn" data-say={zh} data-lang={lang} data-factor="0.65"><Fragment set:html={ICON.slow} /><span>Chậm</span></button>
+    <span>Câu này nghĩa là gì?</span>
+  </p>
+  <ol class="quiz-options">
+    {order.map((i) => <li><button type="button" data-idx={i}>{options[i]}</button></li>)}
+  </ol>
+  <div class="quiz-explain" hidden aria-live="polite">
+    <p class="lq__zh" lang={lang}>{zh}</p>
+    <p class="lq__py">{py}</p>
+    <slot />
+  </div>
+</div>
+<script>
+  import { enhance } from './speech';
+  for (const quiz of document.querySelectorAll<HTMLElement>('.lq:not([data-q])')) {
+    quiz.dataset.q = '1';
+    const answer = Number(quiz.dataset.answer);
+    const explain = quiz.querySelector<HTMLElement>('.quiz-explain')!;
+    quiz.querySelectorAll<HTMLButtonElement>('button[data-idx]').forEach((b) =>
+      b.addEventListener('click', () => {
+        const ok = Number(b.dataset.idx) === answer;
+        b.classList.add(ok ? 'right' : 'wrong');
+        if (ok) {
+          quiz.querySelectorAll<HTMLButtonElement>('button[data-idx]').forEach((x) => (x.disabled = true));
+          explain.hidden = false;
+        }
+      }),
+    );
+  }
+  enhance();
+</script>

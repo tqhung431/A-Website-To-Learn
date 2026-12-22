@@ -1,0 +1,98 @@
+---
+title: Cách shadowing
+description: Phương pháp shadowing 5 bước và bài luyện âm cuối, đuôi -s, -ed, nối âm, trọng âm cho người Việt.
+sidebar:
+  order: 3
+---
+import { Aside, Steps } from '@astrojs/starlight/components';
+import VoiceBar from '../../../components/lang/VoiceBar.astro';
+import Shadow from '../../../components/lang/Shadow.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+**Shadowing** là nói **đè lên** giọng mẫu, chậm hơn nửa nhịp, như một cái bóng. Khác với "nghe rồi nhắc lại", bạn không có
+thời gian dịch hay nghĩ ngữ pháp: miệng phải bắt chước luôn nhịp, trọng âm, ngữ điệu và chỗ nối âm. Làm đều mười phút mỗi
+ngày, sau vài tuần bạn sẽ nói trôi hơn và nghe ra nhiều hơn.
+
+<VoiceBar lang="en-US" />
+
+## Năm bước với một câu
+
+<Steps>
+
+1. **Nghe để hiểu.** Bấm *Nghe*, nhìn chữ và nghĩa. Chưa nói gì.
+2. **Nghe chậm, nhìn chữ.** Bấm *Chậm*: để ý âm cuối và chỗ hai từ dính vào nhau.
+3. **Nói đè, nhìn chữ.** Bấm *Shadow ×3*. Lượt đầu máy đọc hơi chậm; khi khung viền xanh hiện ra là đến lượt bạn nói theo.
+4. **Nói đè, không nhìn chữ.** Che phần chữ, chỉ nghe và nói theo. Đây là bước luyện tai.
+5. **Ghi âm và so sánh.** Bấm *Ghi âm*, nói, *Dừng*, rồi *So sánh*. Tìm **một** chỗ khác biệt (thường là âm cuối hoặc
+   trọng âm) và sửa chỗ đó ở lần sau. Mỗi lần một chỗ là đủ.
+
+</Steps>
+
+<Aside type="tip" title="Bắt chước cả giai điệu">
+Đừng cố đọc rõ từng từ như đọc chính tả. Tiếng Anh có từ mạnh (danh từ, động từ chính) và từ yếu (*to, of, a, can, and*)
+được nói rất nhanh và nhẹ. Bắt chước được *giai điệu* của câu quan trọng hơn phát âm hoàn hảo từng từ.
+</Aside>
+
+## Âm cuối — lỗi số một của người Việt
+
+Tiếng Việt có âm cuối nhưng không bật hơi, và nhiều người bỏ hẳn âm cuối tiếng Anh: *night*, *nice*, *nine* nghe như nhau.
+Trong tiếng Anh, âm cuối phân biệt nghĩa. Nghe kỹ và giữ âm cuối:
+
+<Shadow text="I need a light, not a line." vi="Tôi cần đèn, không phải dây." />
+<Shadow text="She bought five bikes last week." vi="Tuần trước cô ấy mua năm chiếc xe đạp." />
+<Shadow text="Please send the right file." vi="Vui lòng gửi đúng file." />
+
+## Đuôi -s và -es
+
+Ba cách đọc: **/s/** sau âm vô thanh (*tests, works*), **/z/** sau âm hữu thanh (*jobs, plans*), **/ɪz/** sau âm xuýt (*fixes,
+pages*). Quan trọng nhất là **có đọc**: bỏ -s là đổi số ít số nhiều.
+
+<Shadow text="He fixes bugs and writes tests every day." vi="Ngày nào anh ấy cũng sửa lỗi và viết test." />
+<Shadow text="The pages load slowly on old phones." vi="Các trang tải chậm trên điện thoại cũ." />
+
+## Đuôi -ed
+
+**/t/** sau âm vô thanh (*worked, fixed*), **/d/** sau âm hữu thanh (*played, called*), **/ɪd/** chỉ sau *t* và *d* (*started,
+needed*). Đừng đọc *worked* thành "wơ-kết".
+
+<Shadow text="I worked late and fixed the build." vi="Tôi làm muộn và sửa xong bản build." />
+<Shadow text="We started at nine and finished at noon." vi="Chúng tôi bắt đầu lúc chín giờ và xong lúc trưa." />
+
+## Nối âm
+
+Phụ âm cuối nối vào nguyên âm đầu của từ sau: *check it out* nghe như "che-ki-tao", *pick it up* như "pi-ki-tắp". Đây là lý do
+nghe phim khó hơn đọc phụ đề.
+
+<Shadow text="Check it out and let me know." vi="Xem thử rồi cho tôi biết nhé." />
+<Shadow text="Can I have an orange juice?" vi="Cho tôi một ly nước cam được không?" />
+
+## Trọng âm từ và câu
+
+Trọng âm đặt sai làm người nghe không nhận ra từ: *deVELop*, *PHOtograph*, *phoTOgraphy*, *comPUter*. Trong câu, từ mang
+thông tin mới được nhấn: *I didn't say HE took it* khác nghĩa với *I didn't say he TOOK it*.
+
+<Shadow text="We need to develop a better process." vi="Chúng ta cần xây dựng một quy trình tốt hơn." />
+<Shadow text="I didn't say he took it." vi="Tôi đâu có nói là anh ấy lấy nó." />
+
+## Từ yếu
+
+*to, for, of, and, can, a, the* thường đọc yếu, nguyên âm thành âm "ơ" ngắn (/ə/): *a cup of tea* nghe như "ơ cắp-pơ ti".
+
+<Shadow text="I'd like a cup of tea and a piece of cake." vi="Cho tôi một tách trà và một miếng bánh." />
+<Shadow text="I can do it, but not for another hour." vi="Tôi làm được, nhưng phải một tiếng nữa." />
+
+<Quiz
+  q="Đuôi -ed trong “needed” đọc thế nào?"
+  options={['/ɪd/, thành một âm tiết riêng', '/t/, như trong “worked”', '/d/, như trong “played”']}
+  answer={0}
+>
+Sau *t* và *d*, -ed thêm một âm tiết /ɪd/: *need-ed*, *start-ed*. Các trường hợp khác không thêm âm tiết.
+</Quiz>
+
+<Quiz
+  q="Ghi âm lại, bạn thấy mình đọc “I need a light” giống “I need a lie”. Bạn nên tập trung vào gì ở lần sau?"
+  options={['Giữ âm cuối /t/ của “light”', 'Nói chậm và to hơn cả câu', 'Nhấn mạnh vào từ “need”']}
+  answer={0}
+>
+Âm cuối mới là chỗ khác nghĩa. Mỗi lần chỉ sửa một chỗ: lần này là /t/ cuối.
+</Quiz>

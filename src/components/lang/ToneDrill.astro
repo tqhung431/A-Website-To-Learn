@@ -1,0 +1,70 @@
+---
+/**
+ * Tone drill: the device says a syllable; you pick tone 1–4. Keeps a score for the session.
+ * <ToneDrill items={[['妈', 'mā', 1], ['麻', 'má', 2], ...]} />
+ */
+interface Props { items: [string, string, number][]; title?: string }
+const { items, title = 'Nghe và chọn thanh' } = Astro.props;
+---
+<div class="tones not-content" data-items={JSON.stringify(items)}>
+  <p class="quiz-eyebrow">{title}</p>
+  <div class="tones__stage">
+    <button type="button" class="sp-btn tones__play">Nghe âm</button>
+    <span class="tones__score" aria-live="polite">0 / 0</span>
+  </div>
+  <div class="tones__opts" role="group" aria-label="Chọn thanh">
+    {[1, 2, 3, 4].map((t) => (
+      <button type="button" class="tones__opt" data-t={t} disabled>
+        <svg viewBox="0 0 40 28" aria-hidden="true">
+          <path d={['M4 6H36', 'M4 22L36 6', 'M4 12L18 24L36 4', 'M4 4L36 24'][t - 1]} />
+        </svg>
+        <span>Thanh {t}</span>
+      </button>
+    ))}
+  </div>
+  <p class="tones__fb" aria-live="polite"></p>
+</div>
+<script>
+  import { speak } from './speech';
+  const MARK = ['', 'ngang, cao (ˉ)', 'đi lên (ˊ)', 'xuống rồi lên (ˇ)', 'rơi mạnh (ˋ)'];
+  for (const box of document.querySelectorAll<HTMLElement>('.tones:not([data-t])')) {
+    box.dataset.t = '1';
+    const items: [string, string, number][] = JSON.parse(box.dataset.items!);
+    const play = box.querySelector<HTMLButtonElement>('.tones__play')!;
+    const opts = [...box.querySelectorAll<HTMLButtonElement>('.tones__opt')];
+    const fb = box.querySelector<HTMLElement>('.tones__fb')!;
+    const sc = box.querySelector<HTMLElement>('.tones__score')!;
+    let cur: [string, string, number] | undefined;
+    let right = 0, total = 0, answered = true, last = -1;
+    const next = () => {
+      let i: number;
+      do i = Math.floor(Math.random() * items.length); while (items.length > 1 && i === last);
+      last = i;
+      cur = items[i];
+      answered = false;
+      opts.forEach((o) => { o.disabled = false; o.classList.remove('right', 'wrong'); });
+      fb.textContent = '';
+      play.textContent = 'Nghe lại';
+    };
+    play.addEventListener('click', () => {
+      if (answered) next();
+      void speak(cur![0], 'zh-CN', 0.8);
+    });
+    opts.forEach((o) =>
+      o.addEventListener('click', () => {
+        if (!cur || answered) return;
+        answered = true;
+        total++;
+        const t = Number(o.dataset.t);
+        const ok = t === cur[2];
+        if (ok) right++;
+        o.classList.add(ok ? 'right' : 'wrong');
+        opts[cur[2] - 1].classList.add('right');
+        opts.forEach((x) => (x.disabled = true));
+        fb.innerHTML = `${ok ? 'Đúng!' : 'Chưa đúng.'} <span lang="zh-CN">${cur[0]}</span> <strong>${cur[1]}</strong> — thanh ${cur[2]}, ${MARK[cur[2]]}.`;
+        sc.textContent = `${right} / ${total}`;
+        play.textContent = 'Âm tiếp theo';
+      }),
+    );
+  }
+</script>

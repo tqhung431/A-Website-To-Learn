@@ -1,0 +1,53 @@
+---
+title: Luyện nói — mua sắm
+description: Nhập vai mua trái cây và trả giá, nghe giá tiền, xếp câu hỏi A 不 A, nói theo gợi ý.
+sidebar:
+  order: 2
+---
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import ListenQuiz from '../../../../components/lang/ListenQuiz.astro';
+import BuildSentence from '../../../../components/lang/BuildSentence.astro';
+import SayIt from '../../../../components/lang/SayIt.astro';
+
+<VoiceBar lang="zh-CN" />
+
+## 1. Nhập vai: mua trái cây
+
+<Dialogue roles={['你 Bạn', '老板 Người bán']} lines={[
+  [0, '老板，苹果怎么卖？', 'Lǎobǎn, píngguǒ zěnme mài?', 'Chị ơi, táo bán thế nào?', ['苹果怎么卖？', '苹果多少钱一斤？']],
+  [1, '八块一斤。很甜！', 'Bā kuài yì jīn. Hěn tián!', '8 tệ một cân. Ngọt lắm!'],
+  [0, '太贵了，六块吧。', 'Tài guì le, liù kuài ba.', 'Đắt quá, 6 tệ nhé.', ['太贵了！六块吧。']],
+  [1, '七块，不能再便宜了。', 'Qī kuài, bù néng zài piányi le.', '7 tệ, không bớt được nữa.'],
+  [0, '好吧，我要两斤。', 'Hǎo ba, wǒ yào liǎng jīn.', 'Thôi được, tôi lấy hai cân.', ['好，我要两斤。']],
+  [1, '还要别的吗？香蕉也很便宜。', 'Hái yào bié de ma? Xiāngjiāo yě hěn piányi.', 'Còn lấy gì nữa không? Chuối cũng rẻ lắm.'],
+  [0, '不要了，谢谢。一共多少钱？', 'Bú yào le, xièxie. Yígòng duōshao qián?', 'Thôi, cảm ơn. Tổng cộng bao nhiêu?', ['一共多少钱？']],
+  [1, '十四块。', 'Shísì kuài.', '14 tệ.'],
+  [0, '可以扫码吗？', 'Kěyǐ sǎo mǎ ma?', 'Quét mã được không?'],
+]} />
+
+Từ mới: 苹果 *píngguǒ* (táo — *bình quả*), 香蕉 *xiāngjiāo* (chuối — *hương tiêu*), 不能再…了 (không thể … hơn nữa), 不要了 (thôi,
+không lấy nữa).
+
+## 2. Nghe giá
+
+<ListenQuiz zh="这件衣服两百块。" py="Zhè jiàn yīfu liǎngbǎi kuài." options={['Cái áo này 200 tệ.', 'Cái áo này 20 tệ.', 'Hai cái áo 100 tệ.']} answer={0} />
+<ListenQuiz zh="有没有便宜一点儿的？" py="Yǒu méiyǒu piányi yìdiǎnr de?" options={['Có cái nào rẻ hơn chút không?', 'Có cái nào to hơn chút không?', 'Cái này rẻ không?']} answer={0} />
+<ListenQuiz zh="红色的太小了。" py="Hóngsè de tài xiǎo le." options={['Cái màu đỏ nhỏ quá.', 'Cái màu đen nhỏ quá.', 'Cái màu đỏ to quá.']} answer={0} />
+
+## 3. Xếp câu
+
+<BuildSentence vi="Cái này bao nhiêu tiền?" words={['这个', '多少', '钱']} py="Zhège duōshao qián?" />
+<BuildSentence vi="Có màu trắng không?" words={['有', '没有', '白色', '的']} py="Yǒu méiyǒu báisè de?" />
+<BuildSentence vi="Tôi có thể thử một chút không?" words={['我', '可以', '试试', '吗']} py="Wǒ kěyǐ shìshi ma?" />
+
+## 4. Nói theo gợi ý
+
+<SayIt items={[
+  { vi: 'Đắt quá!', zh: '太贵了！', py: 'Tài guì le!' },
+  { vi: 'Rẻ hơn chút đi.', zh: '便宜一点儿吧。', py: 'Piányi yìdiǎnr ba.' },
+  { vi: 'Có cỡ lớn không?', zh: '有没有大号的？', py: 'Yǒu méiyǒu dà hào de?', alt: ['有大号的吗？'] },
+  { vi: 'Tôi xem trước đã.', zh: '我先看看。', py: 'Wǒ xiān kànkan.' },
+  { vi: 'Tôi lấy cái màu đen.', zh: '我要黑色的。', py: 'Wǒ yào hēisè de.' },
+  { vi: 'Quét mã được không?', zh: '可以扫码吗？', py: 'Kěyǐ sǎo mǎ ma?' },
+]} />

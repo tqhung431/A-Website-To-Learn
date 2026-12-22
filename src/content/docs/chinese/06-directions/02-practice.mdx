@@ -1,0 +1,56 @@
+---
+title: Luyện nói — hỏi đường, đi taxi
+description: Nhập vai đi taxi về khách sạn, nghe chỉ đường, xếp câu có 往 và 离, nói theo gợi ý.
+sidebar:
+  order: 2
+---
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import ListenQuiz from '../../../../components/lang/ListenQuiz.astro';
+import BuildSentence from '../../../../components/lang/BuildSentence.astro';
+import SayIt from '../../../../components/lang/SayIt.astro';
+
+<VoiceBar lang="zh-CN" />
+
+## 1. Nhập vai: đi taxi
+
+Bạn vừa xuống sân bay và đi taxi về khách sạn.
+
+<Dialogue roles={['你 Bạn', '司机 Tài xế']} lines={[
+  [1, '你好，去哪儿？', 'Nǐ hǎo, qù nǎr?', 'Chào anh, đi đâu?'],
+  [0, '去和平酒店。', 'Qù Hépíng Jiǔdiàn.', 'Tới khách sạn Hoà Bình.', ['我去和平酒店。']],
+  [1, '好的。你是第一次来北京吗？', 'Hǎo de. Nǐ shì dì-yī cì lái Běijīng ma?', 'Được. Anh lần đầu đến Bắc Kinh à?'],
+  [0, '是，我来出差。酒店离机场远吗？', 'Shì, wǒ lái chūchāi. Jiǔdiàn lí jīchǎng yuǎn ma?', 'Vâng, tôi đến công tác. Khách sạn có xa sân bay không?', ['酒店离机场远吗？']],
+  [1, '有点儿远，四十分钟左右。', 'Yǒudiǎnr yuǎn, sìshí fēnzhōng zuǒyòu.', 'Hơi xa, khoảng bốn mươi phút.'],
+  [0, '好的。师傅，前面往右转，就在那儿。', 'Hǎo de. Shīfu, qiánmiàn wǎng yòu zhuǎn, jiù zài nàr.', 'Vâng. Bác tài, phía trước rẽ phải, ở ngay đó.', ['前面往右转。']],
+  [1, '到了。', 'Dào le.', 'Tới rồi.'],
+  [0, '谢谢师傅！在这儿下车。', 'Xièxie shīfu! Zài zhèr xià chē.', 'Cảm ơn bác! Cho xuống ở đây.', ['谢谢！在这儿下车。']],
+]} />
+
+Từ mới: 和平 *Hépíng* (*hoà bình*), 第一次 *dì-yī cì* (lần đầu), 北京 *Běijīng* (Bắc Kinh), 出差 *chūchāi* (đi công tác), 左右
+*zuǒyòu* (khoảng — đứng sau con số), 师傅 *shīfu* (bác, anh — gọi tài xế, thợ), 前面 *qiánmiàn* (phía trước).
+
+## 2. Nghe chỉ đường
+
+<ListenQuiz zh="往右转，银行就在左边。" py="Wǎng yòu zhuǎn, yínháng jiù zài zuǒbian." options={['Rẽ phải, ngân hàng ở ngay bên trái.', 'Rẽ trái, ngân hàng ở ngay bên phải.', 'Đi thẳng, ngân hàng ở bên trái.']} answer={0} />
+<ListenQuiz zh="医院离这儿很近。" py="Yīyuàn lí zhèr hěn jìn." options={['Bệnh viện rất gần đây.', 'Bệnh viện rất xa đây.', 'Bệnh viện ở ngay đây.']} answer={0} />
+<ListenQuiz zh="坐地铁去机场要一个小时。" py="Zuò dìtiě qù jīchǎng yào yí ge xiǎoshí." options={['Đi tàu điện ra sân bay mất một tiếng.', 'Đi taxi ra sân bay mất một tiếng.', 'Đi tàu điện ra sân bay mất mười phút.']} answer={0}>
+要 ở đây là *cần, mất* (thời gian). 小时 *xiǎoshí* = tiếng đồng hồ.
+</ListenQuiz>
+
+## 3. Xếp câu
+
+<BuildSentence vi="Xin hỏi, ga tàu điện ở đâu?" words={['请问', '地铁站', '在', '哪儿']} py="Qǐngwèn, dìtiě zhàn zài nǎr?" />
+<BuildSentence vi="Khách sạn có xa đây không?" words={['酒店', '离', '这儿', '远', '吗']} py="Jiǔdiàn lí zhèr yuǎn ma?" />
+<BuildSentence vi="Ngày mai tôi đi taxi ra sân bay." words={['我', '明天', '打车', '去', '机场']} py="Wǒ míngtiān dǎchē qù jīchǎng." alt={['明天我打车去机场']} />
+
+## 4. Nói theo gợi ý
+
+<SayIt items={[
+  { vi: 'Xin hỏi, nhà vệ sinh ở đâu?', zh: '请问，洗手间在哪儿？', py: 'Qǐngwèn, xǐshǒujiān zài nǎr?' },
+  { vi: 'Đi tới ga tàu điện thế nào?', zh: '地铁站怎么走？', py: 'Dìtiě zhàn zěnme zǒu?' },
+  { vi: 'Rẽ trái.', zh: '往左转。', py: 'Wǎng zuǒ zhuǎn.' },
+  { vi: 'Có xa không?', zh: '远吗？', py: 'Yuǎn ma?', alt: ['远不远？'] },
+  { vi: 'Tôi đi tàu điện đến công ty.', zh: '我坐地铁去公司。', py: 'Wǒ zuò dìtiě qù gōngsī.' },
+  { vi: 'Cho xuống ở đây.', zh: '在这儿下车。', py: 'Zài zhèr xià chē.' },
+]} />

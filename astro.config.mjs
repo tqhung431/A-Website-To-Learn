@@ -23,7 +23,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Tech Lab',
-      description: 'Học BSP, Yocto, firmware, DSA, RTOS, system design, IT business analysis và AI nền tảng theo dạng lab — bằng tiếng Việt.',
+      description: 'Học BSP, Yocto, firmware, DSA, RTOS, system design, IT business analysis và AI nền tảng theo dạng lab, cùng tiếng Anh mỗi ngày một cụm từ và tiếng Trung từ con số 0 — bằng tiếng Việt.',
       // The site content is Vietnamese; the repository (folders, code, docs) is English.
       defaultLocale: 'root',
       locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },
@@ -64,6 +64,7 @@ export default defineConfig({
         '@fontsource-variable/jetbrains-mono/index.css',
         './src/styles/tokens.css',
         './src/styles/docs.css',
+        './src/styles/lang.css',
       ],
       components: {
         // Renders the lab info strip under the title of pages whose frontmatter has `lab`.
@@ -164,6 +165,31 @@ export default defineConfig({
             mod('Module 6 — Attention & transformer', 'ai/06-transformers'),
             mod('Module 7 — LLM trong thực tế', 'ai/07-llms'),
             mod('Module 8 — Ghép lại: RAG', 'ai/08-capstone'),
+          ],
+        },
+        {
+          label: 'Tiếng Anh (mỗi ngày một cụm từ)',
+          items: [
+            { label: 'Tổng quan & cách học', slug: 'english' },
+            { label: 'Cụm từ hôm nay', slug: 'english/today' },
+            { label: 'Kho cụm từ', slug: 'english/library' },
+            { label: 'Cách shadowing', slug: 'english/shadowing' },
+          ],
+        },
+        {
+          label: 'Tiếng Trung (từ con số 0)',
+          items: [
+            { label: 'Tổng quan & lộ trình', slug: 'chinese' },
+            mod('Module 0 — Pinyin, thanh điệu, chữ Hán', 'chinese/00-pinyin'),
+            mod('Module 1 — Chào hỏi & giới thiệu', 'chinese/01-greetings'),
+            mod('Module 2 — Số, ngày, giờ', 'chinese/02-numbers-time'),
+            mod('Module 3 — Gia đình & công việc', 'chinese/03-people'),
+            mod('Module 4 — Ăn uống & gọi món', 'chinese/04-food'),
+            mod('Module 5 — Mua sắm & trả giá', 'chinese/05-shopping'),
+            mod('Module 6 — Hỏi đường & đi lại', 'chinese/06-directions'),
+            mod('Module 7 — Một ngày của tôi', 'chinese/07-daily-life'),
+            mod('Module 8 — Hẹn gặp & gọi điện', 'chinese/08-plans'),
+            mod('Module 9 — Phòng luyện nói', 'chinese/09-capstone'),
           ],
         },
         // New track: create src/content/docs/<track>/ and add a group like the ones above.

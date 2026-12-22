@@ -1,0 +1,12 @@
+---
+/** Voice and speed settings for one language; shared by every page through localStorage. */
+interface Props { lang?: string }
+const { lang = 'en-US' } = Astro.props;
+---
+<div class="voicebar not-content" data-lang={lang}>
+  <span class="voicebar__k">Đang tải giọng đọc…</span>
+</div>
+<script>
+  import { enhance } from './speech';
+  enhance();
+</script>

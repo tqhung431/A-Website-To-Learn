@@ -1,0 +1,151 @@
+---
+title: Chào hỏi và giới thiệu bản thân
+description: Chào hỏi, hỏi tên, quốc tịch, cảm ơn, xin lỗi — và bốn mẫu câu đầu tiên 是, 吗, 呢, 也.
+sidebar:
+  order: 1
+---
+import { Aside } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Vocab from '../../../../components/lang/Vocab.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+**Sau bài này bạn nói được:** chào, hỏi tên và trả lời, nói mình là người nước nào, cảm ơn, xin lỗi, tạm biệt.
+
+<VoiceBar lang="zh-CN" />
+
+## Từ vựng
+
+<Vocab title="Người và đại từ" words={[
+  ['我', 'wǒ', 'ngã', 'tôi'],
+  ['你', 'nǐ', 'nễ', 'bạn, anh, chị'],
+  ['您', 'nín', '', 'ngài, ông, bà (lịch sự)'],
+  ['他', 'tā', 'tha', 'anh ấy, ông ấy'],
+  ['她', 'tā', 'tha', 'cô ấy, bà ấy'],
+  ['我们', 'wǒmen', 'ngã môn', 'chúng tôi, chúng ta'],
+  ['你们', 'nǐmen', 'nễ môn', 'các bạn'],
+  ['人', 'rén', 'nhân', 'người'],
+  ['老师', 'lǎoshī', 'lão sư', 'thầy, cô giáo'],
+  ['学生', 'xuésheng', 'học sinh', 'học sinh, sinh viên'],
+  ['朋友', 'péngyou', 'bằng hữu', 'bạn bè'],
+  ['工程师', 'gōngchéngshī', 'công trình sư', 'kỹ sư'],
+]} />
+
+<Vocab title="Chào hỏi" words={[
+  ['你好', 'nǐ hǎo', 'nễ hảo', 'xin chào'],
+  ['您好', 'nín hǎo', '', 'xin chào (lịch sự)'],
+  ['谢谢', 'xièxie', 'tạ tạ', 'cảm ơn'],
+  ['不客气', 'bú kèqi', 'bất khách khí', 'không có gì'],
+  ['对不起', 'duìbuqǐ', 'đối bất khởi', 'xin lỗi'],
+  ['没关系', 'méi guānxi', 'một quan hệ', 'không sao'],
+  ['再见', 'zàijiàn', 'tái kiến', 'tạm biệt'],
+  ['认识', 'rènshi', 'nhận thức', 'quen biết'],
+  ['高兴', 'gāoxìng', 'cao hứng', 'vui'],
+]} />
+
+<Vocab title="Hỏi và trả lời" words={[
+  ['叫', 'jiào', 'khiếu', 'gọi, tên là'],
+  ['名字', 'míngzi', 'danh tự', 'tên'],
+  ['什么', 'shénme', 'thập ma', 'gì, cái gì'],
+  ['姓', 'xìng', 'tính', 'họ (là)'],
+  ['是', 'shì', 'thị', 'là'],
+  ['不', 'bù', 'bất', 'không'],
+  ['吗', 'ma', 'ma', '(trợ từ hỏi có/không)'],
+  ['呢', 'ne', 'ni', 'còn… thì sao?'],
+  ['也', 'yě', 'dã', 'cũng'],
+  ['很', 'hěn', 'ngận', 'rất'],
+  ['哪', 'nǎ', '', 'nào'],
+  ['国', 'guó', 'quốc', 'nước, quốc gia'],
+  ['中国', 'Zhōngguó', 'Trung Quốc', 'Trung Quốc'],
+  ['越南', 'Yuènán', 'Việt Nam', 'Việt Nam'],
+]} />
+
+## Mẫu câu
+
+### 1. A 是 B — “A là B”
+
+<Shadow lang="zh-CN" text="我是越南人。" sub="Wǒ shì Yuènán rén." vi="Tôi là người Việt Nam." />
+<Shadow lang="zh-CN" text="他不是老师。" sub="Tā bú shì lǎoshī." vi="Anh ấy không phải giáo viên." />
+
+Phủ định: thêm **不** trước 是. Nhớ 不 trước thanh 4 đọc *bú*.
+
+<Aside type="caution" title="Định ngữ đứng trước — ngược tiếng Việt">
+越南人 = *Việt Nam + người* = **người Việt Nam**. 中国老师 = **giáo viên người Trung Quốc**. Trong tiếng Trung, từ bổ nghĩa
+luôn đứng **trước** từ chính. Đây là chỗ người Việt sai nhiều nhất, ta sẽ gặp lại ở mọi module.
+</Aside>
+
+### 2. … 吗？— câu hỏi có/không
+
+Thêm **吗** vào cuối câu kể là thành câu hỏi. Không đổi trật tự từ.
+
+<Shadow lang="zh-CN" text="你是学生吗？" sub="Nǐ shì xuésheng ma?" vi="Bạn là sinh viên à?" />
+<Shadow lang="zh-CN" text="是，我是学生。" sub="Shì, wǒ shì xuésheng." vi="Vâng, tôi là sinh viên." />
+
+Trả lời “có” bằng cách lặp lại động từ (是), trả lời “không” bằng 不 + động từ (不是).
+
+### 3. Từ để hỏi đứng đúng chỗ của câu trả lời
+
+Khác tiếng Anh, tiếng Trung **không** đưa từ để hỏi lên đầu câu. Câu hỏi giữ nguyên trật tự của câu trả lời — giống tiếng
+Việt:
+
+| Câu hỏi | Câu trả lời |
+| --- | --- |
+| 你叫**什么**名字？ *Bạn tên **gì**?* | 我叫**阮兰**。 *Tôi tên **Nguyễn Lan**.* |
+| 你是**哪**国人？ *Bạn là người nước **nào**?* | 我是**越南**人。 *Tôi là người **Việt Nam**.* |
+
+Câu hỏi có từ để hỏi thì **không** thêm 吗.
+
+### 4. 呢 và 也
+
+**呢** hỏi lại người kia cùng câu hỏi: *còn bạn thì sao?* **也** là *cũng*, đứng **trước động từ**.
+
+<Shadow lang="zh-CN" text="我很好，你呢？" sub="Wǒ hěn hǎo, nǐ ne?" vi="Tôi khoẻ, còn bạn?" />
+<Shadow lang="zh-CN" text="我也很好。" sub="Wǒ yě hěn hǎo." vi="Tôi cũng khoẻ." />
+
+<Aside type="note" title="Vì sao có 很?">
+Tính từ làm vị ngữ thường cần một trạng từ đứng trước. 我很好 nghe tự nhiên; 我好 nghe cụt, như đang so sánh. 很 ở đây gần
+như không mang nghĩa “rất”.
+</Aside>
+
+## Hội thoại: gặp nhau ở một buổi meetup
+
+Lan, kỹ sư người Việt, gặp Vương Minh ở một buổi gặp mặt lập trình viên. Nghe cả bài, rồi bấm nghe chậm từng câu.
+
+<Dialogue title="认识你很高兴 — Rất vui được quen bạn" roles={['兰 Lan', '王明 Minh']} lines={[
+  [1, '你好！', 'Nǐ hǎo!', 'Chào bạn!'],
+  [0, '你好！你叫什么名字？', 'Nǐ hǎo! Nǐ jiào shénme míngzi?', 'Chào bạn! Bạn tên gì?'],
+  [1, '我叫王明。你呢？', 'Wǒ jiào Wáng Míng. Nǐ ne?', 'Tôi tên Vương Minh. Còn bạn?'],
+  [0, '我叫阮兰。我是越南人。', 'Wǒ jiào Ruǎn Lán. Wǒ shì Yuènán rén.', 'Tôi tên Nguyễn Lan. Tôi là người Việt Nam.'],
+  [1, '你是学生吗？', 'Nǐ shì xuésheng ma?', 'Bạn là sinh viên à?'],
+  [0, '不是，我是工程师。你呢？', 'Bú shì, wǒ shì gōngchéngshī. Nǐ ne?', 'Không, tôi là kỹ sư. Còn bạn?'],
+  [1, '我也是工程师。认识你很高兴！', 'Wǒ yě shì gōngchéngshī. Rènshi nǐ hěn gāoxìng!', 'Tôi cũng là kỹ sư. Rất vui được quen bạn!'],
+  [0, '我也很高兴。', 'Wǒ yě hěn gāoxìng.', 'Tôi cũng rất vui.'],
+]} />
+
+Tên người Việt viết bằng chữ Hán theo âm Hán Việt: *Nguyễn* 阮 Ruǎn, *Lan* 兰 Lán, *Trần* 陈 Chén, *Lê* 黎 Lí, *Phạm* 范 Fàn,
+*Hoàng* 黄 Huáng. Muốn biết tên mình, tra âm Hán Việt của từng chữ.
+
+<Quiz
+  q="“Bạn là người nước nào?” — câu nào đúng?"
+  options={['你是哪国人？', '你是哪国人吗？', '哪国人你是？']}
+  answer={0}
+>
+Từ để hỏi 哪 đứng đúng chỗ câu trả lời (我是**越南**人), và câu có từ để hỏi thì không thêm 吗.
+</Quiz>
+
+<Quiz
+  q="Bạn muốn nói “Tôi cũng là sinh viên”. 也 đứng ở đâu?"
+  options={['我也是学生。', '也我是学生。', '我是学生也。']}
+  answer={0}
+>
+也 là trạng từ, đứng **sau chủ ngữ, trước động từ**: 我**也**是学生.
+</Quiz>
+
+<Quiz
+  q="“Giáo viên người Trung Quốc” nói thế nào?"
+  options={['中国老师', '老师中国', '老师是中国']}
+  answer={0}
+>
+Từ bổ nghĩa đứng trước: 中国 (Trung Quốc) + 老师 (giáo viên). Ngược với trật tự tiếng Việt.
+</Quiz>

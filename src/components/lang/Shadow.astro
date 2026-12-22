@@ -1,0 +1,19 @@
+---
+/**
+ * A sentence with the full shadowing toolbar: listen, slow, shadow ×3, record and compare,
+ * pronunciation check. <Shadow text="..." lang="en-US" vi="..." /> ; `sub` is an optional line
+ * under the text (pinyin for Chinese).
+ */
+interface Props { text: string; lang?: string; sub?: string; vi?: string; reps?: number }
+const { text, lang = 'en-US', sub, vi, reps = 3 } = Astro.props;
+---
+<div class="shadow not-content">
+  <p class="shadow__text" lang={lang}>{text}</p>
+  {sub && <p class="shadow__sub">{sub}</p>}
+  {vi && <p class="shadow__vi">{vi}</p>}
+  <div class="sp-tools" data-text={text} data-lang={lang} data-reps={reps}></div>
+</div>
+<script>
+  import { enhance } from './speech';
+  enhance();
+</script>

@@ -1,0 +1,95 @@
+---
+title: Tiếng Trung từ con số 0
+description: Học tiếng Trung phổ thông từ đầu cho người Việt — pinyin, thanh điệu, chữ Hán, và luyện hội thoại nhập vai có giọng đọc.
+sidebar:
+  order: 0
+---
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+import VoiceBar from '../../../components/lang/VoiceBar.astro';
+import Shadow from '../../../components/lang/Shadow.astro';
+import Quiz from '../../../components/Quiz.astro';
+
+Track này dành cho người **chưa biết gì** về tiếng Trung. Mục tiêu sau 10 module: chào hỏi và giới thiệu bản thân, nói số,
+ngày, giờ, gọi món, mua đồ, hỏi đường, kể một ngày của mình, hẹn gặp — tức là đủ để **nói chuyện đơn giản** với người Trung
+Quốc, tương đương HSK 1 và một phần HSK 2. Mỗi module có một bài học và một trang **luyện nói**: bạn nhập vai trong hội
+thoại, máy đọc vai còn lại, và (nếu trình duyệt hỗ trợ) chấm câu bạn nói.
+
+## Người Việt có lợi thế lớn
+
+- **Âm Hán Việt.** Hơn một nửa từ vựng tiếng Việt có gốc Hán (từ Hán Việt). 学生 đọc Hán Việt là *học sinh*,
+  工程师 là *công trình sư*, 问题 là *vấn đề*. Biết âm Hán Việt, bạn đoán được nghĩa của rất nhiều từ. Bảng từ vựng trong
+  mọi bài đều có cột Hán Việt.
+- **Thanh điệu.** Tiếng Việt có sáu thanh, tiếng Trung chỉ có bốn và một thanh nhẹ. Tai bạn đã quen nghe cao độ.
+- **Ngữ pháp gần.** Cũng là chủ — động — tân (我喝茶 *tôi uống trà*), không chia động từ, không chia số nhiều, có lượng từ
+  giống *cái, con, chiếc*.
+
+Ba chỗ **khác** mà người Việt hay sai sẽ được nhắc lại nhiều lần: định ngữ đứng **trước** danh từ (越南菜 = *món Việt*, đảo
+ngược tiếng Việt), thời gian và nơi chốn đứng **trước** động từ, và một số âm đầu (zh, ch, q, x, r) không có trong tiếng Việt.
+
+## Lộ trình
+
+| Module | Chủ đề | Bạn sẽ nói được |
+| --- | --- | --- |
+| [0](00-pinyin/01-pinyin-tones/) | Pinyin, thanh điệu, chữ Hán | Đọc mọi âm tiết pinyin, nghe ra bốn thanh |
+| [1](01-greetings/01-lesson/) | Chào hỏi & giới thiệu | 你好！我叫…，我是越南人 |
+| [2](02-numbers-time/01-lesson/) | Số, ngày, giờ | 今天几号？现在三点半 |
+| [3](03-people/01-lesson/) | Gia đình & công việc | 我家有四口人，我是工程师 |
+| [4](04-food/01-lesson/) | Ăn uống, gọi món | 我要一杯咖啡，少糖 |
+| [5](05-shopping/01-lesson/) | Mua sắm, trả giá | 太贵了，便宜一点儿吧 |
+| [6](06-directions/01-lesson/) | Hỏi đường, đi lại | 地铁站怎么走？ |
+| [7](07-daily-life/01-lesson/) | Một ngày của tôi | 我每天七点起床 |
+| [8](08-plans/01-lesson/) | Hẹn gặp, gọi điện | 明天你有空吗？一起吃饭吧 |
+| [9](09-capstone/01-practice-room/) | Phòng luyện nói | Ghép mọi tình huống, nói tự do hơn |
+
+<CardGrid>
+  <LinkCard title="Bắt đầu: pinyin và thanh điệu" description="Module 0 — nền móng của mọi thứ phía sau." href="00-pinyin/01-pinyin-tones/" />
+  <LinkCard title="Phòng luyện nói" description="Chọn một tình huống và nhập vai, bất cứ lúc nào." href="09-capstone/01-practice-room/" />
+</CardGrid>
+
+## Cách học một module
+
+1. **Bài học**: nghe từng từ trong bảng từ vựng, đọc theo hai lần. Rồi bấm *Che nghĩa* và tự kiểm tra.
+2. **Hội thoại mẫu**: bấm *Nghe cả bài*, sau đó tắt *Nghĩa*, nghe lại. Rồi luyện từng câu với nút chậm.
+3. **Luyện nói**: chọn *Nhập vai* một người. Máy nói vai kia; đến lượt bạn, màn hình chỉ hiện nghĩa tiếng Việt — bạn nói câu
+   tiếng Trung, rồi nghe câu mẫu. Đổi vai và làm lại. Khi đã quen, tắt *Pinyin* cho khó hơn.
+4. **Xếp câu và nói theo gợi ý** để luyện trật tự từ và phản xạ.
+5. Mỗi ngày quay lại 10–15 phút. Nói thành tiếng, không đọc thầm.
+
+<Aside type="tip" title="Học nghe nói trước, viết sau">
+Bạn không cần tập viết chữ Hán để bắt đầu nói. Track này dạy **nhận mặt** chữ (đọc được) và pinyin; viết tay là kỹ năng
+riêng, học sau cũng được.
+</Aside>
+
+## Giọng đọc tiếng Trung
+
+<VoiceBar lang="zh-CN" />
+
+<Shadow text="你好！我们开始学习吧。" sub="Nǐ hǎo! Wǒmen kāishǐ xuéxí ba." vi="Xin chào! Chúng ta bắt đầu học nhé." lang="zh-CN" />
+
+Giọng đọc là giọng tiếng Trung có sẵn trên máy bạn. Chọn giọng có *zh-CN* (tiếng phổ thông Trung Quốc đại lục). Đừng chọn
+*zh-HK*: đó là tiếng Quảng Đông, phát âm khác hẳn (trang đã tự loại các giọng này). Nếu danh sách trống:
+
+| Thiết bị | Cách thêm giọng tiếng Trung |
+| --- | --- |
+| iPhone, iPad | Cài đặt → Trợ năng → Nội dung được đọc → Giọng nói → Tiếng Trung (Trung Quốc đại lục) → tải *Tingting* hoặc *Lili* |
+| Android | Cài đặt → Hệ thống → Ngôn ngữ → Chuyển văn bản thành giọng nói → Dịch vụ của Google → cài dữ liệu *中文 (中国)* |
+| Windows | Cài đặt → Thời gian và ngôn ngữ → Ngôn ngữ → thêm *中文(中华人民共和国)* có giọng nói. Edge có sẵn giọng *Xiaoxiao Natural* |
+| macOS | Cài đặt hệ thống → Trợ năng → Nội dung được đọc → Giọng hệ thống → Quản lý giọng nói → Tiếng Trung (Trung Quốc đại lục) |
+
+Nút **Nói** và **Chấm phát âm** dùng bộ nhận dạng giọng nói của trình duyệt (Chrome, Edge trên máy tính và Android; Safari
+trên iPhone). Nó so sánh **chữ Hán** máy nghe được với câu mẫu: sai thanh thường làm máy nghe ra chữ khác, nên đây là một cách
+kiểm tra thanh điệu khá tốt. Máy nhận dạng không hoàn hảo — đôi khi bạn nói đúng mà vẫn bị chấm thiếu; khi đó nghe lại mẫu và
+so sánh bằng tai.
+
+<Quiz
+  q="Âm Hán Việt giúp bạn điều gì khi học tiếng Trung?"
+  options={[
+    'Đoán nghĩa của nhiều từ, ví dụ 问题 (vấn đề)',
+    'Đọc đúng âm tiếng Trung hiện đại, ví dụ 问题 đọc là “vấn đề”',
+    'Bỏ qua được phần thanh điệu vì đã có dấu tiếng Việt',
+  ]}
+  answer={0}
+>
+Âm Hán Việt là cách đọc chữ Hán của người Việt từ hơn nghìn năm trước, nên giữ được **nghĩa** nhưng **không** phải cách đọc
+hiện đại: 问题 đọc là *wèntí*. Dùng Hán Việt để nhớ nghĩa, còn phát âm thì học theo pinyin và giọng đọc.
+</Quiz>

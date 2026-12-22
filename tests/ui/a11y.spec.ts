@@ -20,6 +20,11 @@ const PAGES = [
   'ai/',
   'ai/04-neural-networks/01-neural-networks/', // AI diagrams and cards
   'ai/07-llms/03-lab-evals/', // eval tables
+  'english/today/', // daily phrase, speech tools
+  'english/library/',
+  'chinese/',
+  'chinese/00-pinyin/02-tone-practice/', // tone drill, listening quiz
+  'chinese/01-greetings/02-practice/', // role-play, word order, say it
   LAB,
   'dsa/00-getting-started/03-lab-test-harness/',
   'rtos/01-tasks-scheduler/02-lab-scheduler-trace/',

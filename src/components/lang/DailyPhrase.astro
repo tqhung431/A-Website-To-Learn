@@ -1,0 +1,170 @@
+---
+/**
+ * Today's English phrase, chosen from the local date (see english.ts), with shadowing tools,
+ * a box to write your own sentence, a streak, and a review of the phrases from 1, 3, 7, 14
+ * and 30 days ago (spaced repetition without any account: the dates decide).
+ * #ngay-N in the URL opens day N (only days up to today).
+ */
+---
+<section class="daily not-content" aria-live="polite">
+  <noscript><p>Trang này cần JavaScript để chọn cụm từ của hôm nay.</p></noscript>
+</section>
+
+<script>
+  import { enhance, speak, ICON } from './speech';
+  import { phrases, START, TAGS, KIND_VI, dayDiff, type Phrase } from './english';
+
+  const root = document.querySelector<HTMLElement>('.daily')!;
+  const KEY = 'lang-lab:en';
+  type State = { done: Record<string, boolean>; mine: Record<string, string> };
+  const load = (): State => {
+    try { return { done: {}, mine: {}, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { done: {}, mine: {} }; }
+  };
+  const save = (s: State) => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* private mode */ } };
+
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const todayNo = () => Math.max(1, dayDiff(START, iso(new Date())) + 1);
+  const phraseOf = (n: number) => phrases[(n - 1) % phrases.length];
+  const dateOf = (n: number) => {
+    const [y, m, d] = START.split('-').map(Number);
+    return new Date(y, m - 1, d + n - 1);
+  };
+  const fmt = (d: Date) =>
+    d.toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+  /** Bold the phrase's words inside an example, so the eye finds the collocation. */
+  const mark = (sentence: string, p: Phrase) => {
+    const words = p.phrase.replace(/\(.*?\)|\bsb\b|\bsth\b|…|\.\.\./g, ' ').split(/[\s/]+/).filter((w) => w.length > 1);
+    let out = esc(sentence);
+    for (const w of new Set(words)) {
+      const stem = w.replace(/(e|s|ed|ing)$/i, '');
+      if (stem.length < 2) continue;
+      out = out.replace(new RegExp(`\\b(${stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\w*)`, 'gi'), '<mark>$1</mark>');
+    }
+    return out;
+  };
+
+  /** Consecutive finished days ending today (or yesterday, if today is not done yet). */
+  const streak = (s: State, today: number) => {
+    let n = s.done[today] ? today : today - 1;
+    let k = 0;
+    while (n >= 1 && s.done[n]) { k++; n--; }
+    return k;
+  };
+
+  function render() {
+    const today = todayNo();
+    const m = location.hash.match(/^#ngay-(\d+)$/);
+    const day = m ? Math.min(today, Math.max(1, Number(m[1]))) : today;
+    const p = phraseOf(day);
+    const s = load();
+    const round = Math.floor((day - 1) / phrases.length) + 1;
+
+    const reviews = [1, 3, 7, 14, 30].map((k) => day - k).filter((n) => n >= 1);
+
+    root.innerHTML = `
+      <header class="daily__head">
+        <a class="daily__nav" href="#ngay-${day - 1}" ${day <= 1 ? 'aria-disabled="true" tabindex="-1"' : ''} aria-label="Ngày trước">‹</a>
+        <div class="daily__date">
+          <span class="daily__no">Ngày ${day}${round > 1 ? ` · vòng ${round}` : ''}</span>
+          <span class="daily__when">${day === today ? 'Hôm nay — ' : ''}${fmt(dateOf(day))}</span>
+        </div>
+        <a class="daily__nav" href="#ngay-${day + 1}" ${day >= today ? 'aria-disabled="true" tabindex="-1"' : ''} aria-label="Ngày sau">›</a>
+        <span class="daily__streak" title="Số ngày liên tiếp bạn đã học xong">
+          <strong>${streak(s, today)}</strong> ngày liên tiếp</span>
+      </header>
+      ${day !== today ? `<p class="daily__back"><a href="#">← Về cụm từ hôm nay</a></p>` : ''}
+
+      <article class="phrase">
+        <p class="phrase__meta"><span class="chip">${TAGS[p.tag] ?? p.tag}</span><span class="chip chip--ghost">${KIND_VI[p.kind]}</span></p>
+        <h2 class="phrase__en" lang="en">${esc(p.phrase)}
+          <button type="button" class="sp-btn sp-icon" data-say="${esc(p.phrase.replace(/\bsb\b/g, 'somebody').replace(/\bsth\b/g, 'something'))}" data-lang="en-US" aria-label="Nghe cụm từ">${ICON.play}</button>
+        </h2>
+        ${p.pattern ? `<p class="phrase__pattern" lang="en">${esc(p.pattern)}</p>` : ''}
+        <p class="phrase__vi">${esc(p.vi)}</p>
+        <p class="phrase__note">${esc(p.note)}</p>
+        ${p.wrong ? `<p class="phrase__wrong"><span>Tránh nói</span> <s lang="en">${esc(p.wrong)}</s></p>` : ''}
+
+        <h3 class="phrase__h">Nghe và nói theo</h3>
+        <ol class="phrase__ex">
+          ${p.examples
+            .map(
+              ([en, vi]) => `<li>
+                <p class="ex__en" lang="en">${mark(en, p)}</p>
+                <p class="ex__vi">${esc(vi)}</p>
+                <div class="sp-tools" data-text="${esc(en)}" data-lang="en-US"></div>
+              </li>`,
+            )
+            .join('')}
+        </ol>
+
+        <h3 class="phrase__h">Câu của bạn</h3>
+        <p class="phrase__hint">Viết một câu về chuyện của chính bạn có dùng <strong lang="en">${esc(p.phrase)}</strong>, rồi bấm Nghe để nghe nó thành tiếng và nói theo.</p>
+        <div class="mine">
+          <textarea class="mine__text" rows="2" lang="en" aria-label="Câu của bạn" placeholder="Ví dụ: ${esc(p.examples[0][0])}">${esc(s.mine[p.id] ?? '')}</textarea>
+          <button type="button" class="sp-btn mine__say">${ICON.play}<span>Nghe câu của tôi</span></button>
+        </div>
+
+        <button type="button" class="daily__done" aria-pressed="${!!s.done[day]}">
+          <span class="lab-done__box" aria-hidden="true"></span>
+          <span>${s.done[day] ? 'Đã học xong ngày này' : 'Học xong ngày này'}</span>
+        </button>
+      </article>
+
+      ${
+        reviews.length
+          ? `<section class="review">
+              <h3 class="phrase__h">Ôn lại</h3>
+              <p class="phrase__hint">Các cụm của 1, 3, 7, 14 và 30 ngày trước. Nhìn nghĩa, tự nói cụm tiếng Anh, rồi bấm để xem.</p>
+              <ul class="review__list">
+                ${reviews
+                  .map((n) => {
+                    const r = phraseOf(n);
+                    return `<li>
+                      <details>
+                        <summary><span class="review__ago">${day - n} ngày trước</span> <span class="review__vi">${esc(r.vi)}</span></summary>
+                        <p class="review__en" lang="en"><strong>${esc(r.phrase)}</strong>
+                          <button type="button" class="sp-btn sp-icon" data-say="${esc(r.examples[0][0])}" data-lang="en-US" aria-label="Nghe câu ví dụ">${ICON.play}</button></p>
+                        <p class="review__ex" lang="en">${mark(r.examples[0][0], r)}</p>
+                        <p><a href="#ngay-${n}">Mở ngày ${n}</a></p>
+                      </details>
+                    </li>`;
+                  })
+                  .join('')}
+              </ul>
+            </section>`
+          : ''
+      }`;
+
+    const ta = root.querySelector<HTMLTextAreaElement>('.mine__text')!;
+    ta.addEventListener('input', () => {
+      const st = load();
+      st.mine[p.id] = ta.value;
+      save(st);
+    });
+    root.querySelector('.mine__say')!.addEventListener('click', () => {
+      const t = ta.value.trim();
+      if (t) void speak(t, 'en-US');
+      else ta.focus();
+    });
+    root.querySelector('.daily__done')!.addEventListener('click', () => {
+      const st = load();
+      st.done[day] = !st.done[day];
+      save(st);
+      render();
+    });
+    enhance(root);
+  }
+
+  render();
+  window.addEventListener('hashchange', () => {
+    render();
+    root.scrollIntoView({ block: 'start' });
+  });
+  // The page may stay open past midnight: show the new day when the tab comes back.
+  let shown = todayNo();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && todayNo() !== shown) { shown = todayNo(); render(); }
+  });
+</script>

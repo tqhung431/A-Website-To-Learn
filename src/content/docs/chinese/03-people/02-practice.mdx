@@ -1,0 +1,58 @@
+---
+title: Luyện nói — gia đình và công việc
+description: Nhập vai giới thiệu gia đình và công việc, nghe hiểu, xếp câu có 在 và 的, nói theo gợi ý.
+sidebar:
+  order: 2
+---
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import ListenQuiz from '../../../../components/lang/ListenQuiz.astro';
+import BuildSentence from '../../../../components/lang/BuildSentence.astro';
+import SayIt from '../../../../components/lang/SayIt.astro';
+
+<VoiceBar lang="zh-CN" />
+
+## 1. Nhập vai: phỏng vấn ngắn
+
+Bạn đi phỏng vấn ở một công ty có đối tác Trung Quốc. Người phỏng vấn hỏi về bạn.
+
+<Dialogue roles={['你 Bạn', '经理 Quản lý']} lines={[
+  [1, '你好，请坐。你叫什么名字？', 'Nǐ hǎo, qǐng zuò. Nǐ jiào shénme míngzi?', 'Chào bạn, mời ngồi. Bạn tên gì?'],
+  [0, '您好，我叫阮明。', 'Nín hǎo, wǒ jiào Ruǎn Míng.', 'Chào anh, tôi tên Nguyễn Minh.', ['你好，我叫阮明。', '我叫阮明。']],
+  [1, '你现在做什么工作？', 'Nǐ xiànzài zuò shénme gōngzuò?', 'Hiện giờ bạn làm công việc gì?'],
+  [0, '我是软件工程师。', 'Wǒ shì ruǎnjiàn gōngchéngshī.', 'Tôi là kỹ sư phần mềm.', ['我是工程师。']],
+  [1, '你在哪儿工作？', 'Nǐ zài nǎr gōngzuò?', 'Bạn làm việc ở đâu?'],
+  [0, '我在胡志明市的一家公司工作。', 'Wǒ zài Húzhìmíng Shì de yì jiā gōngsī gōngzuò.', 'Tôi làm việc ở một công ty tại Thành phố Hồ Chí Minh.', ['我在胡志明市工作。']],
+  [1, '你们公司有多少人？', 'Nǐmen gōngsī yǒu duōshao rén?', 'Công ty các bạn có bao nhiêu người?'],
+  [0, '我们公司有两百个人。', 'Wǒmen gōngsī yǒu liǎngbǎi ge rén.', 'Công ty chúng tôi có hai trăm người.', ['我们公司有两百人。', '有两百个人。']],
+  [1, '好的，谢谢你。', 'Hǎo de, xièxie nǐ.', 'Được rồi, cảm ơn bạn.'],
+]} />
+
+Từ mới: 请坐 *qǐng zuò* (mời ngồi), 软件 *ruǎnjiàn* (phần mềm — *nhuyễn kiện*), 哪儿 *nǎr* (ở đâu), 胡志明市 *Húzhìmíng Shì* (TP
+Hồ Chí Minh). 两百 dùng 两 vì đứng trước 百 — người ta cũng nói 二百.
+
+## 2. Nghe hiểu
+
+<ListenQuiz zh="我家有三口人。" py="Wǒ jiā yǒu sān kǒu rén." options={['Nhà tôi có ba người.', 'Nhà tôi có ba anh em.', 'Tôi có ba người bạn.']} answer={0} />
+<ListenQuiz zh="我姐姐没有孩子。" py="Wǒ jiějie méiyǒu háizi." options={['Chị tôi chưa có con.', 'Chị tôi có hai con.', 'Em gái tôi chưa có con.']} answer={0} />
+<ListenQuiz zh="他们都在公司工作。" py="Tāmen dōu zài gōngsī gōngzuò." options={['Họ đều làm việc ở công ty.', 'Họ không làm việc ở công ty.', 'Chúng tôi đều làm việc ở công ty.']} answer={0} />
+
+## 3. Xếp câu
+
+<BuildSentence vi="Tôi làm việc ở Hà Nội." words={['我', '在', '河内', '工作']} py="Wǒ zài Hénèi gōngzuò." />
+<BuildSentence vi="Nhà bạn có mấy người?" words={['你', '家', '有', '几', '口', '人']} py="Nǐ jiā yǒu jǐ kǒu rén?" />
+<BuildSentence vi="Đây là đồng nghiệp của tôi." words={['这', '是', '我', '的', '同事']} py="Zhè shì wǒ de tóngshì." />
+<BuildSentence vi="Bố và mẹ tôi đều là bác sĩ." words={['我', '爸爸', '和', '妈妈', '都', '是', '医生']} py="Wǒ bàba hé māma dōu shì yīshēng." />
+
+## 4. Nói về bạn
+
+Trả lời bằng câu của chính bạn trước, rồi mới xem đáp án mẫu.
+
+<SayIt items={[
+  { vi: 'Nhà tôi có bốn người.', zh: '我家有四口人。', py: 'Wǒ jiā yǒu sì kǒu rén.' },
+  { vi: 'Tôi có một chị gái và một em trai.', zh: '我有一个姐姐和一个弟弟。', py: 'Wǒ yǒu yí ge jiějie hé yí ge dìdi.' },
+  { vi: 'Tôi là kỹ sư.', zh: '我是工程师。', py: 'Wǒ shì gōngchéngshī.' },
+  { vi: 'Tôi làm việc ở một công ty phần mềm.', zh: '我在一家软件公司工作。', py: 'Wǒ zài yì jiā ruǎnjiàn gōngsī gōngzuò.' },
+  { vi: 'Bạn làm nghề gì?', zh: '你做什么工作？', py: 'Nǐ zuò shénme gōngzuò?' },
+  { vi: 'Tôi không có em gái.', zh: '我没有妹妹。', py: 'Wǒ méiyǒu mèimei.' },
+]} />

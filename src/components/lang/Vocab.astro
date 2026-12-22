@@ -1,0 +1,52 @@
+---
+/**
+ * Vocabulary table for Chinese: chữ Hán, pinyin, âm Hán Việt (may be empty), nghĩa, a play button.
+ * <Vocab words={[['你好', 'nǐ hǎo', 'nễ hảo', 'xin chào'], ...]} />
+ * Two toggles hide the meaning or the pinyin so the table becomes a self-test (tap a cell to peek).
+ */
+import { ICON } from './speech';
+interface Props { words: [string, string, string, string][]; title?: string; head?: [string, string, string, string]; say?: boolean }
+const { words, title, head = ['Chữ', 'Pinyin', 'Hán Việt', 'Nghĩa'], say = true } = Astro.props;
+---
+<div class="vocab not-content">
+  <div class="vocab__bar">
+    {title && <strong class="vocab__title">{title}</strong>}
+    <button type="button" class="sp-btn vocab__toggle" data-hide="vi" aria-pressed="false">Che nghĩa</button>
+    <button type="button" class="sp-btn vocab__toggle" data-hide="py" aria-pressed="false">Che pinyin</button>
+  </div>
+  <div class="vocab__scroll">
+    <table>
+      <thead><tr>{head.map((h) => <th>{h}</th>)}{say && <th><span class="sr-only">Nghe</span></th>}</tr></thead>
+      <tbody>
+        {words.map(([zh, py, hv, vi]) => (
+          <tr>
+            <td class="zh" lang="zh-CN">{zh}</td>
+            <td class="py" data-col="py">{py}</td>
+            <td class="hv">{hv}</td>
+            <td class="vi" data-col="vi">{vi}</td>
+            {say && <td><button type="button" class="sp-btn sp-icon" data-say={zh} data-lang="zh-CN" aria-label={`Nghe ${zh}`} set:html={ICON.play} /></td>}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</div>
+<script>
+  import { enhance } from './speech';
+  for (const v of document.querySelectorAll<HTMLElement>('.vocab:not([data-v])')) {
+    v.dataset.v = '1';
+    v.querySelectorAll<HTMLButtonElement>('.vocab__toggle').forEach((b) =>
+      b.addEventListener('click', () => {
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', String(on));
+        v.classList.toggle(`hide-${b.dataset.hide}`, on);
+        v.querySelectorAll(`[data-col="${b.dataset.hide}"]`).forEach((c) => c.classList.remove('peek'));
+      }),
+    );
+    v.addEventListener('click', (e) => {
+      const td = (e.target as HTMLElement).closest('td[data-col]');
+      if (td && v.classList.contains(`hide-${(td as HTMLElement).dataset.col}`)) td.classList.toggle('peek');
+    });
+  }
+  enhance();
+</script>

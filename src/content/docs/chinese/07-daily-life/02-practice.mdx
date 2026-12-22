@@ -1,0 +1,57 @@
+---
+title: Luyện nói — kể về một ngày
+description: Nhập vai nói chuyện giờ nghỉ trưa, nghe hiểu lịch sinh hoạt, xếp câu thời gian và kể về ngày của bạn.
+sidebar:
+  order: 2
+---
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import ListenQuiz from '../../../../components/lang/ListenQuiz.astro';
+import BuildSentence from '../../../../components/lang/BuildSentence.astro';
+import SayIt from '../../../../components/lang/SayIt.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+
+<VoiceBar lang="zh-CN" />
+
+## 1. Nhập vai: giờ nghỉ trưa
+
+<Dialogue roles={['你 Bạn', '同事 Đồng nghiệp']} lines={[
+  [1, '你吃午饭了吗？', 'Nǐ chī wǔfàn le ma?', 'Bạn ăn trưa chưa?'],
+  [0, '还没吃。我在写代码。', 'Hái méi chī. Wǒ zài xiě dàimǎ.', 'Chưa ăn. Tôi đang viết code.', ['还没有。我在写代码。']],
+  [1, '一起去吃饭吧！', 'Yìqǐ qù chī fàn ba!', 'Cùng đi ăn đi!'],
+  [0, '好啊。你每天中午都在这儿吃吗？', 'Hǎo a. Nǐ měitiān zhōngwǔ dōu zài zhèr chī ma?', 'Được thôi. Trưa nào bạn cũng ăn ở đây à?', ['你每天中午都在这儿吃吗？']],
+  [1, '对，很方便。你晚上几点下班？', 'Duì, hěn fāngbiàn. Nǐ wǎnshang jǐ diǎn xiàbān?', 'Ừ, tiện lắm. Tối mấy giờ bạn tan làm?'],
+  [0, '六点下班，然后去跑步。', 'Liù diǎn xiàbān, ránhòu qù pǎobù.', 'Sáu giờ tan làm, sau đó đi chạy bộ.', ['六点下班。']],
+  [1, '你真喜欢运动！', 'Nǐ zhēn xǐhuan yùndòng!', 'Bạn thích thể thao thật đấy!'],
+  [0, '对，运动以后不累了。', 'Duì, yùndòng yǐhòu bú lèi le.', 'Ừ, tập xong thì hết mệt.', ['运动以后不累了。']],
+]} />
+
+Từ mới: 写代码 *xiě dàimǎ* (viết code), 一起 *yìqǐ* (cùng nhau), 啊 *a* (trợ từ cảm thán), 以后 *yǐhòu* (sau khi). 不累了 = *không
+còn mệt nữa* — 了 ở đây báo **tình huống đã thay đổi**.
+
+## 2. Nghe hiểu
+
+<ListenQuiz zh="我每天早上六点半起床。" py="Wǒ měitiān zǎoshang liù diǎn bàn qǐchuáng." options={['Mỗi sáng tôi dậy lúc 6 giờ 30.', 'Mỗi tối tôi ngủ lúc 6 giờ 30.', 'Mỗi sáng tôi dậy lúc 7 giờ 30.']} answer={0} />
+<ListenQuiz zh="他在看书。" py="Tā zài kàn shū." options={['Anh ấy đang đọc sách.', 'Anh ấy đã đọc sách.', 'Anh ấy thích đọc sách.']} answer={0} />
+<ListenQuiz zh="昨天我没去上班。" py="Zuótiān wǒ méi qù shàngbān." options={['Hôm qua tôi không đi làm.', 'Ngày mai tôi không đi làm.', 'Hôm qua tôi đi làm muộn.']} answer={0} />
+
+## 3. Xếp câu
+
+<BuildSentence vi="Mỗi ngày tôi đi làm lúc tám giờ." words={['我', '每天', '八点', '上班']} py="Wǒ měitiān bā diǎn shàngbān." alt={['每天我八点上班', '我每天八点上班']} />
+<BuildSentence vi="Tôi đang học tiếng Trung ở nhà." words={['我', '在', '家', '学习', '中文']} py="Wǒ zài jiā xuéxí Zhōngwén." />
+<BuildSentence vi="Hôm qua tôi xem một bộ phim." words={['昨天', '我', '看', '了', '一个', '电影']} py="Zuótiān wǒ kàn le yí ge diànyǐng." alt={['我昨天看了一个电影']} />
+
+## 4. Kể ngày của bạn
+
+Nói **liền** cả đoạn dưới đây (shadow), rồi đổi giờ và việc cho đúng với bạn và nói lại không nhìn chữ.
+
+<Shadow lang="zh-CN" text="我每天早上七点起床，先吃早饭，然后坐地铁去公司。我九点上班，晚上六点下班。周末我喜欢跑步和看书。" sub="Wǒ měitiān zǎoshang qī diǎn qǐchuáng, xiān chī zǎofàn, ránhòu zuò dìtiě qù gōngsī. Wǒ jiǔ diǎn shàngbān, wǎnshang liù diǎn xiàbān. Zhōumò wǒ xǐhuan pǎobù hé kàn shū." vi="Mỗi sáng tôi dậy lúc bảy giờ, ăn sáng trước, sau đó đi tàu điện đến công ty. Chín giờ tôi vào làm, sáu giờ tối tan làm. Cuối tuần tôi thích chạy bộ và đọc sách." reps={2} />
+
+<SayIt items={[
+  { vi: 'Mấy giờ bạn dậy?', zh: '你几点起床？', py: 'Nǐ jǐ diǎn qǐchuáng?' },
+  { vi: 'Tôi đi ngủ lúc mười một giờ.', zh: '我十一点睡觉。', py: 'Wǒ shíyī diǎn shuìjiào.' },
+  { vi: 'Bạn đang làm gì đấy?', zh: '你在做什么？', py: 'Nǐ zài zuò shénme?', alt: ['你在干什么？'] },
+  { vi: 'Tôi ăn rồi.', zh: '我吃了。', py: 'Wǒ chī le.', alt: ['我吃饭了。'] },
+  { vi: 'Cuối tuần tôi thích xem phim.', zh: '周末我喜欢看电影。', py: 'Zhōumò wǒ xǐhuan kàn diànyǐng.', alt: ['我周末喜欢看电影。'] },
+  { vi: 'Hôm nay tôi rất bận.', zh: '今天我很忙。', py: 'Jīntiān wǒ hěn máng.', alt: ['我今天很忙。'] },
+]} />

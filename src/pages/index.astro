@@ -12,6 +12,7 @@ import '@fontsource-variable/source-serif-4/wght-italic.css';
 import '@fontsource-variable/jetbrains-mono/index.css';
 import '../styles/tokens.css';
 import { getCollection } from 'astro:content';
+import { phrases as enPhrases, START as EN_START } from '../components/lang/english';
 import logo from '../assets/logo.svg?raw';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
@@ -96,6 +97,18 @@ const ai: Mod[] = [
   { n: '07', dir: 'ai/07-llms', title: 'LLM trong thực tế', note: 'Nhiệt độ, top-p, bộ eval' },
   { n: '08', dir: 'ai/08-capstone', title: 'Ghép lại: RAG', note: 'Tìm, trích nguồn, biết từ chối' },
 ];
+const zh: Mod[] = [
+  { n: '00', dir: 'chinese/00-pinyin', title: 'Pinyin & thanh điệu', note: 'Bốn thanh, âm khó, chữ Hán' },
+  { n: '01', dir: 'chinese/01-greetings', title: 'Chào hỏi', note: '是, 吗, 呢, 也' },
+  { n: '02', dir: 'chinese/02-numbers-time', title: 'Số, ngày, giờ', note: '几 và 多少, 二 và 两' },
+  { n: '03', dir: 'chinese/03-people', title: 'Gia đình & công việc', note: '的, 有 / 没有, lượng từ' },
+  { n: '04', dir: 'chinese/04-food', title: 'Gọi món', note: '要, 杯 碗 份, 还是' },
+  { n: '05', dir: 'chinese/05-shopping', title: 'Mua sắm', note: '太…了, câu hỏi A 不 A' },
+  { n: '06', dir: 'chinese/06-directions', title: 'Hỏi đường', note: '怎么走, 往, 离' },
+  { n: '07', dir: 'chinese/07-daily-life', title: 'Một ngày', note: '在 (đang), 了 (đã)' },
+  { n: '08', dir: 'chinese/08-plans', title: 'Hẹn gặp', note: '一起…吧, 能 / 会 / 可以' },
+  { n: '09', dir: 'chinese/09-capstone', title: 'Phòng luyện nói', note: 'Năm tình huống nhập vai' },
+];
 const withLinks = (mods: Mod[]) =>
   mods
     .map((m) => {
@@ -113,6 +126,28 @@ const tracks = [
   { key: 'ai', mods: withLinks(ai) },
 ].map((t) => ({ ...t, labIds: t.mods.flatMap((m) => m.labIds), pages: t.mods.reduce((s, m) => s + m.count, 0) }));
 const [bspT, dsaT, rtosT, sysdT, baT, aiT] = tracks;
+/* Language tracks: no labs (nothing to mark done), so they stay out of the lab counts above. */
+const zhT = { mods: withLinks(zh), labIds: [] as string[] };
+const enPage = (slug: string, n: string, title: string, note: string) => ({ n, dir: slug, title, note, href: url(slug), count: 1, labIds: [] as string[] });
+const enT = {
+  mods: [
+    enPage('english', '00', 'Cách học', 'Mười phút mỗi ngày, collocation là gì'),
+    enPage('english/today', '01', 'Cụm từ hôm nay', 'Ví dụ, giọng đọc, shadow ×3, ghi âm'),
+    enPage('english/library', '02', 'Kho cụm từ', 'Tìm theo từ khoá và chủ đề'),
+    enPage('english/shadowing', '03', 'Cách shadowing', 'Âm cuối, -s, -ed, nối âm, trọng âm'),
+  ],
+  labIds: [] as string[],
+};
+const trackCount = tracks.length + 2;
+const TAGS_N = new Set(enPhrases.map((p) => p.tag)).size;
+/* The English card shows today's phrase: the browser picks it from this short list (see english.ts). */
+const enCard = enPhrases.map((p) => [p.phrase, p.vi]);
+const zhTones = [
+  { zh: '妈', py: 'mā', d: 'M4 6 H36' },
+  { zh: '麻', py: 'má', d: 'M4 18 L36 6' },
+  { zh: '马', py: 'mǎ', d: 'M4 14 L18 24 L36 6' },
+  { zh: '骂', py: 'mà', d: 'M4 4 L36 24' },
+];
 const totalLabs = tracks.reduce((s, t) => s + t.labIds.length, 0);
 const totalPages = docs.length;
 const firstPage = (dir: string) => url(pagesIn(dir)[0]?.id ?? dir);
@@ -266,8 +301,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Tech Lab — Học BSP, DSA, RTOS, system design, IT BA và AI theo dạng lab</title>
-    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, system design cho hệ thống web, business analysis cho dự án phần mềm, và AI nền tảng từ hồi quy tới LLM và RAG, viết bằng tiếng Việt. Mỗi bài là một lab chạy được, có test tự chấm." />
+    <title>Tech Lab — Học BSP, DSA, RTOS, system design, IT BA, AI, tiếng Anh và tiếng Trung</title>
+    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, system design cho hệ thống web, business analysis cho dự án phần mềm, AI nền tảng từ hồi quy tới LLM và RAG, cùng tiếng Anh mỗi ngày một cụm từ và tiếng Trung từ con số 0, viết bằng tiếng Việt. Mỗi bài là một lab chạy được hoặc một bài luyện nói có giọng đọc." />
     <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <script is:inline>
       (() => {
@@ -293,6 +328,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
           <a href={url('system-design')}>System design</a>
           <a href={url('business-analysis')}>BA</a>
           <a href={url('ai')}>AI</a>
+          <a href={url('english/today')}>Anh</a>
+          <a href={url('chinese')}>Trung</a>
           <a href="#lo-trinh">Lộ trình</a>
           <a href="https://github.com/tqhung431/A-Website-To-Learn" rel="noopener">GitHub</a>
           <button class="theme" type="button" aria-label="Đổi giao diện sáng/tối">
@@ -346,20 +383,20 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 
         <div class="wrap hero__grid">
           <div class="hero__copy" data-reveal>
-            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design · BA · AI — viết bằng tiếng Việt</p>
+            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design · BA · AI · Anh · Trung — viết bằng tiếng Việt</p>
             <h1>Hiểu hệ thống bằng cách <em>tự tay dựng</em> nó.</h1>
             <p class="lead">
               Sáu lộ trình lab: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn ngôn ngữ, RTOS trên
-              Cortex-M, system design cho hệ thống web, business analysis cho dự án phần mềm, và AI nền tảng từ hồi quy tới RAG. Mọi thứ chạy trên máy của bạn, mọi bài có test tự chấm.
+              Cortex-M, system design cho hệ thống web, business analysis cho dự án phần mềm, và AI nền tảng từ hồi quy tới RAG — mọi bài có test tự chấm. Thêm hai lộ trình ngoại ngữ: tiếng Anh mỗi ngày một cụm từ, tiếng Trung từ con số 0 có luyện nói nhập vai.
             </p>
             <div class="cta">
               <a class="btn btn--primary" href={firstLab}>Bắt đầu Lab 0 <span aria-hidden="true">→</span></a>
               <a class="btn btn--ghost" href="#ba-lo-trinh">Chọn lộ trình</a>
             </div>
             <dl class="stats">
-              <div><dt>Lộ trình</dt><dd data-count={tracks.length}>{tracks.length}</dd></div>
+              <div><dt>Lộ trình</dt><dd data-count={trackCount}>{trackCount}</dd></div>
               <div><dt>Bài lab</dt><dd data-count={totalLabs}>{totalLabs}</dd></div>
-              <div><dt>Ngôn ngữ</dt><dd data-count="4">4</dd></div>
+              <div><dt>Ngôn ngữ lập trình</dt><dd data-count="4">4</dd></div>
               <div><dt>Board cần mua</dt><dd>0</dd></div>
             </dl>
           </div>
@@ -398,9 +435,9 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
       <section class="tracks" id="ba-lo-trinh">
         <div class="wrap">
           <header class="sec-head" data-reveal>
-            <p class="eyebrow">Sáu lộ trình</p>
-            <h2>Embedded Linux, nền tảng phần mềm, vi điều khiển, hệ thống web, phân tích nghiệp vụ, và AI.</h2>
-            <p class="muted">Học riêng từng lộ trình, hoặc đi nhiều lộ trình: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA, system design dùng lại hàng đợi và bảng băm, IT BA viết đặc tả API và truy vấn SQL cho chính kiểu hệ thống đó, và track AI dùng lại công ty của track BA để dựng một trợ lý RAG có bộ eval.</p>
+            <p class="eyebrow">Tám lộ trình</p>
+            <h2>Embedded Linux, nền tảng phần mềm, vi điều khiển, hệ thống web, phân tích nghiệp vụ, AI — và hai ngoại ngữ.</h2>
+            <p class="muted">Học riêng từng lộ trình, hoặc đi nhiều lộ trình: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA, system design dùng lại hàng đợi và bảng băm, IT BA viết đặc tả API và truy vấn SQL cho chính kiểu hệ thống đó, và track AI dùng lại công ty của track BA để dựng một trợ lý RAG có bộ eval. Hai lộ trình ngoại ngữ dùng giọng đọc có sẵn trên máy bạn để luyện nghe và nói theo.</p>
           </header>
 
           <div class="bento">
@@ -541,6 +578,49 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
                 <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
               </div>
             </a>
+            <a class="card card--en" href={url('english/today')} data-reveal>
+              <div class="card__head">
+                <span class="card__k">Track 07 · mỗi ngày</span>
+                <h3>Tiếng Anh: mỗi ngày một cụm từ</h3>
+                <p>
+                  Một collocation hoặc cụm từ dùng được ngay mỗi ngày, hai câu ví dụ có giọng đọc, nút shadow để nói đè theo, ghi âm để so với giọng mẫu, và ôn lại cụm của 1, 3, 7, 14, 30 ngày trước.
+                </p>
+              </div>
+              <div class="enday" data-start={EN_START} data-list={JSON.stringify(enCard)}>
+                <p class="enday__k"><span class="enday__no">Ngày 1</span> · hôm nay</p>
+                <p class="enday__en" lang="en">{enCard[0][0]}</p>
+                <p class="enday__vi">{enCard[0][1]}</p>
+                <ol class="enday__steps" aria-label="Bốn bước mỗi ngày">
+                  <li>Nghe</li><li>Shadow ×3</li><li>Ghi âm</li><li>Câu của bạn</li>
+                </ol>
+              </div>
+              <div class="card__foot">
+                <span class="progress__txt">{enPhrases.length} cụm từ · {TAGS_N} chủ đề</span>
+                <span class="card__more">Học cụm hôm nay <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
+            <a class="card card--zh" href={url('chinese')} data-reveal>
+              <div class="card__head">
+                <span class="card__k">Track 08 · {zhT.mods.length} module</span>
+                <h3>Tiếng Trung từ con số 0</h3>
+                <p>
+                  Pinyin và bốn thanh, chữ Hán qua âm Hán Việt, rồi chín chủ đề đời sống. Mỗi module có hội thoại nhập vai: máy nói vai kia, bạn nói vai mình và được chấm phát âm.
+                </p>
+              </div>
+              <div class="tones4" role="img" aria-label="Bốn thanh của âm ma: mā mẹ thanh ngang, má gai đi lên, mǎ ngựa xuống rồi lên, mà mắng rơi xuống">
+                {zhTones.map((x) => (
+                  <span class="tones4__c">
+                    <svg viewBox="0 0 40 28" aria-hidden="true"><path d={x.d} /></svg>
+                    <b lang="zh-CN">{x.zh}</b>
+                    <i>{x.py}</i>
+                  </span>
+                ))}
+              </div>
+              <div class="card__foot">
+                <span class="progress__txt">{zhT.mods.reduce((s, m) => s + m.count, 0)} bài · 21 hội thoại nhập vai</span>
+                <span class="card__more">Bắt đầu từ pinyin <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
           </div>
         </div>
       </section>
@@ -583,6 +663,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
               { t: 'System design', track: sysdT },
               { t: 'Business analysis', track: baT },
               { t: 'AI nền tảng', track: aiT },
+              { t: 'Tiếng Anh', track: enT },
+              { t: 'Tiếng Trung', track: zhT },
             ].map(({ t, track }) => (
               <div class="curr__col">
                 <h3 class="list-title">{t}</h3>
@@ -660,6 +742,19 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
         const { n } = countDone(overall);
         overall.querySelector('.overall__n')!.textContent = String(n);
         overall.classList.toggle('has-progress', n > 0);
+      }
+
+      // English card: today's phrase, picked from the local date the same way as the daily page.
+      const enday = document.querySelector<HTMLElement>('.enday');
+      if (enday) {
+        const list: [string, string][] = JSON.parse(enday.dataset.list || '[]');
+        const [y, m, d] = enday.dataset.start!.split('-').map(Number);
+        const now = new Date();
+        const n = Math.max(1, Math.round((Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) - Date.UTC(y, m - 1, d)) / 86400000) + 1);
+        const [en, vi] = list[(n - 1) % list.length];
+        enday.querySelector('.enday__no')!.textContent = `Ngày ${n}`;
+        enday.querySelector('.enday__en')!.textContent = en;
+        enday.querySelector('.enday__vi')!.textContent = vi;
       }
 
       // Console tabs: replay one session per track, rotate until the reader picks one.
@@ -917,7 +1012,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .card--bsp { grid-column: span 3; grid-row: span 2; }
   .card--dsa, .card--rtos { grid-column: span 3; }
   .card--sysd, .card--ba, .card--ai { grid-column: 1 / -1; }
-  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos, .card--sysd, .card--ba, .card--ai { grid-column: auto; grid-row: auto; } }
+  .card--en, .card--zh { grid-column: span 3; }
+  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos, .card--sysd, .card--ba, .card--ai, .card--en, .card--zh { grid-column: auto; grid-row: auto; } }
   .card {
     --mx: 50%; --my: 0%;
     position: relative; isolation: isolate; overflow: hidden;
@@ -1060,6 +1156,22 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .nx__cap i.t2 { margin-left: 0.6rem; background: var(--el-bad); }
   @media (max-width: 520px) { .nx__row { grid-template-columns: 5.2rem minmax(0, 1fr) 5.4rem; gap: 0.5rem; } }
   .lb__cap { margin: 0; font-size: var(--el-text-xs); color: var(--el-text-faint) !important; }
+  /* English: today's phrase */
+  .enday { padding: 1rem 1.1rem; border: 1px solid var(--el-border); border-left: 3px solid var(--el-accent); border-radius: var(--el-radius-md); background: var(--el-code-bg); }
+  .enday p { margin: 0; }
+  .enday__k { font: 600 var(--el-text-xs) / 1.3 var(--el-font-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--el-accent-strong) !important; }
+  .enday__en { margin-top: 0.4rem !important; font: italic 600 var(--el-text-2xl) / 1.15 var(--el-font-serif); color: var(--el-text) !important; }
+  .enday__vi { margin-top: 0.3rem !important; font-size: var(--el-text-sm); }
+  .enday__steps { list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.9rem 0 0; padding: 0; counter-reset: s; }
+  .enday__steps li { counter-increment: s; font: 500 var(--el-text-xs) / 1 var(--el-font-mono); padding: 0.35rem 0.55rem; border: 1px solid var(--el-border-strong); border-radius: 999px; color: var(--el-text-muted); }
+  .enday__steps li::before { content: counter(s) ' '; color: var(--el-accent); }
+  /* Chinese: the four tones of ma */
+  .tones4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; }
+  .tones4__c { display: grid; justify-items: center; gap: 0.2rem; padding: 0.75rem 0.25rem; border: 1px solid var(--el-border); border-radius: var(--el-radius-md); background: var(--el-code-bg); }
+  .tones4__c svg { width: 3rem; height: 2.1rem; fill: none; stroke: var(--el-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .tones4__c b { font: 400 1.9rem / 1 'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif; color: var(--el-text); }
+  .tones4__c i { font: 500 var(--el-text-sm) var(--el-font-mono); font-style: normal; color: var(--el-text-muted); }
+  .card--zh:hover .tones4__c svg { stroke: var(--el-accent-strong); }
 
   /* How + quote */
   .how { padding-block: var(--el-section); }

@@ -1,0 +1,160 @@
+---
+/**
+ * A Chinese dialogue you can read, listen to, and role-play.
+ * <Dialogue title="..." roles={['Lan', 'Phục vụ']} lines={[[0, '你好！', 'Nǐ hǎo!', 'Chào anh!'], ...]} />
+ * A line may carry a 5th item: other answers that are also right, for the pronunciation check.
+ * Role-play: pick a role; the device says the other role's lines; at your lines you see only the
+ * Vietnamese meaning, you say it in Chinese (the browser checks it if it can), then the model plays.
+ */
+import { ICON } from './speech';
+type Line = [number, string, string, string] | [number, string, string, string, string[]];
+interface Props { title?: string; roles: [string, string]; lines: Line[] }
+const { title, roles, lines } = Astro.props;
+---
+<div class="dlg not-content">
+  <div class="dlg__bar">
+    {title && <strong class="dlg__title">{title}</strong>}
+    <span class="dlg__modes">
+      <button type="button" class="sp-btn dlg__all">{/* listen to all */}<Fragment set:html={ICON.play} /><span>Nghe cả bài</span></button>
+      {roles.map((r, i) => (
+        <button type="button" class="sp-btn dlg__role" data-role={i}><Fragment set:html={ICON.mic} /><span>Nhập vai {r}</span></button>
+      ))}
+    </span>
+    <span class="dlg__show">
+      <label><input type="checkbox" class="dlg__py" checked /> Pinyin</label>
+      <label><input type="checkbox" class="dlg__vi" checked /> Nghĩa</label>
+    </span>
+  </div>
+  <ol class="dlg__lines">
+    {lines.map(([who, zh, py, vi, alt]) => (
+      <li class={`dl dl--${who}`} data-who={who} data-zh={zh} data-alt={JSON.stringify(alt ?? [])}>
+        <span class="dl__who">{roles[who]}</span>
+        <div class="dl__body">
+          <p class="dl__zh" lang="zh-CN">{zh}</p>
+          <p class="dl__py">{py}</p>
+          <p class="dl__vi">{vi}</p>
+          <div class="dl__task" hidden></div>
+        </div>
+        <span class="dl__play">
+          <button type="button" class="sp-btn sp-icon" data-say={zh} data-lang="zh-CN" aria-label="Nghe câu này" set:html={ICON.play} />
+          <button type="button" class="sp-btn sp-icon" data-say={zh} data-lang="zh-CN" data-factor="0.65" aria-label="Nghe chậm" set:html={ICON.slow} />
+        </span>
+      </li>
+    ))}
+  </ol>
+  <p class="dlg__status" aria-live="polite"></p>
+</div>
+
+<script>
+  import { enhance, speak, stopSpeaking, canRecognize, listen, bestMatch, showCheck, ICON } from './speech';
+
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  for (const dlg of document.querySelectorAll<HTMLElement>('.dlg:not([data-d])')) {
+    dlg.dataset.d = '1';
+    const lines = [...dlg.querySelectorAll<HTMLLIElement>('.dl')];
+    const status = dlg.querySelector<HTMLElement>('.dlg__status')!;
+    const pyBox = dlg.querySelector<HTMLInputElement>('.dlg__py')!;
+    const viBox = dlg.querySelector<HTMLInputElement>('.dlg__vi')!;
+    pyBox.addEventListener('change', () => dlg.classList.toggle('no-py', !pyBox.checked));
+    viBox.addEventListener('change', () => dlg.classList.toggle('no-vi', !viBox.checked));
+
+    let run = 0; // bumping it cancels the running session
+    const startBtns = [...dlg.querySelectorAll<HTMLButtonElement>('.dlg__all, .dlg__role')];
+
+    const clear = () => {
+      dlg.classList.remove('is-rp');
+      startBtns.forEach((b) => b.classList.remove('is-playing'));
+      for (const l of lines) {
+        l.classList.remove('is-current', 'is-mine', 'is-revealed');
+        const t = l.querySelector<HTMLElement>('.dl__task')!;
+        t.hidden = true;
+        t.innerHTML = '';
+      }
+    };
+    const stop = () => { run++; stopSpeaking(); clear(); status.textContent = ''; };
+
+    /** Wait for one of the given buttons; resolves with its key, or null when the session is stopped. */
+    const choose = (task: HTMLElement, btns: [string, string, string][], id: number) =>
+      new Promise<string | null>((resolve) => {
+        task.innerHTML = btns.map(([k, icon, label]) => `<button type="button" class="sp-btn" data-k="${k}">${icon}<span>${label}</span></button>`).join('');
+        task.hidden = false;
+        task.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true });
+        const poll = setInterval(() => { if (id !== run) { clearInterval(poll); resolve(null); } }, 200);
+        task.addEventListener('click', (e) => {
+          const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-k]');
+          if (!b) return;
+          clearInterval(poll);
+          resolve(b.dataset.k!);
+        }, { once: false });
+      });
+
+    async function session(btn: HTMLButtonElement, mine: number | null) {
+      if (btn.classList.contains('is-playing')) return stop();
+      stop();
+      const id = run;
+      btn.classList.add('is-playing');
+      if (mine !== null) dlg.classList.add('is-rp');
+      for (const l of lines) {
+        if (id !== run) return;
+        l.classList.add('is-current');
+        l.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        const zh = l.dataset.zh!;
+        if (mine !== null && Number(l.dataset.who) === mine) {
+          l.classList.add('is-mine');
+          status.textContent = 'Đến lượt bạn: nói câu có nghĩa như dòng tiếng Việt.';
+          if (!(await turn(l, id))) return;
+        } else {
+          status.textContent = '';
+          await speak(zh, 'zh-CN');
+          if (id !== run) return;
+          await sleep(350);
+        }
+        l.classList.remove('is-current');
+      }
+      if (id === run) {
+        btn.classList.remove('is-playing');
+        status.textContent = mine !== null ? 'Hết bài. Đổi vai rồi luyện lại, hoặc tắt Pinyin để khó hơn.' : '';
+        clear();
+      }
+    }
+
+    /** One of your lines: try (mic or say it and peek), hear the model, then again or next. */
+    async function turn(l: HTMLLIElement, id: number): Promise<boolean> {
+      const task = l.querySelector<HTMLElement>('.dl__task')!;
+      const zh = l.dataset.zh!;
+      for (;;) {
+        l.classList.remove('is-revealed');
+        const opts: [string, string, string][] = canRecognize() ? [['mic', ICON.mic, 'Nói']] : [];
+        opts.push(['show', ICON.play, canRecognize() ? 'Xem đáp án' : 'Tôi đã nói — xem đáp án']);
+        const k = await choose(task, opts, id);
+        if (k === null) return false;
+        task.innerHTML = '';
+        if (k === 'mic') {
+          task.innerHTML = '<span class="sp-status">Đang nghe… nói cả câu.</span>';
+          const heard = await listen('zh-CN').done;
+          if (id !== run) return false;
+          const out = document.createElement('div');
+          showCheck(out, bestMatch([zh, ...JSON.parse(l.dataset.alt || '[]')], heard, 'zh-CN'), 'zh-CN');
+          task.innerHTML = '';
+          task.append(out);
+        }
+        l.classList.add('is-revealed');
+        await speak(zh, 'zh-CN');
+        if (id !== run) return false;
+        const row = document.createElement('div');
+        row.className = 'dl__next';
+        task.append(row);
+        const k2 = await choose(row, [['next', ICON.play, 'Tiếp'], ['again', ICON.loop, 'Nói lại']], id);
+        if (k2 === null) return false;
+        if (k2 === 'next') { task.hidden = true; task.innerHTML = ''; return true; }
+      }
+    }
+
+    dlg.querySelector<HTMLButtonElement>('.dlg__all')!.addEventListener('click', (e) => session(e.currentTarget as HTMLButtonElement, null));
+    dlg.querySelectorAll<HTMLButtonElement>('.dlg__role').forEach((b) =>
+      b.addEventListener('click', () => session(b, Number(b.dataset.role))),
+    );
+  }
+  enhance();
+</script>

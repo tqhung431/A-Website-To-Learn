@@ -1,0 +1,119 @@
+---
+title: Hỏi đường và đi lại
+description: Hỏi ở đâu, đi thế nào, xa không; đi tàu điện, taxi — 在哪儿, 怎么走, 往 + hướng, 离…远 / 近, 坐 + phương tiện.
+sidebar:
+  order: 1
+---
+import { Aside } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Vocab from '../../../../components/lang/Vocab.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+**Sau bài này bạn nói được:** ga tàu điện ở đâu, đi thế nào, có xa không, cho tôi đến khách sạn này, dừng ở đây.
+
+<VoiceBar lang="zh-CN" />
+
+## Từ vựng
+
+<Vocab title="Nơi chốn" words={[
+  ['哪儿', 'nǎr', '', 'ở đâu'],
+  ['这儿', 'zhèr', '', 'ở đây'],
+  ['那儿', 'nàr', '', 'ở đó'],
+  ['地铁站', 'dìtiě zhàn', 'địa thiết trạm', 'ga tàu điện ngầm'],
+  ['机场', 'jīchǎng', 'cơ trường', 'sân bay'],
+  ['酒店', 'jiǔdiàn', 'tửu điếm', 'khách sạn'],
+  ['医院', 'yīyuàn', 'y viện', 'bệnh viện'],
+  ['银行', 'yínháng', 'ngân hàng', 'ngân hàng'],
+  ['洗手间', 'xǐshǒujiān', 'tẩy thủ gian', 'nhà vệ sinh'],
+  ['路口', 'lùkǒu', 'lộ khẩu', 'ngã tư, giao lộ'],
+]} />
+
+<Vocab title="Hướng và đi lại" words={[
+  ['去', 'qù', 'khứ', 'đi (tới)'],
+  ['走', 'zǒu', 'tẩu', 'đi bộ, đi'],
+  ['怎么', 'zěnme', '', 'thế nào, làm sao'],
+  ['往', 'wǎng', 'vãng', 'về phía'],
+  ['前', 'qián', 'tiền', 'trước'],
+  ['左', 'zuǒ', 'tả', 'trái'],
+  ['右', 'yòu', 'hữu', 'phải'],
+  ['转', 'zhuǎn', 'chuyển', 'rẽ'],
+  ['一直', 'yìzhí', 'nhất trực', 'thẳng, suốt'],
+  ['远', 'yuǎn', 'viễn', 'xa'],
+  ['近', 'jìn', 'cận', 'gần'],
+  ['离', 'lí', 'ly', 'cách (khoảng cách)'],
+  ['坐', 'zuò', 'toạ', 'ngồi; đi (xe, tàu)'],
+  ['打车', 'dǎchē', 'đả xa', 'gọi / đi taxi'],
+  ['到', 'dào', 'đáo', 'đến'],
+  ['下车', 'xià chē', 'hạ xa', 'xuống xe'],
+]} />
+
+## Mẫu câu
+
+### 1. … 在哪儿？
+
+<Shadow lang="zh-CN" text="请问，洗手间在哪儿？" sub="Qǐngwèn, xǐshǒujiān zài nǎr?" vi="Xin hỏi, nhà vệ sinh ở đâu?" />
+<Shadow lang="zh-CN" text="在那儿，银行旁边。" sub="Zài nàr, yínháng pángbiān." vi="Ở đằng kia, cạnh ngân hàng." />
+
+**请问** *qǐngwèn* (xin hỏi) là cách mở đầu lịch sự với người lạ. 旁边 *pángbiān* = bên cạnh — lại đứng **sau** vật mốc:
+*ngân hàng + cạnh* = cạnh ngân hàng.
+
+### 2. … 怎么走？ và chỉ đường
+
+<Shadow lang="zh-CN" text="地铁站怎么走？" sub="Dìtiě zhàn zěnme zǒu?" vi="Đi tới ga tàu điện thế nào?" />
+<Shadow lang="zh-CN" text="一直往前走，到路口往左转。" sub="Yìzhí wǎng qián zǒu, dào lùkǒu wǎng zuǒ zhuǎn." vi="Đi thẳng về phía trước, tới ngã tư thì rẽ trái." />
+
+**往 + hướng + động từ**: 往左转 *rẽ trái*, 往右转 *rẽ phải*, 往前走 *đi về phía trước*.
+
+### 3. 离 — cách bao xa
+
+**A 离 B 远 / 近** = A cách B xa / gần.
+
+<Shadow lang="zh-CN" text="酒店离这儿远吗？" sub="Jiǔdiàn lí zhèr yuǎn ma?" vi="Khách sạn có xa đây không?" />
+<Shadow lang="zh-CN" text="不远，走路十分钟。" sub="Bù yuǎn, zǒulù shí fēnzhōng." vi="Không xa, đi bộ mười phút." />
+
+### 4. 坐 + phương tiện + 去 + nơi
+
+Cách đi đứng **trước** động từ chính — vẫn là quy tắc “thông tin nền đứng trước”.
+
+<Shadow lang="zh-CN" text="我坐地铁去公司。" sub="Wǒ zuò dìtiě qù gōngsī." vi="Tôi đi tàu điện tới công ty." />
+<Shadow lang="zh-CN" text="我们打车去机场吧。" sub="Wǒmen dǎchē qù jīchǎng ba." vi="Mình đi taxi ra sân bay nhé." />
+
+<Aside type="caution" title="Trật tự đầy đủ của một câu">
+Chủ ngữ → **thời gian** → **cách thức / nơi chốn** → động từ → tân ngữ.<br />
+我 **明天** **坐地铁** 去 公司。 *Ngày mai tôi đi tàu điện tới công ty.*<br />
+Tiếng Việt thường đặt thời gian và cách thức ở cuối; tiếng Trung đặt chúng **trước động từ**.
+</Aside>
+
+## Hội thoại: hỏi đường tới ga
+
+<Dialogue title="地铁站怎么走？ — Đi tới ga tàu thế nào?" roles={['兰 Lan', '路人 Người đi đường']} lines={[
+  [0, '请问，地铁站怎么走？', 'Qǐngwèn, dìtiě zhàn zěnme zǒu?', 'Xin hỏi, đi tới ga tàu điện thế nào?'],
+  [1, '一直往前走，到第二个路口往右转。', 'Yìzhí wǎng qián zǒu, dào dì-èr ge lùkǒu wǎng yòu zhuǎn.', 'Đi thẳng, tới ngã tư thứ hai thì rẽ phải.'],
+  [0, '离这儿远吗？', 'Lí zhèr yuǎn ma?', 'Có xa đây không?'],
+  [1, '不远，走路五分钟就到了。', 'Bù yuǎn, zǒulù wǔ fēnzhōng jiù dào le.', 'Không xa, đi bộ năm phút là tới.'],
+  [0, '去机场坐地铁方便吗？', 'Qù jīchǎng zuò dìtiě fāngbiàn ma?', 'Ra sân bay đi tàu điện có tiện không?'],
+  [1, '很方便，坐二号线。', 'Hěn fāngbiàn, zuò èr hào xiàn.', 'Rất tiện, đi tuyến số 2.'],
+  [0, '谢谢您！', 'Xièxie nín!', 'Cảm ơn bác!'],
+  [1, '不客气。', 'Bú kèqi.', 'Không có gì.'],
+]} />
+
+Từ mới: 第二个 *dì-èr ge* (thứ hai — 第 + số = số thứ tự), 就 *jiù* (là … ngay), 方便 *fāngbiàn* (tiện — *phương tiện*), 二号线 *èr
+hào xiàn* (tuyến số 2).
+
+<Quiz
+  q="“Tôi đi xe buýt đi làm” (xe buýt = 公交车). Câu nào đúng?"
+  options={['我坐公交车去上班。', '我去上班坐公交车。', '我上班去坐公交车。']}
+  answer={0}
+>
+Cách thức (坐公交车) đứng trước hành động chính (去上班).
+</Quiz>
+
+<Quiz
+  q="Người ta chỉ đường: 到路口往左转. Bạn sẽ…"
+  options={['Tới ngã tư thì rẽ trái', 'Tới ngã tư thì rẽ phải', 'Đi thẳng qua ngã tư']}
+  answer={0}
+>
+往左转 = rẽ trái (左 *zuǒ*, Hán Việt *tả*). Rẽ phải là 往右转 (右 *yòu*, *hữu*).
+</Quiz>

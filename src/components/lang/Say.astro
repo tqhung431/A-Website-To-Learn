@@ -1,0 +1,18 @@
+---
+/**
+ * A small play button that reads `text` aloud with the device's voice.
+ * <Say text="你好" lang="zh-CN" /> or, to show the text next to it, <Say text="你好" show />.
+ */
+import { ICON } from './speech';
+interface Props { text: string; lang?: string; show?: boolean; slow?: boolean; label?: string }
+const { text, lang = 'zh-CN', show = false, slow = false, label } = Astro.props;
+---
+<span class={`say not-content${show ? ' say--show' : ''}`}>
+  {show && <span class="say__text" lang={lang}>{text}</span>}
+  <button type="button" class="sp-btn sp-icon" data-say={text} data-lang={lang} data-factor={slow ? '0.7' : '1'}
+    aria-label={label ?? `Nghe: ${text}`} title="Nghe" set:html={slow ? ICON.slow : ICON.play} />
+</span>
+<script>
+  import { enhance } from './speech';
+  enhance();
+</script>

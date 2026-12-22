@@ -1,0 +1,159 @@
+---
+title: Pinyin và thanh điệu
+description: Đọc mọi âm tiết tiếng Trung bằng pinyin — thanh mẫu, vận mẫu, bốn thanh và thanh nhẹ, biến điệu — so với âm tiếng Việt.
+sidebar:
+  order: 1
+---
+import { Aside } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Say from '../../../../components/lang/Say.astro';
+import Vocab from '../../../../components/lang/Vocab.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import ToneChart from '../../../../components/diagrams/zh/ToneChart.astro';
+
+Chữ Hán không cho biết cách đọc, nên người Trung Quốc dùng **pinyin** — chữ Latinh ghi âm — để dạy trẻ em và để gõ máy tính.
+Với người học, pinyin là cây cầu: đọc được pinyin là đọc được mọi từ trong từ điển. Tin tốt cho người Việt: nhiều chữ cái
+đọc gần như tiếng Việt. Tin xấu: một số chữ cái **trông giống mà đọc khác** (d, t, x, q, r, e). Trang này đi qua từng nhóm,
+mỗi âm có nút nghe.
+
+<VoiceBar lang="zh-CN" />
+
+## Một âm tiết có ba phần
+
+Mỗi chữ Hán đọc thành **một âm tiết**, gồm **thanh mẫu** (phụ âm đầu), **vận mẫu** (phần vần) và **thanh điệu**:
+
+| Chữ | Pinyin | Thanh mẫu | Vận mẫu | Thanh |
+| --- | --- | --- | --- | --- |
+| 好 <Say text="好" /> | hǎo | h | ao | 3 |
+| 茶 <Say text="茶" /> | chá | ch | a | 2 |
+| 爱 <Say text="爱" /> | ài | (không có) | ai | 4 |
+
+Giống tiếng Việt: *hảo* cũng là phụ âm *h*, vần *ao*, thanh hỏi.
+
+## Bốn thanh và thanh nhẹ
+
+<ToneChart />
+
+Nghe bốn thanh của âm *ma*, rồi đọc theo:
+<Say text="妈" show /> mā (mẹ) · <Say text="麻" show /> má (gai, tê) · <Say text="马" show /> mǎ (ngựa) · <Say text="骂" show /> mà (mắng)
+
+Cùng âm *ma* mà bốn nghĩa khác nhau — thanh điệu quan trọng như trong tiếng Việt (*ma, má, mả, mạ*).
+
+- **Thanh 1** (ˉ): cao và giữ bằng. Người Việt hay đọc thấp như thanh ngang; hãy nâng giọng lên cao hơn bình thường.
+- **Thanh 2** (ˊ): đi lên, gần thanh **sắc** — nhưng kéo dài hơn, không bị cắt ngắn.
+- **Thanh 3** (ˇ): xuống sâu rồi lên, gần thanh **hỏi**. Trong câu nói nhanh, thanh 3 thường chỉ còn **nửa đầu** (xuống thấp,
+  không lên lại) — nghe gần thanh **nặng** kéo dài.
+- **Thanh 4** (ˋ): rơi từ cao xuống thấp, mạnh và gọn. Không phải thanh huyền: huyền đi thấp và đều, thanh 4 bắt đầu **cao**.
+- **Thanh nhẹ** (không dấu): ngắn, nhẹ, như không có thanh. Gặp ở trợ từ và âm tiết thứ hai của một số từ:
+  <Say text="吗" show /> ma, <Say text="妈妈" show /> māma, <Say text="谢谢" show /> xièxie.
+
+<Aside type="caution" title="Lỗi thanh hay gặp nhất">
+Người Việt thường đọc thanh 1 quá thấp và nhầm thanh 2 với thanh 3. Khi luyện, phóng đại lên: thanh 1 cao như hát, thanh 2
+đi lên như hỏi lại “hả?”, thanh 3 xuống thật sâu.
+</Aside>
+
+## Thanh mẫu — phụ âm đầu
+
+Cột **Đọc gần như** so với âm tiếng Việt. *Bật hơi* nghĩa là có luồng hơi mạnh bật ra: đặt tay trước miệng, đọc *p* trong
+pinyin phải thấy hơi phả vào tay, *b* thì không.
+
+<Vocab title="b p m f · d t n l · g k h" head={['Chữ', 'Pinyin', 'Đọc gần như', 'Nghĩa']} words={[
+  ['八', 'bā', 'p (không bật hơi), như “p” trong “pin”', 'tám'],
+  ['爬', 'pá', 'p bật hơi mạnh', 'bò, leo'],
+  ['妈', 'mā', 'm', 'mẹ'],
+  ['发', 'fā', 'ph', 'phát, gửi'],
+  ['大', 'dà', 't (không bật hơi) — không phải “đ”', 'to, lớn'],
+  ['他', 'tā', 'th', 'anh ấy'],
+  ['你', 'nǐ', 'n', 'bạn'],
+  ['来', 'lái', 'l', 'đến'],
+  ['哥', 'gē', 'c / k (không bật hơi) — không phải “g”', 'anh trai'],
+  ['可', 'kě', 'c bật hơi mạnh', 'có thể'],
+  ['喝', 'hē', 'kh (không phải “h” nhẹ)', 'uống'],
+]} />
+
+<Vocab title="j q x · zh ch sh r · z c s" head={['Chữ', 'Pinyin', 'Đọc gần như', 'Nghĩa']} words={[
+  ['鸡', 'jī', 'ch, mặt lưỡi áp lên vòm miệng', 'gà'],
+  ['七', 'qī', 'ch bật hơi — không phải “q/qu”', 'bảy'],
+  ['西', 'xī', 'x mềm, giữa “s” và “x”', 'tây'],
+  ['知', 'zhī', 'tr uốn lưỡi (như “tr” của người miền Nam)', 'biết'],
+  ['吃', 'chī', 'tr uốn lưỡi, bật hơi', 'ăn'],
+  ['是', 'shì', 's uốn lưỡi', 'là'],
+  ['日', 'rì', 'r uốn lưỡi nhẹ, gần “gi”', 'ngày, mặt trời'],
+  ['字', 'zì', 'ts — đầu lưỡi chạm răng', 'chữ'],
+  ['次', 'cì', 'ts bật hơi', 'lần'],
+  ['四', 'sì', 'x', 'bốn'],
+]} />
+
+Ba cặp dễ nhầm: **j q x** đứng trước *i, ü* (lưỡi phẳng, môi dẹt), **zh ch sh r** uốn đầu lưỡi lên vòm miệng, **z c s** đầu
+lưỡi chạm sau răng. Nghe liền ba chữ: <Say text="七" show /> qī · <Say text="吃" show /> chī · <Say text="次" show /> cì.
+
+## Vận mẫu — phần vần
+
+Phần lớn vần đọc gần như tiếng Việt (*a, ai, ao, an, ang*). Các vần dưới đây là chỗ khác:
+
+<Vocab head={['Chữ', 'Pinyin', 'Đọc gần như', 'Nghĩa']} words={[
+  ['饿', 'è', 'e → giữa “ơ” và “ư”, không phải “e”', 'đói'],
+  ['谢', 'xiè', 'ie → “iê”', 'cảm ơn'],
+  ['北', 'běi', 'ei → “ây”', 'bắc'],
+  ['狗', 'gǒu', 'ou → “âu”', 'chó'],
+  ['很', 'hěn', 'en → “ân”', 'rất'],
+  ['冷', 'lěng', 'eng → “âng”', 'lạnh'],
+  ['红', 'hóng', 'ong → “ung”', 'đỏ'],
+  ['天', 'tiān', 'ian → “iên”, không phải “i-an”', 'trời, ngày'],
+  ['我', 'wǒ', 'uo → “ua / uô”', 'tôi'],
+  ['对', 'duì', 'ui → “uây”', 'đúng'],
+  ['六', 'liù', 'iu → “iêu”', 'sáu'],
+  ['春', 'chūn', 'un → “uân”', 'mùa xuân'],
+  ['女', 'nǚ', 'ü → “uy” tròn môi: nói “i” rồi chu môi', 'nữ'],
+  ['学', 'xué', 'ue (sau j q x) → “uyê”', 'học'],
+  ['远', 'yuǎn', 'uan (sau y j q x) → “uyên”', 'xa'],
+]} />
+
+Một chữ *i* đặc biệt: sau **zh ch sh r z c s**, chữ *i* **không** đọc là “i” mà là phần kéo dài của phụ âm (giữ nguyên vị
+trí lưỡi): <Say text="是" show /> shì, <Say text="四" show /> sì, <Say text="吃" show /> chī.
+
+## Quy tắc viết pinyin
+
+- Âm tiết không có thanh mẫu thì vần *i, u, ü* viết thành **y, w, yu**: *iā* → **yā**, *uǒ* → **wǒ**, *üán* → **yuán**.
+- Sau **j q x y**, chữ *ü* viết bỏ hai chấm: *qù* (đi) thật ra là *qǜ*. Sau *n, l* thì giữ hai chấm để phân biệt: *nǚ* (nữ)
+  khác *nǔ* (cố gắng).
+- Dấu thanh đặt trên **a** hoặc **e** nếu có; *ou* đặt trên **o**; còn *iu, ui* đặt trên chữ **sau**: *liù, duì*.
+
+## Biến điệu: thanh thay đổi khi đứng cạnh nhau
+
+Ba quy tắc dưới đây dùng hằng ngày. Từ điển ghi thanh gốc, nhưng bạn **đọc** theo thanh đã đổi:
+
+1. **Hai thanh 3 liền nhau**: thanh 3 đầu đọc thành thanh 2.
+   你好 viết *nǐ hǎo* nhưng đọc *ní hǎo* <Say text="你好" />. 很好 *hěn hǎo* đọc *hén hǎo* <Say text="很好" />.
+2. **不 bù** đứng trước thanh 4 đọc thành **bú**: 不是 *bú shì* <Say text="不是" />, 不要 *bú yào* <Say text="不要" />.
+   Trước thanh khác vẫn là *bù*: 不好 *bù hǎo* <Say text="不好" />.
+3. **一 yī** đứng trước thanh 4 đọc **yí**, trước thanh 1, 2, 3 đọc **yì**: 一个 *yí ge* <Say text="一个" />,
+   一天 *yì tiān* <Say text="一天" />. Khi đếm hoặc đứng cuối thì vẫn là *yī*: 第一 *dì yī* <Say text="第一" />.
+
+Track này ghi pinyin theo **thanh gốc** như sách và từ điển (*nǐ hǎo*, *bù shì*), riêng 一 và 不 ghi theo thanh đã đổi khi đó là
+cách quen viết trong sách học (*yí ge*, *bú shì*). Giọng đọc của máy luôn đọc đúng thanh đã đổi.
+
+<Quiz
+  q="Chữ d trong pinyin, như trong 大 dà, đọc gần với âm nào của tiếng Việt?"
+  options={['t (không bật hơi)', 'đ, như trong “đá”', 'd, như trong “da”']}
+  answer={0}
+>
+Pinyin **d** là /t/ không bật hơi — gần chữ *t* tiếng Việt. Pinyin **t** là /tʰ/ bật hơi — gần *th*. Đọc *dà* thành *đà* là
+lỗi rất phổ biến của người Việt.
+</Quiz>
+
+<Quiz
+  q="你好 viết pinyin là nǐ hǎo. Bạn đọc thế nào?"
+  options={['ní hǎo — thanh 3 đầu thành thanh 2', 'nǐ hǎo — đúng hai thanh 3 như viết', 'nǐ hāo — thanh 3 sau thành thanh 1']}
+  answer={0}
+>
+Hai thanh 3 liền nhau: thanh 3 đầu đọc thành thanh 2. Pinyin vẫn viết *nǐ hǎo*.
+</Quiz>
+
+<Quiz
+  q="Chữ q trong 七 qī đọc gần nhất với âm nào?"
+  options={['“ch” bật hơi', '“qu” như trong “quà”', '“k” như trong “kem”']}
+  answer={0}
+>
+*q* là âm “ch” có bật hơi, lưỡi phẳng. Không liên quan gì tới *qu* tiếng Việt — một trong những chữ “trông giống mà đọc khác”.
+</Quiz>

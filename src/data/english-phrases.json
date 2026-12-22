@@ -1,0 +1,3419 @@
+[
+ {
+  "id": "meet-a-deadline",
+  "phrase": "meet a deadline",
+  "kind": "collocation",
+  "tag": "work",
+  "vi": "kịp hạn chót",
+  "note": "Đi với meet (kịp) hoặc miss (trễ). Tight deadline là hạn gấp.",
+  "examples": [
+   [
+    "We worked late all week to meet the deadline.",
+    "Cả tuần chúng tôi làm khuya để kịp hạn."
+   ],
+   [
+    "If we miss this deadline, the client will cancel the order.",
+    "Nếu trễ hạn lần này, khách sẽ huỷ đơn."
+   ]
+  ],
+  "pattern": "meet / miss + a deadline",
+  "wrong": "reach a deadline"
+ },
+ {
+  "id": "how-s-it-going",
+  "phrase": "How's it going?",
+  "kind": "expression",
+  "tag": "social",
+  "vi": "Dạo này thế nào?",
+  "note": "Trả lời tự nhiên: Pretty good, thanks. / Not bad. You?",
+  "examples": [
+   [
+    "Hey Minh, how's it going?",
+    "Chào Minh, dạo này thế nào?"
+   ],
+   [
+    "Not bad, thanks. How about you?",
+    "Cũng ổn, cảm ơn. Còn bạn?"
+   ]
+  ]
+ },
+ {
+  "id": "do-the-dishes",
+  "phrase": "do the dishes",
+  "kind": "collocation",
+  "tag": "daily",
+  "vi": "rửa bát",
+  "note": "Việc nhà đi với do: do the laundry (giặt đồ), do the cleaning.",
+  "examples": [
+   [
+    "I'll cook if you do the dishes.",
+    "Tôi nấu nếu bạn rửa bát."
+   ],
+   [
+    "I usually do the laundry on Sunday.",
+    "Tôi thường giặt đồ vào Chủ nhật."
+   ]
+  ],
+  "pattern": "do the dishes / the laundry / the shopping",
+  "wrong": "wash the dish"
+ },
+ {
+  "id": "get-down-to-business",
+  "phrase": "get down to business",
+  "kind": "idiom",
+  "tag": "meeting",
+  "vi": "bắt tay vào việc chính",
+  "note": "Hay nói ở đầu buổi họp, sau vài câu chào hỏi.",
+  "examples": [
+   [
+    "Everyone's here, so let's get down to business.",
+    "Mọi người đủ rồi, mình vào việc chính nhé."
+   ],
+   [
+    "After a quick coffee, we got down to business.",
+    "Uống cà phê nhanh xong, chúng tôi bắt tay vào việc."
+   ]
+  ]
+ },
+ {
+  "id": "can-t-stand",
+  "phrase": "can't stand",
+  "kind": "collocation",
+  "tag": "feeling",
+  "vi": "không chịu nổi",
+  "note": "Mạnh hơn don't like. Sau stand là danh từ hoặc V-ing.",
+  "examples": [
+   [
+    "I can't stand waiting in long queues.",
+    "Tôi không chịu nổi việc xếp hàng dài."
+   ],
+   [
+    "She can't stand the smell of durian.",
+    "Cô ấy không chịu nổi mùi sầu riêng."
+   ]
+  ],
+  "pattern": "can't stand + N / V-ing"
+ },
+ {
+  "id": "get-back-to-sb",
+  "phrase": "get back to sb",
+  "kind": "phrasal verb",
+  "tag": "email",
+  "vi": "trả lời lại ai đó sau",
+  "note": "Câu hứa rất hay dùng: I'll get back to you.",
+  "examples": [
+   [
+    "Let me check and get back to you this afternoon.",
+    "Để tôi kiểm tra rồi chiều nay trả lời anh."
+   ],
+   [
+    "Sorry for not getting back to you sooner.",
+    "Xin lỗi vì không trả lời anh sớm hơn."
+   ]
+  ],
+  "pattern": "get back to sb (on / about + N)"
+ },
+ {
+  "id": "in-time-on-time",
+  "phrase": "in time / on time",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "kịp lúc / đúng giờ",
+  "note": "On time: đúng giờ đã hẹn. In time: kịp trước khi quá muộn.",
+  "examples": [
+   [
+    "The train left on time.",
+    "Tàu chạy đúng giờ."
+   ],
+   [
+    "We got there just in time for the show.",
+    "Chúng tôi tới vừa kịp xem buổi diễn."
+   ]
+  ],
+  "pattern": "in time (kịp) / on time (đúng giờ)"
+ },
+ {
+  "id": "fix-a-bug",
+  "phrase": "fix a bug",
+  "kind": "collocation",
+  "tag": "tech",
+  "vi": "sửa lỗi",
+  "note": "Report a bug (báo lỗi), introduce a bug (gây ra lỗi).",
+  "examples": [
+   [
+    "It took two days to fix that bug.",
+    "Mất hai ngày mới sửa được lỗi đó."
+   ],
+   [
+    "Please report the bug with steps to reproduce it.",
+    "Vui lòng báo lỗi kèm các bước để tái hiện."
+   ]
+  ],
+  "pattern": "fix / find / report a bug",
+  "wrong": "repair a bug"
+ },
+ {
+  "id": "in-my-opinion",
+  "phrase": "in my opinion",
+  "kind": "collocation",
+  "tag": "opinion",
+  "vi": "theo tôi",
+  "note": "Không nói according to me (sai). Thân mật: I think…, If you ask me…",
+  "examples": [
+   [
+    "In my opinion, the second design is clearer.",
+    "Theo tôi, thiết kế thứ hai rõ ràng hơn."
+   ],
+   [
+    "If you ask me, we should wait another week.",
+    "Nếu hỏi tôi thì mình nên đợi thêm một tuần."
+   ]
+  ],
+  "pattern": "in my opinion / in my view",
+  "wrong": "according to me"
+ },
+ {
+  "id": "save-money",
+  "phrase": "save money",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "tiết kiệm tiền",
+  "note": "Save up for a car: dành dụm mua xe.",
+  "examples": [
+   [
+    "I'm saving money for a trip to Japan.",
+    "Tôi đang dành dụm tiền đi Nhật."
+   ],
+   [
+    "Cooking at home saves a lot of money.",
+    "Nấu ăn ở nhà tiết kiệm được nhiều tiền."
+   ]
+  ],
+  "pattern": "save (up) money for + N"
+ },
+ {
+  "id": "check-in",
+  "phrase": "check in",
+  "kind": "phrasal verb",
+  "tag": "travel",
+  "vi": "làm thủ tục nhận phòng / lên máy bay",
+  "note": "Danh từ: check-in.",
+  "examples": [
+   [
+    "We can check in after two o'clock.",
+    "Sau hai giờ chúng tôi mới nhận phòng được."
+   ],
+   [
+    "What time do we have to check out?",
+    "Mấy giờ chúng tôi phải trả phòng?"
+   ]
+  ],
+  "pattern": "check in / check out (of a hotel)"
+ },
+ {
+  "id": "get-some-exercise",
+  "phrase": "get some exercise",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "vận động, tập thể dục",
+  "note": "Exercise (vận động nói chung) không đếm được.",
+  "examples": [
+   [
+    "I try to get some exercise every day.",
+    "Tôi cố vận động mỗi ngày."
+   ],
+   [
+    "Walking to work is an easy way to get exercise.",
+    "Đi bộ đi làm là cách vận động đơn giản."
+   ]
+  ],
+  "pattern": "get / do some exercise"
+ },
+ {
+  "id": "take-responsibility-for",
+  "phrase": "take responsibility for",
+  "kind": "collocation",
+  "tag": "work",
+  "vi": "nhận trách nhiệm về",
+  "note": "Dùng khi nhận phần lỗi hoặc nhận phụ trách một việc.",
+  "examples": [
+   [
+    "I take full responsibility for the delay.",
+    "Tôi nhận toàn bộ trách nhiệm về việc chậm trễ."
+   ],
+   [
+    "Who will take responsibility for the release this time?",
+    "Lần này ai sẽ phụ trách bản phát hành?"
+   ]
+  ],
+  "pattern": "take responsibility for + N / V-ing",
+  "wrong": "get responsibility for"
+ },
+ {
+  "id": "catch-up-with",
+  "phrase": "catch up with",
+  "kind": "phrasal verb",
+  "tag": "social",
+  "vi": "hàn huyên, gặp lại để cập nhật tình hình",
+  "note": "Let's catch up soon! = Sớm gặp nói chuyện nhé!",
+  "examples": [
+   [
+    "It was great to catch up with you.",
+    "Gặp lại nói chuyện với bạn vui quá."
+   ],
+   [
+    "Let's catch up over coffee next week.",
+    "Tuần sau đi cà phê hàn huyên nhé."
+   ]
+  ],
+  "pattern": "catch up with sb"
+ },
+ {
+  "id": "run-errands",
+  "phrase": "run errands",
+  "kind": "collocation",
+  "tag": "daily",
+  "vi": "đi làm việc vặt (mua đồ, ra ngân hàng…)",
+  "note": "Errand là việc vặt phải ra ngoài làm.",
+  "examples": [
+   [
+    "I spent the morning running errands.",
+    "Tôi dành buổi sáng đi làm việc vặt."
+   ],
+   [
+    "Can you run a few errands for me?",
+    "Bạn làm giúp tôi vài việc vặt được không?"
+   ]
+  ]
+ },
+ {
+  "id": "on-the-same-page",
+  "phrase": "on the same page",
+  "kind": "idiom",
+  "tag": "meeting",
+  "vi": "hiểu giống nhau, thống nhất",
+  "note": "Rất hay dùng trong công việc.",
+  "examples": [
+   [
+    "Let's make sure we're all on the same page before the demo.",
+    "Đảm bảo mọi người hiểu giống nhau trước buổi demo."
+   ],
+   [
+    "I don't think the client and we are on the same page.",
+    "Tôi nghĩ khách hàng và mình chưa hiểu giống nhau."
+   ]
+  ],
+  "pattern": "be / get on the same page"
+ },
+ {
+  "id": "fed-up-with",
+  "phrase": "fed up with",
+  "kind": "collocation",
+  "tag": "feeling",
+  "vi": "chán ngấy",
+  "note": "Thân mật, rất hay dùng.",
+  "examples": [
+   [
+    "I'm fed up with this slow laptop.",
+    "Tôi chán ngấy cái laptop chậm này."
+   ],
+   [
+    "She's fed up with working weekends.",
+    "Cô ấy chán việc phải làm cuối tuần."
+   ]
+  ],
+  "pattern": "be fed up with + N / V-ing"
+ },
+ {
+  "id": "as-soon-as-possible",
+  "phrase": "as soon as possible",
+  "kind": "collocation",
+  "tag": "email",
+  "vi": "càng sớm càng tốt",
+  "note": "Viết ASAP trong chat thân mật; trong email lịch sự hơn: at your earliest convenience.",
+  "examples": [
+   [
+    "Please send me the report as soon as possible.",
+    "Vui lòng gửi tôi báo cáo càng sớm càng tốt."
+   ],
+   [
+    "Could you reply at your earliest convenience?",
+    "Anh vui lòng trả lời khi thuận tiện sớm nhất nhé?"
+   ]
+  ],
+  "pattern": "as soon as possible (ASAP)"
+ },
+ {
+  "id": "spend-time",
+  "phrase": "spend time",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "dành thời gian",
+  "note": "Spend time doing sth, không phải to do.",
+  "examples": [
+   [
+    "I spend an hour reading every evening.",
+    "Mỗi tối tôi dành một tiếng để đọc sách."
+   ],
+   [
+    "We spent too much time on the design.",
+    "Chúng tôi dành quá nhiều thời gian cho thiết kế."
+   ]
+  ],
+  "pattern": "spend time + V-ing / on + N",
+  "wrong": "spend time to do"
+ },
+ {
+  "id": "roll-back",
+  "phrase": "roll back",
+  "kind": "phrasal verb",
+  "tag": "tech",
+  "vi": "quay lại phiên bản trước",
+  "note": "Danh từ: a rollback.",
+  "examples": [
+   [
+    "The new version crashed, so we rolled back.",
+    "Bản mới bị crash nên chúng tôi quay lại bản cũ."
+   ],
+   [
+    "Can we roll back the database change?",
+    "Có thể quay lại thay đổi cơ sở dữ liệu không?"
+   ]
+  ],
+  "pattern": "roll back + a release / a change"
+ },
+ {
+  "id": "make-sense",
+  "phrase": "make sense",
+  "kind": "collocation",
+  "tag": "opinion",
+  "vi": "hợp lý, dễ hiểu",
+  "note": "Does that make sense? = Như vậy có dễ hiểu không?",
+  "examples": [
+   [
+    "Your plan makes sense to me.",
+    "Tôi thấy kế hoạch của bạn hợp lý."
+   ],
+   [
+    "It makes sense to test on real devices.",
+    "Kiểm thử trên thiết bị thật là hợp lý."
+   ]
+  ],
+  "pattern": "make sense / it makes sense to + V",
+  "wrong": "have sense"
+ },
+ {
+  "id": "pay-for",
+  "phrase": "pay for",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "trả tiền cho",
+  "note": "Pay for the meal; pay the waiter.",
+  "examples": [
+   [
+    "Let me pay for dinner tonight.",
+    "Tối nay để tôi trả tiền bữa tối."
+   ],
+   [
+    "Can I pay by card?",
+    "Tôi trả bằng thẻ được không?"
+   ]
+  ],
+  "pattern": "pay for + N / pay sb",
+  "wrong": "pay the meal"
+ },
+ {
+  "id": "book-a-table",
+  "phrase": "book a table",
+  "kind": "collocation",
+  "tag": "travel",
+  "vi": "đặt bàn",
+  "note": "Book a flight: đặt vé máy bay.",
+  "examples": [
+   [
+    "I'd like to book a table for four at seven.",
+    "Tôi muốn đặt bàn bốn người lúc bảy giờ."
+   ],
+   [
+    "Have you booked the flight yet?",
+    "Bạn đặt vé máy bay chưa?"
+   ]
+  ],
+  "pattern": "book / reserve a table / a room / a flight"
+ },
+ {
+  "id": "catch-a-cold",
+  "phrase": "catch a cold",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "bị cảm",
+  "note": "Đi với catch.",
+  "examples": [
+   [
+    "I think I'm catching a cold.",
+    "Tôi nghĩ tôi sắp bị cảm."
+   ],
+   [
+    "She has a bad cold, so she's working from home.",
+    "Cô ấy bị cảm nặng nên làm ở nhà."
+   ]
+  ],
+  "pattern": "catch / have a cold",
+  "wrong": "take a cold"
+ },
+ {
+  "id": "get-the-hang-of",
+  "phrase": "get the hang of",
+  "kind": "idiom",
+  "tag": "work",
+  "vi": "bắt đầu quen tay, nắm được cách làm",
+  "note": "Thân mật, rất hay dùng khi học một việc mới.",
+  "examples": [
+   [
+    "It took me a week to get the hang of the new build system.",
+    "Mất một tuần tôi mới quen với hệ thống build mới."
+   ],
+   [
+    "Don't worry, you'll get the hang of it soon.",
+    "Đừng lo, bạn sẽ quen tay nhanh thôi."
+   ]
+  ],
+  "pattern": "get the hang of + N / V-ing"
+ },
+ {
+  "id": "make-friends",
+  "phrase": "make friends",
+  "kind": "collocation",
+  "tag": "social",
+  "vi": "kết bạn",
+  "note": "Đi với make.",
+  "examples": [
+   [
+    "It's hard to make friends in a new city.",
+    "Ở thành phố mới thì khó kết bạn."
+   ],
+   [
+    "He made friends with everyone on the team.",
+    "Anh ấy kết bạn với cả nhóm."
+   ]
+  ],
+  "pattern": "make friends with sb",
+  "wrong": "do friends"
+ },
+ {
+  "id": "get-stuck-in-traffic",
+  "phrase": "get stuck in traffic",
+  "kind": "collocation",
+  "tag": "daily",
+  "vi": "bị kẹt xe",
+  "note": "Traffic jam là vụ kẹt xe.",
+  "examples": [
+   [
+    "Sorry I'm late; I got stuck in traffic.",
+    "Xin lỗi tôi đến muộn; tôi bị kẹt xe."
+   ],
+   [
+    "We were stuck in traffic for an hour.",
+    "Chúng tôi bị kẹt xe một tiếng."
+   ]
+  ],
+  "pattern": "get / be stuck in traffic",
+  "wrong": "be stuck by traffic"
+ },
+ {
+  "id": "bring-up",
+  "phrase": "bring up",
+  "kind": "phrasal verb",
+  "tag": "meeting",
+  "vi": "nêu ra (một vấn đề)",
+  "note": "Raise a point cũng có nghĩa này, trang trọng hơn.",
+  "examples": [
+   [
+    "I'd like to bring up one more issue before we finish.",
+    "Tôi muốn nêu thêm một vấn đề trước khi kết thúc."
+   ],
+   [
+    "She brought up a good point about the budget.",
+    "Cô ấy nêu một ý hay về ngân sách."
+   ]
+  ],
+  "pattern": "bring up + a topic / an issue"
+ },
+ {
+  "id": "stressed-out",
+  "phrase": "stressed out",
+  "kind": "collocation",
+  "tag": "feeling",
+  "vi": "căng thẳng",
+  "note": "Stressful (tính từ cho sự việc): a stressful week.",
+  "examples": [
+   [
+    "I'm stressed out about the exam.",
+    "Tôi căng thẳng vì kỳ thi."
+   ],
+   [
+    "It was a stressful week, so I'm tired.",
+    "Tuần này căng thẳng nên tôi mệt."
+   ]
+  ],
+  "pattern": "be / get stressed out (about + N)",
+  "wrong": "I am stressful"
+ },
+ {
+  "id": "please-find-attached",
+  "phrase": "Please find attached",
+  "kind": "expression",
+  "tag": "email",
+  "vi": "Gửi kèm theo đây là…",
+  "note": "Câu mở đầu trang trọng khi đính kèm file. Thân mật hơn: I've attached…",
+  "examples": [
+   [
+    "Please find attached the invoice for March.",
+    "Gửi kèm là hoá đơn tháng Ba."
+   ],
+   [
+    "I've attached the slides from today's meeting.",
+    "Tôi đã đính kèm slide của buổi họp hôm nay."
+   ]
+  ],
+  "pattern": "Please find attached + N"
+ },
+ {
+  "id": "take-your-time",
+  "phrase": "take your time",
+  "kind": "expression",
+  "tag": "time",
+  "vi": "Cứ từ từ",
+  "note": "Nói khi người kia không cần vội.",
+  "examples": [
+   [
+    "Take your time; there's no rush.",
+    "Cứ từ từ; không vội đâu."
+   ],
+   [
+    "Take your time with the review.",
+    "Review cứ từ từ nhé."
+   ]
+  ]
+ },
+ {
+  "id": "set-up",
+  "phrase": "set up",
+  "kind": "phrasal verb",
+  "tag": "tech",
+  "vi": "cài đặt, thiết lập",
+  "note": "Động từ hai từ set up; danh từ viết liền setup.",
+  "examples": [
+   [
+    "It took me an hour to set up the development environment.",
+    "Tôi mất một tiếng để cài môi trường phát triển."
+   ],
+   [
+    "Our setup uses two servers behind a load balancer.",
+    "Hệ thống của chúng tôi dùng hai máy chủ sau một bộ cân bằng tải."
+   ]
+  ],
+  "pattern": "set up + N (setup là danh từ)"
+ },
+ {
+  "id": "to-be-honest",
+  "phrase": "to be honest",
+  "kind": "expression",
+  "tag": "opinion",
+  "vi": "thật lòng mà nói",
+  "note": "Đặt đầu câu, trước một ý hơi khó nghe.",
+  "examples": [
+   [
+    "To be honest, I don't like the new logo.",
+    "Thật lòng mà nói, tôi không thích logo mới."
+   ],
+   [
+    "To be honest, I forgot about it.",
+    "Thật ra tôi quên mất."
+   ]
+  ],
+  "pattern": "to be honest / honestly"
+ },
+ {
+  "id": "cost-an-arm-and-a-leg",
+  "phrase": "cost an arm and a leg",
+  "kind": "idiom",
+  "tag": "money",
+  "vi": "đắt cắt cổ",
+  "note": "Thân mật.",
+  "examples": [
+   [
+    "That new phone costs an arm and a leg.",
+    "Cái điện thoại mới đó đắt cắt cổ."
+   ],
+   [
+    "Fixing the car cost me an arm and a leg.",
+    "Sửa xe tốn của tôi cả đống tiền."
+   ]
+  ]
+ },
+ {
+  "id": "get-lost",
+  "phrase": "get lost",
+  "kind": "collocation",
+  "tag": "travel",
+  "vi": "bị lạc",
+  "note": "Câu Get lost! (cút đi) là thô lỗ; đừng nói với người khác.",
+  "examples": [
+   [
+    "We got lost on the way to the hotel.",
+    "Chúng tôi bị lạc trên đường tới khách sạn."
+   ],
+   [
+    "Use the map so you don't get lost.",
+    "Dùng bản đồ để khỏi bị lạc."
+   ]
+  ]
+ },
+ {
+  "id": "feel-under-the-weather",
+  "phrase": "feel under the weather",
+  "kind": "idiom",
+  "tag": "health",
+  "vi": "thấy hơi mệt, không khoẻ",
+  "note": "Nhẹ nhàng, lịch sự khi xin nghỉ.",
+  "examples": [
+   [
+    "I'm feeling a bit under the weather today.",
+    "Hôm nay tôi thấy hơi mệt."
+   ],
+   [
+    "He was under the weather, so he stayed home.",
+    "Anh ấy không khoẻ nên ở nhà."
+   ]
+  ]
+ },
+ {
+  "id": "take-on",
+  "phrase": "take on",
+  "kind": "phrasal verb",
+  "tag": "work",
+  "vi": "nhận thêm (việc, vai trò)",
+  "note": "Thường đi với more work, a new role, a challenge.",
+  "examples": [
+   [
+    "I can't take on any more projects this month.",
+    "Tháng này tôi không nhận thêm dự án nào được nữa."
+   ],
+   [
+    "She took on the role of team lead last year.",
+    "Năm ngoái chị ấy nhận vai trò trưởng nhóm."
+   ]
+  ],
+  "pattern": "take on + a task / a role / more work"
+ },
+ {
+  "id": "keep-in-touch",
+  "phrase": "keep in touch",
+  "kind": "collocation",
+  "tag": "social",
+  "vi": "giữ liên lạc",
+  "note": "Lose touch: mất liên lạc.",
+  "examples": [
+   [
+    "Let's keep in touch after you move.",
+    "Chuyển đi rồi mình vẫn giữ liên lạc nhé."
+   ],
+   [
+    "We lost touch after university.",
+    "Chúng tôi mất liên lạc sau đại học."
+   ]
+  ],
+  "pattern": "keep / stay in touch (with sb)"
+ },
+ {
+  "id": "grab-a-bite",
+  "phrase": "grab a bite",
+  "kind": "idiom",
+  "tag": "daily",
+  "vi": "ăn nhanh, ăn chút gì",
+  "note": "Grab rất hay dùng: grab lunch, grab a coffee.",
+  "examples": [
+   [
+    "Do you want to grab a bite after work?",
+    "Tan làm đi ăn chút gì không?"
+   ],
+   [
+    "Let's grab a coffee before the meeting.",
+    "Mình uống cà phê nhanh trước buổi họp nhé."
+   ]
+  ],
+  "pattern": "grab a bite (to eat) / grab a coffee"
+ },
+ {
+  "id": "take-notes",
+  "phrase": "take notes",
+  "kind": "collocation",
+  "tag": "meeting",
+  "vi": "ghi chép",
+  "note": "Đi với take, không đi với write. Minutes là biên bản họp.",
+  "examples": [
+   [
+    "Could you take notes during the call?",
+    "Anh ghi chép trong cuộc gọi được không?"
+   ],
+   [
+    "Hoa took the minutes and shared them after the meeting.",
+    "Hoa ghi biên bản và gửi sau buổi họp."
+   ]
+  ],
+  "pattern": "take notes / take the minutes",
+  "wrong": "write notes in a meeting"
+ },
+ {
+  "id": "over-the-moon",
+  "phrase": "over the moon",
+  "kind": "idiom",
+  "tag": "feeling",
+  "vi": "vui sướng tột độ",
+  "note": "Thân mật.",
+  "examples": [
+   [
+    "She was over the moon when she got the job.",
+    "Cô ấy vui như mở cờ khi nhận được việc."
+   ],
+   [
+    "We're over the moon about the baby.",
+    "Chúng tôi vui sướng vì em bé."
+   ]
+  ]
+ },
+ {
+  "id": "look-forward-to",
+  "phrase": "look forward to",
+  "kind": "collocation",
+  "tag": "email",
+  "vi": "mong chờ",
+  "note": "Sau to là danh từ hoặc V-ing, không phải động từ nguyên mẫu.",
+  "examples": [
+   [
+    "I look forward to hearing from you.",
+    "Mong sớm nhận được hồi âm của anh."
+   ],
+   [
+    "We're looking forward to working with your team.",
+    "Chúng tôi rất mong được làm việc với nhóm của bạn."
+   ]
+  ],
+  "pattern": "look forward to + N / V-ing",
+  "wrong": "look forward to hear from you"
+ },
+ {
+  "id": "in-the-long-run",
+  "phrase": "in the long run",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "về lâu dài",
+  "note": "Ngắn hạn: in the short term.",
+  "examples": [
+   [
+    "Good tests save time in the long run.",
+    "Về lâu dài, test tốt giúp tiết kiệm thời gian."
+   ],
+   [
+    "In the short term, it'll cost more.",
+    "Trước mắt thì sẽ tốn hơn."
+   ]
+  ],
+  "pattern": "in the long run / in the short term"
+ },
+ {
+  "id": "figure-out",
+  "phrase": "figure out",
+  "kind": "phrasal verb",
+  "tag": "tech",
+  "vi": "tìm ra, hiểu ra",
+  "note": "Cực kỳ phổ biến khi nói về debug.",
+  "examples": [
+   [
+    "I still can't figure out why the test fails.",
+    "Tôi vẫn chưa hiểu vì sao test lỗi."
+   ],
+   [
+    "We figured out how to make the build faster.",
+    "Chúng tôi đã tìm ra cách làm build nhanh hơn."
+   ]
+  ],
+  "pattern": "figure out + N / how / why…"
+ },
+ {
+  "id": "on-the-other-hand",
+  "phrase": "on the other hand",
+  "kind": "collocation",
+  "tag": "opinion",
+  "vi": "mặt khác",
+  "note": "Dùng để đưa ra mặt ngược lại.",
+  "examples": [
+   [
+    "It's cheap. On the other hand, it's very slow.",
+    "Nó rẻ. Mặt khác, nó rất chậm."
+   ],
+   [
+    "On the one hand I want to travel; on the other hand I need to save money.",
+    "Một mặt tôi muốn đi du lịch; mặt khác tôi cần tiết kiệm."
+   ]
+  ],
+  "pattern": "On the one hand…, on the other hand…"
+ },
+ {
+  "id": "on-a-budget",
+  "phrase": "on a budget",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "chi tiêu dè sẻn, có ngân sách hạn hẹp",
+  "note": "Budget travel: du lịch tiết kiệm.",
+  "examples": [
+   [
+    "We're on a tight budget this month.",
+    "Tháng này chúng tôi phải chi tiêu dè sẻn."
+   ],
+   [
+    "Here are some tips for travelling on a budget.",
+    "Đây là vài mẹo du lịch tiết kiệm."
+   ]
+  ],
+  "pattern": "be on a (tight) budget"
+ },
+ {
+  "id": "catch-a-flight",
+  "phrase": "catch a flight",
+  "kind": "collocation",
+  "tag": "travel",
+  "vi": "bắt kịp chuyến bay",
+  "note": "Miss: lỡ chuyến.",
+  "examples": [
+   [
+    "I have to leave now to catch my flight.",
+    "Tôi phải đi bây giờ để kịp chuyến bay."
+   ],
+   [
+    "We missed the last bus and took a taxi.",
+    "Chúng tôi lỡ chuyến xe buýt cuối nên đi taxi."
+   ]
+  ],
+  "pattern": "catch / miss a flight / a train / a bus"
+ },
+ {
+  "id": "take-medicine",
+  "phrase": "take medicine",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "uống thuốc",
+  "note": "Đi với take, không đi với drink.",
+  "examples": [
+   [
+    "Take this medicine twice a day after meals.",
+    "Uống thuốc này ngày hai lần sau ăn."
+   ],
+   [
+    "Did you take your pills this morning?",
+    "Sáng nay bạn uống thuốc chưa?"
+   ]
+  ],
+  "pattern": "take medicine / a pill",
+  "wrong": "drink medicine"
+ },
+ {
+  "id": "keep-track-of",
+  "phrase": "keep track of",
+  "kind": "collocation",
+  "tag": "work",
+  "vi": "theo dõi, nắm được (tiến độ, số liệu)",
+  "note": "Ngược lại là lose track of (mất dấu, không còn nắm được).",
+  "examples": [
+   [
+    "We use a board to keep track of every bug.",
+    "Chúng tôi dùng một bảng để theo dõi từng lỗi."
+   ],
+   [
+    "I lost track of time and missed the bus.",
+    "Tôi quên mất giờ giấc và lỡ chuyến xe buýt."
+   ]
+  ],
+  "pattern": "keep track of + N"
+ },
+ {
+  "id": "small-talk",
+  "phrase": "small talk",
+  "kind": "collocation",
+  "tag": "social",
+  "vi": "chuyện phiếm xã giao",
+  "note": "Thời tiết, cuối tuần, đi lại — những chủ đề an toàn.",
+  "examples": [
+   [
+    "I'm not good at making small talk.",
+    "Tôi không giỏi nói chuyện xã giao."
+   ],
+   [
+    "We made small talk about the weather.",
+    "Chúng tôi nói chuyện phiếm về thời tiết."
+   ]
+  ],
+  "pattern": "make small talk"
+ },
+ {
+  "id": "pick-up",
+  "phrase": "pick up",
+  "kind": "phrasal verb",
+  "tag": "daily",
+  "vi": "đón (ai), lấy (đồ)",
+  "note": "Ngược lại: drop sb off (thả ai đó xuống).",
+  "examples": [
+   [
+    "I'll pick you up at seven.",
+    "Bảy giờ tôi đón bạn."
+   ],
+   [
+    "Can you pick up some milk on the way home?",
+    "Trên đường về mua giúp ít sữa nhé?"
+   ]
+  ],
+  "pattern": "pick sb up / pick sth up"
+ },
+ {
+  "id": "run-out-of-time",
+  "phrase": "run out of time",
+  "kind": "collocation",
+  "tag": "meeting",
+  "vi": "hết thời gian",
+  "note": "Cấu trúc run out of dùng được cho mọi thứ dùng hết: money, ideas, coffee.",
+  "examples": [
+   [
+    "We ran out of time, so let's continue tomorrow.",
+    "Mình hết giờ rồi, mai họp tiếp nhé."
+   ],
+   [
+    "The office has run out of coffee again.",
+    "Văn phòng lại hết cà phê rồi."
+   ]
+  ],
+  "pattern": "run out of + N"
+ },
+ {
+  "id": "get-on-my-nerves",
+  "phrase": "get on my nerves",
+  "kind": "idiom",
+  "tag": "feeling",
+  "vi": "làm ai bực mình",
+  "note": "Thân mật.",
+  "examples": [
+   [
+    "The noise from next door gets on my nerves.",
+    "Tiếng ồn nhà bên làm tôi bực mình."
+   ],
+   [
+    "Stop it! You're getting on my nerves.",
+    "Thôi đi! Bạn làm tôi bực rồi đấy."
+   ]
+  ],
+  "pattern": "get on sb's nerves"
+ },
+ {
+  "id": "keep-sb-in-the-loop",
+  "phrase": "keep sb in the loop",
+  "kind": "idiom",
+  "tag": "email",
+  "vi": "cập nhật thông tin cho ai đó",
+  "note": "Loop in = thêm ai đó vào cuộc trao đổi.",
+  "examples": [
+   [
+    "Please keep me in the loop about the release.",
+    "Nhớ cập nhật cho tôi về bản phát hành nhé."
+   ],
+   [
+    "I'm looping in Nam, who owns the database.",
+    "Tôi thêm Nam vào, anh ấy phụ trách cơ sở dữ liệu."
+   ]
+  ],
+  "pattern": "keep sb in the loop / loop sb in"
+ },
+ {
+  "id": "for-the-time-being",
+  "phrase": "for the time being",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "tạm thời, trong lúc này",
+  "note": "Trang trọng hơn for now.",
+  "examples": [
+   [
+    "For the time being, we'll use the old server.",
+    "Tạm thời chúng tôi dùng máy chủ cũ."
+   ],
+   [
+    "I'm living with my parents for the time being.",
+    "Lúc này tôi đang ở với bố mẹ."
+   ]
+  ]
+ },
+ {
+  "id": "run-a-test",
+  "phrase": "run a test",
+  "kind": "collocation",
+  "tag": "tech",
+  "vi": "chạy thử nghiệm",
+  "note": "The test passes / fails. Không nói the test is passed.",
+  "examples": [
+   [
+    "Run the tests before you push.",
+    "Chạy test trước khi push."
+   ],
+   [
+    "Two tests are still failing on the CI server.",
+    "Trên máy CI vẫn còn hai test lỗi."
+   ]
+  ],
+  "pattern": "run / write / pass / fail a test",
+  "wrong": "do a test on the code"
+ },
+ {
+  "id": "i-couldn-t-agree-more",
+  "phrase": "I couldn't agree more",
+  "kind": "expression",
+  "tag": "opinion",
+  "vi": "Tôi hoàn toàn đồng ý",
+  "note": "Nghe như phủ định nhưng nghĩa là đồng ý tuyệt đối.",
+  "examples": [
+   [
+    "We need more tests. — I couldn't agree more.",
+    "Chúng ta cần thêm test. — Tôi hoàn toàn đồng ý."
+   ],
+   [
+    "I couldn't agree more with what you said.",
+    "Tôi hoàn toàn đồng ý với những gì anh nói."
+   ]
+  ]
+ },
+ {
+  "id": "make-a-living",
+  "phrase": "make a living",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "kiếm sống",
+  "note": "Đi với make.",
+  "examples": [
+   [
+    "She makes a living as a freelance designer.",
+    "Cô ấy kiếm sống bằng nghề thiết kế tự do."
+   ],
+   [
+    "It's hard to make a living from music.",
+    "Kiếm sống bằng âm nhạc thì khó."
+   ]
+  ],
+  "pattern": "make a living (as / from + N)",
+  "wrong": "do a living"
+ },
+ {
+  "id": "could-you-tell-me-the-way-to",
+  "phrase": "Could you tell me the way to…?",
+  "kind": "expression",
+  "tag": "travel",
+  "vi": "Bạn chỉ giúp đường tới… được không?",
+  "note": "Lịch sự hơn Where is…?",
+  "examples": [
+   [
+    "Excuse me, could you tell me the way to the station?",
+    "Xin lỗi, chỉ giúp tôi đường tới nhà ga được không?"
+   ],
+   [
+    "Could you tell me the way to the nearest pharmacy?",
+    "Chỉ giúp tôi đường tới hiệu thuốc gần nhất được không?"
+   ]
+  ],
+  "pattern": "Could you tell me the way to + place?"
+ },
+ {
+  "id": "get-enough-sleep",
+  "phrase": "get enough sleep",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "ngủ đủ giấc",
+  "note": "Lack of sleep: thiếu ngủ.",
+  "examples": [
+   [
+    "Are you getting enough sleep?",
+    "Bạn có ngủ đủ giấc không?"
+   ],
+   [
+    "I can't focus when I don't get enough sleep.",
+    "Không ngủ đủ thì tôi không tập trung được."
+   ]
+  ]
+ },
+ {
+  "id": "run-into-a-problem",
+  "phrase": "run into a problem",
+  "kind": "collocation",
+  "tag": "work",
+  "vi": "gặp phải vấn đề",
+  "note": "Tự nhiên hơn meet a problem. Cũng nói run into trouble.",
+  "examples": [
+   [
+    "We ran into a problem with the payment API this morning.",
+    "Sáng nay chúng tôi gặp vấn đề với API thanh toán."
+   ],
+   [
+    "Call me if you run into any trouble.",
+    "Gặp rắc rối gì thì gọi tôi nhé."
+   ]
+  ],
+  "pattern": "run into + a problem / trouble / an issue",
+  "wrong": "meet a problem"
+ },
+ {
+  "id": "no-worries",
+  "phrase": "No worries",
+  "kind": "expression",
+  "tag": "social",
+  "vi": "Không sao đâu",
+  "note": "Đáp lại lời xin lỗi hoặc lời cảm ơn, thân mật.",
+  "examples": [
+   [
+    "Sorry I'm late! — No worries.",
+    "Xin lỗi tôi muộn! — Không sao đâu."
+   ],
+   [
+    "Thanks for your help. — No worries, anytime.",
+    "Cảm ơn đã giúp. — Không có gì, lúc nào cũng được."
+   ]
+  ],
+  "pattern": "No worries / No problem"
+ },
+ {
+  "id": "take-a-nap",
+  "phrase": "take a nap",
+  "kind": "collocation",
+  "tag": "daily",
+  "vi": "chợp mắt, ngủ trưa",
+  "note": "Ngủ nướng là sleep in.",
+  "examples": [
+   [
+    "I usually take a short nap after lunch.",
+    "Tôi thường chợp mắt một chút sau bữa trưa."
+   ],
+   [
+    "On Sundays I sleep in until nine.",
+    "Chủ nhật tôi ngủ nướng tới chín giờ."
+   ]
+  ],
+  "pattern": "take / have a nap"
+ },
+ {
+  "id": "go-over",
+  "phrase": "go over",
+  "kind": "phrasal verb",
+  "tag": "meeting",
+  "vi": "xem lại, rà lại",
+  "note": "Go over the plan / the numbers / the notes.",
+  "examples": [
+   [
+    "Let's go over the plan one more time.",
+    "Mình rà lại kế hoạch một lần nữa nhé."
+   ],
+   [
+    "Can you go over the numbers before you send them?",
+    "Anh xem lại số liệu trước khi gửi được không?"
+   ]
+  ],
+  "pattern": "go over + N"
+ },
+ {
+  "id": "calm-down",
+  "phrase": "calm down",
+  "kind": "phrasal verb",
+  "tag": "feeling",
+  "vi": "bình tĩnh lại",
+  "note": "Nói Calm down! với người đang giận có thể làm họ giận hơn; nhẹ hơn: Take a deep breath.",
+  "examples": [
+   [
+    "Take a deep breath and calm down.",
+    "Hít sâu và bình tĩnh lại nào."
+   ],
+   [
+    "It took me a while to calm down after the call.",
+    "Sau cuộc gọi tôi mất một lúc mới bình tĩnh lại."
+   ]
+  ]
+ },
+ {
+  "id": "for-your-reference",
+  "phrase": "for your reference",
+  "kind": "collocation",
+  "tag": "email",
+  "vi": "để anh/chị tham khảo",
+  "note": "FYI = for your information, dùng trong chat và email nội bộ.",
+  "examples": [
+   [
+    "For your reference, here is last year's report.",
+    "Để anh tham khảo, đây là báo cáo năm ngoái."
+   ],
+   [
+    "FYI, the server will restart at 10 p.m.",
+    "Thông báo: máy chủ sẽ khởi động lại lúc 10 giờ tối."
+   ]
+  ],
+  "pattern": "for your reference / FYI"
+ },
+ {
+  "id": "put-off",
+  "phrase": "put off",
+  "kind": "phrasal verb",
+  "tag": "time",
+  "vi": "hoãn lại",
+  "note": "Postpone là từ trang trọng tương đương.",
+  "examples": [
+   [
+    "Stop putting off the dentist!",
+    "Đừng hoãn đi nha sĩ nữa!"
+   ],
+   [
+    "The meeting was put off until next week.",
+    "Cuộc họp bị hoãn tới tuần sau."
+   ]
+  ],
+  "pattern": "put off + N / V-ing"
+ },
+ {
+  "id": "back-up",
+  "phrase": "back up",
+  "kind": "phrasal verb",
+  "tag": "tech",
+  "vi": "sao lưu",
+  "note": "Động từ back up; danh từ backup.",
+  "examples": [
+   [
+    "Always back up your data before upgrading.",
+    "Luôn sao lưu dữ liệu trước khi nâng cấp."
+   ],
+   [
+    "We keep daily backups for thirty days.",
+    "Chúng tôi giữ bản sao lưu hằng ngày trong ba mươi ngày."
+   ]
+  ],
+  "pattern": "back up + data (backup là danh từ)"
+ },
+ {
+  "id": "have-a-point",
+  "phrase": "have a point",
+  "kind": "collocation",
+  "tag": "opinion",
+  "vi": "nói có lý",
+  "note": "Công nhận ý người khác.",
+  "examples": [
+   [
+    "You have a point; it is too expensive.",
+    "Bạn nói có lý; nó đắt thật."
+   ],
+   [
+    "That's a good point. I hadn't thought of that.",
+    "Ý hay đấy. Tôi chưa nghĩ tới."
+   ]
+  ],
+  "pattern": "you have a point / that's a good point"
+ },
+ {
+  "id": "get-a-refund",
+  "phrase": "get a refund",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "được hoàn tiền",
+  "note": "Refund vừa là danh từ vừa là động từ.",
+  "examples": [
+   [
+    "Can I get a refund if it doesn't fit?",
+    "Nếu không vừa thì tôi được hoàn tiền không?"
+   ],
+   [
+    "They refunded the money within a week.",
+    "Họ hoàn tiền trong vòng một tuần."
+   ]
+  ],
+  "pattern": "get / ask for a refund"
+ },
+ {
+  "id": "set-off",
+  "phrase": "set off",
+  "kind": "phrasal verb",
+  "tag": "travel",
+  "vi": "khởi hành",
+  "note": "Thân mật hơn depart.",
+  "examples": [
+   [
+    "We set off early to avoid the traffic.",
+    "Chúng tôi khởi hành sớm để tránh kẹt xe."
+   ],
+   [
+    "What time are we setting off tomorrow?",
+    "Mai mấy giờ mình xuất phát?"
+   ]
+  ],
+  "pattern": "set off (for + place)"
+ },
+ {
+  "id": "work-out",
+  "phrase": "work out",
+  "kind": "phrasal verb",
+  "tag": "health",
+  "vi": "tập luyện (thể hình)",
+  "note": "Work out cũng có nghĩa là tìm ra: work out a solution.",
+  "examples": [
+   [
+    "I work out at the gym three times a week.",
+    "Tôi tập gym ba lần một tuần."
+   ],
+   [
+    "That was a hard workout.",
+    "Buổi tập đó nặng thật."
+   ]
+  ],
+  "pattern": "work out (danh từ: a workout)"
+ },
+ {
+  "id": "make-progress",
+  "phrase": "make progress",
+  "kind": "collocation",
+  "tag": "work",
+  "vi": "có tiến triển",
+  "note": "Đi với make, không đi với do. Progress không đếm được: không có a progress.",
+  "examples": [
+   [
+    "We're making good progress on the new feature.",
+    "Tính năng mới đang tiến triển tốt."
+   ],
+   [
+    "I didn't make much progress today; the tests kept failing.",
+    "Hôm nay tôi không tiến được bao nhiêu; test cứ lỗi mãi."
+   ]
+  ],
+  "pattern": "make (good / slow) progress on + N",
+  "wrong": "do a progress"
+ },
+ {
+  "id": "it-s-up-to-you",
+  "phrase": "It's up to you",
+  "kind": "expression",
+  "tag": "social",
+  "vi": "Tuỳ bạn",
+  "note": "Để người kia quyết định.",
+  "examples": [
+   [
+    "Pizza or noodles? — It's up to you.",
+    "Pizza hay mì? — Tuỳ bạn."
+   ],
+   [
+    "It's up to you whether we go today or tomorrow.",
+    "Đi hôm nay hay mai là tuỳ bạn."
+   ]
+  ],
+  "pattern": "It's up to you / Up to you"
+ },
+ {
+  "id": "make-the-bed",
+  "phrase": "make the bed",
+  "kind": "collocation",
+  "tag": "daily",
+  "vi": "dọn giường",
+  "note": "Đi với make, không đi với clean.",
+  "examples": [
+   [
+    "My kids make their beds every morning.",
+    "Bọn trẻ nhà tôi dọn giường mỗi sáng."
+   ],
+   [
+    "Make the bed before you leave.",
+    "Dọn giường trước khi đi nhé."
+   ]
+  ],
+  "wrong": "clean the bed"
+ },
+ {
+  "id": "make-a-decision",
+  "phrase": "make a decision",
+  "kind": "collocation",
+  "tag": "meeting",
+  "vi": "đưa ra quyết định",
+  "note": "Đi với make, không đi với do hay take (take a decision là kiểu Anh, ít gặp hơn).",
+  "examples": [
+   [
+    "We need to make a decision by Friday.",
+    "Chúng ta cần quyết định trước thứ Sáu."
+   ],
+   [
+    "It's hard to make a decision without more data.",
+    "Thiếu dữ liệu thì khó mà quyết định."
+   ]
+  ],
+  "pattern": "make a decision on / about + N",
+  "wrong": "do a decision"
+ },
+ {
+  "id": "cheer-up",
+  "phrase": "cheer up",
+  "kind": "phrasal verb",
+  "tag": "feeling",
+  "vi": "vui lên",
+  "note": "Cheer sb up: làm ai vui lên.",
+  "examples": [
+   [
+    "Cheer up! It's not the end of the world.",
+    "Vui lên nào! Có phải tận thế đâu."
+   ],
+   [
+    "I bought her flowers to cheer her up.",
+    "Tôi mua hoa để cô ấy vui lên."
+   ]
+  ],
+  "pattern": "cheer up / cheer sb up"
+ },
+ {
+  "id": "reach-out-to",
+  "phrase": "reach out to",
+  "kind": "phrasal verb",
+  "tag": "email",
+  "vi": "liên hệ với ai đó",
+  "note": "Thân thiện hơn contact.",
+  "examples": [
+   [
+    "Feel free to reach out if you have any questions.",
+    "Có câu hỏi gì cứ liên hệ nhé."
+   ],
+   [
+    "I reached out to their support team yesterday.",
+    "Hôm qua tôi đã liên hệ đội hỗ trợ của họ."
+   ]
+  ],
+  "pattern": "reach out to sb"
+ },
+ {
+  "id": "save-time",
+  "phrase": "save time",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "tiết kiệm thời gian",
+  "note": "Waste time: phí thời gian.",
+  "examples": [
+   [
+    "Using a template will save you time.",
+    "Dùng mẫu có sẵn sẽ giúp bạn đỡ tốn thời gian."
+   ],
+   [
+    "Let's not waste time on small details.",
+    "Đừng phí thời gian vào chi tiết nhỏ."
+   ]
+  ],
+  "pattern": "save / waste time"
+ },
+ {
+  "id": "go-down",
+  "phrase": "go down",
+  "kind": "phrasal verb",
+  "tag": "tech",
+  "vi": "ngừng hoạt động, sập",
+  "note": "Ngược lại: be back up (hoạt động lại).",
+  "examples": [
+   [
+    "The website went down for an hour last night.",
+    "Tối qua trang web sập một tiếng."
+   ],
+   [
+    "Good news: the service is back up.",
+    "Tin tốt: dịch vụ đã chạy lại."
+   ]
+  ],
+  "pattern": "a server / a site goes down"
+ },
+ {
+  "id": "change-my-mind",
+  "phrase": "change my mind",
+  "kind": "collocation",
+  "tag": "opinion",
+  "vi": "đổi ý",
+  "note": "Đi với change, mind là số ít.",
+  "examples": [
+   [
+    "I was going to quit, but I changed my mind.",
+    "Tôi định nghỉ việc nhưng đổi ý rồi."
+   ],
+   [
+    "Call me if you change your mind.",
+    "Đổi ý thì gọi tôi nhé."
+   ]
+  ],
+  "pattern": "change your mind (about + N)"
+ },
+ {
+  "id": "a-good-deal",
+  "phrase": "a good deal",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "món hời, giá tốt",
+  "note": "It's a deal! = Chốt!",
+  "examples": [
+   [
+    "I got a good deal on this laptop.",
+    "Tôi mua được cái laptop này với giá hời."
+   ],
+   [
+    "Ten dollars for both? That's a good deal.",
+    "Mười đô cả hai? Hời đấy."
+   ]
+  ],
+  "pattern": "get a good deal (on + N)"
+ },
+ {
+  "id": "a-window-seat",
+  "phrase": "a window seat",
+  "kind": "collocation",
+  "tag": "travel",
+  "vi": "ghế cạnh cửa sổ",
+  "note": "Aisle seat (đọc là /aɪl/): ghế cạnh lối đi.",
+  "examples": [
+   [
+    "Could I have a window seat, please?",
+    "Cho tôi ghế cạnh cửa sổ được không?"
+   ],
+   [
+    "I prefer an aisle seat on long flights.",
+    "Bay đường dài tôi thích ghế cạnh lối đi."
+   ]
+  ],
+  "pattern": "a window / an aisle seat"
+ },
+ {
+  "id": "make-an-appointment",
+  "phrase": "make an appointment",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "đặt lịch hẹn (khám)",
+  "note": "Appointment: hẹn mang tính công việc; date: hẹn hò.",
+  "examples": [
+   [
+    "I'd like to make an appointment with the dentist.",
+    "Tôi muốn đặt lịch khám nha sĩ."
+   ],
+   [
+    "I have a doctor's appointment at three.",
+    "Ba giờ tôi có lịch khám bác sĩ."
+   ]
+  ],
+  "pattern": "make / have an appointment with + doctor"
+ },
+ {
+  "id": "on-top-of",
+  "phrase": "on top of",
+  "kind": "idiom",
+  "tag": "work",
+  "vi": "nắm chắc, kiểm soát được (công việc)",
+  "note": "Stay on top of your emails: luôn xử lý kịp email.",
+  "examples": [
+   [
+    "How do you stay on top of so many tickets?",
+    "Làm sao anh xử lý kịp nhiều ticket như vậy?"
+   ],
+   [
+    "Don't worry, I'm on top of it.",
+    "Đừng lo, tôi nắm việc đó rồi."
+   ]
+  ],
+  "pattern": "be / stay on top of + N"
+ },
+ {
+  "id": "hang-out",
+  "phrase": "hang out",
+  "kind": "phrasal verb",
+  "tag": "social",
+  "vi": "đi chơi, tụ tập",
+  "note": "Thân mật.",
+  "examples": [
+   [
+    "We used to hang out after class.",
+    "Hồi trước bọn tôi hay đi chơi sau giờ học."
+   ],
+   [
+    "Do you want to hang out this weekend?",
+    "Cuối tuần này đi chơi không?"
+   ]
+  ],
+  "pattern": "hang out with sb"
+ },
+ {
+  "id": "run-late",
+  "phrase": "run late",
+  "kind": "collocation",
+  "tag": "daily",
+  "vi": "đang bị trễ",
+  "note": "Báo trước khi tới muộn: I'm running ten minutes late.",
+  "examples": [
+   [
+    "I'm running a bit late; start without me.",
+    "Tôi đang hơi trễ; mọi người bắt đầu trước nhé."
+   ],
+   [
+    "The bus is running late again.",
+    "Xe buýt lại trễ."
+   ]
+  ],
+  "pattern": "be running late"
+ },
+ {
+  "id": "put-forward",
+  "phrase": "put forward",
+  "kind": "phrasal verb",
+  "tag": "meeting",
+  "vi": "đề xuất",
+  "note": "Trang trọng hơn suggest một chút.",
+  "examples": [
+   [
+    "Tuan put forward a plan to cut cloud costs.",
+    "Tuấn đề xuất một kế hoạch giảm chi phí cloud."
+   ],
+   [
+    "Anyone can put forward an idea in this meeting.",
+    "Ai cũng có thể đề xuất ý tưởng trong buổi họp này."
+   ]
+  ],
+  "pattern": "put forward + an idea / a proposal"
+ },
+ {
+  "id": "i-m-not-in-the-mood",
+  "phrase": "I'm not in the mood",
+  "kind": "expression",
+  "tag": "feeling",
+  "vi": "Tôi không có hứng",
+  "note": "In the mood for pizza: đang thèm pizza.",
+  "examples": [
+   [
+    "I'm not in the mood to go out tonight.",
+    "Tối nay tôi không có hứng ra ngoài."
+   ],
+   [
+    "Are you in the mood for Korean food?",
+    "Bạn có thèm đồ ăn Hàn không?"
+   ]
+  ],
+  "pattern": "be (not) in the mood for + N / to + V"
+ },
+ {
+  "id": "sorry-for-the-late-reply",
+  "phrase": "Sorry for the late reply",
+  "kind": "expression",
+  "tag": "email",
+  "vi": "Xin lỗi vì trả lời muộn",
+  "note": "Trang trọng hơn: Apologies for the delayed response.",
+  "examples": [
+   [
+    "Sorry for the late reply; I was on leave last week.",
+    "Xin lỗi vì trả lời muộn; tuần trước tôi nghỉ phép."
+   ],
+   [
+    "Apologies for the delay in getting back to you.",
+    "Xin lỗi vì đã chậm hồi âm."
+   ]
+  ],
+  "pattern": "Sorry for the late reply / delay",
+  "wrong": "Sorry for late reply"
+ },
+ {
+  "id": "at-the-last-minute",
+  "phrase": "at the last minute",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "vào phút chót",
+  "note": "Last-minute changes: thay đổi phút chót.",
+  "examples": [
+   [
+    "They cancelled the trip at the last minute.",
+    "Họ huỷ chuyến đi vào phút chót."
+   ],
+   [
+    "I hate last-minute changes.",
+    "Tôi ghét thay đổi phút chót."
+   ]
+  ],
+  "pattern": "at the last minute / last-minute + N"
+ },
+ {
+  "id": "look-into",
+  "phrase": "look into",
+  "kind": "phrasal verb",
+  "tag": "tech",
+  "vi": "xem xét, điều tra",
+  "note": "Câu trả lời quen thuộc: I'll look into it.",
+  "examples": [
+   [
+    "Thanks for the report; I'll look into it.",
+    "Cảm ơn đã báo; tôi sẽ xem xét."
+   ],
+   [
+    "We're looking into the cause of the outage.",
+    "Chúng tôi đang tìm nguyên nhân sự cố."
+   ]
+  ],
+  "pattern": "look into + N"
+ },
+ {
+  "id": "from-my-point-of-view",
+  "phrase": "from my point of view",
+  "kind": "collocation",
+  "tag": "opinion",
+  "vi": "từ góc nhìn của tôi",
+  "note": "Trang trọng hơn I think.",
+  "examples": [
+   [
+    "From my point of view, the risk is too high.",
+    "Theo góc nhìn của tôi, rủi ro quá cao."
+   ],
+   [
+    "Try to see it from the user's point of view.",
+    "Thử nhìn từ góc độ người dùng."
+   ]
+  ]
+ },
+ {
+  "id": "split-the-bill",
+  "phrase": "split the bill",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "chia tiền hoá đơn",
+  "note": "Thân mật: Let's go Dutch.",
+  "examples": [
+   [
+    "Shall we split the bill?",
+    "Mình chia tiền nhé?"
+   ],
+   [
+    "We split the bill four ways.",
+    "Chúng tôi chia hoá đơn làm bốn."
+   ]
+  ]
+ },
+ {
+  "id": "travel-light",
+  "phrase": "travel light",
+  "kind": "collocation",
+  "tag": "travel",
+  "vi": "đi du lịch gọn nhẹ",
+  "note": "Chỉ mang ít hành lý.",
+  "examples": [
+   [
+    "I always travel light, with just a backpack.",
+    "Tôi luôn đi gọn nhẹ, chỉ một ba lô."
+   ],
+   [
+    "Travel light; the hotel has everything.",
+    "Đi gọn thôi; khách sạn có đủ cả."
+   ]
+  ]
+ },
+ {
+  "id": "cut-down-on",
+  "phrase": "cut down on",
+  "kind": "phrasal verb",
+  "tag": "health",
+  "vi": "giảm bớt",
+  "note": "Cut down on sugar / screen time.",
+  "examples": [
+   [
+    "My doctor told me to cut down on salt.",
+    "Bác sĩ bảo tôi ăn bớt muối."
+   ],
+   [
+    "I'm cutting down on screen time before bed.",
+    "Tôi đang giảm dùng điện thoại trước khi ngủ."
+   ]
+  ],
+  "pattern": "cut down on + N"
+ },
+ {
+  "id": "hand-over",
+  "phrase": "hand over",
+  "kind": "phrasal verb",
+  "tag": "work",
+  "vi": "bàn giao",
+  "note": "Danh từ là a handover (buổi bàn giao).",
+  "examples": [
+   [
+    "I'll hand over my tasks to Minh before my leave.",
+    "Tôi sẽ bàn giao việc cho Minh trước khi nghỉ phép."
+   ],
+   [
+    "Let's schedule a handover meeting on Friday.",
+    "Mình lên lịch buổi bàn giao vào thứ Sáu nhé."
+   ]
+  ],
+  "pattern": "hand over + N + to sb"
+ },
+ {
+  "id": "i-m-afraid",
+  "phrase": "I'm afraid…",
+  "kind": "expression",
+  "tag": "social",
+  "vi": "Tôi e là… (báo tin không vui)",
+  "note": "Làm mềm câu từ chối hoặc tin xấu; không phải sợ.",
+  "examples": [
+   [
+    "I'm afraid I can't come tonight.",
+    "Tôi e là tối nay tôi không đến được."
+   ],
+   [
+    "I'm afraid the shop is closed today.",
+    "Rất tiếc hôm nay cửa hàng đóng cửa."
+   ]
+  ],
+  "pattern": "I'm afraid + clause"
+ },
+ {
+  "id": "set-the-alarm",
+  "phrase": "set the alarm",
+  "kind": "collocation",
+  "tag": "daily",
+  "vi": "đặt báo thức",
+  "note": "Báo thức kêu: the alarm goes off.",
+  "examples": [
+   [
+    "I set the alarm for six but slept through it.",
+    "Tôi đặt báo thức sáu giờ nhưng ngủ quên luôn."
+   ],
+   [
+    "My alarm goes off at 6:30 every day.",
+    "Báo thức của tôi kêu lúc 6 giờ 30 mỗi ngày."
+   ]
+  ],
+  "pattern": "set the alarm for + time"
+ },
+ {
+  "id": "move-on",
+  "phrase": "move on",
+  "kind": "phrasal verb",
+  "tag": "meeting",
+  "vi": "chuyển sang (mục tiếp theo)",
+  "note": "Câu chuyển ý kinh điển: Let's move on to the next item.",
+  "examples": [
+   [
+    "If there are no more questions, let's move on.",
+    "Nếu không còn câu hỏi, mình chuyển sang mục tiếp."
+   ],
+   [
+    "Let's move on to the budget.",
+    "Mình chuyển sang phần ngân sách."
+   ]
+  ],
+  "pattern": "move on to + N"
+ },
+ {
+  "id": "worried-about",
+  "phrase": "worried about",
+  "kind": "collocation",
+  "tag": "feeling",
+  "vi": "lo lắng về",
+  "note": "Giới từ about, không phải for (trừ khi lo cho một người: worried for her).",
+  "examples": [
+   [
+    "I'm worried about the presentation tomorrow.",
+    "Tôi lo về bài thuyết trình ngày mai."
+   ],
+   [
+    "Don't be worried about the small details.",
+    "Đừng lo mấy chi tiết nhỏ."
+   ]
+  ],
+  "pattern": "be worried about + N / V-ing",
+  "wrong": "worried with"
+ },
+ {
+  "id": "touch-base",
+  "phrase": "touch base",
+  "kind": "idiom",
+  "tag": "email",
+  "vi": "trao đổi nhanh, liên lạc lại",
+  "note": "Thường là một cuộc gọi hoặc tin nhắn ngắn.",
+  "examples": [
+   [
+    "Let's touch base on Monday about the plan.",
+    "Thứ Hai mình trao đổi nhanh về kế hoạch nhé."
+   ],
+   [
+    "I just wanted to touch base before the weekend.",
+    "Tôi chỉ muốn liên lạc nhanh trước cuối tuần."
+   ]
+  ],
+  "pattern": "touch base with sb"
+ },
+ {
+  "id": "in-advance",
+  "phrase": "in advance",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "trước (một thời điểm)",
+  "note": "Book in advance: đặt trước.",
+  "examples": [
+   [
+    "Please book the room in advance.",
+    "Vui lòng đặt phòng trước."
+   ],
+   [
+    "Thanks in advance for your help.",
+    "Cảm ơn trước vì sự giúp đỡ của anh."
+   ]
+  ],
+  "pattern": "in advance / ahead of time"
+ },
+ {
+  "id": "under-the-hood",
+  "phrase": "under the hood",
+  "kind": "idiom",
+  "tag": "tech",
+  "vi": "bên trong, phần chạy ngầm",
+  "note": "Nghĩa đen là dưới nắp capô xe.",
+  "examples": [
+   [
+    "Under the hood, the app uses SQLite.",
+    "Bên trong, ứng dụng dùng SQLite."
+   ],
+   [
+    "Let's look at what happens under the hood.",
+    "Hãy xem bên trong diễn ra thế nào."
+   ]
+  ]
+ },
+ {
+  "id": "it-depends-on",
+  "phrase": "It depends on",
+  "kind": "expression",
+  "tag": "opinion",
+  "vi": "Còn tuỳ vào…",
+  "note": "Đi với on, không phải of.",
+  "examples": [
+   [
+    "It depends on the budget.",
+    "Còn tuỳ vào ngân sách."
+   ],
+   [
+    "It depends on how many users we have.",
+    "Còn tuỳ có bao nhiêu người dùng."
+   ]
+  ],
+  "pattern": "It depends on + N / wh-clause",
+  "wrong": "It depends of"
+ },
+ {
+  "id": "afford",
+  "phrase": "afford",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "có đủ tiền (để làm gì)",
+  "note": "Hầu như luôn đi với can / can't.",
+  "examples": [
+   [
+    "I can't afford a new car right now.",
+    "Hiện tôi không đủ tiền mua xe mới."
+   ],
+   [
+    "We can't afford to lose this client.",
+    "Chúng ta không thể để mất khách hàng này."
+   ]
+  ],
+  "pattern": "can / can't afford + N / to + V"
+ },
+ {
+  "id": "jet-lag",
+  "phrase": "jet lag",
+  "kind": "collocation",
+  "tag": "travel",
+  "vi": "mệt vì lệch múi giờ",
+  "note": "Jet-lagged: bị lệch múi giờ.",
+  "examples": [
+   [
+    "I still have jet lag from the trip.",
+    "Tôi vẫn còn mệt vì lệch múi giờ sau chuyến đi."
+   ],
+   [
+    "She was too jet-lagged to go out.",
+    "Cô ấy lệch múi giờ mệt quá không ra ngoài nổi."
+   ]
+  ],
+  "pattern": "have / get jet lag"
+ },
+ {
+  "id": "get-better",
+  "phrase": "get better",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "khoẻ lại, khá hơn",
+  "note": "Get well soon! = Mau khoẻ nhé!",
+  "examples": [
+   [
+    "I hope you get better soon.",
+    "Mong bạn sớm khoẻ lại."
+   ],
+   [
+    "Get well soon!",
+    "Mau khoẻ nhé!"
+   ]
+  ],
+  "pattern": "get better / recover (from + N)"
+ },
+ {
+  "id": "work-from-home",
+  "phrase": "work from home",
+  "kind": "collocation",
+  "tag": "work",
+  "vi": "làm việc ở nhà",
+  "note": "Viết tắt WFH. Đi làm ở công ty: work in the office, be on site.",
+  "examples": [
+   [
+    "I work from home on Mondays and Fridays.",
+    "Tôi làm ở nhà vào thứ Hai và thứ Sáu."
+   ],
+   [
+    "Are you on site today or working from home?",
+    "Hôm nay anh lên công ty hay làm ở nhà?"
+   ]
+  ],
+  "pattern": "work from home / be on site",
+  "wrong": "work at home online"
+ },
+ {
+  "id": "long-time-no-see",
+  "phrase": "Long time no see",
+  "kind": "expression",
+  "tag": "social",
+  "vi": "Lâu quá không gặp",
+  "note": "Thân mật, khi gặp lại người quen.",
+  "examples": [
+   [
+    "Hi Hoa! Long time no see!",
+    "Chào Hoa! Lâu quá không gặp!"
+   ],
+   [
+    "Long time no see. How have you been?",
+    "Lâu quá không gặp. Dạo này bạn thế nào?"
+   ]
+  ]
+ },
+ {
+  "id": "catch-up-on",
+  "phrase": "catch up on",
+  "kind": "phrasal verb",
+  "tag": "daily",
+  "vi": "bù lại (việc còn thiếu)",
+  "note": "Catch up on sleep: ngủ bù.",
+  "examples": [
+   [
+    "I need to catch up on sleep this weekend.",
+    "Cuối tuần này tôi cần ngủ bù."
+   ],
+   [
+    "I stayed late to catch up on emails.",
+    "Tôi ở lại muộn để xử lý cho hết email."
+   ]
+  ],
+  "pattern": "catch up on + sleep / work / news"
+ },
+ {
+  "id": "wrap-up",
+  "phrase": "wrap up",
+  "kind": "phrasal verb",
+  "tag": "meeting",
+  "vi": "kết thúc, chốt lại",
+  "note": "To wrap up = để tổng kết lại.",
+  "examples": [
+   [
+    "Let's wrap up; we have five minutes left.",
+    "Mình chốt lại nhé, còn năm phút."
+   ],
+   [
+    "To wrap up, we'll release on Monday.",
+    "Tóm lại, chúng ta phát hành vào thứ Hai."
+   ]
+  ],
+  "pattern": "wrap up + N / wrap things up"
+ },
+ {
+  "id": "feel-like",
+  "phrase": "feel like",
+  "kind": "collocation",
+  "tag": "feeling",
+  "vi": "thấy muốn",
+  "note": "Sau feel like là V-ing: I feel like going out.",
+  "examples": [
+   [
+    "I don't feel like cooking tonight.",
+    "Tối nay tôi không muốn nấu ăn."
+   ],
+   [
+    "Do you feel like a walk?",
+    "Bạn có muốn đi dạo không?"
+   ]
+  ],
+  "pattern": "feel like + N / V-ing",
+  "wrong": "I feel like go out"
+ },
+ {
+  "id": "let-me-know",
+  "phrase": "Let me know",
+  "kind": "expression",
+  "tag": "email",
+  "vi": "Cho tôi biết nhé",
+  "note": "Câu kết email phổ biến nhất: Let me know if you have any questions.",
+  "examples": [
+   [
+    "Let me know if you need anything else.",
+    "Cần gì thêm thì cho tôi biết nhé."
+   ],
+   [
+    "Let me know when you're free for a call.",
+    "Khi nào rảnh để gọi thì báo tôi nhé."
+   ]
+  ],
+  "pattern": "let me know if / when / what…"
+ },
+ {
+  "id": "once-in-a-while",
+  "phrase": "once in a while",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "thỉnh thoảng",
+  "note": "Tương đương from time to time.",
+  "examples": [
+   [
+    "I eat fast food once in a while.",
+    "Thỉnh thoảng tôi ăn đồ ăn nhanh."
+   ],
+   [
+    "Once in a while we work from a café.",
+    "Thỉnh thoảng chúng tôi làm việc ở quán cà phê."
+   ]
+  ]
+ },
+ {
+  "id": "trade-off",
+  "phrase": "trade-off",
+  "kind": "collocation",
+  "tag": "tech",
+  "vi": "sự đánh đổi",
+  "note": "Make a trade-off: chấp nhận đánh đổi.",
+  "examples": [
+   [
+    "There's always a trade-off between speed and memory.",
+    "Luôn có sự đánh đổi giữa tốc độ và bộ nhớ."
+   ],
+   [
+    "We made a trade-off: simpler code, slightly slower.",
+    "Chúng tôi chấp nhận đánh đổi: code đơn giản hơn, chậm hơn chút."
+   ]
+  ],
+  "pattern": "a trade-off between A and B"
+ },
+ {
+  "id": "i-m-not-sure-about-that",
+  "phrase": "I'm not sure about that",
+  "kind": "expression",
+  "tag": "opinion",
+  "vi": "Tôi không chắc lắm",
+  "note": "Cách bất đồng nhẹ nhàng.",
+  "examples": [
+   [
+    "I'm not sure about that. Can we check the data?",
+    "Tôi không chắc lắm. Mình kiểm tra dữ liệu được không?"
+   ],
+   [
+    "I'm not so sure that's a good idea.",
+    "Tôi không chắc đó là ý hay."
+   ]
+  ]
+ },
+ {
+  "id": "pay-off",
+  "phrase": "pay off",
+  "kind": "phrasal verb",
+  "tag": "money",
+  "vi": "trả hết (nợ); đem lại kết quả",
+  "note": "Hard work pays off: chăm chỉ sẽ được đền đáp.",
+  "examples": [
+   [
+    "I finally paid off my student loan.",
+    "Cuối cùng tôi đã trả hết khoản vay học phí."
+   ],
+   [
+    "All that practice paid off.",
+    "Bao nhiêu công luyện tập đã được đền đáp."
+   ]
+  ],
+  "pattern": "pay off + a loan / debt"
+ },
+ {
+  "id": "get-on-get-off",
+  "phrase": "get on / get off",
+  "kind": "phrasal verb",
+  "tag": "travel",
+  "vi": "lên / xuống (xe, tàu)",
+  "note": "Với taxi và ô tô: get in / get out of.",
+  "examples": [
+   [
+    "Get off at the third stop.",
+    "Xuống ở trạm thứ ba nhé."
+   ],
+   [
+    "We got in a taxi outside the airport.",
+    "Chúng tôi lên taxi ở ngoài sân bay."
+   ]
+  ],
+  "pattern": "get on / off + a bus / a train / a plane"
+ },
+ {
+  "id": "a-balanced-diet",
+  "phrase": "a balanced diet",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "chế độ ăn cân bằng",
+  "note": "Diet ở đây là chế độ ăn, không phải ăn kiêng (be on a diet).",
+  "examples": [
+   [
+    "A balanced diet includes plenty of vegetables.",
+    "Chế độ ăn cân bằng có nhiều rau."
+   ],
+   [
+    "I'm on a diet, so no cake for me.",
+    "Tôi đang ăn kiêng nên không ăn bánh đâu."
+   ]
+  ],
+  "pattern": "eat / have a balanced diet"
+ },
+ {
+  "id": "cut-corners",
+  "phrase": "cut corners",
+  "kind": "idiom",
+  "tag": "work",
+  "vi": "làm ẩu, đi tắt để tiết kiệm thời gian, tiền bạc",
+  "note": "Mang nghĩa tiêu cực: bỏ bớt bước cần thiết.",
+  "examples": [
+   [
+    "We can't cut corners on security testing.",
+    "Không được làm ẩu phần kiểm thử bảo mật."
+   ],
+   [
+    "They cut corners to ship early, and now users are complaining.",
+    "Họ đi tắt để ra mắt sớm, giờ người dùng phàn nàn."
+   ]
+  ]
+ },
+ {
+  "id": "give-sb-a-hand",
+  "phrase": "give sb a hand",
+  "kind": "idiom",
+  "tag": "social",
+  "vi": "giúp ai một tay",
+  "note": "Need a hand? = Cần giúp không?",
+  "examples": [
+   [
+    "Can you give me a hand with these boxes?",
+    "Giúp tôi một tay mấy cái thùng này được không?"
+   ],
+   [
+    "Need a hand? I'm free now.",
+    "Cần giúp không? Tôi đang rảnh."
+   ]
+  ],
+  "pattern": "give sb a hand (with + N)"
+ },
+ {
+  "id": "tidy-up",
+  "phrase": "tidy up",
+  "kind": "phrasal verb",
+  "tag": "daily",
+  "vi": "dọn dẹp cho gọn",
+  "note": "Nhẹ hơn clean: chỉ sắp xếp cho gọn.",
+  "examples": [
+   [
+    "Let's tidy up before the guests arrive.",
+    "Mình dọn cho gọn trước khi khách tới."
+   ],
+   [
+    "I tidy up my desk every Friday.",
+    "Thứ Sáu nào tôi cũng dọn bàn làm việc."
+   ]
+  ],
+  "pattern": "tidy up + a room / the desk"
+ },
+ {
+  "id": "reach-an-agreement",
+  "phrase": "reach an agreement",
+  "kind": "collocation",
+  "tag": "meeting",
+  "vi": "đạt được thoả thuận",
+  "note": "Đi với reach hoặc come to.",
+  "examples": [
+   [
+    "After two hours, we finally reached an agreement.",
+    "Sau hai tiếng, cuối cùng chúng tôi cũng thoả thuận được."
+   ],
+   [
+    "Did you come to an agreement on the price?",
+    "Hai bên đã thống nhất được giá chưa?"
+   ]
+  ],
+  "pattern": "reach / come to an agreement",
+  "wrong": "get an agreement"
+ },
+ {
+  "id": "proud-of",
+  "phrase": "proud of",
+  "kind": "collocation",
+  "tag": "feeling",
+  "vi": "tự hào về",
+  "note": "Giới từ of.",
+  "examples": [
+   [
+    "I'm really proud of my team.",
+    "Tôi rất tự hào về nhóm mình."
+   ],
+   [
+    "You should be proud of what you've done.",
+    "Bạn nên tự hào về những gì đã làm."
+   ]
+  ],
+  "pattern": "be proud of + N / V-ing",
+  "wrong": "proud about"
+ },
+ {
+  "id": "just-a-quick-reminder",
+  "phrase": "just a quick reminder",
+  "kind": "expression",
+  "tag": "email",
+  "vi": "nhắc nhẹ một chút",
+  "note": "Mềm mỏng khi nhắc việc người khác chưa làm.",
+  "examples": [
+   [
+    "Just a quick reminder that the form is due today.",
+    "Nhắc nhẹ là hôm nay hết hạn nộp mẫu đơn."
+   ],
+   [
+    "Just a friendly reminder about tomorrow's training.",
+    "Nhắc nhẹ về buổi đào tạo ngày mai."
+   ]
+  ],
+  "pattern": "just a (friendly) reminder that…"
+ },
+ {
+  "id": "from-now-on",
+  "phrase": "from now on",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "từ giờ trở đi",
+  "note": "Dùng khi đưa ra quy tắc mới.",
+  "examples": [
+   [
+    "From now on, all code needs a review.",
+    "Từ giờ, mọi đoạn code đều cần review."
+   ],
+   [
+    "I'll go to bed earlier from now on.",
+    "Từ giờ tôi sẽ đi ngủ sớm hơn."
+   ]
+  ]
+ },
+ {
+  "id": "scale-up",
+  "phrase": "scale up",
+  "kind": "phrasal verb",
+  "tag": "tech",
+  "vi": "mở rộng quy mô",
+  "note": "Scale up: máy mạnh hơn; scale out: thêm máy.",
+  "examples": [
+   [
+    "We need to scale up before the holiday sale.",
+    "Cần mở rộng hệ thống trước đợt giảm giá dịp lễ."
+   ],
+   [
+    "It's cheaper to scale out with small servers.",
+    "Thêm nhiều máy nhỏ thì rẻ hơn."
+   ]
+  ],
+  "pattern": "scale up / scale out"
+ },
+ {
+  "id": "the-bottom-line",
+  "phrase": "the bottom line",
+  "kind": "idiom",
+  "tag": "opinion",
+  "vi": "điều cốt lõi, kết luận",
+  "note": "Tóm lại điều quan trọng nhất.",
+  "examples": [
+   [
+    "The bottom line is that we need more people.",
+    "Điều cốt lõi là chúng ta cần thêm người."
+   ],
+   [
+    "Here's the bottom line: the feature isn't ready.",
+    "Tóm lại là: tính năng chưa sẵn sàng."
+   ]
+  ],
+  "pattern": "the bottom line is (that)…"
+ },
+ {
+  "id": "a-waste-of-money",
+  "phrase": "a waste of money",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "phí tiền",
+  "note": "Waste là danh từ ở đây.",
+  "examples": [
+   [
+    "That course was a complete waste of money.",
+    "Khoá học đó hoàn toàn phí tiền."
+   ],
+   [
+    "Don't buy it; it's a waste of money.",
+    "Đừng mua; phí tiền lắm."
+   ]
+  ],
+  "pattern": "a waste of money / time"
+ },
+ {
+  "id": "off-the-beaten-track",
+  "phrase": "off the beaten track",
+  "kind": "idiom",
+  "tag": "travel",
+  "vi": "nơi ít người biết, xa đường du lịch",
+  "note": "Beaten track: lối mòn.",
+  "examples": [
+   [
+    "We love finding places off the beaten track.",
+    "Chúng tôi thích tìm những nơi ít người biết."
+   ],
+   [
+    "This village is a bit off the beaten track.",
+    "Làng này hơi xa các tuyến du lịch."
+   ]
+  ]
+ },
+ {
+  "id": "take-a-break",
+  "phrase": "take a break",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "nghỉ giải lao",
+  "note": "Take a ten-minute break.",
+  "examples": [
+   [
+    "Let's take a ten-minute break.",
+    "Mình nghỉ mười phút nhé."
+   ],
+   [
+    "You've been coding all day; take a break.",
+    "Bạn code cả ngày rồi; nghỉ chút đi."
+   ]
+  ],
+  "pattern": "take / have a break"
+ },
+ {
+  "id": "set-priorities",
+  "phrase": "set priorities",
+  "kind": "collocation",
+  "tag": "work",
+  "vi": "đặt thứ tự ưu tiên",
+  "note": "Prioritise là động từ tương đương.",
+  "examples": [
+   [
+    "Let's set priorities for this sprint before we start.",
+    "Mình đặt thứ tự ưu tiên cho sprint này trước khi bắt đầu."
+   ],
+   [
+    "Fixing the crash is our top priority.",
+    "Sửa lỗi crash là ưu tiên số một."
+   ]
+  ],
+  "pattern": "set / get your priorities straight"
+ },
+ {
+  "id": "congratulations-on",
+  "phrase": "Congratulations on",
+  "kind": "expression",
+  "tag": "social",
+  "vi": "Chúc mừng về…",
+  "note": "Luôn có -s; giới từ là on.",
+  "examples": [
+   [
+    "Congratulations on your new job!",
+    "Chúc mừng công việc mới của bạn!"
+   ],
+   [
+    "Congratulations on getting married!",
+    "Chúc mừng hai bạn đã kết hôn!"
+   ]
+  ],
+  "pattern": "Congratulations on + N / V-ing",
+  "wrong": "Congratulation for"
+ },
+ {
+  "id": "top-up",
+  "phrase": "top up",
+  "kind": "phrasal verb",
+  "tag": "daily",
+  "vi": "nạp thêm tiền",
+  "note": "Top up your phone: nạp tiền điện thoại.",
+  "examples": [
+   [
+    "I need to top up my phone.",
+    "Tôi cần nạp tiền điện thoại."
+   ],
+   [
+    "You can top up the card at any station.",
+    "Bạn có thể nạp thẻ ở bất kỳ ga nào."
+   ]
+  ],
+  "pattern": "top up + a phone / a card"
+ },
+ {
+  "id": "raise-a-concern",
+  "phrase": "raise a concern",
+  "kind": "collocation",
+  "tag": "meeting",
+  "vi": "nêu một mối lo ngại",
+  "note": "Lịch sự hơn complain.",
+  "examples": [
+   [
+    "I want to raise a concern about the timeline.",
+    "Tôi muốn nêu một lo ngại về tiến độ."
+   ],
+   [
+    "Several users raised concerns about privacy.",
+    "Nhiều người dùng bày tỏ lo ngại về quyền riêng tư."
+   ]
+  ],
+  "pattern": "raise a concern about + N"
+ },
+ {
+  "id": "a-weight-off-my-shoulders",
+  "phrase": "a weight off my shoulders",
+  "kind": "idiom",
+  "tag": "feeling",
+  "vi": "trút được gánh nặng",
+  "note": "Khi một việc lo lắng đã xong.",
+  "examples": [
+   [
+    "Finishing the report was a weight off my shoulders.",
+    "Xong báo cáo như trút được gánh nặng."
+   ],
+   [
+    "Passing the test took a weight off my shoulders.",
+    "Đậu bài kiểm tra, tôi nhẹ cả người."
+   ]
+  ]
+ },
+ {
+  "id": "on-behalf-of",
+  "phrase": "on behalf of",
+  "kind": "collocation",
+  "tag": "email",
+  "vi": "thay mặt cho",
+  "note": "Trang trọng, hay gặp trong thư và phát biểu.",
+  "examples": [
+   [
+    "I'm writing on behalf of the whole team.",
+    "Tôi viết thư này thay mặt cả nhóm."
+   ],
+   [
+    "On behalf of the company, thank you for your support.",
+    "Thay mặt công ty, cảm ơn sự hỗ trợ của anh chị."
+   ]
+  ],
+  "pattern": "on behalf of + sb",
+  "wrong": "on behalf for"
+ },
+ {
+  "id": "kill-time",
+  "phrase": "kill time",
+  "kind": "idiom",
+  "tag": "time",
+  "vi": "giết thời gian",
+  "note": "Làm gì đó trong lúc chờ.",
+  "examples": [
+   [
+    "I played a game to kill time at the airport.",
+    "Tôi chơi game để giết thời gian ở sân bay."
+   ],
+   [
+    "We walked around the mall to kill time.",
+    "Chúng tôi đi dạo quanh trung tâm thương mại cho hết giờ."
+   ]
+  ]
+ },
+ {
+  "id": "work-around",
+  "phrase": "work around",
+  "kind": "phrasal verb",
+  "tag": "tech",
+  "vi": "lách qua, tạm né (một lỗi)",
+  "note": "Danh từ: a workaround (cách xử lý tạm).",
+  "examples": [
+   [
+    "We found a way to work around the driver bug.",
+    "Chúng tôi tìm được cách lách qua lỗi driver."
+   ],
+   [
+    "It's only a workaround, not a real fix.",
+    "Đó chỉ là cách tạm, không phải sửa thật."
+   ]
+  ],
+  "pattern": "work around + a problem (workaround là danh từ)"
+ },
+ {
+  "id": "keep-an-open-mind",
+  "phrase": "keep an open mind",
+  "kind": "collocation",
+  "tag": "opinion",
+  "vi": "giữ thái độ cởi mở",
+  "note": "Open-minded: cởi mở.",
+  "examples": [
+   [
+    "Keep an open mind when you read the feedback.",
+    "Cởi mở khi đọc góp ý nhé."
+   ],
+   [
+    "I'm trying to keep an open mind about the new process.",
+    "Tôi đang cố cởi mở với quy trình mới."
+   ]
+  ]
+ },
+ {
+  "id": "rip-off",
+  "phrase": "rip-off",
+  "kind": "idiom",
+  "tag": "money",
+  "vi": "bị chặt chém, giá cắt cổ",
+  "note": "Thân mật.",
+  "examples": [
+   [
+    "Twenty dollars for a coffee? What a rip-off!",
+    "Hai mươi đô một ly cà phê? Chặt chém quá!"
+   ],
+   [
+    "I think we got ripped off at that market.",
+    "Tôi nghĩ mình bị chặt chém ở chợ đó."
+   ]
+  ],
+  "pattern": "What a rip-off! / get ripped off"
+ },
+ {
+  "id": "go-sightseeing",
+  "phrase": "go sightseeing",
+  "kind": "collocation",
+  "tag": "travel",
+  "vi": "đi tham quan",
+  "note": "Sightseeing là danh từ không đếm được.",
+  "examples": [
+   [
+    "We went sightseeing in Hue all day.",
+    "Cả ngày chúng tôi đi tham quan Huế."
+   ],
+   [
+    "Is there time for sightseeing before the meeting?",
+    "Trước buổi họp có thời gian đi tham quan không?"
+   ]
+  ]
+ },
+ {
+  "id": "have-a-sore-throat",
+  "phrase": "have a sore throat",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "bị đau họng",
+  "note": "Các triệu chứng đi với have.",
+  "examples": [
+   [
+    "I have a sore throat and a slight fever.",
+    "Tôi bị đau họng và hơi sốt."
+   ],
+   [
+    "Do you have anything for a headache?",
+    "Bạn có thuốc gì trị đau đầu không?"
+   ]
+  ],
+  "pattern": "have a sore throat / a headache / a fever",
+  "wrong": "my throat is sick"
+ },
+ {
+  "id": "be-in-charge-of",
+  "phrase": "be in charge of",
+  "kind": "collocation",
+  "tag": "work",
+  "vi": "phụ trách",
+  "note": "Who's in charge? = Ai phụ trách?",
+  "examples": [
+   [
+    "Lan is in charge of the mobile app.",
+    "Lan phụ trách ứng dụng di động."
+   ],
+   [
+    "Who's in charge of booking the meeting room?",
+    "Ai lo việc đặt phòng họp?"
+   ]
+  ],
+  "pattern": "be in charge of + N / V-ing",
+  "wrong": "be charge of"
+ },
+ {
+  "id": "turn-down",
+  "phrase": "turn down",
+  "kind": "phrasal verb",
+  "tag": "social",
+  "vi": "từ chối",
+  "note": "Lịch sự: I'm going to have to turn it down.",
+  "examples": [
+   [
+    "She turned down the job offer.",
+    "Cô ấy từ chối lời mời làm việc."
+   ],
+   [
+    "I hate to turn down your invitation, but I'm busy.",
+    "Tôi không muốn từ chối lời mời đâu, nhưng tôi bận."
+   ]
+  ],
+  "pattern": "turn down + an offer / an invitation"
+ },
+ {
+  "id": "plug-in",
+  "phrase": "plug in",
+  "kind": "phrasal verb",
+  "tag": "daily",
+  "vi": "cắm điện",
+  "note": "Charge your phone: sạc điện thoại.",
+  "examples": [
+   [
+    "Is the charger plugged in?",
+    "Sạc đã cắm vào chưa?"
+   ],
+   [
+    "Unplug the heater before you go out.",
+    "Rút điện máy sưởi trước khi ra ngoài nhé."
+   ]
+  ],
+  "pattern": "plug in / unplug + a device"
+ },
+ {
+  "id": "i-see-your-point-but",
+  "phrase": "I see your point, but…",
+  "kind": "expression",
+  "tag": "meeting",
+  "vi": "Tôi hiểu ý anh, nhưng…",
+  "note": "Cách phản đối lịch sự: công nhận trước rồi mới nói ý mình.",
+  "examples": [
+   [
+    "I see your point, but I think it's too risky.",
+    "Tôi hiểu ý anh, nhưng tôi nghĩ việc đó quá rủi ro."
+   ],
+   [
+    "I see your point, but we don't have the budget.",
+    "Tôi hiểu ý chị, nhưng mình không có ngân sách."
+   ]
+  ]
+ },
+ {
+  "id": "lose-my-temper",
+  "phrase": "lose my temper",
+  "kind": "collocation",
+  "tag": "feeling",
+  "vi": "nổi nóng, mất bình tĩnh",
+  "note": "Keep your temper: giữ bình tĩnh.",
+  "examples": [
+   [
+    "I'm sorry I lost my temper yesterday.",
+    "Xin lỗi hôm qua tôi đã nổi nóng."
+   ],
+   [
+    "He never loses his temper with customers.",
+    "Anh ấy không bao giờ nổi nóng với khách."
+   ]
+  ],
+  "pattern": "lose your temper (with sb)"
+ },
+ {
+  "id": "clarify",
+  "phrase": "clarify",
+  "kind": "collocation",
+  "tag": "email",
+  "vi": "làm rõ",
+  "note": "Để hỏi lại một điểm chưa rõ một cách lịch sự.",
+  "examples": [
+   [
+    "Could you clarify what you mean by 'urgent'?",
+    "Anh làm rõ giúp 'gấp' nghĩa là thế nào?"
+   ],
+   [
+    "I'd like to clarify one point in your email.",
+    "Tôi muốn làm rõ một điểm trong email của anh."
+   ]
+  ],
+  "pattern": "Could you clarify + N?"
+ },
+ {
+  "id": "around-the-corner",
+  "phrase": "around the corner",
+  "kind": "idiom",
+  "tag": "time",
+  "vi": "sắp tới nơi",
+  "note": "Nghĩa đen: ngay góc phố.",
+  "examples": [
+   [
+    "Tet is just around the corner.",
+    "Tết sắp tới nơi rồi."
+   ],
+   [
+    "With the deadline around the corner, everyone is busy.",
+    "Hạn sắp tới nên ai cũng bận."
+   ]
+  ],
+  "pattern": "be (just) around the corner"
+ },
+ {
+  "id": "break-the-build",
+  "phrase": "break the build",
+  "kind": "collocation",
+  "tag": "tech",
+  "vi": "làm hỏng bản build",
+  "note": "Hay nói đùa trong nhóm: Who broke the build?",
+  "examples": [
+   [
+    "My last commit broke the build. Sorry!",
+    "Commit vừa rồi của tôi làm hỏng build. Xin lỗi!"
+   ],
+   [
+    "Don't merge anything that breaks the build.",
+    "Đừng merge thứ gì làm hỏng build."
+   ]
+  ]
+ },
+ {
+  "id": "pros-and-cons",
+  "phrase": "pros and cons",
+  "kind": "collocation",
+  "tag": "opinion",
+  "vi": "ưu và nhược điểm",
+  "note": "Weigh: cân nhắc.",
+  "examples": [
+   [
+    "Let's weigh the pros and cons before we decide.",
+    "Mình cân nhắc ưu nhược điểm trước khi quyết."
+   ],
+   [
+    "Every option has its pros and cons.",
+    "Phương án nào cũng có ưu và nhược."
+   ]
+  ],
+  "pattern": "weigh the pros and cons"
+ },
+ {
+  "id": "tighten-our-belts",
+  "phrase": "tighten our belts",
+  "kind": "idiom",
+  "tag": "money",
+  "vi": "thắt lưng buộc bụng",
+  "note": "Chi tiêu ít lại vì thiếu tiền.",
+  "examples": [
+   [
+    "Prices are going up, so we have to tighten our belts.",
+    "Giá cả tăng nên mình phải thắt lưng buộc bụng."
+   ],
+   [
+    "The company is tightening its belt this year.",
+    "Năm nay công ty cắt giảm chi tiêu."
+   ]
+  ],
+  "pattern": "tighten your belt"
+ },
+ {
+  "id": "on-the-way",
+  "phrase": "on the way",
+  "kind": "collocation",
+  "tag": "travel",
+  "vi": "trên đường",
+  "note": "I'm on my way: tôi đang tới.",
+  "examples": [
+   [
+    "I'm on my way. See you in ten minutes.",
+    "Tôi đang tới. Mười phút nữa gặp."
+   ],
+   [
+    "Let's stop for lunch on the way.",
+    "Mình dừng ăn trưa trên đường nhé."
+   ]
+  ],
+  "pattern": "on the way (to + place) / on my way"
+ },
+ {
+  "id": "stay-in-shape",
+  "phrase": "stay in shape",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "giữ dáng, giữ sức khoẻ",
+  "note": "Out of shape: mất phong độ, cơ thể yếu.",
+  "examples": [
+   [
+    "Cycling helps me stay in shape.",
+    "Đạp xe giúp tôi giữ sức khoẻ."
+   ],
+   [
+    "I'm out of shape after the holidays.",
+    "Sau kỳ nghỉ tôi xuống sức hẳn."
+   ]
+  ],
+  "pattern": "stay / keep / get in shape"
+ },
+ {
+  "id": "follow-up-on",
+  "phrase": "follow up on",
+  "kind": "phrasal verb",
+  "tag": "work",
+  "vi": "theo sát, hỏi lại tiếp (sau một việc)",
+  "note": "Danh từ: a follow-up (email, cuộc gọi tiếp theo).",
+  "examples": [
+   [
+    "I'll follow up on this with the vendor tomorrow.",
+    "Mai tôi sẽ hỏi lại nhà cung cấp về việc này."
+   ],
+   [
+    "Thanks for the meeting; I'll send a follow-up email.",
+    "Cảm ơn buổi họp; tôi sẽ gửi email tóm tắt tiếp theo."
+   ]
+  ],
+  "pattern": "follow up on + N / follow up with sb"
+ },
+ {
+  "id": "break-the-ice",
+  "phrase": "break the ice",
+  "kind": "idiom",
+  "tag": "social",
+  "vi": "phá băng, làm không khí bớt ngại",
+  "note": "Icebreaker: trò chơi hoặc câu hỏi làm quen.",
+  "examples": [
+   [
+    "He told a joke to break the ice.",
+    "Anh ấy kể một câu đùa để phá băng."
+   ],
+   [
+    "Let's start with a quick game to break the ice.",
+    "Mình bắt đầu bằng một trò chơi nhanh cho đỡ ngại."
+   ]
+  ]
+ },
+ {
+  "id": "run-out-of-battery",
+  "phrase": "run out of battery",
+  "kind": "collocation",
+  "tag": "daily",
+  "vi": "sắp hết pin",
+  "note": "Thân mật: My phone is dead (điện thoại hết pin).",
+  "examples": [
+   [
+    "My phone is running out of battery. Can I borrow a charger?",
+    "Điện thoại tôi sắp hết pin. Cho tôi mượn sạc được không?"
+   ],
+   [
+    "Sorry I didn't call; my phone was dead.",
+    "Xin lỗi không gọi được; điện thoại tôi hết pin."
+   ]
+  ],
+  "pattern": "my phone is running out of battery / is dead",
+  "wrong": "my phone is out of pin"
+ },
+ {
+  "id": "could-you-elaborate-on-that",
+  "phrase": "Could you elaborate on that?",
+  "kind": "expression",
+  "tag": "meeting",
+  "vi": "Anh nói rõ hơn được không?",
+  "note": "Lịch sự hơn What do you mean?",
+  "examples": [
+   [
+    "Could you elaborate on the second option?",
+    "Anh nói rõ hơn về phương án thứ hai được không?"
+   ],
+   [
+    "That's interesting. Could you elaborate on that?",
+    "Hay đấy. Chị nói rõ hơn được không?"
+   ]
+  ],
+  "pattern": "elaborate on + N"
+ },
+ {
+  "id": "bored",
+  "phrase": "bored",
+  "kind": "collocation",
+  "tag": "feeling",
+  "vi": "chán (người thấy chán)",
+  "note": "I'm bored = tôi thấy chán. I'm boring = tôi là người nhàm chán.",
+  "examples": [
+   [
+    "I was bored, so I started learning Chinese.",
+    "Tôi thấy chán nên bắt đầu học tiếng Trung."
+   ],
+   [
+    "The movie was so boring that I fell asleep.",
+    "Phim chán tới mức tôi ngủ quên."
+   ]
+  ],
+  "pattern": "be bored (người) / boring (việc)",
+  "wrong": "I'm boring (khi muốn nói tôi chán)"
+ },
+ {
+  "id": "as-discussed",
+  "phrase": "as discussed",
+  "kind": "collocation",
+  "tag": "email",
+  "vi": "như đã trao đổi",
+  "note": "Mở đầu email sau buổi họp hoặc cuộc gọi.",
+  "examples": [
+   [
+    "As discussed, I've updated the timeline.",
+    "Như đã trao đổi, tôi đã cập nhật tiến độ."
+   ],
+   [
+    "As mentioned earlier, the office is closed on Friday.",
+    "Như đã nói, văn phòng nghỉ thứ Sáu."
+   ]
+  ],
+  "pattern": "as discussed / as mentioned"
+ },
+ {
+  "id": "time-flies",
+  "phrase": "time flies",
+  "kind": "expression",
+  "tag": "time",
+  "vi": "thời gian trôi nhanh quá",
+  "note": "Time flies when you're having fun.",
+  "examples": [
+   [
+    "Time flies! It's already December.",
+    "Thời gian trôi nhanh quá! Đã tháng Mười Hai rồi."
+   ],
+   [
+    "Time flies when you're having fun.",
+    "Vui thì thời gian trôi nhanh."
+   ]
+  ]
+ },
+ {
+  "id": "keep-it-simple",
+  "phrase": "keep it simple",
+  "kind": "expression",
+  "tag": "tech",
+  "vi": "giữ cho đơn giản",
+  "note": "Nguyên tắc KISS: keep it simple, stupid.",
+  "examples": [
+   [
+    "Let's keep it simple for the first version.",
+    "Bản đầu tiên mình làm đơn giản thôi."
+   ],
+   [
+    "Keep it simple; we can add features later.",
+    "Cứ đơn giản; tính năng thêm sau."
+   ]
+  ]
+ },
+ {
+  "id": "as-far-as-i-know",
+  "phrase": "as far as I know",
+  "kind": "expression",
+  "tag": "opinion",
+  "vi": "theo những gì tôi biết",
+  "note": "AFAIK trong chat.",
+  "examples": [
+   [
+    "As far as I know, the office is open on Saturday.",
+    "Theo tôi biết thì văn phòng mở cửa thứ Bảy."
+   ],
+   [
+    "As far as I know, nobody has tested it yet.",
+    "Theo tôi biết thì chưa ai test cả."
+   ]
+  ]
+ },
+ {
+  "id": "worth-it",
+  "phrase": "worth it",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "đáng (tiền, công)",
+  "note": "It's worth trying: đáng để thử.",
+  "examples": [
+   [
+    "The hotel was expensive, but it was worth it.",
+    "Khách sạn đắt nhưng đáng tiền."
+   ],
+   [
+    "This book is worth reading.",
+    "Cuốn sách này đáng đọc."
+   ]
+  ],
+  "pattern": "be worth it / be worth + V-ing"
+ },
+ {
+  "id": "pack-a-suitcase",
+  "phrase": "pack a suitcase",
+  "kind": "collocation",
+  "tag": "travel",
+  "vi": "xếp đồ vào vali",
+  "note": "Unpack: dỡ đồ ra.",
+  "examples": [
+   [
+    "I haven't packed my suitcase yet.",
+    "Tôi chưa xếp vali."
+   ],
+   [
+    "We unpacked and went straight to the beach.",
+    "Chúng tôi dỡ đồ rồi ra biển ngay."
+   ]
+  ],
+  "pattern": "pack / unpack (a suitcase)"
+ },
+ {
+  "id": "take-care-of",
+  "phrase": "take care of",
+  "kind": "collocation",
+  "tag": "health",
+  "vi": "chăm sóc, lo liệu",
+  "note": "Take care! = Giữ gìn sức khoẻ nhé! (chào tạm biệt)",
+  "examples": [
+   [
+    "Take care of yourself.",
+    "Giữ gìn sức khoẻ nhé."
+   ],
+   [
+    "Don't worry, I'll take care of the tickets.",
+    "Đừng lo, vé để tôi lo."
+   ]
+  ],
+  "pattern": "take care of + sb / sth"
+ },
+ {
+  "id": "burn-out",
+  "phrase": "burn out",
+  "kind": "phrasal verb",
+  "tag": "work",
+  "vi": "kiệt sức (vì làm quá nhiều)",
+  "note": "Danh từ: burnout.",
+  "examples": [
+   [
+    "Take a break before you burn out.",
+    "Nghỉ một chút trước khi bạn kiệt sức."
+   ],
+   [
+    "After three months of overtime, the whole team was burned out.",
+    "Sau ba tháng tăng ca, cả nhóm kiệt sức."
+   ]
+  ],
+  "pattern": "burn out / be burned out"
+ },
+ {
+  "id": "make-yourself-at-home",
+  "phrase": "Make yourself at home",
+  "kind": "expression",
+  "tag": "social",
+  "vi": "Cứ tự nhiên như ở nhà",
+  "note": "Nói với khách đến nhà.",
+  "examples": [
+   [
+    "Come in and make yourself at home.",
+    "Vào đi, cứ tự nhiên như ở nhà."
+   ],
+   [
+    "Make yourself at home; I'll make some tea.",
+    "Cứ tự nhiên nhé; tôi pha trà."
+   ]
+  ]
+ },
+ {
+  "id": "take-out-the-trash",
+  "phrase": "take out the trash",
+  "kind": "collocation",
+  "tag": "daily",
+  "vi": "đổ rác",
+  "note": "Trash (Mỹ), rubbish (Anh).",
+  "examples": [
+   [
+    "Whose turn is it to take out the trash?",
+    "Đến lượt ai đổ rác?"
+   ],
+   [
+    "Don't forget to take out the rubbish tonight.",
+    "Tối nay đừng quên đổ rác nhé."
+   ]
+  ],
+  "pattern": "take out the trash / the rubbish"
+ },
+ {
+  "id": "off-the-top-of-my-head",
+  "phrase": "off the top of my head",
+  "kind": "idiom",
+  "tag": "meeting",
+  "vi": "nói ngay, chưa kiểm tra kỹ",
+  "note": "Dùng khi đưa con số hoặc ý kiến ước chừng.",
+  "examples": [
+   [
+    "Off the top of my head, it'll take about two weeks.",
+    "Nói nhanh thì chắc mất khoảng hai tuần."
+   ],
+   [
+    "I can't remember the number off the top of my head.",
+    "Tôi không nhớ ngay con số đó được."
+   ]
+  ]
+ },
+ {
+  "id": "what-a-relief",
+  "phrase": "What a relief!",
+  "kind": "expression",
+  "tag": "feeling",
+  "vi": "Nhẹ cả người!",
+  "note": "Relieved: thấy nhẹ nhõm.",
+  "examples": [
+   [
+    "The server is back up. What a relief!",
+    "Máy chủ chạy lại rồi. Nhẹ cả người!"
+   ],
+   [
+    "I was so relieved when I found my wallet.",
+    "Tôi nhẹ nhõm hẳn khi tìm thấy ví."
+   ]
+  ]
+ },
+ {
+  "id": "drop-sb-a-line",
+  "phrase": "drop sb a line",
+  "kind": "idiom",
+  "tag": "email",
+  "vi": "nhắn, viết vài dòng cho ai",
+  "note": "Thân mật: Drop me a line when you arrive.",
+  "examples": [
+   [
+    "Drop me a line when you get to Hanoi.",
+    "Tới Hà Nội thì nhắn tôi một câu nhé."
+   ],
+   [
+    "I'll drop you a line next week.",
+    "Tuần sau tôi sẽ nhắn cho anh."
+   ]
+  ]
+ },
+ {
+  "id": "sooner-or-later",
+  "phrase": "sooner or later",
+  "kind": "collocation",
+  "tag": "time",
+  "vi": "sớm muộn gì",
+  "note": "Chắc chắn sẽ xảy ra.",
+  "examples": [
+   [
+    "Sooner or later, the disk will fill up.",
+    "Sớm muộn gì ổ đĩa cũng đầy."
+   ],
+   [
+    "You'll have to tell him sooner or later.",
+    "Sớm muộn gì bạn cũng phải nói với anh ấy."
+   ]
+  ]
+ },
+ {
+  "id": "up-and-running",
+  "phrase": "up and running",
+  "kind": "idiom",
+  "tag": "tech",
+  "vi": "chạy được, hoạt động",
+  "note": "Get the server up and running = làm cho máy chủ chạy được.",
+  "examples": [
+   [
+    "The new system should be up and running by Monday.",
+    "Hệ thống mới sẽ chạy được trước thứ Hai."
+   ],
+   [
+    "It took a while to get everything up and running.",
+    "Mất một lúc mới chạy được hết mọi thứ."
+   ]
+  ],
+  "pattern": "get sth up and running"
+ },
+ {
+  "id": "i-d-rather",
+  "phrase": "I'd rather",
+  "kind": "expression",
+  "tag": "opinion",
+  "vi": "tôi muốn… hơn",
+  "note": "Sau I'd rather là động từ nguyên mẫu, không có to.",
+  "examples": [
+   [
+    "I'd rather stay home tonight.",
+    "Tối nay tôi muốn ở nhà hơn."
+   ],
+   [
+    "I'd rather fix it now than later.",
+    "Tôi muốn sửa ngay hơn là để sau."
+   ]
+  ],
+  "pattern": "I'd rather + V (than + V)",
+  "wrong": "I'd rather to stay"
+ },
+ {
+  "id": "short-of-money",
+  "phrase": "short of money",
+  "kind": "collocation",
+  "tag": "money",
+  "vi": "thiếu tiền",
+  "note": "Short of time, short of staff.",
+  "examples": [
+   [
+    "I'm a bit short of money this week.",
+    "Tuần này tôi hơi kẹt tiền."
+   ],
+   [
+    "The team is short of people.",
+    "Nhóm đang thiếu người."
+   ]
+  ],
+  "pattern": "be short of + N"
+ },
+ {
+  "id": "it-s-within-walking-distance",
+  "phrase": "It's within walking distance",
+  "kind": "expression",
+  "tag": "travel",
+  "vi": "Đi bộ được",
+  "note": "Gần tới mức đi bộ được.",
+  "examples": [
+   [
+    "The hotel is within walking distance of the beach.",
+    "Khách sạn đi bộ ra biển được."
+   ],
+   [
+    "Is the museum within walking distance?",
+    "Bảo tàng có đi bộ tới được không?"
+   ]
+  ],
+  "pattern": "within walking distance (of + place)"
+ },
+ {
+  "id": "on-my-feet-all-day",
+  "phrase": "on my feet all day",
+  "kind": "idiom",
+  "tag": "health",
+  "vi": "đứng suốt cả ngày",
+  "note": "Ví dụ với nghề bán hàng, y tá.",
+  "examples": [
+   [
+    "Nurses are on their feet all day.",
+    "Y tá phải đứng suốt cả ngày."
+   ],
+   [
+    "My legs hurt; I was on my feet all day.",
+    "Chân tôi đau; tôi đứng suốt cả ngày."
+   ]
+  ],
+  "pattern": "be on your feet all day"
+ }
+]

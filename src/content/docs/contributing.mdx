@@ -73,6 +73,16 @@ import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
       - 06-transformers/
       - 07-llms/
       - 08-capstone/
+    - english/ **track tiếng Anh**
+      - index.mdx cách học
+      - today.mdx cụm từ hôm nay
+      - library.mdx kho cụm từ
+      - shadowing.mdx cách shadowing
+    - chinese/ **track tiếng Trung**
+      - index.mdx tổng quan & lộ trình
+      - 00-pinyin/
+      - 01-greetings/ … 08-plans/
+      - 09-capstone/
     - system-design/ **track System design**
       - index.mdx tổng quan & lộ trình
       - 00-foundations/
@@ -82,6 +92,7 @@ import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
     - Quiz.astro câu hỏi tự kiểm tra
     - LabPageTitle.astro khung thông tin lab + nút "đã hoàn thành"
     - diagrams/ hình minh hoạ SVG (Figure.astro, chart.ts, và các hình của từng track)
+    - lang/ giọng đọc, cụm từ mỗi ngày, hội thoại nhập vai, bài luyện của hai track ngoại ngữ
   - styles/
     - tokens.css màu, font, khoảng cách dùng chung
     - docs.css giao diện các trang bài học
@@ -90,6 +101,7 @@ import { Aside, FileTree, Steps } from '@astrojs/starlight/components';
 - labs/system-design/ code Python, test và lời giải của các lab System design
 - labs/business-analysis/ dữ liệu SQLite, truy vấn khởi đầu, bộ kiểm và lời giải của Lab 7.3 (Business analysis)
 - labs/ai/ code Python (numpy), test và lời giải của các lab AI nền tảng
+- src/data/english-phrases.json cụm từ tiếng Anh mỗi ngày, sinh bởi scripts/english/build.py — chỉ thêm cụm mới vào cuối
 - public/ba/ bản sao dữ liệu Lab 7.3 để tải từ trang
 - src/redirects.mjs đường dẫn cũ → đường dẫn mới
 - astro.config.mjs menu bên trái (sidebar)

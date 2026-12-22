@@ -1,0 +1,119 @@
+---
+title: Mua sắm và trả giá
+description: Hỏi giá, chê đắt, trả giá, hỏi size và màu, thử đồ — 怎么卖, 太…了, câu hỏi A 不 A, 这 / 那, 吧, động từ lặp.
+sidebar:
+  order: 1
+---
+import { Aside } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Vocab from '../../../../components/lang/Vocab.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+**Sau bài này bạn nói được:** cái này bao nhiêu tiền, đắt quá, bớt chút được không, có cỡ to hơn không, cho tôi thử.
+
+<VoiceBar lang="zh-CN" />
+
+## Từ vựng
+
+<Vocab words={[
+  ['买', 'mǎi', 'mãi', 'mua'],
+  ['卖', 'mài', 'mại', 'bán'],
+  ['这', 'zhè', 'giá', 'này'],
+  ['那', 'nà', 'na', 'kia, đó'],
+  ['这个', 'zhège', '', 'cái này'],
+  ['怎么卖', 'zěnme mài', '', 'bán thế nào (hỏi giá)'],
+  ['贵', 'guì', 'quý', 'đắt'],
+  ['便宜', 'piányi', 'tiện nghi', 'rẻ'],
+  ['太…了', 'tài … le', 'thái', 'quá …'],
+  ['衣服', 'yīfu', 'y phục', 'quần áo'],
+  ['件', 'jiàn', 'kiện', '(lượng từ cho áo, việc)'],
+  ['大', 'dà', 'đại', 'to'],
+  ['小', 'xiǎo', 'tiểu', 'nhỏ'],
+  ['号', 'hào', 'hiệu', 'cỡ, size'],
+  ['颜色', 'yánsè', 'nhan sắc', 'màu sắc'],
+  ['红色', 'hóngsè', 'hồng sắc', 'màu đỏ'],
+  ['黑色', 'hēisè', 'hắc sắc', 'màu đen'],
+  ['白色', 'báisè', 'bạch sắc', 'màu trắng'],
+  ['试', 'shì', 'thí', 'thử'],
+  ['可以', 'kěyǐ', 'khả dĩ', 'có thể, được'],
+  ['吧', 'ba', '', '(đề nghị, nhé)'],
+]} />
+
+<Aside type="note" title="便宜 không phải “tiện nghi”">
+Hán Việt của 便宜 là *tiện nghi*, nhưng nghĩa là **rẻ**. Một ví dụ nữa của từ cùng chữ khác nghĩa — như 工作 ở Module 0.
+</Aside>
+
+## Mẫu câu
+
+### 1. Hỏi giá
+
+<Shadow lang="zh-CN" text="这个多少钱？" sub="Zhège duōshao qián?" vi="Cái này bao nhiêu tiền?" />
+<Shadow lang="zh-CN" text="苹果怎么卖？" sub="Píngguǒ zěnme mài?" vi="Táo bán thế nào?" />
+
+怎么卖 dùng cho hàng bán theo cân, theo bó (rau, trái cây): người bán sẽ trả lời *十块一斤* (10 tệ một cân — 斤 *jīn* = nửa kg).
+
+### 2. 太…了 — “quá”
+
+<Shadow lang="zh-CN" text="太贵了！" sub="Tài guì le!" vi="Đắt quá!" />
+<Shadow lang="zh-CN" text="这件衣服太大了。" sub="Zhè jiàn yīfu tài dà le." vi="Cái áo này to quá." />
+
+### 3. Trả giá với 一点儿 và 吧
+
+<Shadow lang="zh-CN" text="便宜一点儿吧！" sub="Piányi yìdiǎnr ba!" vi="Rẻ hơn chút đi!" />
+<Shadow lang="zh-CN" text="八十块，可以吗？" sub="Bāshí kuài, kěyǐ ma?" vi="80 tệ được không?" />
+
+**吧** cuối câu làm lời đề nghị mềm hơn, như *nhé, đi*. 一点儿 sau tính từ: *hơn một chút*.
+
+### 4. Câu hỏi A 不 A
+
+Thay vì thêm 吗, lặp động từ / tính từ với 不 ở giữa. Nghĩa như nhau, nghe tự nhiên trong khẩu ngữ.
+
+<Shadow lang="zh-CN" text="有没有大号的？" sub="Yǒu méiyǒu dà hào de?" vi="Có cỡ lớn không?" />
+<Shadow lang="zh-CN" text="贵不贵？" sub="Guì bu guì?" vi="Có đắt không?" />
+
+Với 有, dạng A 不 A là **有没有**. Câu A 不 A thì **không** thêm 吗.
+
+### 5. Lặp động từ: thử một chút
+
+Động từ lặp lại (试试, 看看) nghĩa là *làm thử một chút*, nhẹ nhàng.
+
+<Shadow lang="zh-CN" text="我可以试试吗？" sub="Wǒ kěyǐ shìshi ma?" vi="Tôi thử một chút được không?" />
+<Shadow lang="zh-CN" text="我先看看。" sub="Wǒ xiān kànkan." vi="Tôi xem trước đã." />
+
+先看看 là câu “thần chú” khi người bán mời mà bạn chỉ muốn xem.
+
+## Hội thoại: ở chợ quần áo
+
+<Dialogue title="太贵了！ — Đắt quá!" roles={['兰 Lan', '老板 Chủ quầy']} lines={[
+  [1, '欢迎！看看吧，都很便宜。', 'Huānyíng! Kànkan ba, dōu hěn piányi.', 'Mời vào! Xem đi, cái nào cũng rẻ.'],
+  [0, '这件衣服多少钱？', 'Zhè jiàn yīfu duōshao qián?', 'Cái áo này bao nhiêu tiền?'],
+  [1, '一百五十块。', 'Yìbǎi wǔshí kuài.', '150 tệ.'],
+  [0, '太贵了！便宜一点儿吧。', 'Tài guì le! Piányi yìdiǎnr ba.', 'Đắt quá! Rẻ hơn chút đi.'],
+  [1, '一百二，怎么样？', 'Yìbǎi èr, zěnmeyàng?', '120 thì sao?'],
+  [0, '八十块，可以吗？', 'Bāshí kuài, kěyǐ ma?', '80 tệ được không?'],
+  [1, '不行不行。一百块，最便宜了。', 'Bù xíng bù xíng. Yìbǎi kuài, zuì piányi le.', 'Không được đâu. 100 tệ, rẻ nhất rồi.'],
+  [0, '好吧。有没有黑色的？', 'Hǎo ba. Yǒu méiyǒu hēisè de?', 'Thôi được. Có màu đen không?'],
+  [1, '有。你要大号还是小号？', 'Yǒu. Nǐ yào dà hào háishi xiǎo hào?', 'Có. Bạn lấy cỡ lớn hay cỡ nhỏ?'],
+  [0, '我可以试试吗？', 'Wǒ kěyǐ shìshi ma?', 'Tôi thử được không?'],
+]} />
+
+Từ mới: 怎么样 *zěnmeyàng* (thế nào, sao), 不行 *bù xíng* (không được), 最 *zuì* (nhất — 最便宜 rẻ nhất). 一百二 là cách nói gọn
+của 一百二十.
+
+<Quiz
+  q="Bạn muốn hỏi “Có cỡ nhỏ không?”. Câu nào SAI?"
+  options={['有没有小号的吗？', '有没有小号的？', '有小号的吗？']}
+  answer={0}
+>
+Câu A 不 A (有没有) đã là câu hỏi, nên không thêm 吗. Hai câu còn lại đều đúng.
+</Quiz>
+
+<Quiz
+  q="Người bán nói 十五块一斤. Bạn hiểu là…"
+  options={['15 tệ một cân (nửa ký)', '15 tệ một ký', '1 tệ 15 cái']}
+  answer={0}
+>
+斤 *jīn* = 500 gam. Rau quả ở Trung Quốc thường tính giá theo 斤, không phải theo ký.
+</Quiz>

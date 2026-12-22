@@ -1,0 +1,55 @@
+---
+/**
+ * Speaking drill: see the Vietnamese, say it in Chinese, then check.
+ * <SayIt items={[{ vi: 'Xin chào', zh: '你好', py: 'nǐ hǎo', alt: ['您好'] }]} />
+ * With speech recognition the browser scores what it heard; without it you peek and compare.
+ */
+import { ICON } from './speech';
+interface Item { vi: string; zh: string; py: string; alt?: string[] }
+interface Props { items: Item[]; title?: string }
+const { items, title = 'Nói bằng tiếng Trung' } = Astro.props;
+---
+<div class="sayit not-content">
+  <p class="quiz-eyebrow">{title}</p>
+  <ol>
+    {items.map((it) => (
+      <li data-zh={it.zh} data-alt={JSON.stringify(it.alt ?? [])}>
+        <p class="sayit__vi">{it.vi}</p>
+        <div class="sayit__actions">
+          <button type="button" class="sp-btn sayit__mic" hidden><Fragment set:html={ICON.mic} /><span>Nói</span></button>
+          <button type="button" class="sp-btn sayit__show"><span>Xem đáp án</span></button>
+        </div>
+        <div class="sayit__check" hidden></div>
+        <p class="sayit__ans" hidden>
+          <span lang="zh-CN">{it.zh}</span> <span class="sayit__py">{it.py}</span>
+          <button type="button" class="sp-btn sp-icon" data-say={it.zh} data-lang="zh-CN" aria-label="Nghe đáp án" set:html={ICON.play} />
+          {it.alt && it.alt.length > 0 && <span class="sayit__alt">Cũng đúng: <span lang="zh-CN">{it.alt.join(' · ')}</span></span>}
+        </p>
+      </li>
+    ))}
+  </ol>
+</div>
+<script>
+  import { enhance, canRecognize, listen, bestMatch, showCheck, speak } from './speech';
+  for (const li of document.querySelectorAll<HTMLLIElement>('.sayit li:not([data-s])')) {
+    li.dataset.s = '1';
+    const ans = li.querySelector<HTMLElement>('.sayit__ans')!;
+    const mic = li.querySelector<HTMLButtonElement>('.sayit__mic')!;
+    const out = li.querySelector<HTMLElement>('.sayit__check')!;
+    li.querySelector('.sayit__show')!.addEventListener('click', () => {
+      ans.hidden = false;
+      void speak(li.dataset.zh!, 'zh-CN');
+    });
+    if (canRecognize()) {
+      mic.hidden = false;
+      mic.addEventListener('click', async () => {
+        mic.classList.add('is-recording');
+        const heard = await listen('zh-CN').done;
+        mic.classList.remove('is-recording');
+        showCheck(out, bestMatch([li.dataset.zh!, ...JSON.parse(li.dataset.alt!)], heard, 'zh-CN'), 'zh-CN');
+        ans.hidden = false;
+      });
+    }
+  }
+  enhance();
+</script>

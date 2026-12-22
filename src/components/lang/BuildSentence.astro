@@ -1,0 +1,75 @@
+---
+/**
+ * Word-order drill: tap the shuffled chunks into a Chinese sentence.
+ * <BuildSentence vi="Tôi uống trà." words={['我', '喝', '茶']} py="Wǒ hē chá." />
+ * `words` is the right order; `alt` lists other right orders (each as a joined string).
+ */
+import { ICON } from './speech';
+import { seededOrder } from './shuffle';
+interface Props { vi: string; words: string[]; py: string; alt?: string[] }
+const { vi, words, py, alt = [] } = Astro.props;
+let order = seededOrder(words.join(''), words.length);
+// A shuffle that happens to be the answer teaches nothing: rotate it once.
+if (order.every((v, i) => v === i) && words.length > 1) order = [...order.slice(1), order[0]];
+const zh = words.join('');
+---
+<div class="build not-content" data-answer={JSON.stringify([zh, ...alt])}>
+  <p class="quiz-eyebrow">Xếp câu</p>
+  <p class="build__vi">{vi}</p>
+  <div class="build__slot" role="group" aria-label="Câu bạn đang xếp" lang="zh-CN"></div>
+  <div class="build__pool" lang="zh-CN">
+    {order.map((i) => <button type="button" class="chipbtn">{words[i]}</button>)}
+  </div>
+  <div class="build__actions">
+    <button type="button" class="sp-btn build__check">Kiểm tra</button>
+    <button type="button" class="sp-btn build__reset">Xếp lại</button>
+  </div>
+  <div class="build__result" hidden aria-live="polite">
+    <p class="build__msg"></p>
+    <p class="build__ans"><span lang="zh-CN">{zh}</span>
+      <button type="button" class="sp-btn sp-icon" data-say={zh} data-lang="zh-CN" aria-label="Nghe câu đúng" set:html={ICON.play} /></p>
+    <p class="build__py">{py}</p>
+    <slot />
+  </div>
+</div>
+<script>
+  import { enhance } from './speech';
+  for (const box of document.querySelectorAll<HTMLElement>('.build:not([data-b])')) {
+    box.dataset.b = '1';
+    const slot = box.querySelector<HTMLElement>('.build__slot')!;
+    const pool = box.querySelector<HTMLElement>('.build__pool')!;
+    const result = box.querySelector<HTMLElement>('.build__result')!;
+    const msg = box.querySelector<HTMLElement>('.build__msg')!;
+    const answers: string[] = JSON.parse(box.dataset.answer!);
+    const move = (e: Event) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('.chipbtn');
+      if (!b) return;
+      (b.parentElement === pool ? slot : pool).append(b);
+      result.hidden = true;
+      box.classList.remove('is-right', 'is-wrong');
+    };
+    slot.addEventListener('click', move);
+    pool.addEventListener('click', move);
+    box.querySelector('.build__reset')!.addEventListener('click', () => {
+      [...slot.children].forEach((c) => pool.append(c));
+      result.hidden = true;
+      box.classList.remove('is-right', 'is-wrong');
+    });
+    box.querySelector('.build__check')!.addEventListener('click', () => {
+      const got = [...slot.children].map((c) => c.textContent).join('');
+      if (pool.children.length) {
+        msg.textContent = 'Còn mảnh chưa dùng — dùng hết các mảnh.';
+        box.classList.remove('is-right');
+        box.classList.add('is-wrong');
+        result.hidden = false;
+        return;
+      }
+      const ok = answers.includes(got);
+      box.classList.toggle('is-right', ok);
+      box.classList.toggle('is-wrong', !ok);
+      msg.textContent = ok ? 'Đúng rồi! Nghe lại và đọc to một lần.' : 'Chưa đúng thứ tự. Câu đúng:';
+      result.hidden = false;
+    });
+  }
+  enhance();
+</script>

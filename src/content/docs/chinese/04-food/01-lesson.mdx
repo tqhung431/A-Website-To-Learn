@@ -1,0 +1,144 @@
+---
+title: Ăn uống và gọi món
+description: Gọi đồ uống và món ăn, hỏi giá, dặn ít đường, không đá — 要 / 想, lượng từ 杯 碗 份, 还是, 一点儿.
+sidebar:
+  order: 1
+---
+import { Aside } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Vocab from '../../../../components/lang/Vocab.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+**Sau bài này bạn nói được:** gọi một ly cà phê ít đường không đá, gọi món ở quán, hỏi giá, gọi tính tiền, mang về.
+
+<VoiceBar lang="zh-CN" />
+
+## Từ vựng
+
+<Vocab title="Đồ uống và món ăn" words={[
+  ['咖啡', 'kāfēi', '', 'cà phê'],
+  ['茶', 'chá', 'trà', 'trà'],
+  ['奶茶', 'nǎichá', 'nãi trà', 'trà sữa'],
+  ['水', 'shuǐ', 'thuỷ', 'nước'],
+  ['米饭', 'mǐfàn', 'mễ phạn', 'cơm'],
+  ['面条', 'miàntiáo', 'diện điều', 'mì sợi'],
+  ['饺子', 'jiǎozi', 'giảo tử', 'sủi cảo'],
+  ['菜', 'cài', 'thái', 'món ăn; rau'],
+  ['鸡肉', 'jīròu', 'kê nhục', 'thịt gà'],
+  ['牛肉', 'niúròu', 'ngưu nhục', 'thịt bò'],
+]} />
+
+<Vocab title="Gọi món" words={[
+  ['吃', 'chī', 'ngật', 'ăn'],
+  ['喝', 'hē', 'hát', 'uống'],
+  ['要', 'yào', 'yếu', 'muốn, cần, lấy'],
+  ['想', 'xiǎng', 'tưởng', 'muốn; nghĩ'],
+  ['杯', 'bēi', 'bôi', 'ly, cốc'],
+  ['碗', 'wǎn', 'oản', 'bát, tô'],
+  ['份', 'fèn', 'phần', 'phần, suất'],
+  ['菜单', 'càidān', 'thái đơn', 'thực đơn'],
+  ['服务员', 'fúwùyuán', 'phục vụ viên', 'phục vụ'],
+  ['多少钱', 'duōshao qián', 'đa thiểu tiền', 'bao nhiêu tiền'],
+  ['块', 'kuài', 'khối', 'đồng (tệ, nói)'],
+  ['买单', 'mǎidān', 'mãi đơn', 'tính tiền'],
+  ['打包', 'dǎbāo', 'đả bao', 'gói mang về'],
+]} />
+
+<Vocab title="Hương vị và yêu cầu" words={[
+  ['好吃', 'hǎochī', 'hảo ngật', 'ngon (món ăn)'],
+  ['好喝', 'hǎohē', 'hảo hát', 'ngon (đồ uống)'],
+  ['辣', 'là', 'lạt', 'cay'],
+  ['甜', 'tián', 'điềm', 'ngọt'],
+  ['冰', 'bīng', 'băng', 'đá, lạnh'],
+  ['热', 'rè', 'nhiệt', 'nóng'],
+  ['少', 'shǎo', 'thiểu', 'ít'],
+  ['糖', 'táng', 'đường', 'đường'],
+  ['还', 'hái', 'hoàn', 'còn, thêm'],
+  ['还是', 'háishi', 'hoàn thị', 'hay là (trong câu hỏi)'],
+]} />
+
+## Mẫu câu
+
+### 1. 要 và 想
+
+**要** + món: *lấy, muốn* (dứt khoát — cách gọi món bình thường). **想** + động từ: *muốn làm gì* (nhẹ nhàng hơn).
+
+<Shadow lang="zh-CN" text="我要一杯咖啡。" sub="Wǒ yào yì bēi kāfēi." vi="Cho tôi một ly cà phê." />
+<Shadow lang="zh-CN" text="我想喝奶茶。" sub="Wǒ xiǎng hē nǎichá." vi="Tôi muốn uống trà sữa." />
+
+Ở quán, người ta còn nói **来** + số lượng: 来两碗面条 *cho hai tô mì*. Gọn và rất tự nhiên.
+
+### 2. Số + lượng từ + món
+
+<Shadow lang="zh-CN" text="两杯冰奶茶，一碗米饭。" sub="Liǎng bēi bīng nǎichá, yì wǎn mǐfàn." vi="Hai ly trà sữa đá, một bát cơm." />
+
+Nhớ: 两 trước lượng từ, và định ngữ đứng trước — 冰奶茶 = *trà sữa đá* (đá + trà sữa).
+
+### 3. Dặn thêm: 少, 不要, 一点儿
+
+<Shadow lang="zh-CN" text="少糖，不要冰。" sub="Shǎo táng, bú yào bīng." vi="Ít đường, không đá." />
+<Shadow lang="zh-CN" text="不要太辣。" sub="Bú yào tài là." vi="Đừng cay quá." />
+<Shadow lang="zh-CN" text="可以辣一点儿吗？" sub="Kěyǐ là yìdiǎnr ma?" vi="Làm cay hơn một chút được không?" />
+
+**一点儿** đứng **sau** tính từ: 辣一点儿 *cay hơn chút*, 便宜一点儿 *rẻ hơn chút*.
+
+### 4. 还是 — “hay là”
+
+<Shadow lang="zh-CN" text="你要热的还是冰的？" sub="Nǐ yào rè de háishi bīng de?" vi="Bạn muốn nóng hay đá?" />
+
+热的 = *cái nóng*: tính từ + 的 dùng như danh từ, khỏi lặp lại tên món.
+
+### 5. Hỏi giá
+
+<Shadow lang="zh-CN" text="一共多少钱？" sub="Yígòng duōshao qián?" vi="Tổng cộng bao nhiêu tiền?" />
+<Shadow lang="zh-CN" text="一共三十八块。" sub="Yígòng sānshíbā kuài." vi="Tổng cộng 38 tệ." />
+
+Tiền Trung Quốc là 人民币 (nhân dân tệ). Viết là 元 *yuán*, nói hằng ngày là **块** *kuài*.
+
+<Aside type="tip" title="Gọi phục vụ">
+Ở Trung Quốc, gọi phục vụ bằng 服务员！ là bình thường. Nhiều nơi trẻ hơn nói 你好！ để gọi. Muốn tính tiền: 买单！ hoặc
+结账 *jiézhàng*. Ngày nay phần lớn trả bằng quét mã: 扫码 *sǎo mǎ*.
+</Aside>
+
+## Hội thoại: ở quán cà phê
+
+<Dialogue title="我要一杯咖啡 — Cho tôi một ly cà phê" roles={['兰 Lan', '店员 Nhân viên']} lines={[
+  [1, '你好！你想喝什么？', 'Nǐ hǎo! Nǐ xiǎng hē shénme?', 'Chào bạn! Bạn muốn uống gì?'],
+  [0, '我要一杯咖啡。', 'Wǒ yào yì bēi kāfēi.', 'Cho tôi một ly cà phê.'],
+  [1, '热的还是冰的？', 'Rè de háishi bīng de?', 'Nóng hay đá?'],
+  [0, '冰的，少糖。', 'Bīng de, shǎo táng.', 'Đá, ít đường.'],
+  [1, '好的。还要别的吗？', 'Hǎo de. Hái yào bié de ma?', 'Vâng. Bạn còn lấy gì nữa không?'],
+  [0, '还要一个蛋糕。一共多少钱？', 'Hái yào yí ge dàngāo. Yígòng duōshao qián?', 'Thêm một cái bánh ngọt. Tổng cộng bao nhiêu?'],
+  [1, '一共四十五块。在这儿喝还是带走？', 'Yígòng sìshíwǔ kuài. Zài zhèr hē háishi dàizǒu?', 'Tổng cộng 45 tệ. Uống ở đây hay mang đi?'],
+  [0, '带走。可以扫码吗？', 'Dàizǒu. Kěyǐ sǎo mǎ ma?', 'Mang đi. Quét mã được không?'],
+  [1, '可以。', 'Kěyǐ.', 'Được ạ.'],
+]} />
+
+Từ mới: 别的 *bié de* (cái khác), 蛋糕 *dàngāo* (bánh ngọt), 在这儿 *zài zhèr* (ở đây), 带走 *dàizǒu* (mang đi), 可以 *kěyǐ*
+(được, có thể).
+
+<Quiz
+  q="“Cho tôi hai ly trà” — câu nào đúng?"
+  options={['我要两杯茶。', '我要二杯茶。', '我要茶两杯。']}
+  answer={0}
+>
+Trước lượng từ dùng **两**, và số + lượng từ đứng **trước** danh từ.
+</Quiz>
+
+<Quiz
+  q="Nhân viên hỏi 在这儿吃还是带走？ Bạn muốn mang về. Bạn trả lời…"
+  options={['带走。', '在这儿。', '好吃。']}
+  answer={0}
+>
+Câu hỏi 还是 đưa ra hai lựa chọn; trả lời bằng chính lựa chọn đó: 带走 (mang đi) hoặc 打包 (gói lại).
+</Quiz>
+
+<Quiz
+  q="“Ít cay thôi” — bạn sẽ nói…"
+  options={['少放一点儿辣。', '辣少一点儿是。', '一点儿辣少放。']}
+  answer={0}
+>
+少放一点儿辣 = *cho ít ớt thôi* (放 *fàng*: cho vào, bỏ vào). Gọn hơn nữa: 少辣, hoặc 微辣 *wēi là* (cay nhẹ) — từ hay gặp trên thực đơn.
+</Quiz>

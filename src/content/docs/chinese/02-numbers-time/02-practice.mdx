@@ -1,0 +1,66 @@
+---
+title: Luyện nói — số, ngày, giờ
+description: Nhập vai hỏi giờ và số điện thoại, nghe số, xếp câu ngày tháng và nói theo gợi ý.
+sidebar:
+  order: 2
+---
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import ListenQuiz from '../../../../components/lang/ListenQuiz.astro';
+import BuildSentence from '../../../../components/lang/BuildSentence.astro';
+import SayIt from '../../../../components/lang/SayIt.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+
+Số là thứ khó nghe nhất khi mới học: người nói nhanh, và bạn phải đổi sang tiếng Việt trong đầu. Luyện nghe số mỗi ngày một
+chút cho tới khi nghe ra ngay.
+
+<VoiceBar lang="zh-CN" />
+
+## 1. Nhập vai: xin số điện thoại
+
+<Dialogue roles={['你 Bạn', '张丽 Trương Lệ']} lines={[
+  [0, '张丽，你的电话是多少？', 'Zhāng Lì, nǐ de diànhuà shì duōshao?', 'Lệ ơi, số điện thoại của bạn là bao nhiêu?', ['你的电话是多少？', '你的电话号码是多少？']],
+  [1, '一三九，八八六五，二七一零。', 'Yāo sān jiǔ, bā bā liù wǔ, èr qī yāo líng.', '139 8865 2710.'],
+  [0, '一三九，八八六五，二七一零，对吗？', 'Yāo sān jiǔ, bā bā liù wǔ, èr qī yāo líng, duì ma?', '139 8865 2710, đúng không?', ['一三九八八六五二七一零，对吗？']],
+  [1, '对。你明天几点下班？', 'Duì. Nǐ míngtiān jǐ diǎn xiàbān?', 'Đúng. Mai mấy giờ bạn tan làm?'],
+  [0, '下午五点半。', 'Xiàwǔ wǔ diǎn bàn.', 'Năm giờ rưỡi chiều.', ['五点半。']],
+  [1, '好，明天见！', 'Hǎo, míngtiān jiàn!', 'Được, mai gặp!'],
+  [0, '明天见！', 'Míngtiān jiàn!', 'Mai gặp!'],
+]} />
+
+Từ mới: 电话 *diànhuà* (điện thoại), 的 *de* (của — sẽ học kỹ ở Module 3), 下班 *xiàbān* (tan làm — *hạ ban*).
+
+## 2. Nghe số
+
+<ListenQuiz zh="四十七" py="sìshíqī" options={['47', '74', '407']} answer={0} />
+<ListenQuiz zh="一百零八" py="yìbǎi líng bā" options={['108', '180', '1 008']} answer={0} />
+<ListenQuiz zh="三万五" py="sānwàn wǔ" options={['35 000', '3 500', '350 000']} answer={0}>
+三万五 là cách nói gọn của 三万五千.
+</ListenQuiz>
+<ListenQuiz zh="星期六晚上七点" py="xīngqīliù wǎnshang qī diǎn" options={['7 giờ tối thứ Bảy', '7 giờ sáng thứ Sáu', '6 giờ tối thứ Bảy']} answer={0} />
+<ListenQuiz zh="九月十号" py="jiǔ yuè shí hào" options={['ngày 10 tháng 9', 'ngày 9 tháng 10', 'ngày 19 tháng 9']} answer={0} />
+
+## 3. Xếp câu
+
+<BuildSentence vi="Hôm nay thứ Sáu." words={['今天', '星期五']} py="Jīntiān xīngqīwǔ." />
+<BuildSentence vi="Bây giờ là tám giờ tối." words={['现在', '晚上', '八点']} py="Xiànzài wǎnshang bā diǎn." />
+<BuildSentence vi="Ngày mai là ngày 1 tháng 5." words={['明天', '五月', '一号']} py="Míngtiān wǔ yuè yī hào." />
+<BuildSentence vi="Năm nay tôi ba mươi tuổi." words={['我', '今年', '三十', '岁']} py="Wǒ jīnnián sānshí suì." />
+
+## 4. Nói theo gợi ý
+
+<SayIt items={[
+  { vi: 'Bây giờ mấy giờ?', zh: '现在几点？', py: 'Xiànzài jǐ diǎn?' },
+  { vi: 'Bây giờ là chín giờ rưỡi sáng.', zh: '现在上午九点半。', py: 'Xiànzài shàngwǔ jiǔ diǎn bàn.' },
+  { vi: 'Hôm nay ngày bao nhiêu?', zh: '今天几号？', py: 'Jīntiān jǐ hào?' },
+  { vi: 'Hôm nay là thứ Ba.', zh: '今天星期二。', py: 'Jīntiān xīngqī\'èr.' },
+  { vi: 'Năm nay bạn bao nhiêu tuổi?', zh: '你今年多大？', py: 'Nǐ jīnnián duō dà?' },
+  { vi: 'Hai giờ chiều.', zh: '下午两点。', py: 'Xiàwǔ liǎng diǎn.' },
+]} />
+
+## 5. Shadow: đếm nhanh
+
+Đọc đè theo dãy số, lần sau nhanh hơn lần trước. Đây là bài khởi động miệng tốt trước mỗi buổi học.
+
+<Shadow lang="zh-CN" text="一、二、三、四、五、六、七、八、九、十。" sub="yī, èr, sān, sì, wǔ, liù, qī, bā, jiǔ, shí" vi="1 đến 10" />
+<Shadow lang="zh-CN" text="十、二十、三十、四十、五十、一百。" sub="shí, èrshí, sānshí, sìshí, wǔshí, yìbǎi" vi="10, 20, 30, 40, 50, 100" />

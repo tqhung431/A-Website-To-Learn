@@ -1,0 +1,99 @@
+---
+title: Chữ Hán — đọc mặt chữ và đoán nghĩa
+description: Chữ Hán được ghép thế nào, các bộ thủ hay gặp, giản thể và phồn thể, và cách dùng âm Hán Việt để nhớ nghĩa.
+sidebar:
+  order: 3
+---
+import { Aside } from '@astrojs/starlight/components';
+import Vocab from '../../../../components/lang/Vocab.astro';
+import Say from '../../../../components/lang/Say.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+Bạn không cần **viết** chữ Hán để bắt đầu nói. Nhưng nhận ra mặt chữ giúp bạn đọc thực đơn, biển chỉ đường, tin nhắn — và nhớ
+từ lâu hơn. Tin tốt: chữ Hán không phải hàng nghìn hình vẽ ngẫu nhiên. Phần lớn được **ghép** từ vài trăm bộ phận lặp đi lặp
+lại, và bộ phận đó thường gợi ý **nghĩa** hoặc **cách đọc**.
+
+## Giản thể và phồn thể
+
+Trung Quốc đại lục, Singapore và Malaysia dùng **chữ giản thể** (ít nét hơn); Đài Loan, Hồng Kông dùng **phồn thể**. Track
+này dùng giản thể. Nhiều chữ giống nhau ở cả hai; chữ khác thì thường đoán được: 学 / 學 (*học*), 语 / 語 (*ngữ*),
+车 / 車 (*xa, xe*).
+
+## Chữ ghép: một phần chỉ nghĩa, một phần chỉ âm
+
+Khoảng tám phần mười chữ Hán là **chữ hình thanh**: một bộ phận gợi **nghĩa** (gọi là bộ thủ), một bộ phận gợi **cách đọc**.
+
+| Chữ | Bộ nghĩa | Bộ âm | Đọc | Nghĩa |
+| --- | --- | --- | --- | --- |
+| 妈 <Say text="妈" /> | 女 nữ (phụ nữ) | 马 mǎ | mā | mẹ |
+| 吗 <Say text="吗" /> | 口 khẩu (miệng → lời nói) | 马 mǎ | ma | trợ từ hỏi |
+| 请 <Say text="请" /> | 讠 ngôn (lời nói) | 青 qīng | qǐng | mời, xin |
+| 清 <Say text="清" /> | 氵 thuỷ (nước) | 青 qīng | qīng | trong (nước trong) |
+| 晴 <Say text="晴" /> | 日 nhật (mặt trời) | 青 qīng | qíng | trời quang |
+
+Bộ âm chỉ **gợi ý** cách đọc (thanh thường khác), còn bộ nghĩa cho biết chữ thuộc “nhóm” nào. Thấy 氵 là đoán được chữ liên
+quan tới nước: 河 (sông), 海 (biển), 汤 (canh), 洗 (rửa).
+
+## Mười lăm bộ thủ hay gặp nhất
+
+<Vocab say={false} head={['Bộ', 'Tên', 'Hán Việt', 'Gợi nghĩa — ví dụ']} words={[
+  ['亻', 'rén (人)', 'nhân', 'người — 你 bạn, 他 anh ấy, 们 (số nhiều)'],
+  ['口', 'kǒu', 'khẩu', 'miệng, lời — 吃 ăn, 喝 uống, 叫 gọi'],
+  ['女', 'nǚ', 'nữ', 'phụ nữ — 妈 mẹ, 姐 chị, 她 cô ấy'],
+  ['氵', 'shuǐ (水)', 'thuỷ', 'nước — 汤 canh, 洗 rửa, 海 biển'],
+  ['木', 'mù', 'mộc', 'cây, gỗ — 树 cây, 桌 bàn, 椅 ghế'],
+  ['日', 'rì', 'nhật', 'mặt trời, ngày — 时 giờ, 早 sớm, 明 sáng'],
+  ['月', 'yuè', 'nguyệt', 'trăng, tháng; cũng là “thịt” — 朋 bạn, 脑 não'],
+  ['讠', 'yán (言)', 'ngôn', 'lời nói — 说 nói, 话 lời, 请 mời'],
+  ['扌', 'shǒu (手)', 'thủ', 'tay — 打 đánh, 找 tìm, 拿 cầm'],
+  ['忄', 'xīn (心)', 'tâm', 'lòng, cảm xúc — 忙 bận, 快 nhanh, 情 tình'],
+  ['艹', 'cǎo', 'thảo', 'cỏ, cây — 茶 trà, 菜 rau/món ăn, 花 hoa'],
+  ['饣', 'shí (食)', 'thực', 'ăn — 饭 cơm, 饿 đói, 饺 sủi cảo'],
+  ['钅', 'jīn (金)', 'kim', 'kim loại — 钱 tiền, 银 bạc, 铁 sắt'],
+  ['辶', 'chuò', 'sước', 'đi — 这 này, 远 xa, 近 gần, 道 đường'],
+  ['宀', 'mián', 'miên', 'mái nhà — 家 nhà, 安 yên, 室 phòng'],
+]} />
+
+## Âm Hán Việt: chìa khoá nhớ nghĩa
+
+Mỗi chữ Hán có một âm Hán Việt. Ghép âm Hán Việt của một từ, bạn thường được một từ tiếng Việt quen thuộc:
+
+<Vocab words={[
+  ['学生', 'xuésheng', 'học sinh', 'học sinh'],
+  ['工程师', 'gōngchéngshī', 'công trình sư', 'kỹ sư'],
+  ['问题', 'wèntí', 'vấn đề', 'vấn đề, câu hỏi'],
+  ['电话', 'diànhuà', 'điện thoại', 'điện thoại'],
+  ['时间', 'shíjiān', 'thời gian', 'thời gian'],
+  ['银行', 'yínháng', 'ngân hàng', 'ngân hàng'],
+  ['经济', 'jīngjì', 'kinh tế', 'kinh tế'],
+  ['注意', 'zhùyì', 'chú ý', 'chú ý'],
+]} />
+
+<Aside type="caution" title="Hán Việt giúp nhớ nghĩa, không giúp phát âm">
+Âm Hán Việt đến từ cách đọc chữ Hán hơn nghìn năm trước. Tiếng Trung hiện đại đã đổi rất nhiều: *học sinh* → *xuésheng*,
+*vấn đề* → *wèntí*. Và có từ **cùng chữ khác nghĩa**: 工作 Hán Việt là *công tác*, nhưng tiếng Trung nghĩa là *làm việc,
+công việc* (không phải đi công tác — đi công tác là 出差). Luôn kiểm tra nghĩa trong bảng từ.
+</Aside>
+
+## Cách nhận mặt chữ hiệu quả
+
+1. **Nhìn bộ thủ trước**: chữ có 口 đứng đầu câu thường là trợ từ hoặc động từ liên quan tới miệng.
+2. **Nhớ theo từ, không theo chữ lẻ**: nhớ 中国 *Trung Quốc*, 越南 *Việt Nam* dễ hơn nhớ từng chữ 中, 国.
+3. **Đọc to khi nhìn**: mỗi lần thấy chữ, đọc thành tiếng. Mắt, tai và miệng cùng nhớ.
+
+<Quiz
+  q="Bạn gặp chữ 渴 trên một tấm biển. Bạn chưa học chữ này. Đoán nghĩa hợp lý nhất?"
+  options={['Liên quan tới nước (có bộ 氵), ví dụ “khát”', 'Liên quan tới cây cối (có bộ 木)', 'Liên quan tới lời nói (có bộ 讠)']}
+  answer={0}
+>
+Bên trái là 氵 (thuỷ — nước). 渴 *kě* nghĩa là **khát**, Hán Việt là *khát*. Bộ thủ không cho nghĩa chính xác, nhưng cho
+bạn biết nên đoán theo hướng nào.
+</Quiz>
+
+<Quiz
+  q="工作 có âm Hán Việt là “công tác”. Trong tiếng Trung, 我在银行工作 nghĩa là gì?"
+  options={['Tôi làm việc ở ngân hàng', 'Tôi đi công tác ở ngân hàng', 'Tôi đi tới ngân hàng']}
+  answer={0}
+>
+工作 nghĩa là *làm việc / công việc*. “Đi công tác” là 出差 *chūchāi*. Đây là ví dụ từ Hán Việt **cùng chữ khác nghĩa**.
+</Quiz>

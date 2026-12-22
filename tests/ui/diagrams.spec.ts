@@ -62,7 +62,7 @@ const THEORY = [
   '06-transformers/01-attention/',
   '07-llms/01-llms-in-practice/',
   '08-capstone/01-rag/',
-].map((p) => `ai/${p}`), ...[
+].map((p) => `ai/${p}`), 'chinese/00-pinyin/01-pinyin-tones/', ...[
   '00-getting-started/01-what-is-bsp/',
   '01-foundations/01-boot-process/',
   '02-yocto-basics/01-yocto-architecture/',

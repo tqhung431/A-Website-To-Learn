@@ -1,0 +1,38 @@
+---
+// Module 0: the four Mandarin tones as pitch contours on the 1–5 scale, next to the nearest Vietnamese tone.
+import Figure from '../Figure.astro';
+const y = (l: number) => 44 + (5 - l) * 30;
+const tones = [
+  { n: 1, chao: '55', pts: [5, 5], py: 'mā', zh: '妈', vi: 'như thanh ngang, cao hơn' },
+  { n: 2, chao: '35', pts: [3, 5], py: 'má', zh: '麻', vi: 'gần thanh sắc' },
+  { n: 3, chao: '214', pts: [2, 1, 4], py: 'mǎ', zh: '马', vi: 'gần thanh hỏi, xuống sâu' },
+  { n: 4, chao: '51', pts: [5, 1], py: 'mà', zh: '骂', vi: 'rơi mạnh, gọn — như ra lệnh' },
+];
+const W = 172, G = 10;
+---
+<Figure id="zh-tones" w={720} h={262} minWidth={600}
+  title="Bốn thanh của tiếng phổ thông"
+  desc="Bốn ô, mỗi ô vẽ đường cao độ trên thang 1 (thấp) đến 5 (cao). Thanh 1, 55: cao và bằng, như mā 妈 (mẹ), giống thanh ngang nhưng cao hơn. Thanh 2, 35: đi lên từ giữa tới cao, như má 麻 (gai), gần thanh sắc. Thanh 3, 214: xuống thấp rồi lên, như mǎ 马 (ngựa), gần thanh hỏi. Thanh 4, 51: rơi từ cao xuống thấp, như mà 骂 (mắng), dứt khoát."
+  caption="Thang 1–5 là cao độ trong giọng của chính bạn. Mẹo nhớ: thanh 1 như hát nốt cao, thanh 2 như hỏi “hả?”, thanh 3 như “ồ…” khi ngẫm nghĩ, thanh 4 như quát “đi!”.">
+  {tones.map((t, i) => {
+    const x0 = i * (W + G);
+    const xs = t.pts.map((_, k) => x0 + 34 + (k * 116) / (t.pts.length - 1));
+    const d = t.pts.map((l, k) => `${k ? 'L' : 'M'}${xs[k]} ${y(l)}`).join(' ');
+    return (
+      <>
+        <rect class={t.n === 3 ? 'bx-acc' : 'bx'} x={x0} y="0" width={W} height="262" rx="10" />
+        <text class="t-b" x={x0 + 14} y="24">Thanh {t.n}</text>
+        <text class="t-sm t-muted t-mono t-end" x={x0 + W - 14} y="24">{t.chao}</text>
+        {[5, 4, 3, 2, 1].map((l) => (
+          <>
+            <line class="grid" x1={x0 + 30} x2={x0 + W - 14} y1={y(l)} y2={y(l)} />
+            <text class="t-sm t-muted" x={x0 + 14} y={y(l) + 4}>{l}</text>
+          </>
+        ))}
+        <path class="ln-acc" d={d} style="stroke-width:5;stroke-linecap:round;stroke-linejoin:round" />
+        <text class="t-lg t-mid" x={x0 + W / 2} y="206">{t.zh} {t.py}</text>
+        <text class="t-sm t-muted t-mid" x={x0 + W / 2} y="236">{t.vi}</text>
+      </>
+    );
+  })}
+</Figure>

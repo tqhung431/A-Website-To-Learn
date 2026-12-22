@@ -18,6 +18,10 @@ const PAGES = [
   'ai/03-classification/03-lab-metrics/', // wide demo output, metrics table
   'ai/08-capstone/02-lab-rag/', // long prompt lines in the demo output
   'ai/06-transformers/01-attention/', // attention and transformer diagrams
+  'english/today/', // daily phrase card, speech toolbar
+  'chinese/00-pinyin/01-pinyin-tones/', // tone chart, pinyin tables
+  'chinese/04-food/02-practice/', // role-play dialogue, word chips
+  'chinese/09-capstone/01-practice-room/',
 ];
 
 for (const width of WIDTHS) {

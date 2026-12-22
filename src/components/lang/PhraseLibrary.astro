@@ -1,0 +1,84 @@
+---
+/**
+ * Every phrase that has already had its day, newest first, with search and a topic filter.
+ * The list is rendered at build time; the browser hides days after today (a toggle shows them).
+ */
+import { phrases, TAGS, KIND_VI, START } from './english';
+import { ICON } from './speech';
+const [y, m, d] = START.split('-').map(Number);
+const date = (n: number) => {
+  const t = new Date(Date.UTC(y, m - 1, d + n - 1));
+  return `${String(t.getUTCDate()).padStart(2, '0')}/${String(t.getUTCMonth() + 1).padStart(2, '0')}`;
+};
+const items = phrases.map((p, i) => ({ ...p, day: i + 1 })).reverse();
+const used = Object.keys(TAGS).filter((t) => phrases.some((p) => p.tag === t));
+---
+<div class="lib not-content">
+  <div class="lib__bar">
+    <input type="search" class="lib__q" placeholder="Tìm cụm từ hoặc nghĩa…" aria-label="Tìm cụm từ" />
+    <select class="lib__tag" aria-label="Chủ đề">
+      <option value="">Mọi chủ đề</option>
+      {used.map((t) => <option value={t}>{TAGS[t]}</option>)}
+    </select>
+    <label class="lib__future"><input type="checkbox" /> Xem trước các ngày tới</label>
+  </div>
+  <p class="lib__count" aria-live="polite"></p>
+  <ul class="lib__list">
+    {items.map((p) => (
+      <li data-day={p.day} data-tag={p.tag} data-q={`${p.phrase} ${p.vi} ${p.examples.map((e) => e.join(' ')).join(' ')}`.toLowerCase()}>
+        <details>
+          <summary>
+            <span class="lib__day">Ngày {p.day} · {date(p.day)}</span>
+            <span class="lib__en" lang="en">{p.phrase}</span>
+            <span class="lib__vi">{p.vi}</span>
+          </summary>
+          <div class="lib__body">
+            <p class="phrase__meta"><span class="chip">{TAGS[p.tag]}</span><span class="chip chip--ghost">{KIND_VI[p.kind]}</span>
+              {p.pattern && <span class="phrase__pattern" lang="en">{p.pattern}</span>}</p>
+            <p class="phrase__note">{p.note}</p>
+            {p.wrong && <p class="phrase__wrong"><span>Tránh nói</span> <s lang="en">{p.wrong}</s></p>}
+            <ul class="lib__ex">
+              {p.examples.map(([en, vi]) => (
+                <li>
+                  <button type="button" class="sp-btn sp-icon" data-say={en} data-lang="en-US" aria-label="Nghe câu ví dụ" set:html={ICON.play} />
+                  <span><span lang="en">{en}</span><br /><span class="ex__vi">{vi}</span></span>
+                </li>
+              ))}
+            </ul>
+            <p><a href={`../today/#ngay-${p.day}`}>Mở trang luyện của ngày {p.day} →</a></p>
+          </div>
+        </details>
+      </li>
+    ))}
+  </ul>
+</div>
+
+<script>
+  import { enhance } from './speech';
+  import { START, dayDiff } from './english';
+  const lib = document.querySelector<HTMLElement>('.lib')!;
+  const d = new Date();
+  const today = dayDiff(START, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`) + 1;
+  const q = lib.querySelector<HTMLInputElement>('.lib__q')!;
+  const tag = lib.querySelector<HTMLSelectElement>('.lib__tag')!;
+  const future = lib.querySelector<HTMLInputElement>('.lib__future input')!;
+  const count = lib.querySelector<HTMLElement>('.lib__count')!;
+  const rows = [...lib.querySelectorAll<HTMLLIElement>('.lib__list > li')];
+  const apply = () => {
+    const words = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const r of rows) {
+      const show =
+        (future.checked || Number(r.dataset.day) <= today) &&
+        (!tag.value || r.dataset.tag === tag.value) &&
+        words.every((w) => r.dataset.q!.includes(w));
+      r.hidden = !show;
+      if (show) n++;
+    }
+    const learnt = Math.min(Math.max(today, 0), rows.length);
+    count.textContent = `${n} cụm từ đang hiện · đã mở ${learnt}/${rows.length} ngày`;
+  };
+  [q, tag, future].forEach((el) => el.addEventListener('input', apply));
+  apply();
+  enhance(lib);
+</script>

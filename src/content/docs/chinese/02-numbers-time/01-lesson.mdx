@@ -1,0 +1,151 @@
+---
+title: Số, ngày tháng và giờ
+description: Đếm từ 0 đến 9999, hỏi ngày, thứ, giờ, tuổi; 几 và 多少; 二 và 两; ngày tháng viết từ lớn đến nhỏ.
+sidebar:
+  order: 1
+---
+import { Aside } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Vocab from '../../../../components/lang/Vocab.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import Shadow from '../../../../components/lang/Shadow.astro';
+import Say from '../../../../components/lang/Say.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+**Sau bài này bạn nói được:** số điện thoại, giá tiền, tuổi, hôm nay ngày mấy thứ mấy, bây giờ mấy giờ.
+
+<VoiceBar lang="zh-CN" />
+
+## Số đếm
+
+<Vocab title="0 – 10" words={[
+  ['零', 'líng', 'linh', 'không (0)'],
+  ['一', 'yī', 'nhất', 'một'],
+  ['二', 'èr', 'nhị', 'hai'],
+  ['三', 'sān', 'tam', 'ba'],
+  ['四', 'sì', 'tứ', 'bốn'],
+  ['五', 'wǔ', 'ngũ', 'năm'],
+  ['六', 'liù', 'lục', 'sáu'],
+  ['七', 'qī', 'thất', 'bảy'],
+  ['八', 'bā', 'bát', 'tám'],
+  ['九', 'jiǔ', 'cửu', 'chín'],
+  ['十', 'shí', 'thập', 'mười'],
+]} />
+
+Số lớn hơn ghép **giống hệt tiếng Việt**: 十一 *mười một*, 二十 *hai mươi*, 二十五 *hai mươi lăm*, 九十九 *chín mươi chín*.
+
+<Vocab title="Hàng trăm, nghìn, vạn" words={[
+  ['一百', 'yìbǎi', 'nhất bách', '100'],
+  ['一百零五', 'yìbǎi líng wǔ', '', '105 (số 0 ở giữa phải đọc: 零)'],
+  ['三百五十', 'sānbǎi wǔshí', '', '350 (thường nói gọn 三百五)'],
+  ['一千', 'yìqiān', 'nhất thiên', '1 000'],
+  ['一万', 'yíwàn', 'nhất vạn', '10 000'],
+  ['五万', 'wǔwàn', 'ngũ vạn', '50 000'],
+]} />
+
+<Aside type="caution" title="Tiếng Trung đếm theo vạn">
+Tiếng Việt chia số theo nghìn (50 nghìn), tiếng Trung theo **vạn** (万 = 10 000). 50 000 là **五万** (năm vạn), không phải
+“năm mươi nghìn”. 1 000 000 là **一百万** (một trăm vạn). Cần luyện nhiều khi nói giá tiền.
+</Aside>
+
+### 二 hay 两?
+
+- Đếm, số thứ tự, số điện thoại, chữ số cuối: **二** — 十二, 第二, 二十二.
+- Trước **lượng từ** (số lượng của một thứ): **两** — 两个人 *hai người*, 两杯咖啡 *hai ly cà phê*, 两点 *hai giờ*.
+
+Trong số điện thoại, số phòng, số 1 thường đọc **yāo** để khỏi nhầm với 七 qī: 110 đọc *yāo yāo líng*.
+
+## Ngày, tháng, thứ
+
+<Vocab words={[
+  ['年', 'nián', 'niên', 'năm'],
+  ['月', 'yuè', 'nguyệt', 'tháng'],
+  ['号', 'hào', 'hiệu', 'ngày (trong tháng, khi nói)'],
+  ['星期', 'xīngqī', 'tinh kỳ', 'tuần, thứ'],
+  ['今天', 'jīntiān', 'kim thiên', 'hôm nay'],
+  ['明天', 'míngtiān', 'minh thiên', 'ngày mai'],
+  ['昨天', 'zuótiān', 'tạc thiên', 'hôm qua'],
+  ['几', 'jǐ', 'kỷ', 'mấy (số nhỏ)'],
+  ['多少', 'duōshao', 'đa thiểu', 'bao nhiêu'],
+]} />
+
+Tháng là **số + 月**: 一月 tháng Một … 十二月 tháng Mười Hai. Thứ là **星期 + số**, bắt đầu từ thứ Hai: 星期一 *thứ Hai*,
+星期二 *thứ Ba*, … 星期六 *thứ Bảy*. Chủ nhật là **星期天** hoặc 星期日.
+
+<Aside type="caution" title="Hai cái bẫy với người Việt">
+**Thứ lệch một số**: 星期一 là *thứ Hai* chứ không phải “thứ Một”, 星期三 là *thứ Tư*. Và **ngày tháng đi từ lớn đến nhỏ**:
+năm → tháng → ngày → thứ, ngược tiếng Việt. *Thứ Ba, 22/12/2026* nói là **2026年12月22号，星期二**.
+</Aside>
+
+<Shadow lang="zh-CN" text="今天几月几号？" sub="Jīntiān jǐ yuè jǐ hào?" vi="Hôm nay ngày bao nhiêu tháng mấy?" />
+<Shadow lang="zh-CN" text="今天十二月二十二号，星期二。" sub="Jīntiān shí'èr yuè èrshí'èr hào, xīngqī'èr." vi="Hôm nay 22 tháng 12, thứ Ba." />
+
+Năm đọc **từng chữ số**: 2026年 = *èr líng èr liù nián* <Say text="二〇二六年" />.
+
+## Giờ
+
+<Vocab words={[
+  ['现在', 'xiànzài', 'hiện tại', 'bây giờ'],
+  ['点', 'diǎn', 'điểm', 'giờ (giờ đồng hồ)'],
+  ['分', 'fēn', 'phân', 'phút'],
+  ['半', 'bàn', 'bán', 'rưỡi'],
+  ['刻', 'kè', 'khắc', '15 phút'],
+  ['差', 'chà', 'sai', 'kém'],
+  ['上午', 'shàngwǔ', 'thượng ngọ', 'buổi sáng'],
+  ['下午', 'xiàwǔ', 'hạ ngọ', 'buổi chiều'],
+  ['晚上', 'wǎnshang', 'vãn thượng', 'buổi tối'],
+]} />
+
+<Shadow lang="zh-CN" text="现在几点？" sub="Xiànzài jǐ diǎn?" vi="Bây giờ mấy giờ?" />
+<Shadow lang="zh-CN" text="现在下午三点半。" sub="Xiànzài xiàwǔ sān diǎn bàn." vi="Bây giờ là ba giờ rưỡi chiều." />
+<Shadow lang="zh-CN" text="差五分八点。" sub="Chà wǔ fēn bā diǎn." vi="Tám giờ kém năm." />
+
+Buổi đứng **trước** giờ: 晚上八点 = *tám giờ tối* (tối + tám giờ). 2 giờ là **两点**, không nói 二点.
+
+## Hỏi tuổi
+
+<Shadow lang="zh-CN" text="你今年多大？" sub="Nǐ jīnnián duō dà?" vi="Năm nay bạn bao nhiêu tuổi? (hỏi người lớn)" />
+<Shadow lang="zh-CN" text="我今年二十八岁。" sub="Wǒ jīnnián èrshíbā suì." vi="Năm nay tôi 28 tuổi." />
+
+Hỏi trẻ em: 你几岁？ (*mấy tuổi* — dùng 几 vì đoán số nhỏ). Hỏi người lớn tuổi lịch sự: 您多大年纪？
+
+**几** dùng khi đoán con số nhỏ (dưới 10, hoặc có giới hạn như ngày, tháng, giờ); **多少** dùng cho mọi con số: 你的电话是**多少**？
+*Số điện thoại của bạn là bao nhiêu?*
+
+## Hội thoại: hẹn họp
+
+<Dialogue title="会议是几号？ — Họp ngày nào?" roles={['兰 Lan', '王明 Minh']} lines={[
+  [0, '王明，明天的会议是几点？', 'Wáng Míng, míngtiān de huìyì shì jǐ diǎn?', 'Minh ơi, cuộc họp ngày mai mấy giờ?'],
+  [1, '明天没有会议。会议是星期四。', 'Míngtiān méiyǒu huìyì. Huìyì shì xīngqīsì.', 'Mai không có họp. Họp vào thứ Năm.'],
+  [0, '星期四几号？', 'Xīngqīsì jǐ hào?', 'Thứ Năm là ngày mấy?'],
+  [1, '二十四号，上午十点。', 'Èrshísì hào, shàngwǔ shí diǎn.', 'Ngày 24, mười giờ sáng.'],
+  [0, '好的。现在几点？', 'Hǎo de. Xiànzài jǐ diǎn?', 'Được rồi. Bây giờ mấy giờ?'],
+  [1, '现在差一刻六点。', 'Xiànzài chà yí kè liù diǎn.', 'Bây giờ sáu giờ kém mười lăm.'],
+  [0, '谢谢！明天见！', 'Xièxie! Míngtiān jiàn!', 'Cảm ơn! Mai gặp nhé!'],
+]} />
+
+Từ mới: 会议 *huìyì* (cuộc họp — *hội nghị*), 没有 *méiyǒu* (không có), 好的 *hǎo de* (được, ok), 明天见 (mai gặp).
+
+<Quiz
+  q="“Hai giờ chiều” nói thế nào?"
+  options={['下午两点', '两点下午', '下午二点']}
+  answer={0}
+>
+Buổi đứng trước giờ, và số 2 trước 点 là **两**: 下午两点.
+</Quiz>
+
+<Quiz
+  q="星期三 là thứ mấy?"
+  options={['Thứ Tư', 'Thứ Ba', 'Thứ Năm']}
+  answer={0}
+>
+星期一 là thứ Hai, nên 星期 + số luôn **nhỏ hơn một** so với cách gọi tiếng Việt: 星期三 = thứ Tư.
+</Quiz>
+
+<Quiz
+  q="Chiếc áo giá 50 000 đồng. Người bán Trung Quốc sẽ nói con số này là…"
+  options={['五万', '五十千', '五千']}
+  answer={0}
+>
+10 000 = 一万, nên 50 000 = 五万. Tiếng Trung không đếm “năm mươi nghìn”.
+</Quiz>

@@ -1,0 +1,106 @@
+---
+title: Phòng luyện nói
+description: Năm tình huống mới ghép kiến thức của cả track — khách sạn, hiệu thuốc, công việc, chuyện phiếm, cuộc gọi — để nhập vai bất cứ lúc nào.
+sidebar:
+  order: 1
+---
+import { Aside } from '@astrojs/starlight/components';
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+
+Đây là nơi quay lại mỗi ngày. Mỗi tình huống dùng lại từ và mẫu câu của nhiều module, cộng vài từ mới (ghi bên dưới). Cách
+luyện:
+
+1. Lần đầu: **Nghe cả bài** với Pinyin và Nghĩa.
+2. **Nhập vai** người khách (vai có chữ 你). Nói to, không đọc thầm.
+3. **Đổi vai**: làm người còn lại. Bạn sẽ thấy mình hiểu câu hỏi nhanh hơn khi đã từng phải nói nó.
+4. Tắt **Pinyin**, làm lại. Rồi tắt cả **Nghĩa** ở các dòng của máy để luyện nghe.
+
+<VoiceBar lang="zh-CN" />
+
+<Aside type="tip" title="Chấm phát âm">
+Khi bấm **Nói**, trình duyệt nghe và so chữ Hán nó nhận được với câu mẫu. Chữ bị gạch chân là chỗ máy không nghe ra — thường
+là sai thanh hoặc nuốt âm. Nói **cả câu** một hơi, tự nhiên, đừng ngắt từng chữ.
+</Aside>
+
+## Tình huống 1 — Nhận phòng khách sạn
+
+<Dialogue roles={['你 Khách', '前台 Lễ tân']} lines={[
+  [1, '您好！欢迎光临。', 'Nín hǎo! Huānyíng guānglín.', 'Xin chào! Chào mừng quý khách.'],
+  [0, '你好，我在网上订了一个房间。', 'Nǐ hǎo, wǒ zài wǎngshang dìng le yí ge fángjiān.', 'Chào chị, tôi đã đặt một phòng trên mạng.', ['我订了一个房间。']],
+  [1, '请问您叫什么名字？', 'Qǐngwèn nín jiào shénme míngzi?', 'Xin hỏi quý khách tên gì?'],
+  [0, '我叫阮明。这是我的护照。', 'Wǒ jiào Ruǎn Míng. Zhè shì wǒ de hùzhào.', 'Tôi tên Nguyễn Minh. Đây là hộ chiếu của tôi.', ['我叫阮明。']],
+  [1, '好的。您住三个晚上，对吗？', 'Hǎo de. Nín zhù sān ge wǎnshang, duì ma?', 'Vâng. Quý khách ở ba đêm, đúng không ạ?'],
+  [0, '对。早饭几点开始？', 'Duì. Zǎofàn jǐ diǎn kāishǐ?', 'Đúng. Bữa sáng bắt đầu lúc mấy giờ?', ['早饭几点开始？']],
+  [1, '早上七点到十点，在二楼。', 'Zǎoshang qī diǎn dào shí diǎn, zài èr lóu.', 'Từ bảy đến mười giờ sáng, ở tầng hai.'],
+  [0, '房间有无线网吗？', 'Fángjiān yǒu wúxiàn wǎng ma?', 'Phòng có wifi không?', ['有WiFi吗？', '有无线网吗？']],
+  [1, '有，密码在这儿。这是您的房卡。', 'Yǒu, mìmǎ zài zhèr. Zhè shì nín de fángkǎ.', 'Có ạ, mật khẩu ở đây. Đây là thẻ phòng của quý khách.'],
+  [0, '谢谢！', 'Xièxie!', 'Cảm ơn!'],
+]} />
+
+Từ mới: 网上 *wǎngshang* (trên mạng), 订 *dìng* (đặt trước — *đính*), 房间 *fángjiān* (phòng — *phòng gian*), 护照 *hùzhào* (hộ
+chiếu), 住 *zhù* (ở — *trú*), 开始 *kāishǐ* (bắt đầu — *khai thuỷ*), 楼 *lóu* (tầng — *lâu*), 无线网 *wúxiàn wǎng* (wifi), 密码
+*mìmǎ* (mật khẩu — *mật mã*), 房卡 *fángkǎ* (thẻ phòng).
+
+## Tình huống 2 — Ở hiệu thuốc
+
+<Dialogue roles={['你 Khách', '药店 Dược sĩ']} lines={[
+  [1, '你好，哪儿不舒服？', 'Nǐ hǎo, nǎr bù shūfu?', 'Chào bạn, bạn khó chịu ở đâu?'],
+  [0, '我头疼，还有点儿发烧。', 'Wǒ tóu téng, hái yǒudiǎnr fāshāo.', 'Tôi đau đầu, còn hơi sốt.', ['我头疼，有点儿发烧。']],
+  [1, '什么时候开始的？', 'Shénme shíhou kāishǐ de?', 'Bắt đầu từ khi nào?'],
+  [0, '昨天晚上。', 'Zuótiān wǎnshang.', 'Từ tối hôm qua.'],
+  [1, '这个药一天吃三次，一次两片。', 'Zhège yào yì tiān chī sān cì, yí cì liǎng piàn.', 'Thuốc này ngày uống ba lần, mỗi lần hai viên.'],
+  [0, '饭前吃还是饭后吃？', 'Fàn qián chī háishi fàn hòu chī?', 'Uống trước hay sau bữa ăn?', ['饭后吃吗？']],
+  [1, '饭后吃。多喝水，好好儿休息。', 'Fàn hòu chī. Duō hē shuǐ, hǎohāor xiūxi.', 'Sau bữa ăn. Uống nhiều nước, nghỉ ngơi cho tốt.'],
+  [0, '好的，谢谢您。', 'Hǎo de, xièxie nín.', 'Vâng, cảm ơn anh.'],
+]} />
+
+Từ mới: 舒服 *shūfu* (dễ chịu — 不舒服 khó chịu, ốm), 头疼 *tóu téng* (đau đầu), 发烧 *fāshāo* (sốt — *phát thiêu*), 药 *yào*
+(thuốc — *dược*; thuốc cũng dùng động từ 吃), 次 *cì* (lần), 片 *piàn* (viên, miếng), 饭前 / 饭后 (trước / sau bữa ăn).
+
+## Tình huống 3 — Nhờ đồng nghiệp
+
+<Dialogue roles={['你 Bạn', '同事 Đồng nghiệp']} lines={[
+  [0, '小李，你现在忙吗？', 'Xiǎo Lǐ, nǐ xiànzài máng ma?', 'Tiểu Lý, giờ bạn có bận không?', ['你现在忙吗？']],
+  [1, '还好。怎么了？', 'Hái hǎo. Zěnme le?', 'Cũng được. Sao thế?'],
+  [0, '我的电脑有问题，你能帮我看看吗？', 'Wǒ de diànnǎo yǒu wèntí, nǐ néng bāng wǒ kànkan ma?', 'Máy tính của tôi có vấn đề, bạn xem giúp tôi được không?', ['你能帮我看看吗？']],
+  [1, '没问题。什么问题？', 'Méi wèntí. Shénme wèntí?', 'Không vấn đề. Vấn đề gì?'],
+  [0, '我不能上网，也不能打印。', 'Wǒ bù néng shàngwǎng, yě bù néng dǎyìn.', 'Tôi không vào mạng được, cũng không in được.', ['我不能上网。']],
+  [1, '你等一下……好了，现在可以了。', 'Nǐ děng yíxià…… Hǎo le, xiànzài kěyǐ le.', 'Bạn đợi chút… Xong rồi, giờ được rồi.'],
+  [0, '太好了！谢谢你，下次我请你喝咖啡。', 'Tài hǎo le! Xièxie nǐ, xià cì wǒ qǐng nǐ hē kāfēi.', 'Tuyệt quá! Cảm ơn bạn, lần sau tôi mời bạn cà phê.', ['太好了！谢谢你！']],
+]} />
+
+Từ mới: 小 + họ (cách gọi thân mật người trẻ hơn hoặc ngang tuổi: 小李), 怎么了 (sao thế?), 电脑 *diànnǎo* (máy tính — *điện
+não*), 帮 *bāng* (giúp — *bang*), 上网 *shàngwǎng* (lên mạng), 打印 *dǎyìn* (in — *đả ấn*), 一下 (một chút, sau động từ), 请 *qǐng*
+(mời — ai trả tiền).
+
+## Tình huống 4 — Chuyện phiếm về thời tiết
+
+<Dialogue roles={['你 Bạn', '邻居 Hàng xóm']} lines={[
+  [1, '今天真冷啊！', 'Jīntiān zhēn lěng a!', 'Hôm nay lạnh thật đấy!'],
+  [0, '是啊。越南现在不冷，很热。', 'Shì a. Yuènán xiànzài bù lěng, hěn rè.', 'Đúng vậy. Việt Nam bây giờ không lạnh, nóng lắm.', ['是啊，越南很热。']],
+  [1, '你喜欢北京的冬天吗？', 'Nǐ xǐhuan Běijīng de dōngtiān ma?', 'Bạn có thích mùa đông Bắc Kinh không?'],
+  [0, '我很喜欢下雪，可是太冷了。', 'Wǒ hěn xǐhuan xià xuě, kěshì tài lěng le.', 'Tôi rất thích tuyết rơi, nhưng lạnh quá.', ['我喜欢下雪，可是太冷了。']],
+  [1, '明天会更冷，多穿点儿衣服。', 'Míngtiān huì gèng lěng, duō chuān diǎnr yīfu.', 'Mai sẽ còn lạnh hơn, mặc thêm áo vào nhé.'],
+  [0, '谢谢！你也是。', 'Xièxie! Nǐ yě shì.', 'Cảm ơn! Bạn cũng vậy nhé.'],
+]} />
+
+Từ mới: 冷 *lěng* (lạnh — *lãnh*), 是啊 (đúng vậy), 冬天 *dōngtiān* (mùa đông — *đông thiên*), 下雪 *xià xuě* (tuyết rơi — *hạ
+tuyết*), 可是 *kěshì* (nhưng), 会 (sẽ — dự đoán), 更 *gèng* (hơn nữa), 穿 *chuān* (mặc — *xuyên*).
+
+## Tình huống 5 — Gọi điện đặt bàn
+
+<Dialogue roles={['你 Bạn', '饭店 Nhà hàng']} lines={[
+  [1, '喂，您好，这里是长城饭店。', 'Wéi, nín hǎo, zhèlǐ shì Chángchéng Fàndiàn.', 'A lô, xin chào, đây là nhà hàng Trường Thành.'],
+  [0, '你好，我想订一张桌子。', 'Nǐ hǎo, wǒ xiǎng dìng yì zhāng zhuōzi.', 'Chào chị, tôi muốn đặt một bàn.', ['我想订桌子。', '我想订个位子。']],
+  [1, '好的，几位？什么时候？', 'Hǎo de, jǐ wèi? Shénme shíhou?', 'Vâng, mấy người? Khi nào ạ?'],
+  [0, '四位，星期五晚上七点。', 'Sì wèi, xīngqīwǔ wǎnshang qī diǎn.', 'Bốn người, bảy giờ tối thứ Sáu.', ['四个人，星期五晚上七点。']],
+  [1, '可以。请问您贵姓？', 'Kěyǐ. Qǐngwèn nín guìxìng?', 'Được ạ. Xin hỏi quý danh của anh?'],
+  [0, '我姓阮。', 'Wǒ xìng Ruǎn.', 'Tôi họ Nguyễn.'],
+  [1, '您的电话号码是多少？', 'Nín de diànhuà hàomǎ shì duōshao?', 'Số điện thoại của anh là bao nhiêu?'],
+  [0, '一三八，一二三四，五六七八。', 'Yāo sān bā, yāo èr sān sì, wǔ liù qī bā.', '138 1234 5678.', ['13812345678']],
+  [1, '好的，阮先生，星期五见！', 'Hǎo de, Ruǎn xiānsheng, xīngqīwǔ jiàn!', 'Vâng, anh Nguyễn, hẹn gặp thứ Sáu!'],
+]} />
+
+Từ mới: 这里 *zhèlǐ* (ở đây), 长城 *Chángchéng* (Vạn Lý Trường Thành), 饭店 *fàndiàn* (nhà hàng — *phạn điếm*), 张 *zhāng* (lượng từ cho vật phẳng: bàn, giấy, vé), 桌子 *zhuōzi*
+(cái bàn), 贵姓 *guìxìng* (quý tính — hỏi họ lịch sự), 号码 *hàomǎ* (số — *hiệu mã*), 先生 *xiānsheng* (ông, anh — *tiên sinh*).

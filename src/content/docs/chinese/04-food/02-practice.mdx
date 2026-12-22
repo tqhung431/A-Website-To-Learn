@@ -1,0 +1,61 @@
+---
+title: Luyện nói — gọi món
+description: Nhập vai gọi món ở quán ăn, nghe hiểu đơn gọi món, xếp câu và nói theo gợi ý.
+sidebar:
+  order: 2
+---
+import VoiceBar from '../../../../components/lang/VoiceBar.astro';
+import Dialogue from '../../../../components/lang/Dialogue.astro';
+import ListenQuiz from '../../../../components/lang/ListenQuiz.astro';
+import BuildSentence from '../../../../components/lang/BuildSentence.astro';
+import SayIt from '../../../../components/lang/SayIt.astro';
+
+<VoiceBar lang="zh-CN" />
+
+## 1. Nhập vai: ở quán mì
+
+Bạn và một người bạn vào quán mì. Bạn gọi món cho cả hai.
+
+<Dialogue roles={['你 Bạn', '服务员 Phục vụ']} lines={[
+  [1, '欢迎光临！几位？', 'Huānyíng guānglín! Jǐ wèi?', 'Xin chào quý khách! Mấy người ạ?'],
+  [0, '两位。有菜单吗？', 'Liǎng wèi. Yǒu càidān ma?', 'Hai người. Có thực đơn không?', ['两个人。有菜单吗？']],
+  [1, '有，给您。你们想吃什么？', 'Yǒu, gěi nín. Nǐmen xiǎng chī shénme?', 'Có, của anh đây. Hai anh muốn ăn gì?'],
+  [0, '我们要两碗牛肉面，一份饺子。', 'Wǒmen yào liǎng wǎn niúròu miàn, yí fèn jiǎozi.', 'Chúng tôi lấy hai tô mì bò, một phần sủi cảo.', ['两碗牛肉面，一份饺子。', '来两碗牛肉面，一份饺子。']],
+  [1, '牛肉面有点儿辣，可以吗？', 'Niúròu miàn yǒudiǎnr là, kěyǐ ma?', 'Mì bò hơi cay, được không ạ?'],
+  [0, '可以。喝的要两杯茶。', 'Kěyǐ. Hē de yào liǎng bēi chá.', 'Được. Đồ uống cho hai ly trà.', ['可以，要两杯茶。']],
+  [1, '好的，请稍等。', 'Hǎo de, qǐng shāo děng.', 'Vâng, xin đợi một chút.'],
+  [0, '服务员，买单！', 'Fúwùyuán, mǎidān!', 'Phục vụ ơi, tính tiền!', ['买单！']],
+  [1, '一共八十六块。', 'Yígòng bāshíliù kuài.', 'Tổng cộng 86 tệ.'],
+  [0, '很好吃，谢谢！', 'Hěn hǎochī, xièxie!', 'Ngon lắm, cảm ơn!', ['好吃，谢谢！']],
+]} />
+
+Từ mới: 欢迎光临 *huānyíng guānglín* (câu chào khách của mọi cửa hàng), 几位 *jǐ wèi* (mấy vị — mấy người), 给 *gěi* (đưa cho),
+有点儿 *yǒudiǎnr* (hơi — đứng **trước** tính từ, thường cho điều không mong muốn), 请稍等 *qǐng shāo děng* (xin đợi chút).
+
+**有点儿 và 一点儿:** 有点儿辣 *hơi cay* (trước tính từ, nhận xét); 辣一点儿 *cay hơn chút* (sau tính từ, yêu cầu).
+
+## 2. Nghe hiểu
+
+<ListenQuiz zh="我要一杯热茶。" py="Wǒ yào yì bēi rè chá." options={['Cho tôi một ly trà nóng.', 'Cho tôi một ly trà đá.', 'Cho tôi hai ly trà nóng.']} answer={0} />
+<ListenQuiz zh="这个菜太辣了。" py="Zhège cài tài là le." options={['Món này cay quá.', 'Món này không cay.', 'Món này ngọt quá.']} answer={0}>
+太 + tính từ + 了 = *quá …*. Sẽ gặp lại ở Module 5.
+</ListenQuiz>
+<ListenQuiz zh="一共一百二十块。" py="Yígòng yìbǎi èrshí kuài." options={['Tổng cộng 120 tệ.', 'Tổng cộng 102 tệ.', 'Tổng cộng 12 tệ.']} answer={0} />
+<ListenQuiz zh="你要米饭还是面条？" py="Nǐ yào mǐfàn háishi miàntiáo?" options={['Bạn muốn cơm hay mì?', 'Bạn muốn cơm và mì không?', 'Bạn không ăn cơm à?']} answer={0} />
+
+## 3. Xếp câu
+
+<BuildSentence vi="Cho tôi một ly trà sữa." words={['我', '要', '一', '杯', '奶茶']} py="Wǒ yào yì bēi nǎichá." />
+<BuildSentence vi="Tôi muốn ăn sủi cảo." words={['我', '想', '吃', '饺子']} py="Wǒ xiǎng chī jiǎozi." />
+<BuildSentence vi="Bạn muốn nóng hay đá?" words={['你', '要', '热的', '还是', '冰的']} py="Nǐ yào rè de háishi bīng de?" />
+
+## 4. Nói theo gợi ý
+
+<SayIt items={[
+  { vi: 'Cho tôi một ly cà phê đá.', zh: '我要一杯冰咖啡。', py: 'Wǒ yào yì bēi bīng kāfēi.', alt: ['来一杯冰咖啡。'] },
+  { vi: 'Ít đường thôi.', zh: '少糖。', py: 'Shǎo táng.' },
+  { vi: 'Có thực đơn không?', zh: '有菜单吗？', py: 'Yǒu càidān ma?' },
+  { vi: 'Tổng cộng bao nhiêu tiền?', zh: '一共多少钱？', py: 'Yígòng duōshao qián?' },
+  { vi: 'Gói mang về.', zh: '打包。', py: 'Dǎbāo.', alt: ['带走。'] },
+  { vi: 'Món này rất ngon!', zh: '这个菜很好吃！', py: 'Zhège cài hěn hǎochī!' },
+]} />
