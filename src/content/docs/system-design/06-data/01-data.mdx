@@ -161,9 +161,9 @@ quay lại nhất.
 <Quiz
   q="Bảng events, khoá shard là timestamp, chia theo khoảng. Vấn đề là gì?"
   options={[
-    'Không có vấn đề',
-    'Mọi lệnh ghi mới có timestamp gần nhau, nên dồn vào shard cuối cùng: một shard nóng, các shard khác rảnh',
-    'Không truy vấn theo khoảng được',
+    'Không có vấn đề gì nếu chia đều theo thời gian',
+    'Mọi lệnh ghi mới dồn vào shard cuối: một shard nóng',
+    'Không thể truy vấn theo khoảng thời gian nữa, vì dữ liệu nằm rải ở nhiều shard',
   ]}
   answer={1}
 >

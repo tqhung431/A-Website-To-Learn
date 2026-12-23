@@ -172,9 +172,9 @@ không có (khoá băm lớn hơn mọi điểm), vòng **quay về** điểm đ
 <Quiz
   q="Ở tải 30 %, round robin cho p99 hơn 21 giây. Thêm 8 server bình thường (16 server, vẫn một server chậm) có sửa được không?"
   options={[
-    'Có, vì tải mỗi server giảm một nửa',
-    'Chưa chắc: server chậm vẫn nhận 1/16 tải; nó chỉ ổn nếu phần đó dưới sức chứa 0,1 request/ms của nó',
-    'Không bao giờ',
+    'Có, vì tải mỗi server giảm một nửa, kể cả server chậm',
+    'Chưa chắc: server chậm vẫn nhận 1/16 tải, phải dưới sức chứa của nó',
+    'Không bao giờ, vì round robin luôn hỏng khi có ít nhất một server chậm trong cụm',
   ]}
   answer={1}
 >
@@ -185,9 +185,9 @@ chậm nhất. Giải pháp đúng là dùng bộ chọn biết tải, hoặc lo
 <Quiz
   q="Vòng băm có 5 server × 200 virtual node. Bỏ server cache-2. Các khoá của cache-2 đi đâu?"
   options={[
-    'Tất cả tới server kế tiếp trên vòng của cache-2',
-    'Mỗi khoá tới server sở hữu điểm kế tiếp sau điểm của cache-2 mà nó thuộc về; với 200 virtual node, chúng chia khá đều cho bốn server còn lại',
-    'Mọi khoá trong vòng được chia lại',
+    'Tất cả tới server đứng ngay sau cache-2 trên vòng',
+    'Mỗi khoá tới điểm kế tiếp của nó; chúng chia khá đều cho bốn server',
+    'Mọi khoá trong vòng được băm lại và chia lại, kể cả khoá của bốn server còn lại',
   ]}
   answer={1}
 >

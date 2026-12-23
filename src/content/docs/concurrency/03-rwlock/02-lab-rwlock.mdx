@@ -244,7 +244,7 @@ thật, `std::sync::RwLock<T>`, sở hữu dữ liệu và trả về guard, nê
   q="Khi writer nhả khoá và không còn writer nào chờ, tại sao broadcast(readers_ok) mà không signal?"
   options={[
     'Vì broadcast nhanh hơn signal khi có nhiều luồng đang chờ',
-    'Vì signal không dùng được khi lock có hai condition variable',
+    'Vì signal không dùng được khi lock có hai condition variable, chỉ broadcast mới chọn đúng biến',
     'Vì mọi reader đang chờ đều vào được cùng lúc; signal chỉ đánh thức một, số còn lại ngủ mãi',
   ]}
   answer={2}

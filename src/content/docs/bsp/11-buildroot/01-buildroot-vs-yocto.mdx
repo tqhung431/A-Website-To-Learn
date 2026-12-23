@@ -172,7 +172,12 @@ cách đóng gói là khác.
 
 <Quiz
   q="Trong Buildroot, bạn bỏ chọn BR2_PACKAGE_HTOP rồi chạy make. Kết quả?"
-  options={['htop bị xoá khỏi image', 'htop vẫn còn trong output/target và image; muốn sạch phải make clean all', 'make báo lỗi', 'htop bị đổi tên']}
+  options={[
+    'htop bị xoá khỏi image ở lần make sau',
+    'htop vẫn còn; muốn sạch phải make clean all',
+    'make báo lỗi phụ thuộc',
+    'htop bị đổi tên',
+  ]}
   answer={1}
 >
 Buildroot cài file thẳng vào `output/target/` và không ghi lại file nào thuộc package nào, nên không gỡ được. Đây là
@@ -181,7 +186,12 @@ khác biệt lớn với Yocto, nơi image được ghép lại từ gói mỗi 
 
 <Quiz
   q="Tương đương của layer Yocto trong Buildroot là gì?"
-  options={['Thư mục output/', 'BR2_EXTERNAL: một thư mục ngoài cây Buildroot chứa package, defconfig và file board của bạn', 'File .config', 'Thư mục dl/']}
+  options={[
+    'Thư mục output/ của bản build, nơi mọi thứ được sinh ra',
+    'BR2_EXTERNAL: cây riêng chứa package và defconfig',
+    'File .config ở gốc cây Buildroot',
+    'Thư mục dl/ chứa nguồn đã tải',
+  ]}
   answer={1}
 >
 BR2_EXTERNAL cho phép giữ mọi tuỳ biến bên ngoài cây Buildroot, để nâng cấp Buildroot mà không phải trộn lại thay đổi.
@@ -189,7 +199,12 @@ BR2_EXTERNAL cho phép giữ mọi tuỳ biến bên ngoài cây Buildroot, đ�
 
 <Quiz
   q="Vì sao Buildroot không khuyến khích make -j8 ở cấp cao nhất?"
-  options={['Vì Make không hỗ trợ -j', 'Vì Buildroot build tuần tự từng package, song song bên trong package (BR2_JLEVEL); build song song nhiều package chỉ được hỗ trợ khi bật BR2_PER_PACKAGE_DIRECTORIES', 'Vì máy sẽ quá nóng', 'Vì -j làm hỏng toolchain']}
+  options={[
+    'Vì Make của Buildroot không hỗ trợ cờ -j ở cấp cao nhất',
+    'Buildroot song song bên trong package (BR2_JLEVEL)',
+    'Vì máy build sẽ quá nóng',
+    'Vì -j làm hỏng toolchain',
+  ]}
   answer={1}
 >
 Các package cài chung vào `host/` và `target/`. Build song song nhiều package cùng lúc có thể gây xung đột,

@@ -191,7 +191,12 @@ của toolchain ARM64 ở `/usr/aarch64-linux-gnu/`. Yocto tự tạo sysroot ri
 
 <Quiz
   q="Một chương trình chạy trên board báo '-sh: ./app: not found' dù 'ls' thấy rõ file app. Nguyên nhân phổ biến nhất?"
-  options={['File bị ẩn', 'Rootfs thiếu dynamic loader/thư viện mà app cần (ví dụ app build với glibc, rootfs dùng musl)', 'Thiếu quyền root', 'Kernel quá cũ']}
+  options={[
+    'File bị ẩn bởi thuộc tính của filesystem',
+    'Rootfs thiếu dynamic loader hoặc thư viện mà app cần',
+    'Thiếu quyền root để chạy file trong thư mục hiện tại',
+    'Kernel quá cũ, không chạy được file ELF 64 bit của chương trình mới',
+  ]}
   answer={1}
 >
 Thông báo `not found` ở đây là về *interpreter* (`/lib/ld-linux-...`) chứ không phải file app.
@@ -201,7 +206,12 @@ rồi kiểm tra rootfs có những file đó không.
 
 <Quiz
   q="Trong tên 'arm-none-eabi-gcc', chữ 'none' cho biết điều gì?"
-  options={['Không có tối ưu', 'Target không có hệ điều hành (bare-metal), dùng cho vi điều khiển', 'Không có thư viện C', 'Không hỗ trợ dấu chấm động']}
+  options={[
+    'Không bật tối ưu nào',
+    'Target không có hệ điều hành (bare-metal)',
+    'Không kèm thư viện C nào, kể cả newlib',
+    'Không hỗ trợ dấu chấm động bằng phần cứng FPU',
+  ]}
   answer={1}
 >
 Phần thứ hai của triplet là hệ điều hành target. `none` = bare-metal (STM32, nRF...). Toolchain

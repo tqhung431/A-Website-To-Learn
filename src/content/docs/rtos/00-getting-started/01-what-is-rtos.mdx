@@ -151,9 +151,9 @@ Thời gian thực là về **chặn trên**, không phải trung bình. A đôi
 <Quiz
   q="Reset_Handler quên xoá .bss. Trên QEMU chương trình chạy đúng, trên board thật thì không. Vì sao?"
   options={[
-    'QEMU tự chạy code khởi động của C',
-    'RAM của QEMU bắt đầu bằng 0, nên biến .bss tình cờ đúng; RAM thật lúc bật nguồn chứa giá trị bất kỳ',
-    'Board thật có MMU',
+    'QEMU tự chạy code khởi động của thư viện C, nên .bss được xoá hộ',
+    'RAM của QEMU bắt đầu bằng 0; RAM thật lúc bật nguồn chứa giá trị bất kỳ',
+    'Board thật có cache dữ liệu, nên biến .bss đọc ra giá trị cũ còn nằm trong cache',
   ]}
   answer={1}
 >
@@ -164,9 +164,9 @@ bạn, để giả lập RAM thật và làm lỗi lộ ra.
 <Quiz
   q="Vì sao FreeRTOS đổi task trong PendSV, một exception có ưu tiên thấp nhất, thay vì đổi ngay trong ngắt SysTick?"
   options={[
-    'Vì SysTick không được phép đọc thanh ghi',
-    'Để context switch chỉ chạy khi không còn ngắt nào đang xử lý, nên không cắt ngang một ISR và chỉ đổi một lần dù nhiều ngắt cùng yêu cầu',
-    'Vì PendSV nhanh hơn',
+    'Vì trong ngắt SysTick không được phép đọc hay ghi thanh ghi PSP',
+    'Để đổi task chỉ khi không còn ngắt nào đang chạy, và chỉ đổi một lần',
+    'Vì PendSV có ít lệnh hơn, nên đổi task trong đó nhanh hơn',
   ]}
   answer={1}
 >

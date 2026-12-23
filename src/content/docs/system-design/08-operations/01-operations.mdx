@@ -142,9 +142,9 @@ một vùng trên staging, thử khôi phục từ backup mỗi quý. Backup ch�
 <Quiz
   q="Vì sao không cảnh báo khi CPU > 90 %?"
   options={[
-    'CPU không quan trọng',
-    'Đó là nguyên nhân, không phải triệu chứng: CPU 90 % có thể không ảnh hưởng ai (batch job), còn người dùng có thể đang lỗi với CPU 20 % (database chết). Cảnh báo theo SLI; dùng CPU khi tìm nguyên nhân và để lên kế hoạch sức chứa',
-    'Vì CPU luôn ở 90 %',
+    'CPU không quan trọng với người dùng',
+    'Đó là nguyên nhân, không phải triệu chứng; cảnh báo theo SLI',
+    'Vì CPU của server luôn ở quanh 90 % nên cảnh báo sẽ kêu suốt ngày',
   ]}
   answer={1}
 >
@@ -154,7 +154,11 @@ như đĩa sẽ đầy trong 4 giờ.
 
 <Quiz
   q="Một sự cố làm 5 % request lỗi (burn rate 50). Với cảnh báo 1 giờ/5 phút > 14,4, sau bao lâu thì page?"
-  options={['Ngay lập tức', 'Khoảng 17 phút: burn rate trung bình trên 1 giờ đạt 14,4 khi 50 × t / 60 > 14,4', '1 giờ']}
+  options={[
+    'Ngay lập tức',
+    'Khoảng 17 phút',
+    '1 giờ',
+  ]}
   answer={1}
 >
 Lỗi càng nặng thì page càng nhanh: 100 % lỗi (burn rate 1000) page sau chưa tới một phút. Đó là thiết kế: thời gian phát

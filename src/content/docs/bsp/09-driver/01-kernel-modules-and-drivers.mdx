@@ -262,7 +262,12 @@ Ngoài `/dev`, driver thường xuất các giá trị đơn giản qua **sysfs*
 
 <Quiz
   q={'DT có node compatible = "elab,mylab-dev", driver khai báo .compatible = "elab,mylab_dev". Nạp module xong, chuyện gì xảy ra?'}
-  options={['Kernel báo lỗi không khớp', 'Module nạp thành công nhưng probe() không bao giờ được gọi, và không có thông báo lỗi nào', 'Kernel panic', 'Kernel tự sửa tên cho khớp']}
+  options={[
+    'Kernel báo lỗi không khớp tên compatible trong dmesg rồi từ chối nạp module',
+    'Module nạp được nhưng probe() không bao giờ chạy, không báo lỗi',
+    'Kernel panic khi nạp module',
+    'Kernel tự sửa tên cho khớp',
+  ]}
   answer={1}
 >
 So khớp `compatible` là so chuỗi chính xác. Không khớp nghĩa là device và driver đơn giản không gặp nhau. Mẹo debug:
@@ -271,7 +276,12 @@ xem `/sys/bus/platform/devices/<tên>/driver`: không có symlink này là thi�
 
 <Quiz
   q="Recipe kernel module có inherit module. Makefile của bạn ghi cứng KDIR := /lib/modules/$(shell uname -r)/build. Vì sao sai?"
-  options={['Không sai', 'Vì như vậy là build với kernel của máy host x86 chứ không phải kernel của MACHINE; phải dùng $(KERNEL_SRC) do module.bbclass truyền vào', 'Vì uname không có trong Yocto', 'Vì cần quyền root']}
+  options={[
+    'Không sai, vì kernel của host cũng có header arm64',
+    'Đó là kernel của host, không phải của MACHINE; dùng $(KERNEL_SRC)',
+    'Vì uname không có trong môi trường Yocto',
+    'Vì cần quyền root',
+  ]}
   answer={1}
 >
 Lệnh `make` chạy trên host. `uname -r` trả về kernel của host, sai cả kiến trúc lẫn cấu hình. `module.bbclass`
@@ -280,7 +290,12 @@ truyền `KERNEL_SRC=${STAGING_KERNEL_DIR}` để build với đúng kernel củ
 
 <Quiz
   q="Vì sao trong write() phải dùng copy_from_user() thay vì memcpy(kbuf, buf, n)?"
-  options={['copy_from_user nhanh hơn', 'buf là địa chỉ trong không gian tiến trình, có thể không hợp lệ; copy_from_user kiểm tra và trả lỗi thay vì làm kernel crash hoặc tạo lỗ hổng bảo mật', 'memcpy không có trong kernel', 'Để tương thích 32 bit']}
+  options={[
+    'copy_from_user nhanh hơn memcpy với vùng nhỏ hơn một trang',
+    'buf là địa chỉ user space, có thể không hợp lệ; copy_from_user kiểm tra',
+    'memcpy không có trong kernel',
+    'Để tương thích với tiến trình 32 bit',
+  ]}
   answer={1}
 >
 Một ứng dụng lỗi (hoặc độc hại) có thể truyền con trỏ vào vùng nhớ kernel. Đọc thẳng là lỗ hổng bảo mật

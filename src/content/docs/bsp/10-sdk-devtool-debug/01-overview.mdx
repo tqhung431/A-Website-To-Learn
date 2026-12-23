@@ -170,7 +170,12 @@ Máy ảo QEMU không mô phỏng đầy đủ bộ đếm hiệu năng phần c
 
 <Quiz
   q="Nhóm ứng dụng build bằng aarch64-linux-gnu-gcc của Ubuntu, chương trình báo 'version GLIBC_2.39 not found' trên target. Cách sửa đúng?"
-  options={['Copy glibc của Ubuntu lên target', 'Dùng SDK sinh từ chính image (populate_sdk): compiler và sysroot khớp phiên bản glibc của target', 'Link tĩnh mọi thứ', 'Nâng cấp Yocto']}
+  options={[
+    'Copy glibc của Ubuntu lên target',
+    'Dùng SDK sinh từ chính image: sysroot khớp glibc của target',
+    'Link tĩnh mọi thứ',
+    'Nâng cấp Yocto lên bản có glibc mới hơn của Ubuntu, để hai bản khớp nhau',
+  ]}
   answer={1}
 >
 Chương trình đòi phiên bản glibc của máy build. SDK được tạo từ image nên sysroot có đúng glibc của target. Link
@@ -179,7 +184,12 @@ tĩnh đôi khi chạy được nhưng chỉ che giấu vấn đề và vướng
 
 <Quiz
   q="Recipe u-boot đang trong workspace của devtool. Bạn chạy bitbake mylab-image (không phải devtool build). U-Boot trong image build từ đâu?"
-  options={['Từ mã nguồn gốc trong SRC_URI', 'Từ workspace/sources/u-boot, vì workspace là một layer chứa bbappend dùng externalsrc', 'bitbake báo lỗi', 'Ngẫu nhiên']}
+  options={[
+    'Từ mã nguồn gốc trong SRC_URI, vì bitbake bỏ qua workspace',
+    'Từ workspace/sources/u-boot, qua bbappend externalsrc',
+    'bitbake báo lỗi',
+    'Ngẫu nhiên',
+  ]}
   answer={1}
 >
 Workspace là một layer thật trong `bblayers.conf`. Bbappend trong đó trỏ recipe tới mã của bạn, nên mọi lệnh bitbake
@@ -188,7 +198,12 @@ Workspace là một layer thật trong `bblayers.conf`. Bbappend trong đó tr�
 
 <Quiz
   q="Vì sao debug từ xa bằng gdbserver thay vì chạy gdb trên target?"
-  options={['gdb không chạy được trên ARM', 'gdbserver rất nhỏ; symbol, mã nguồn và phần xử lý nặng nằm trên host, nên target có thể giữ file đã strip', 'gdbserver nhanh hơn CPU', 'Để không cần mạng']}
+  options={[
+    'gdb không chạy được trên CPU ARM',
+    'gdbserver nhỏ; symbol và mã nguồn ở trên host',
+    'gdbserver chạy nhanh hơn gdb trên CPU của target',
+    'Để không cần mạng',
+  ]}
   answer={1}
 >
 Target thường ít RAM và bộ nhớ. Debug từ xa chỉ cần một chương trình nhỏ trên target. Host có đủ symbol (từ SDK hoặc

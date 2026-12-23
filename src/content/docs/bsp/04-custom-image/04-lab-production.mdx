@@ -212,7 +212,12 @@ riêng cho từng thiết bị lúc sản xuất (provisioning).
 
 <Quiz
   q="Bạn chỉ comment dòng debug-tweaks và build lại. Vì sao không đăng nhập root được nữa?"
-  options={['Vì root bị xoá', 'Vì Yocto khoá mật khẩu rỗng của root khi không có empty-root-password/debug-tweaks, mà ta chưa đặt mật khẩu nào', 'Vì SSH bị tắt', 'Vì systemd chặn root']}
+  options={[
+    'Vì tài khoản root bị xoá khỏi /etc/passwd của image',
+    'Yocto khoá mật khẩu rỗng của root',
+    'Vì SSH bị tắt cùng debug-tweaks',
+    'Vì systemd chặn đăng nhập root',
+  ]}
   answer={1}
 >
 `rootfs-postcommands.bbclass` chạy `zap_empty_root_password` khi image không có `debug-tweaks` hay
@@ -221,7 +226,12 @@ riêng cho từng thiết bị lúc sản xuất (provisioning).
 
 <Quiz
   q="Vì sao viết \$6\$... thay vì $6$... trong recipe?"
-  options={['Vì Yocto không hỗ trợ SHA-512', 'Để BitBake và shell không hiểu $ là ký hiệu mở rộng biến, giữ nguyên hash', 'Để mã hoá thêm một lần', 'Chỉ là quy ước trình bày']}
+  options={[
+    'Vì Yocto không hỗ trợ hash SHA-512',
+    'Để BitBake và shell không mở rộng $ như biến',
+    'Để hash được mã hoá thêm một lần',
+    'Chỉ là quy ước trình bày, để dễ đọc hơn, không ảnh hưởng tới kết quả',
+  ]}
   answer={1}
 >
 Không escape, một phần hash sẽ bị coi như tên biến và bị thay bằng chuỗi rỗng — hash sai, không ai đăng nhập được.

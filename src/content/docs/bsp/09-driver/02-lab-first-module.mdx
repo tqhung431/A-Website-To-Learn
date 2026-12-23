@@ -286,7 +286,12 @@ Lab dùng máy `mylab-qemu` (Lab 8.1) và image `mylab-image-dev` (Lab 4.4: có 
 
 <Quiz
   q="Bạn dùng modprobe thay vì insmod. Lợi ích chính là gì?"
-  options={['modprobe nhanh hơn', 'modprobe nạp theo tên, tự nạp module phụ thuộc trước và đọc tham số trong modprobe.d; insmod chỉ nạp một file', 'insmod không có trong Yocto', 'modprobe không cần quyền root']}
+  options={[
+    'modprobe nạp nhanh hơn insmod vì có cache',
+    'Nạp theo tên và tự nạp module phụ thuộc',
+    'insmod không có trong Yocto',
+    'modprobe không cần quyền root',
+  ]}
   answer={1}
 >
 `modprobe` dùng các file `modules.dep` và `modules.alias` do `depmod` tạo ra, cùng cấu hình trong `modprobe.d/`.
@@ -295,7 +300,12 @@ Lab dùng máy `mylab-qemu` (Lab 8.1) và image `mylab-image-dev` (Lab 4.4: có 
 
 <Quiz
   q="Module file mylab-hello.ko. Câu nào ĐÚNG?"
-  options={['lsmod hiện mylab-hello', 'Thư mục sysfs là /sys/module/mylab_hello và lsmod hiện mylab_hello', 'Phải rmmod mylab-hello.ko', 'Tên module do recipe quyết định']}
+  options={[
+    'lsmod hiện mylab-hello, đúng như tên file',
+    'sysfs và lsmod dùng tên mylab_hello',
+    'Phải gỡ bằng rmmod mylab-hello.ko',
+    'Tên module do recipe quyết định qua PN',
+  ]}
   answer={1}
 >
 Kbuild đổi `-` thành `_` trong tên module. Các lệnh kmod (`modprobe`, `rmmod`) chấp nhận cả hai cách viết, nhưng
@@ -304,7 +314,12 @@ Kbuild đổi `-` thành `_` trong tên module. Các lệnh kmod (`modprobe`, `r
 
 <Quiz
   q="Vì sao module được đóng gói với PACKAGE_ARCH = MACHINE_ARCH (thư mục mylab_qemu-poky-linux) chứ không phải cortexa57?"
-  options={['Vì module to', 'Vì module chỉ dùng được với đúng kernel (cấu hình, phiên bản) của một máy, không dùng chung được cho mọi CPU Cortex-A57', 'Vì module viết bằng C', 'Ngẫu nhiên']}
+  options={[
+    'Vì module to hơn giới hạn kích thước của gói theo tune CPU',
+    'Module chỉ dùng được với đúng kernel của một máy',
+    'Vì module viết bằng C',
+    'Ngẫu nhiên, do thứ tự parse recipe',
+  ]}
   answer={1}
 >
 Hai máy cùng CPU có thể có kernel khác hẳn nhau. `module-base.bbclass` đặt `PACKAGE_ARCH = "${MACHINE_ARCH}"` để

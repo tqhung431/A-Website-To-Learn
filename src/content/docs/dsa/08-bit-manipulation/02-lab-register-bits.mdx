@@ -323,8 +323,8 @@ Khác với bản C:
   q="Thread và IRQ handler cùng gọi gpio_set_function cho hai chân khác nhau trong cùng GPFSEL1. Có vấn đề gì?"
   options={[
     'Không, hai chân dùng hai trường khác nhau',
-    'Có: cả hai đọc, sửa, ghi cùng một thanh ghi; nếu IRQ chen giữa đọc và ghi của thread, thay đổi của IRQ bị ghi đè',
-    'Có, nhưng chỉ trên CPU đa nhân',
+    'Có: cả hai đọc-sửa-ghi cùng một thanh ghi',
+    'Có, nhưng chỉ trên CPU đa nhân, khi IRQ chạy ở lõi khác thread',
   ]}
   answer={1}
 >

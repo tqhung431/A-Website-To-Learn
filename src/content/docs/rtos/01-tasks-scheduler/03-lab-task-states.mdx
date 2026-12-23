@@ -257,9 +257,9 @@ Hàm cần `configUSE_TRACE_FACILITY 1` — đã bật trong `../common/freertos
 <Quiz
   q="usStackHighWaterMark của một task là 20 trên Cortex-M3. Task đó còn bao nhiêu byte trống ở điểm sâu nhất?"
   options={[
-    '20 byte',
-    '80 byte: đơn vị là StackType_t, mỗi word 4 byte',
-    'Không biết được',
+    '20 byte: hàm trả về số byte',
+    '80 byte: đơn vị là word 4 byte',
+    '40 byte: đơn vị là half-word',
   ]}
   answer={1}
 >
@@ -270,9 +270,9 @@ Hàm cần `configUSE_TRACE_FACILITY 1` — đã bật trong `../common/freertos
 <Quiz
   q="Vì sao high-water mark chỉ là chặn dưới của nhu cầu stack, chứ không phải con số an toàn?"
   options={[
-    'Vì kernel đo sai',
-    'Nó chỉ thấy đường chạy đã xảy ra; một nhánh hiếm (lỗi, ngắt lồng nhau, input lớn) chưa chạy có thể sâu hơn',
-    'Vì stack co lại theo thời gian',
+    'Vì kernel chỉ đo stack lúc task được tạo và lúc xoá, không đo trong lúc task chạy',
+    'Nó chỉ thấy đường chạy đã xảy ra; một nhánh hiếm có thể sâu hơn',
+    'Vì stack co lại theo thời gian, nên con số giảm dần',
   ]}
   answer={1}
 >

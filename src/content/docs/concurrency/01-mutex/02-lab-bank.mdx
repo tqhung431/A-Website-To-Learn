@@ -244,7 +244,7 @@ giây với thông báo `did not finish in 30 s: a deadlock, or a thread waiting
 <Quiz
   q="std::scoped_lock(a.m, b.m) và cách 'khoá chỉ số nhỏ trước' đều tránh được deadlock trong transfer. Vì sao bank_total vẫn nên dùng thứ tự chỉ số?"
   options={[
-    'Vì scoped_lock chậm hơn hẳn khi khoá nhiều hơn hai mutex',
+    'Vì scoped_lock chậm hơn hẳn khi khoá nhiều mutex, do nó thử khoá rồi nhả lại nhiều lần trước khi giữ được hết',
     'Vì total giữ N khoá một lúc, và chỉ thứ tự toàn cục bảo đảm không tạo vòng chờ với mọi transfer',
     'Vì scoped_lock không dùng được trong một hàm thành viên const',
   ]}

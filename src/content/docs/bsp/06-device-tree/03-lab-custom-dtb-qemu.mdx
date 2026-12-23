@@ -301,7 +301,12 @@ tiền xử lý + biên dịch + deploy DTB, có sẵn đường dẫn include c
 
 <Quiz
   q="DTB có node LED đúng nhưng /sys/class/leds trống. Nguyên nhân hợp lý nhất?"
-  options={['DTB sai cú pháp', 'Kernel thiếu driver (LEDS_GPIO hoặc driver của bộ GPIO) nên không có gì probe node đó', 'Thiếu quyền root', 'LED không có thật']}
+  options={[
+    'DTB sai cú pháp ở node LED, nên kernel bỏ qua cả node đó',
+    'Kernel thiếu driver nên không ai probe node đó',
+    'Thiếu quyền root để đọc sysfs',
+    'LED không có thật trên board QEMU',
+  ]}
   answer={1}
 >
 Device tree chỉ mô tả phần cứng. Cần cả driver khớp `compatible` (`gpio-leds`) và driver của bộ điều khiển GPIO
@@ -310,7 +315,12 @@ mà LED tham chiếu. Thiếu một trong hai là không có thiết bị.
 
 <Quiz
   q="Vì sao dùng &{/pl061@9030000} thay vì ghi thẳng phandle 0x8007?"
-  options={['Vì 0x8007 không hợp lệ', 'Vì phandle là số do công cụ gán, có thể khác giữa các phiên bản QEMU; tham chiếu theo đường dẫn để dtc tự điền đúng số', 'Vì dtc không chấp nhận số hex', 'Không có lý do']}
+  options={[
+    'Vì 0x8007 vượt quá giá trị phandle lớn nhất mà dtc cho phép',
+    'Phandle do công cụ gán và có thể đổi',
+    'Vì dtc không chấp nhận số hex',
+    'Không có lý do kỹ thuật',
+  ]}
   answer={1}
 >
 Ghi cứng phandle làm DTS "gãy" âm thầm khi DTB gốc được sinh lại. Tham chiếu theo label hoặc đường dẫn luôn đúng.
@@ -318,7 +328,12 @@ Ghi cứng phandle làm DTS "gãy" âm thầm khi DTB gốc được sinh lại.
 
 <Quiz
   q="Vì sao phải trích DTB gốc bằng runqemu thay vì gọi qemu-system-aarch64 bằng tay với tham số tuỳ ý?"
-  options={['Vì runqemu nhanh hơn', 'Để DTB khớp đúng phiên bản QEMU, số CPU và cấu hình máy mà runqemu thực sự dùng khi boot', 'Vì qemu tay không có dumpdtb', 'Vì cần quyền root']}
+  options={[
+    'Vì runqemu nhanh hơn gọi tay',
+    'Để DTB khớp đúng cấu hình máy mà runqemu thật sự dùng',
+    'Vì qemu gọi tay không có tuỳ chọn dumpdtb để xuất DTB ra file',
+    'Vì cần quyền root',
+  ]}
   answer={1}
 >
 Ví dụ số node `cpu@N` phụ thuộc `-smp`. DTB không khớp cấu hình máy ảo có thể khiến kernel thấy sai phần cứng.

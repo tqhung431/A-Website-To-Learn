@@ -187,9 +187,9 @@ mean_in_flight(pairs) -> float     # số request trung bình trong hệ thống
 <Quiz
   q="Một benchmark vòng lặp với 1 client báo p99 = 12 ms. Production cùng phiên bản, cùng tải trung bình, lại báo p99 = 900 ms. Lý do nào hợp lý nhất?"
   options={[
-    'Mạng production chậm hơn',
-    'Benchmark là hệ đóng: khi server dừng, benchmark cũng dừng và không đo được những request lẽ ra phải chờ; người dùng thật là hệ mở',
-    'Histogram ở production sai',
+    'Mạng production chậm hơn mạng nội bộ dùng để benchmark',
+    'Benchmark là hệ đóng: khi server dừng, nó cũng dừng và không đo request lẽ ra phải chờ',
+    'Histogram ở production sai vì gộp dữ liệu từ nhiều server có đồng hồ lệch nhau',
   ]}
   answer={1}
 >
@@ -199,7 +199,12 @@ người đến trong lúc dừng đều phải chờ.
 
 <Quiz
   q="Server một worker, mỗi request mất đúng 10 ms, request đến đều mỗi 20 ms. Sau một lần dừng 2 giây, mất khoảng bao lâu để hàng đợi về 0?"
-  options={['Ngay lập tức', 'Khoảng 2 giây nữa', '10 ms', 'Không bao giờ']}
+  options={[
+    'Ngay lập tức',
+    'Khoảng 2 giây nữa',
+    '10 ms',
+    'Không bao giờ: hàng đợi cứ dài mãi',
+  ]}
   answer={1}
 >
 Trong lúc dừng, khoảng 100 request dồn lại. Sau đó server xử lý 100 request/s nhưng vẫn có 50 request/s mới đến: hàng

@@ -332,7 +332,12 @@ có board. Kỹ năng đọc BSP layer của hãng mới là phần quan trọng
 
 <Quiz
   q="Vì sao build cho raspberrypi4-64 gần như phải build lại từ đầu, dù dùng chung SSTATE_DIR với build-qemu?"
-  options={['Vì meta-raspberrypi tắt sstate', 'Vì tune là cortexa72 thay vì cortexa57, nên chữ ký của mọi gói theo tune thay đổi', 'Vì DL_DIR khác', 'Vì thư mục build khác']}
+  options={[
+    'Vì meta-raspberrypi tắt sstate cho mọi recipe của nó',
+    'Tune là cortexa72 thay vì cortexa57, nên chữ ký đổi',
+    'Vì DL_DIR khác',
+    'Vì thư mục build khác',
+  ]}
   answer={1}
 >
 Sstate tái sử dụng theo chữ ký. Gói theo tune mang cờ biên dịch `-mcpu=cortex-a72`, khác với `cortex-a57`, nên là
@@ -341,7 +346,12 @@ kết quả khác. Chỉ công cụ native (chạy trên host) là dùng lại �
 
 <Quiz
   q="Trên Raspberry Pi 4 không có U-Boot (mặc định), ai nạp DTB và kernel vào RAM?"
-  options={['Boot ROM', 'Firmware GPU start4.elf, theo config.txt', 'Kernel tự nạp', 'systemd']}
+  options={[
+    'Boot ROM của SoC BCM2711',
+    'Firmware GPU start4.elf, theo config.txt',
+    'Kernel tự nạp chính nó từ thẻ nhớ',
+    'systemd-boot',
+  ]}
   answer={1}
 >
 Firmware GPU đọc `config.txt`, nạp DTB phù hợp với board, áp các overlay, chèn `cmdline.txt` vào DT, rồi nạp
@@ -350,7 +360,12 @@ Firmware GPU đọc `config.txt`, nạp DTB phù hợp với board, áp các ove
 
 <Quiz
   q="Cáp USB-TTL có 4 dây: GND, TXD, RXD, VCC(5V). Nối đúng với Pi 4 là gì?"
-  options={['GND–GND, TXD–TXD(chân 8), RXD–RXD(chân 10), VCC–5V', 'GND–chân 6, TXD cáp–chân 10 (RXD Pi), RXD cáp–chân 8 (TXD Pi), không nối VCC', 'Chỉ cần nối TXD và RXD', 'Nối VCC để cấp nguồn cho Pi thay cho USB-C']}
+  options={[
+    'GND–GND, TXD–TXD (chân 8), RXD–RXD (chân 10), VCC–5V',
+    'GND–chân 6, TXD cáp–chân 10, RXD cáp–chân 8, không nối VCC',
+    'Chỉ cần nối TXD và RXD, GND là tuỳ chọn',
+    'Nối VCC để cấp nguồn cho Pi thay cho cổng USB-C',
+  ]}
   answer={1}
 >
 Tín hiệu truyền của bên này là tín hiệu nhận của bên kia. GND chung là bắt buộc. VCC của cáp không dùng (và

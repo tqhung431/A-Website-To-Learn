@@ -173,9 +173,9 @@ Mọi kênh ở đây đều có bản `FromISR` để gọi từ ngắt — đ�
 <Quiz
   q="Task A (ưu tiên 2) gửi vào queue mà task B (ưu tiên 3) đang chờ nhận. Dòng code ngay sau xQueueSend của A chạy khi nào?"
   options={[
-    'Ngay sau khi xQueueSend trả về, trước khi B chạy',
-    'Sau khi B nhận, xử lý và lại Blocked: xQueueSend đánh thức B, B cao hơn nên chiếm quyền ngay bên trong lời gọi',
-    'Ở tick tiếp theo',
+    'Ngay sau khi xQueueSend trả về, trước khi B được chạy',
+    'Sau khi B nhận và lại chờ: B chiếm quyền ngay trong lời gọi',
+    'Ở tick tiếp theo, khi scheduler chạy lại và thấy B đã sẵn sàng',
   ]}
   answer={1}
 >
@@ -186,9 +186,9 @@ thiết lập A có độ sâu queue tối đa bằng 0.
 <Quiz
   q="Bên gửi tạo 10 mẫu mỗi 10 ms. Bên nhận xử lý một mẫu mất 1,2 ms. Queue nên dài bao nhiêu?"
   options={[
-    '10 là đủ',
-    '100 cho chắc',
-    'Không độ dài nào đủ: bên nhận cần 12 ms cho 10 ms dữ liệu, queue sẽ đầy dần. Phải làm bên nhận nhanh hơn, giảm tốc bên gửi, hoặc chấp nhận bỏ mẫu',
+    '10 là đủ, vì bên gửi chỉ tạo 10 mẫu mỗi đợt',
+    '100 cho chắc, để chịu được 10 đợt liên tiếp',
+    'Không độ dài nào đủ: bên nhận chậm hơn bên gửi',
   ]}
   answer={2}
 >
@@ -199,9 +199,9 @@ trì hoãn thời điểm mất dữ liệu.
 <Quiz
   q="Một message buffer 64 byte trên Cortex-M3. Bạn gửi bản tin 30 byte, rồi bản tin 30 byte thứ hai mà chưa ai nhận. Lần gửi thứ hai thế nào?"
   options={[
-    'Thành công: 60 < 64',
-    'Phải chờ (hoặc thất bại nếu timeout 0): mỗi bản tin chiếm 30 + 4 byte độ dài, hai bản tin cần 68 byte',
-    'Ghi 26 byte đầu, phần còn lại bị cắt',
+    'Thành công: 60 byte vẫn nhỏ hơn dung lượng 64 byte',
+    'Phải chờ: mỗi bản tin tốn thêm 4 byte độ dài, cần 68 byte',
+    'Ghi được 26 byte đầu của bản tin thứ hai, phần còn lại bị cắt',
   ]}
   answer={1}
 >

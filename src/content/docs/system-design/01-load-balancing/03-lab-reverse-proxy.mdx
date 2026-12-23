@@ -235,10 +235,10 @@ chờ 10 giây.
 <Quiz
   q="Backend A trả lời GET /healthz bằng 200, nhưng mọi request thật đều 500 vì database của nó mất kết nối. Cơ chế nào trong lab loại A?"
   options={[
-    'Health check chủ động',
-    'Outlier detection: eject_after lỗi 5xx liên tiếp của request thật loại A trong eject_for giây',
-    'Draining',
-    'Không cơ chế nào',
+    'Health check chủ động gọi /healthz mỗi vài giây',
+    'Outlier detection: lỗi 5xx liên tiếp của request thật loại A',
+    'Draining, khi LB thấy A trả lỗi',
+    'Không cơ chế nào, vì A vẫn trả 200 cho mọi lần health check',
   ]}
   answer={1}
 >

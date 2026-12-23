@@ -200,9 +200,9 @@ void  *trace_task_at(TickType_t t);   /* task của sự kiện CUỐI có tick 
 <Quiz
   q="Trong biểu đồ, log_a cần 4 ms CPU nhưng từ lúc bắt đầu (tick 7) tới lúc xong (cuối tick 15) mất 9 tick. Vì sao?"
   options={[
-    'work_ms đo sai',
-    'log_a chia CPU với log_b (time slicing) và bị ctrl chiếm quyền ở tick 10–11, nên chỉ chạy ở 4 trong 9 tick đó',
-    'Tick bị chậm khi có nhiều task',
+    'work_ms đo sai khi có nhiều task cùng chạy',
+    'log_a chia CPU với log_b và bị ctrl chiếm quyền ở tick 10–11',
+    'Tick bị kéo dài khi có nhiều task ở trạng thái Ready',
   ]}
   answer={1}
 >
@@ -213,9 +213,9 @@ thời gian thực ở Module 8.
 <Quiz
   q="Vì sao tìm kiếm nhị phân dùng được trên mảng sự kiện mà không cần sắp xếp?"
   options={[
-    'Vì FreeRTOS sắp xếp hộ',
-    'Sự kiện được ghi theo thứ tự thời gian, và tick không bao giờ giảm (trong 49 ngày đầu với tick 32 bit, 1 kHz), nên mảng tự nhiên đã sắp xếp',
-    'Vì tìm kiếm nhị phân không cần mảng sắp xếp',
+    'Vì FreeRTOS tự sắp xếp lại mảng sự kiện mỗi lần trace ghi thêm một phần tử',
+    'Sự kiện được ghi theo thời gian và tick không giảm, nên mảng đã sắp sẵn',
+    'Vì tìm kiếm nhị phân vẫn cho kết quả đúng trên mảng chưa được sắp xếp',
   ]}
   answer={1}
 >

@@ -137,7 +137,12 @@ dùng ngay thay vì build lại. Vì vậy:
 
 <Quiz
   q="Recipe app của bạn cần header của libcurl khi biên dịch, và cần libcurl.so khi chạy trên board. Khai báo đúng?"
-  options={['Chỉ cần RDEPENDS', 'Chỉ cần DEPENDS = "curl"; Yocto thường tự suy ra phụ thuộc runtime với thư viện chia sẻ', 'Thêm curl vào IMAGE_INSTALL là đủ', 'Đặt SRC_URI trỏ tới curl']}
+  options={[
+    'Chỉ cần RDEPENDS = "curl"',
+    'DEPENDS = "curl"; phụ thuộc runtime tự được suy ra',
+    'Thêm curl vào IMAGE_INSTALL là đủ, vì nó có mặt cả lúc build lẫn lúc chạy',
+    'Đặt SRC_URI trỏ tới mã nguồn curl',
+  ]}
   answer={1}
 >
 `DEPENDS` đưa header/thư viện của curl vào sysroot lúc build. Với thư viện chia sẻ được link vào,
@@ -156,7 +161,12 @@ sửa trực tiếp poky sẽ mất khi cập nhật poky.
 
 <Quiz
   q="Đường dẫn ${D} dùng để làm gì?"
-  options={['Thư mục chứa file đã tải về', 'Thư mục đích mà do_install cài file vào, như một rootfs thu nhỏ của riêng recipe', 'Thư mục chứa image cuối cùng', 'Thư mục chứa toolchain']}
+  options={[
+    'Thư mục chứa file đã tải về từ SRC_URI',
+    'Thư mục do_install cài file vào: rootfs nhỏ của recipe',
+    'Thư mục chứa image cuối cùng của mọi recipe, để ghi ra thẻ nhớ',
+    'Thư mục chứa toolchain',
+  ]}
   answer={1}
 >
 `do_install` phải cài mọi thứ vào `${D}` (ví dụ `${D}${bindir}/app`). `do_package` sau đó đọc `${D}` để

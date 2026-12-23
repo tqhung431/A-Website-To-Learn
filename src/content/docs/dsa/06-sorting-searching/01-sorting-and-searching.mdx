@@ -157,7 +157,11 @@ Lab 5.1 dùng counting sort để dựng CSR.
 
 <Quiz
   q="Log đã sắp xếp theo thời gian. Bạn sắp xếp lại theo mức độ (ERR, WARN, INFO) và muốn trong cùng mức vẫn giữ thứ tự thời gian. Cần gì?"
-  options={['Một thuật toán nhanh nhất', 'Một thuật toán ổn định, như merge sort hay insertion sort', 'Heapsort vì nó tại chỗ']}
+  options={[
+    'Thuật toán nhanh nhất, như quicksort',
+    'Thuật toán ổn định, như merge sort',
+    'Heapsort, vì nó sắp tại chỗ',
+  ]}
   answer={1}
 >
 Ổn định nghĩa là các phần tử bằng nhau theo khoá đang sắp giữ nguyên thứ tự cũ — ở đây là thứ tự thời gian.
@@ -166,9 +170,9 @@ Lab 5.1 dùng counting sort để dựng CSR.
 <Quiz
   q="Vì sao sort() của kernel là heapsort chứ không phải quicksort?"
   options={[
-    'Heapsort nhanh hơn quicksort',
-    'Heapsort không đệ quy, không cấp phát và luôn O(n log n): không có trường hợp xấu nhất O(n²) hay stack sâu mà dữ liệu từ user space có thể kích hoạt',
-    'Vì kernel cần sắp xếp ổn định',
+    'Heapsort nhanh hơn quicksort trên mọi dữ liệu',
+    'Không đệ quy, không cấp phát, luôn O(n log n)',
+    'Vì kernel cần sắp xếp ổn định cho các khoá bằng nhau',
   ]}
   answer={1}
 >
@@ -185,7 +189,11 @@ Vị trí đầu tiên ≥ 20 là 1, vị trí đầu tiên > 20 là 4. Có 4 �
 
 <Quiz
   q="Comparator return (int)(a->addr - b->addr) với addr kiểu uint64_t. a->addr = 0x1000, b->addr = 0x100001000. Kết quả?"
-  options={['Số âm, đúng', 'Số dương hoặc 0 tuỳ bit thấp: phần chênh lệch 2³² bị cắt mất khi ép về int', 'Lỗi biên dịch']}
+  options={[
+    'Số âm, đúng như mong đợi vì a < b',
+    'Dương hoặc 0 tuỳ bit thấp: phần 2³² bị cắt khi ép về int',
+    'Lỗi biên dịch, vì không ép được uint64_t về int',
+  ]}
   answer={1}
 >
 Hiệu là `0xFFFFFFFF00000000` (modulo 2⁶⁴); 32 bit thấp là 0, nên `(int)` cho 0 — hai địa chỉ khác nhau bị coi là bằng.

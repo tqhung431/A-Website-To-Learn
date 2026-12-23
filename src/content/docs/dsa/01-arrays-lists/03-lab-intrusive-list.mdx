@@ -277,7 +277,11 @@ Khác với bản C:
 
 <Quiz
   q="list_add_tail(n, head) chèn n vào đâu trong danh sách vòng có head giả?"
-  options={['Ngay sau head', 'Giữa head->prev và head, tức cuối danh sách', 'Giữa head và head->next->next']}
+  options={[
+    'Ngay sau head, tức đầu danh sách',
+    'Giữa head->prev và head, tức cuối danh sách',
+    'Giữa head và head->next->next, tức vị trí thứ hai trong danh sách',
+  ]}
   answer={1}
 >
 Trong danh sách vòng, phần tử cuối là `head->prev`. Chèn giữa nó và `head` làm `n` thành phần tử cuối mới. Vì vậy
@@ -287,9 +291,9 @@ Trong danh sách vòng, phần tử cuối là `head->prev`. Chèn giữa nó v�
 <Quiz
   q="Vì sao list_for_each_entry_safe cần thêm biến n?"
   options={[
-    'Để đếm số phần tử',
-    'Để lưu phần tử kế tiếp trước khi thân vòng lặp chạy, vì thân vòng lặp có thể list_del phần tử hiện tại và làm hỏng con trỏ next của nó',
-    'Để duyệt ngược',
+    'Để đếm số phần tử đã duyệt mà không cần thêm biến',
+    'Để giữ phần tử kế, vì thân vòng lặp có thể xoá phần tử hiện tại',
+    'Để duyệt ngược từ cuối danh sách về đầu khi cần',
   ]}
   answer={1}
 >
@@ -302,8 +306,8 @@ không an toàn nếu thân vòng lặp xoá cả phần tử `n`.
   q="Một struct task có hai trường struct list_head run và all. Phát biểu nào đúng?"
   options={[
     'Task chỉ nằm được trên một danh sách tại một thời điểm',
-    'Task nằm được trên hai danh sách độc lập; xoá khỏi một danh sách không ảnh hưởng danh sách kia',
-    'Hai trường phải cùng trỏ tới một head',
+    'Task nằm được trên hai danh sách độc lập',
+    'Hai trường phải cùng trỏ tới một head, nếu không list_del làm hỏng danh sách',
   ]}
   answer={1}
 >

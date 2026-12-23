@@ -349,7 +349,11 @@ Khác với bản C:
 
 <Quiz
   q="Heap có 1000 timer. Huỷ một timer ở giữa mảng tốn bao nhiêu phép so sánh trong trường hợp xấu nhất?"
-  options={['Khoảng 10 × 2 (sift xuống, mỗi tầng so hai con)', '1000', '1']}
+  options={[
+    'Khoảng 10 × 2 phép so',
+    '1000, mỗi phần tử một lần',
+    '1, chỉ so với gốc',
+  ]}
   answer={0}
 >
 Chiều cao heap 1000 phần tử là ⌈log₂ 1001⌉ = 10. Sift up tốn tối đa 10 phép so sánh, sift down tối đa khoảng 20 (hai so
@@ -359,9 +363,9 @@ sánh mỗi tầng). Nhờ `idx` mà không phải tìm timer trước.
 <Quiz
   q="Vì sao periodic_timers_fire_on_time đặt lại timer bằng t->expires + period thay vì now + period?"
   options={[
-    'Hai cách như nhau',
-    'Nếu tick handler chạy trễ, now + period cộng dồn độ trễ vào mọi chu kỳ sau; t->expires + period giữ đúng nhịp tuyệt đối',
-    'Để tránh tràn số',
+    'Hai cách như nhau, vì period không đổi',
+    'now + period cộng dồn độ trễ; expires + period giữ đúng nhịp',
+    'Để tránh tràn số khi now gần giá trị lớn nhất của bộ đếm',
   ]}
   answer={1}
 >
@@ -372,9 +376,9 @@ sánh mỗi tầng). Nhờ `idx` mà không phải tìm timer trước.
 <Quiz
   q="RTOS của bạn có tối đa 8 timer. Nên dùng heap hay danh sách sắp xếp?"
   options={[
-    'Heap, vì O(log n) luôn tốt hơn O(n)',
-    'Danh sách: với n = 8, chênh lệch không đo được, còn danh sách ít code hơn, dễ kiểm chứng hơn và lấy phần tử đầu là O(1)',
-    'Hash table',
+    'Heap, vì O(log n) luôn tốt hơn O(n) với mọi n',
+    'Danh sách: với n = 8, chênh lệch không đo được mà code đơn giản hơn',
+    'Hash table, vì tra theo id là O(1) và không phải duyệt danh sách nào',
   ]}
   answer={1}
 >

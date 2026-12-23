@@ -216,9 +216,9 @@ Bên gửi tạo **3 đợt**, mỗi đợt **8 mẫu** liền một lúc, mỗi
 <Quiz
   q="Ở thiết lập A, vì sao bên gửi đo được độ sâu 0 ngay sau khi xQueueSend thành công?"
   options={[
-    'Vì uxQueueMessagesWaiting sai',
-    'Vì bên nhận ưu tiên cao hơn đã chiếm quyền bên trong xQueueSend, lấy mẫu ra và quay lại chờ trước khi bên gửi đo',
-    'Vì queue dài 10 nên chưa đếm',
+    'Vì uxQueueMessagesWaiting chỉ cập nhật ở tick sau',
+    'Vì bên nhận cao hơn đã lấy mẫu ra ngay bên trong xQueueSend',
+    'Vì queue dài 10 nên uxQueueMessagesWaiting chỉ đếm khi có từ 2 mẫu trở lên',
   ]}
   answer={1}
 >
@@ -228,9 +228,9 @@ Bên gửi tạo **3 đợt**, mỗi đợt **8 mẫu** liền một lúc, mỗi
 <Quiz
   q="Vì sao bên nhận cần số thứ tự để biết mất mẫu, thay vì đọc stats.dropped của bên gửi?"
   options={[
-    'Không cần, đọc dropped là đủ',
-    'Trong hệ thật, bên gửi và bên nhận thường ở hai chỗ khác nhau (task khác, chip khác, qua dây UART): bên nhận chỉ có dữ liệu nó nhận được để suy luận',
-    'Vì dropped không chính xác',
+    'Không cần: đọc stats.dropped của bên gửi là đủ',
+    'Trong hệ thật, bên nhận chỉ có dữ liệu nó nhận được để suy luận',
+    'Vì stats.dropped bị đếm sai khi queue đầy liên tục',
   ]}
   answer={1}
 >

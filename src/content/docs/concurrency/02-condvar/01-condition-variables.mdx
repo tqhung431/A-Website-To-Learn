@@ -161,7 +161,7 @@ và [semaphore](../../../rtos/03-synchronization/01-semaphores-mutexes/) của F
   q="Vì sao pthread_cond_wait cần được truyền mutex?"
   options={[
     'Để khoá mutex giúp bạn trước khi bắt đầu chờ, nếu bạn quên khoá',
-    'Vì mỗi condition variable gắn cố định với một mutex khi khởi tạo',
+    'Vì mỗi condition variable gắn cố định với một mutex khi khởi tạo, và wait cần biết đó là mutex nào để kiểm tra',
     'Để nhả mutex và bắt đầu ngủ trong một bước, tránh lost wakeup, rồi khoá lại trước khi trả về',
   ]}
   answer={2}
@@ -175,7 +175,7 @@ Nếu nhả khoá rồi mới đi ngủ, một `signal` có thể rơi đúng v�
   options={[
     'Vì 4 consumer làm hàng đợi đầy nhanh hơn producer kịp đẩy vào',
     'Vì khi A thức dậy, B có thể đã lấy mất phần tử; A không kiểm tra lại và lấy từ hàng rỗng',
-    'Vì signal chỉ đánh thức được consumer đầu tiên đã gọi wait',
+    'Vì signal chỉ đánh thức consumer đầu tiên đã gọi wait, nên ba consumer kia đọc phần tử chưa được ghi',
   ]}
   answer={1}
 >

@@ -147,8 +147,8 @@ nhau thì so tên. Mọi node so cùng một cách, nên **cùng chọn** một 
   q="N = 3, R = 1, W = 3. Hệ thống phù hợp với tải nào?"
   options={[
     'Ghi nhiều, đọc ít',
-    'Đọc rất nhiều, ghi hiếm, và chấp nhận không ghi được khi một bản sao chết',
-    'Mọi tải',
+    'Đọc rất nhiều, ghi hiếm, chấp nhận ghi lỗi khi mất một bản sao',
+    'Mọi tải, vì R + W > N nên luôn đọc thấy lần ghi mới nhất',
   ]}
   answer={1}
 >
@@ -158,9 +158,9 @@ nhau thì so tên. Mọi node so cùng một cách, nên **cùng chọn** một 
 <Quiz
   q="Hai client cùng đọc bộ đếm 4 rồi cùng ghi: 'a' ghi (5, 'a'), 'b' ghi (5, 'b'). Kết quả sau cùng?"
   options={[
-    'Cả hai được giữ',
-    "(5, 'b') thắng ở mọi node: phiên bản bằng nhau thì so tên bên ghi; lệnh ghi của 'a' mất mà không ai báo lỗi",
-    'Lỗi xung đột',
+    'Cả hai được giữ như hai phiên bản',
+    "(5, 'b') thắng ở mọi node; lệnh ghi của 'a' mất im lặng",
+    'Lỗi xung đột được trả về cho client ghi sau, để nó đọc lại và thử lại',
   ]}
   answer={1}
 >

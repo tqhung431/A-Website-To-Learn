@@ -145,7 +145,12 @@ chứa driver và code DDR chưa lên mainline. Cách làm việc (bbappend, fra
 
 <Quiz
   q="Vì sao boot.scr được ưa chuộng hơn việc nhét toàn bộ lệnh boot vào bootcmd mặc định?"
-  options={['boot.scr chạy nhanh hơn', 'boot.scr nằm trên phân vùng boot, đổi cách boot chỉ cần thay file mà không phải build lại/ghi lại bootloader', 'bootcmd không hỗ trợ booti', 'boot.scr được mã hoá']}
+  options={[
+    'boot.scr chạy nhanh hơn bootcmd vì đã được biên dịch sẵn bằng mkimage',
+    'Đổi cách boot chỉ cần thay file, không ghi lại bootloader',
+    'bootcmd không hỗ trợ lệnh booti',
+    'boot.scr được mã hoá',
+  ]}
   answer={1}
 >
 Ghi lại bootloader là thao tác rủi ro (hỏng là "gạch" board). Thay một file trên phân vùng boot thì an toàn và dễ cập nhật hơn nhiều.
@@ -161,7 +166,12 @@ Ghi lại bootloader là thao tác rủi ro (hỏng là "gạch" board). Thay m�
 
 <Quiz
   q="U-Boot báo 'Loading Environment from ... bad CRC, using default environment'. Điều này có nghĩa gì?"
-  options={['Bộ nhớ RAM hỏng', 'Vùng lưu environment chưa có dữ liệu hợp lệ (chưa saveenv hoặc bị xoá), U-Boot dùng bản mặc định biên dịch sẵn', 'Kernel bị lỗi', 'Thiếu device tree']}
+  options={[
+    'Bộ nhớ RAM hỏng ở vùng chứa environment của U-Boot',
+    'Environment chưa có dữ liệu hợp lệ; dùng bản mặc định',
+    'Kernel bị lỗi khi ghi environment',
+    'Thiếu device tree',
+  ]}
   answer={1}
 >
 Đây là thông báo bình thường ở lần boot đầu tiên của board mới. Chỉ đáng lo nếu bạn đã `saveenv` mà vẫn gặp.

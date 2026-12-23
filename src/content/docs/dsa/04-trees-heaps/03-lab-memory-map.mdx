@@ -371,7 +371,11 @@ cây để chiều cao luôn dưới 2·log₂(n + 1).
 
 <Quiz
   q="Cây có các vùng [0x1000-0x1fff] và [0x3000-0x3fff]. Chèn vùng [0x2000-0x2fff]. Kết quả?"
-  options={['-EEXIST, chạm vào cả hai vùng', '0: vùng chạm nhau nhưng không có byte chung', '-EINVAL']}
+  options={[
+    '-EEXIST, chạm vào cả hai vùng',
+    '0: chạm nhau nhưng không có byte chung',
+    '-EINVAL, vì vùng có kích thước 0',
+  ]}
   answer={1}
 >
 Chồng lấn nghĩa là có **byte chung**. `region_last` của vùng trước là `0x1fff` &lt; `0x2000`. Đây là lý do dùng byte cuối
@@ -381,9 +385,9 @@ bao gồm và so sánh chặt.
 <Quiz
   q="Trong vòng chèn, vì sao dùng struct bst_node **link thay vì struct bst_node *cur?"
   options={[
-    'Để nhanh hơn',
-    'Vì khi vòng lặp dừng, link là địa chỉ đúng của con trỏ NULL cần ghi node mới vào — kể cả khi đó là root->node — nên không cần nhớ đã đi trái hay phải',
-    'Vì rbtree bắt buộc',
+    'Để nhanh hơn, vì bớt một phép so mỗi tầng',
+    'Khi dừng, link là đúng chỗ con trỏ NULL cần ghi, kể cả root',
+    'Vì API rbtree của kernel bắt buộc dùng con trỏ tới con trỏ',
   ]}
   answer={1}
 >
@@ -394,9 +398,9 @@ Cùng kỹ thuật với `pprev` trong `hlist`.
 <Quiz
   q="Một hệ thống chỉ cần tra 'địa chỉ X thuộc vùng nào' cho 40 vùng cố định, nạp một lần lúc boot. Cấu trúc nào hợp lý nhất?"
   options={[
-    'rbtree',
-    'Mảng sắp xếp theo base, tìm nhị phân: không con trỏ, liền bộ nhớ, đặt được trong flash',
-    'Hash table theo địa chỉ',
+    'rbtree, vì tìm, chèn và xoá đều O(log n)',
+    'Mảng sắp xếp theo base, tìm nhị phân',
+    'Hash table theo địa chỉ, vì tra cứu là O(1)',
   ]}
   answer={1}
 >

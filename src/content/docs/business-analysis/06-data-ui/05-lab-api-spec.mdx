@@ -164,7 +164,12 @@ timeout. Tạo yêu cầu mới sẽ cho khách hai mã QR cho một đơn.
 
 <Quiz
   q="Cổng có thể gọi lại callback tới 30 phút. Vì sao điều này quan trọng với khung giờ?"
-  options={['Không quan trọng, vì callback luôn tới đúng lúc', 'Khung có thể đầy trong lúc chờ, nên phải kiểm lại sức chứa', 'Khách sẽ phải chờ 30 phút mới có mã lấy', 'Vì cổng sẽ tự huỷ đơn nếu callback trễ']}
+  options={[
+    'Không quan trọng, vì callback luôn tới đúng lúc',
+    'Khung có thể đầy trong lúc chờ, nên phải kiểm lại sức chứa',
+    'Khách sẽ phải chờ 30 phút mới có mã lấy',
+    'Vì cổng thanh toán sẽ tự huỷ đơn nếu callback trễ quá 30 giây',
+  ]}
   answer={1}
 >
 Kết quả trễ có thể tới khi khung đã đầy, thậm chí khi khung đã qua. Đó là lý do UC-01 kiểm sức chứa ở bước 11 và có

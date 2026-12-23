@@ -163,7 +163,11 @@ thể làm server bão hoà (Lab 3.1 mô phỏng đúng hiệu ứng này với 
 
 <Quiz
   q="Giới hạn 100 request/giây bằng fixed window. Trường hợp xấu nhất, bao nhiêu request có thể qua trong một khoảng 1 giây bất kỳ?"
-  options={['100', '200: 100 ở cuối một cửa sổ và 100 ở đầu cửa sổ kế tiếp', 'Không giới hạn']}
+  options={[
+    '100',
+    '200: cuối một cửa sổ và đầu cửa sổ kế',
+    'Không giới hạn, vì bộ đếm reset ở mỗi cửa sổ',
+  ]}
   answer={1}
 >
 Sliding window counter và token bucket không có lỗ hổng này. Token bucket vẫn cho phép `burst + rate × t` trong `t` giây,
@@ -172,7 +176,11 @@ nhưng đó là con số bạn chọn, không phải tai nạn của ranh giới
 
 <Quiz
   q="Server sức chứa 100 request/giây nhận 120 request/giây vào một hàng đợi không giới hạn. Client chờ tối đa 1 giây. Sau vài chục giây, goodput gần bằng bao nhiêu?"
-  options={['100 request/giây', '83 % của 120', 'Gần 0: request nào cũng chờ quá 1 giây, server bận làm việc cho client đã bỏ đi']}
+  options={[
+    'Gần 100 request/giây: server vẫn chạy hết công suất',
+    'Khoảng 83 % của 120 request/giây',
+    'Gần 0: request nào cũng chờ quá 1 giây',
+  ]}
   answer={2}
 >
 Đó là lý do load shedding là một tính năng **bắt buộc** của server chịu tải, không phải tối ưu hoá.
@@ -181,9 +189,9 @@ nhưng đó là con số bạn chọn, không phải tai nạn của ranh giới
 <Quiz
   q="Vì sao CoDel giới hạn thời gian chờ thay vì độ dài hàng đợi?"
   options={[
-    'Vì đếm độ dài hàng đợi tốn kém',
-    'Vì cùng một độ dài có thể là vài ms hoặc vài giây chờ tuỳ thời gian xử lý; và một đợt burst ngắn (hàng đợi dài rồi rỗng) là vô hại, chỉ hàng đợi đứng mới có hại',
-    'Vì hàng đợi không thể có giới hạn độ dài',
+    'Vì đếm độ dài hàng đợi tốn kém hơn đo thời gian',
+    'Cùng một độ dài có thể là vài ms hay vài giây chờ; chỉ hàng đợi đứng mới có hại',
+    'Vì hàng đợi trong router không thể có giới hạn độ dài cố định khi lưu lượng thay đổi theo giờ',
   ]}
   answer={1}
 >

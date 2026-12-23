@@ -287,7 +287,11 @@ Khác với bản C:
 
 <Quiz
   q="Với input '/ {\n\tnode {\n\t\tx = <1>;\n' (thiếu hai dấu }), checker nên báo dòng nào?"
-  options={['Dòng 1, ngoặc { của node gốc', 'Dòng 2, ngoặc { của node con — đỉnh stack', 'Dòng 3, sau dấu ;']}
+  options={[
+    'Dòng 1, ngoặc { của node gốc',
+    'Dòng 2, ngoặc { của node con: đỉnh stack',
+    'Dòng 3, sau dấu ; cuối property',
+  ]}
   answer={1}
 >
 Cả hai `{` đều chưa đóng, nhưng ngoặc trong cùng (đỉnh stack) gần nơi người viết quên nhất. Test
@@ -297,9 +301,9 @@ Cả hai `{` đều chưa đóng, nhưng ngoặc trong cùng (đỉnh stack) g�
 <Quiz
   q="Vì sao stack trong lab có kích thước cố định 64 thay vì tự tăng bằng realloc?"
   options={[
-    'Vì realloc không dùng được với struct',
-    'Vì không cần heap, thời gian mỗi thao tác bị chặn, và độ sâu > 64 là dấu hiệu file hỏng nên báo lỗi là hành vi đúng',
-    'Vì device tree không cho phép lồng quá 64 cấp theo đặc tả',
+    'Vì realloc không dùng được với mảng struct',
+    'Không cần heap, thời gian bị chặn, và sâu hơn 64 là file hỏng',
+    'Vì đặc tả device tree cấm lồng quá 64 cấp, nên parser không cần hỗ trợ',
   ]}
   answer={1}
 >

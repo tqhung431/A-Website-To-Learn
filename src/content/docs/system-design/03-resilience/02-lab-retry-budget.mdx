@@ -163,7 +163,12 @@ await retry_call(fn, policy, sleep=asyncio.sleep, retryable=(ConnectionError, Ti
 
 <Quiz
   q="Retry budget với ratio = 0,1. 2 % request đang lỗi thoáng qua. Có bao nhiêu phần trăm lỗi được retry?"
-  options={['10 %', 'Gần như tất cả: 2 % lỗi cần 0,02 token mỗi request, dưới mức 0,1 được nạp', '2 %', 'Không lỗi nào']}
+  options={[
+    '10 %',
+    'Gần như tất cả: 2 % lỗi dưới mức 0,1 token được nạp',
+    '2 %',
+    'Không lỗi nào, vì budget chỉ dùng khi tỉ lệ lỗi vượt ratio',
+  ]}
   answer={1}
 >
 Budget chỉ "cắn" khi tỉ lệ lỗi vượt `ratio`. Lúc bình thường nó vô hình; lúc sự cố lớn nó giới hạn tải thêm ở 10 %.
@@ -172,9 +177,9 @@ Budget chỉ "cắn" khi tỉ lệ lỗi vượt `ratio`. Lúc bình thường n
 <Quiz
   q="Vì sao không retry khi nhận 400 Bad Request?"
   options={[
-    'Vì 400 hiếm khi xảy ra',
-    'Vì request sai sẽ sai y như vậy ở lần sau; retry chỉ tốn tài nguyên và làm chậm việc báo lỗi cho người dùng',
-    'Vì HTTP cấm',
+    'Vì 400 hiếm khi xảy ra, không đáng viết thêm code retry',
+    'Vì request sai sẽ sai y như vậy ở lần sau',
+    'Vì chuẩn HTTP cấm client gửi lại sau một lỗi 4xx',
   ]}
   answer={1}
 >

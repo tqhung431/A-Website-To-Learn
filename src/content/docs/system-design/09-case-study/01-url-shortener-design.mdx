@@ -129,9 +129,9 @@ giây: lý do để đo nó (Lab 9.1 đo).
 <Quiz
   q="Vì sao không ghi một dòng vào database cho mỗi lượt bấm?"
   options={[
-    'Database không lưu được',
-    'Vì đó là đường nóng nhất (20 000/s): mỗi chuyển hướng phải chờ một lệnh ghi, và database chịu gấp trăm lần tải ghi thật. Gộp theo phút qua một hàng đợi',
-    'Vì không ai cần thống kê',
+    'Database không lưu được nhiều dòng như vậy',
+    'Đó là đường nóng nhất: mỗi chuyển hướng phải chờ một lệnh ghi',
+    'Vì không ai cần thống kê theo từng lượt bấm, chỉ cần tổng mỗi ngày',
   ]}
   answer={1}
 >
@@ -142,8 +142,8 @@ Tách việc **phải nhanh** (chuyển hướng) khỏi việc **có thể ch�
   q="Dùng 301 với Cache-Control: max-age=3600. Người tạo link đổi ý muốn trỏ nó sang URL khác. Chuyện gì xảy ra?"
   options={[
     'Mọi người thấy URL mới ngay',
-    'Trình duyệt và CDN đã cache chuyển hướng tiếp tục dùng URL cũ tới khi hết hạn (tới 1 giờ, lâu hơn nếu trình duyệt bỏ qua max-age cho 301)',
-    'Link hỏng',
+    'Trình duyệt và CDN dùng URL cũ tới khi cache hết hạn',
+    'Link hỏng cho tới khi người tạo xoá cache CDN và tạo lại link',
   ]}
   answer={1}
 >

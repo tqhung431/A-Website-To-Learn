@@ -161,9 +161,9 @@ token.
 <Quiz
   q="KeyedLimiter với max_keys = 10 000 bị tấn công từ 1 triệu IP khác nhau, mỗi IP 1 request. Điều gì xảy ra?"
   options={[
-    'Hết bộ nhớ',
-    'Bộ nhớ vẫn có hạn, nhưng mỗi IP mới làm rơi một key cũ, và mỗi IP đều được một xô đầy: giới hạn theo IP vô dụng với kiểu tấn công này',
-    'Mọi request bị chặn',
+    'Hết bộ nhớ, vì mỗi IP tạo một key mới',
+    'Mỗi IP mới làm rơi một key cũ và được một xô đầy: giới hạn vô dụng',
+    'Mọi request bị chặn vì bảng key đã đầy và không nhận thêm IP mới nào',
   ]}
   answer={1}
 >

@@ -128,7 +128,12 @@ thay đổi danh sách ở **một chỗ** duy nhất.
 
 <Quiz
   q={'local.conf có IMAGE_INSTALL += "htop" nhưng image mylab-image.bb gán IMAGE_INSTALL = "...". Kết quả?'}
-  options={['htop được cài', 'htop KHÔNG được cài, vì recipe đọc sau và dùng = ghi đè giá trị từ local.conf', 'BitBake báo lỗi', 'htop được cài hai lần']}
+  options={[
+    'htop được cài, vì += trong local.conf luôn được cộng vào cuối cùng',
+    'htop không được cài: recipe gán = sau và ghi đè',
+    'BitBake báo lỗi',
+    'htop được cài hai lần',
+  ]}
   answer={1}
 >
 `+=` áp dụng ngay khi đọc `local.conf`; sau đó recipe gán `=` thay toàn bộ giá trị. Dùng `:append`
@@ -137,7 +142,12 @@ thay đổi danh sách ở **một chỗ** duy nhất.
 
 <Quiz
   q="Bạn thêm 'systemd' vào DISTRO_FEATURES. Vì sao lần build sau rất lâu?"
-  options={['Vì phải tải systemd', 'Vì DISTRO_FEATURES ảnh hưởng cách build nhiều gói, chữ ký (hash) của chúng thay đổi nên sstate cũ không dùng được', 'Vì rm_work bị tắt', 'Vì kernel phải build lại từ đầu bằng tay']}
+  options={[
+    'Vì phải tải mã nguồn systemd lần đầu',
+    'Chữ ký nhiều gói đổi nên sstate cũ không dùng được',
+    'Vì rm_work bị tắt',
+    'Vì kernel phải build lại từ đầu bằng tay sau khi đổi distro',
+  ]}
   answer={1}
 >
 Nhiều recipe kiểm tra `DISTRO_FEATURES` để bật/tắt tính năng. Biến này nằm trong hash của rất nhiều task,

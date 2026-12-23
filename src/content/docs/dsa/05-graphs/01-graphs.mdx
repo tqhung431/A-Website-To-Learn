@@ -160,8 +160,8 @@ khi có nhiều đỉnh cùng sẵn sàng để kết quả tái lập được.
 <Quiz
   q="DFS trên hình thoi a→b, a→c, b→d, c→d. Khi đi từ c sang d, d đã được thăm qua b. Đây có phải chu trình không?"
   options={[
-    'Có, vì d đã thăm rồi',
-    'Không: d đã ĐEN (xong), không nằm trên đường hiện tại a→c; chỉ gặp đỉnh XÁM mới là chu trình',
+    'Có, vì d đã được thăm trước đó trong cùng lần DFS',
+    'Không: d đã ĐEN; chỉ gặp đỉnh XÁM mới là chu trình',
   ]}
   answer={1}
 >
@@ -171,7 +171,11 @@ một đỉnh — tức hầu hết đồ thị build.
 
 <Quiz
   q="BFS trên lưới 40×40 từ góc (0,0). Khoảng cách tới (39,39) là bao nhiêu, và hàng đợi cần tối đa bao nhiêu chỗ?"
-  options={['78; tối đa 1600 chỗ là chắc chắn đủ', '39; 40 chỗ', '1600; 78 chỗ']}
+  options={[
+    '78; 1600 chỗ thì chắc chắn đủ',
+    '39, vì mỗi cạnh có hai đầu; cần 40 chỗ',
+    '1600, vì có thể có tới 1600 cạnh; cần 78 chỗ',
+  ]}
   answer={0}
 >
 Trên lưới không vật cản, số bước ít nhất là khoảng cách Manhattan 39 + 39. Mỗi đỉnh vào hàng đợi một lần, nên n = 1600
@@ -181,9 +185,9 @@ chỗ luôn đủ (thực tế cùng lúc chỉ có khoảng một "đường ch
 <Quiz
   q="Một mạng 4096 node chỉ thêm link, không bao giờ xoá, và firmware hỏi 'node X còn nối với gateway không?' sau mỗi link mới. Nên dùng gì?"
   options={[
-    'BFS từ gateway sau mỗi link',
-    'Union-find: mỗi link là một union, mỗi câu hỏi là hai find, gần như O(1)',
-    'Sắp xếp topo',
+    'BFS lại từ gateway sau mỗi link mới',
+    'Union-find: mỗi link một union, mỗi câu hỏi hai find',
+    'Sắp xếp topo lại toàn bộ đồ thị sau mỗi link',
   ]}
   answer={1}
 >

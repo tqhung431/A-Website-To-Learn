@@ -163,8 +163,8 @@ chế phải gọi `finish(ok=False)` cho cả request bị bỏ khỏi hàng đ
   q="Ở 120 % tải với AIMD, khoảng bao nhiêu phần trăm request bị từ chối, và vì sao con số đó gần đúng?"
   options={[
     'Khoảng 1/6 (17 %): phần vượt sức chứa là 20/120',
-    '20 %',
-    '50 %',
+    '20 %, bằng phần vượt sức chứa',
+    '50 %, vì AIMD giảm một nửa mỗi lần quá tải',
   ]}
   answer={0}
 >
@@ -174,9 +174,9 @@ chế phải gọi `finish(ok=False)` cho cả request bị bỏ khỏi hàng đ
 <Quiz
   q="Một server dùng giới hạn hàng đợi cố định 10 000 request. Worker xử lý 100 request/giây. Client chờ 2 giây. Giới hạn này có bảo vệ được server không?"
   options={[
-    'Có, hàng đợi không thể tràn',
-    'Không: 10 000 request là 100 giây chờ; hàng đợi đầy toàn request mà client đã bỏ đi từ lâu',
-    'Có, vì 10 000 là số lớn',
+    'Có, vì có giới hạn thì hàng đợi không thể tràn',
+    'Không: 10 000 request là 100 giây chờ, client đã bỏ đi',
+    'Có, vì 10 000 đủ lớn để chịu mọi đợt burst mà vẫn giữ bộ nhớ có hạn',
   ]}
   answer={1}
 >

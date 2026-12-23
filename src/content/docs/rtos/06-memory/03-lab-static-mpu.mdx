@@ -239,9 +239,9 @@ ghi vào bộ nhớ bên dưới. Vùng bảo vệ phải lớn hơn frame lớn
 <Quiz
   q="Vì sao fault được báo trong task 'deep', còn phương pháp kiểm tra tràn stack của kernel có thể báo muộn hoặc không bao giờ?"
   options={[
-    'Vì MPU chạy nhanh hơn kernel',
-    'MPU kiểm tra từng lần truy cập và chặn lệnh ghi đầu tiên vào vùng bảo vệ, ngay trong task gây lỗi; kernel chỉ kiểm tra lúc context switch, sau khi bộ nhớ bên dưới đã bị ghi đè',
-    'Vì deep có ưu tiên thấp hơn runner',
+    'Vì MPU chạy ở ưu tiên cao hơn kernel',
+    'MPU chặn ngay lần ghi đầu; kernel chỉ kiểm tra lúc đổi task',
+    'Vì deep có ưu tiên thấp hơn runner nên bị kernel kiểm tra stack trước',
   ]}
   answer={1}
 >
@@ -251,9 +251,9 @@ Lỗi được bắt đúng chỗ và đúng lúc là khác biệt lớn nhất 
 <Quiz
   q="Vùng bảo vệ đặt AP = 0 (không ai truy cập). Fault giờ báo task 'runner'. Vì sao?"
   options={[
-    'Runner tràn stack',
-    'Vùng bảo vệ luôn nằm dưới stack của task đang chạy. Khi runner nhường CPU, kernel (phương pháp 2, configCHECK_FOR_STACK_OVERFLOW) đọc 16 byte ở đáy stack của chính runner để tìm 0xa5, trước khi đổi task — lần đọc đó rơi vào vùng cấm trong lúc task hiện tại vẫn là runner',
-    'MPU báo sai tên task',
+    'Runner cũng tràn stack, chỉ là trước đây không ai để ý',
+    'Lúc đổi task, kernel đọc đáy stack của runner, rơi vào vùng cấm',
+    'MPU báo sai tên task khi AP bằng 0, vì không ghi được địa chỉ lỗi',
   ]}
   answer={1}
 >

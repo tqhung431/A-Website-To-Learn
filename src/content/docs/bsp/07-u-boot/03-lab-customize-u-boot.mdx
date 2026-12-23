@@ -163,7 +163,12 @@ Kconfig**, và Yocto xử lý chúng theo cùng một cách.
 
 <Quiz
   q="Bạn đã biết bật tuỳ chọn kernel bằng fragment. Với U-Boot trong Yocto (recipe u-boot của OE-Core), cách làm khác gì?"
-  options={['Hoàn toàn khác, phải sửa defconfig', 'Gần như giống hệt: file .cfg trong SRC_URI của bbappend, menuconfig/diffconfig để tạo fragment', 'U-Boot không hỗ trợ Kconfig', 'Phải sửa local.conf']}
+  options={[
+    'Hoàn toàn khác: phải sửa và lưu lại toàn bộ defconfig',
+    'Gần như giống: file .cfg trong SRC_URI của bbappend',
+    'U-Boot không hỗ trợ Kconfig',
+    'Phải sửa local.conf',
+  ]}
   answer={1}
 >
 Cả hai dùng Kconfig và `merge_config.sh`. Khác biệt nhỏ nằm ở biến riêng của từng recipe (ví dụ `UBOOT_LOCALVERSION`

@@ -332,7 +332,12 @@ Cây external cuối cùng:
 
 <Quiz
   q="Vì sao nên đặt package, overlay và defconfig trong cây BR2_EXTERNAL thay vì sửa thẳng trong ~/buildroot?"
-  options={['Vì Buildroot cấm sửa cây chính', 'Để tách phần của dự án khỏi Buildroot: nâng cấp Buildroot dễ, và phần riêng có thể quản lý bằng git riêng', 'Vì build nhanh hơn', 'Vì menuconfig chỉ đọc cây external']}
+  options={[
+    'Vì Buildroot cấm sửa cây chính, make sẽ báo lỗi khi phát hiện file lạ',
+    'Để nâng cấp Buildroot dễ, và phần riêng có git riêng',
+    'Vì build nhanh hơn',
+    'Vì menuconfig chỉ đọc cây external',
+  ]}
   answer={1}
 >
 Giống lý do không sửa `poky` mà viết layer riêng trong Yocto. Cây external đóng vai trò của `meta-mylab`.
@@ -340,7 +345,12 @@ Giống lý do không sửa `poky` mà viết layer riêng trong Yocto. Cây ext
 
 <Quiz
   q="Sau khi sửa mã mylab-ctl, bạn chạy make mylab-ctl-rebuild nhưng image boot lên vẫn chạy bản cũ. Thiếu bước gì?"
-  options={['make clean', 'Tạo lại image: make (hoặc make mylab-ctl-rebuild all)', 'make savedefconfig', 'Xoá dl/']}
+  options={[
+    'make clean',
+    'Tạo lại image: make',
+    'make savedefconfig',
+    'Xoá dl/',
+  ]}
   answer={1}
 >
 `<pkg>-rebuild` chỉ cập nhật package trong `output/target`. Muốn `rootfs.ext4` có bản mới, phải chạy các bước tạo
@@ -349,7 +359,12 @@ image (`make` hoặc thêm `all`).
 
 <Quiz
   q="Bạn bỏ chọn strace trong menuconfig rồi chạy make. strace còn trong image không?"
-  options={['Không, Buildroot tự xoá', 'Còn, vì Buildroot không theo dõi file của từng package trong target/; cần make clean all', 'Chỉ còn trong output/host', 'Tuỳ phiên bản kernel']}
+  options={[
+    'Không, Buildroot tự xoá file của gói bị bỏ chọn',
+    'Còn; muốn sạch phải make clean all',
+    'Chỉ còn trong output/host',
+    'Tuỳ phiên bản kernel',
+  ]}
   answer={1}
 >
 Bạn đã thấy điều này với `htop` ở Lab 11.1. Đây là khác biệt lớn nhất với sstate và quản lý package của Yocto.

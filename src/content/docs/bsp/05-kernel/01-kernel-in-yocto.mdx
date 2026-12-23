@@ -136,7 +136,12 @@ Như mọi recipe, kernel được chia thành nhiều gói:
 
 <Quiz
   q="Bạn thêm CONFIG_B=y vào fragment nhưng uname/zcat config cho thấy B không bật. Nguyên nhân khả dĩ nhất?"
-  options={['Fragment phải có đuôi .config', 'CONFIG_B phụ thuộc một tuỳ chọn khác chưa bật nên bị olddefconfig loại bỏ (configcheck sẽ cảnh báo)', 'Kernel không hỗ trợ fragment', 'Phải chạy bitbake hai lần']}
+  options={[
+    'Fragment phải có đuôi .config thì mới được áp vào cấu hình kernel',
+    'CONFIG_B phụ thuộc tuỳ chọn chưa bật nên bị olddefconfig bỏ',
+    'Kernel không hỗ trợ fragment',
+    'Phải chạy bitbake hai lần',
+  ]}
   answer={1}
 >
 Đọc cảnh báo `[kernel config]` của `do_kernel_configcheck`, rồi tra `depends on` của tuỳ chọn trong file
@@ -145,7 +150,12 @@ Như mọi recipe, kernel được chia thành nhiều gói:
 
 <Quiz
   q="Vì sao nên dùng config fragment thay vì sửa và lưu lại toàn bộ defconfig?"
-  options={['Fragment build nhanh hơn', 'Fragment chỉ chứa phần thay đổi, mỗi file một mục đích — dễ review, dễ mang sang phiên bản kernel mới', 'defconfig không dùng được với Yocto', 'Fragment không cần Kconfig']}
+  options={[
+    'Fragment build nhanh hơn, vì kernel chỉ biên dịch lại phần thay đổi',
+    'Fragment chỉ chứa phần thay đổi: dễ review, dễ mang sang kernel mới',
+    'defconfig không dùng được với Yocto',
+    'Fragment không cần Kconfig',
+  ]}
   answer={1}
 >
 Khi nâng kernel, defconfig cũ thường không còn khớp; còn fragment nhỏ "ý định" (bật IKCONFIG, tắt DEBUG_INFO)
@@ -154,7 +164,12 @@ thường áp dụng lại được nguyên vẹn.
 
 <Quiz
   q="Bạn sửa init/main.c trong tmp/work-shared/qemuarm64/kernel-source rồi thêm một fragment mới vào SRC_URI. Chuyện gì xảy ra với chỉnh sửa tay?"
-  options={['Được giữ nguyên', 'Có thể bị xoá, vì đổi SRC_URI làm do_unpack chạy lại và dọn sạch thư mục mã nguồn', 'Được tự biến thành patch', 'Được commit vào layer']}
+  options={[
+    'Được giữ nguyên, vì do_unpack không động tới file đã sửa',
+    'Có thể bị xoá: do_unpack chạy lại và dọn thư mục nguồn',
+    'Được tự biến thành patch',
+    'Được commit vào layer',
+  ]}
   answer={1}
 >
 `kernel.bbclass` khai báo `do_unpack[cleandirs]` gồm cả `STAGING_KERNEL_DIR`. Chỉnh sửa muốn giữ phải nằm trong layer dưới dạng patch.

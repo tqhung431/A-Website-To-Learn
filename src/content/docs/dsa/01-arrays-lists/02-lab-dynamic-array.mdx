@@ -279,8 +279,8 @@ Khác với bản C:
   q="Vì sao viết v->data = realloc(v->data, n) là sai?"
   options={[
     'Vì realloc không được dùng với con trỏ NULL',
-    'Vì khi realloc thất bại nó trả NULL nhưng không giải phóng vùng cũ; gán đè làm mất con trỏ duy nhất tới vùng đó',
-    'Vì realloc luôn chép dữ liệu, nên chậm',
+    'Khi thất bại, realloc trả NULL mà không free vùng cũ: gán đè làm mất nó',
+    'Vì realloc luôn chép toàn bộ dữ liệu sang vùng mới, nên gán đè chậm',
   ]}
   answer={1}
 >
@@ -291,9 +291,9 @@ rỉ. Luôn nhận vào biến tạm, chỉ gán khi khác `NULL`. (`realloc(NUL
 <Quiz
   q="Vì sao vec_insert dùng memmove thay vì memcpy?"
   options={[
-    'memmove nhanh hơn',
-    'Vùng nguồn data[i..len) và vùng đích data[i+1..len+1) chồng lên nhau; memcpy với vùng chồng nhau là hành vi không xác định',
-    'memcpy không chép được int32_t',
+    'Vì memmove nhanh hơn memcpy với vùng nhỏ hơn một trang',
+    'Hai vùng chồng lên nhau; memcpy với vùng chồng nhau là UB',
+    'Vì memcpy không chép được mảng int32_t có căn lề 4 byte',
   ]}
   answer={1}
 >

@@ -286,7 +286,11 @@ Mỗi hàng `(1024 + 1 + 7) / 8 = 129` byte. Cộng `dp` (1025 × 4 = 4100 byte)
 
 <Quiz
   q="Thêm một tính năng làm thời gian chạy knapsack tăng thế nào?"
-  options={['Gấp đôi', 'Thêm khoảng budget bước', 'Không đổi']}
+  options={[
+    'Gấp đôi số bước',
+    'Thêm khoảng budget bước',
+    'Không đổi, vì budget là hằng số',
+  ]}
   answer={1}
 >
 O(n × C): mỗi tính năng thêm một lượt qua C + 1 dung lượng. Vét cạn thì mỗi tính năng **nhân đôi** số tập con.

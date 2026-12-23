@@ -147,8 +147,8 @@ client đã thấy trạng thái của node đó, và lần sau không được 
 <Quiz
   q="Router chọn replica theo session.last_write = 1042. Replica X có applied_lsn = 1050. X có chắc chắn có lần ghi của client không?"
   options={[
-    'Có: replica áp dụng log theo thứ tự, nên có mọi bản ghi tới 1050, trong đó có 1042',
-    'Không, phải kiểm tra từng khoá',
+    'Có: replica áp dụng log theo thứ tự',
+    'Không, phải kiểm tra từng khoá đã ghi',
     'Chỉ khi X là replica đồng bộ',
   ]}
   answer={0}
@@ -159,9 +159,9 @@ client đã thấy trạng thái của node đó, và lần sau không được 
 <Quiz
   q="Người dùng đăng nhập trên điện thoại, sửa hồ sơ, rồi mở trang trên máy tính. Read-your-writes theo phiên có giúp không?"
   options={[
-    'Có',
-    'Không, nếu phiên (LSN) nằm trong cookie của điện thoại: máy tính có phiên khác. Cần lưu last_write theo người dùng, phía server',
-    'Chỉ khi cùng mạng wifi',
+    'Có, vì cùng một tài khoản người dùng',
+    'Không, nếu LSN nằm trong cookie của điện thoại',
+    'Chỉ khi hai máy cùng mạng wifi và cùng đi qua một load balancer',
   ]}
   answer={1}
 >

@@ -330,7 +330,12 @@ Khác với bản C:
 
 <Quiz
   q="Bảng có tombstone ở slot 4. Gọi hmap_put với một khoá mới có slot gốc 3; slot 3 USED khoá khác, slot 4 DELETED, slot 5 EMPTY. Khoá mới vào đâu?"
-  options={['Slot 3, ghi đè', 'Slot 4, dùng lại tombstone', 'Slot 5', 'Không chèn được']}
+  options={[
+    'Slot 3, ghi đè lên khoá cũ',
+    'Slot 4, dùng lại tombstone',
+    'Slot 5, slot EMPTY đầu tiên',
+    'Không chèn được',
+  ]}
   answer={1}
 >
 Sau khi đi tới slot 5 (EMPTY) và chắc chắn khoá chưa có, `put` dùng tombstone **đầu tiên** trên đường đi. Dùng lại
@@ -340,9 +345,9 @@ tombstone làm chuỗi probe của các khoá sau ngắn đi.
 <Quiz
   q="Vì sao bài lab cấm put vượt quá 3/4 cap, dù vẫn còn slot trống?"
   options={[
-    'Để tiết kiệm bộ nhớ',
-    'Vì với linear probing, số probe tăng vọt khi load factor tiến gần 1; giới hạn giữ thời gian tìm ở mức chấp nhận được và luôn còn slot EMPTY để chuỗi dừng sớm',
-    'Vì hash_golden chỉ hoạt động tới 75%',
+    'Để tiết kiệm bộ nhớ khi bảng còn ít khoá, vì bảng nhỏ vừa cache hơn',
+    'Số probe tăng vọt khi gần đầy; giới hạn giữ tìm kiếm nhanh và luôn còn slot EMPTY',
+    'Vì hash_golden chỉ phân bố đều các khoá tới khoảng 75% số slot, sau đó bị dồn cục',
   ]}
   answer={1}
 >
@@ -353,9 +358,9 @@ tìm **không thấy**, công thức là ½(1 + 1/(1−α)²): còn tệ hơn nh
 <Quiz
   q="Test matches_reference_model dùng khoá k * 64 thay vì k. Vì sao?"
   options={[
-    'Để test chạy nhanh hơn',
-    'Để khoá giống địa chỉ căn lề — trường hợp thực tế dễ làm lộ lỗi va chạm, nhất là nếu ai đó đổi sang hash_identity',
-    'Vì khoá nhỏ không hợp lệ',
+    'Để test chạy nhanh hơn với khoá nhỏ',
+    'Để khoá giống địa chỉ căn lề, dễ làm lộ lỗi va chạm',
+    'Vì khoá nhỏ hơn 64 không hợp lệ với hash_golden, nên phải nhân lên',
   ]}
   answer={1}
 >

@@ -94,9 +94,9 @@ Bạn sửa code tới khi `make` báo tất cả test qua. Lab 0.1 hướng d�
 <Quiz
   q="Bạn cần một hàng đợi nhận byte từ ngắt UART trên MCU không có heap. Yêu cầu nào là quan trọng nhất khi chọn cấu trúc dữ liệu?"
   options={[
-    'Thời gian trung bình của thao tác thêm phải là O(1)',
-    'Kích thước cố định cấp phát lúc biên dịch, thời gian xấu nhất của thao tác thêm bị chặn, và an toàn khi ngắt ghi trong lúc thread đọc',
-    'Phải hỗ trợ tìm kiếm phần tử nhanh',
+    'Thời gian trung bình của thao tác thêm phải là O(1), kể cả khi phải cấp phát lại',
+    'Kích thước cố định lúc biên dịch, thời gian xấu nhất bị chặn, an toàn với ngắt',
+    'Phải hỗ trợ tìm kiếm phần tử nhanh theo khoá',
   ]}
   answer={1}
 >
@@ -108,8 +108,8 @@ cả ba. Trung bình O(1) thì nhiều cấu trúc có, nhưng mảng động ch
 <Quiz
   q="Vì sao Linux kernel dùng danh sách liên kết 'nhúng' (struct list_head nằm bên trong struct dữ liệu) thay vì node riêng trỏ tới dữ liệu?"
   options={[
-    'Vì C không có template',
-    'Vì không phải cấp phát thêm một node cho mỗi phần tử, và một đối tượng có thể nằm trên nhiều danh sách cùng lúc',
+    'Vì C không có template, nên không viết được danh sách dùng chung cho mọi kiểu',
+    'Không cấp phát node riêng, và một đối tượng nằm được trên nhiều danh sách',
     'Vì danh sách nhúng duyệt nhanh hơn mảng',
   ]}
   answer={1}

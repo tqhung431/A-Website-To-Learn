@@ -279,7 +279,12 @@ trong rootfs, và thêm phụ thuộc vào systemd cho gói.
 
 <Quiz
   q="Symlink trong /etc/systemd/system/multi-user.target.wants/ được tạo khi nào?"
-  options={['Lần boot đầu tiên, khi systemd quét thư mục', 'Lúc build image, do systemd.bbclass xử lý SYSTEMD_SERVICE và SYSTEMD_AUTO_ENABLE', 'Khi người dùng chạy systemctl enable', 'Bởi kernel']}
+  options={[
+    'Lần boot đầu tiên, khi systemd quét thư mục',
+    'Lúc build image, do systemd.bbclass',
+    'Khi người dùng chạy systemctl enable',
+    'Bởi kernel khi mount rootfs',
+  ]}
   answer={1}
 >
 Yocto chạy `systemctl` trên rootfs (offline) lúc tạo image. Nhờ vậy rootfs có thể là read-only mà service
@@ -288,7 +293,12 @@ vẫn được enable sẵn.
 
 <Quiz
   q={'Vì sao dùng REQUIRED_DISTRO_FEATURES = "systemd" trong recipe service?'}
-  options={['Để build nhanh hơn', 'Để BitBake bỏ qua recipe kèm lý do rõ ràng khi distro không dùng systemd, tránh cài một service vô dụng', 'Để tự bật systemd', 'Bắt buộc với mọi recipe']}
+  options={[
+    'Để build nhanh hơn, vì BitBake bỏ qua mọi task không cần cho distro hiện tại',
+    'Để BitBake bỏ qua recipe kèm lý do khi distro không có systemd',
+    'Để tự bật systemd trong DISTRO_FEATURES',
+    'Bắt buộc với mọi recipe có service',
+  ]}
   answer={1}
 >
 `features_check` biến một lỗi khó hiểu lúc chạy thành một thông báo rõ ràng lúc build.

@@ -275,7 +275,12 @@ ERROR: Logfile of failure stored in: .../tmp/work/.../temp/log.do_compile.12345
 
 <Quiz
   q="Vì sao phải 'source oe-init-build-env' chứ không chạy './oe-init-build-env'?"
-  options={['Vì script không có quyền thực thi', 'Vì script cần thay đổi PATH và thư mục hiện tại của chính shell đang dùng; chạy như chương trình con thì thay đổi sẽ mất khi script kết thúc', 'Vì nó là script Python', 'Không có khác biệt']}
+  options={[
+    'Vì chạy bằng ./ thì script bị giới hạn thời gian và dừng giữa chừng khi tải layer',
+    'Script phải đổi PATH và thư mục của chính shell đang dùng',
+    'Vì đó là script Python, không chạy trực tiếp được',
+    'Không có khác biệt',
+  ]}
   answer={1}
 >
 Một chương trình con không thể thay đổi biến môi trường hay thư mục hiện tại của shell cha.
@@ -284,7 +289,12 @@ Một chương trình con không thể thay đổi biến môi trường hay th�
 
 <Quiz
   q="Bạn xoá thư mục tmp/ nhưng build lại chỉ mất vài phút. Điều gì đã giúp?"
-  options={['DL_DIR', 'SSTATE_DIR (shared state cache)', 'rm_work', 'BB_NUMBER_THREADS']}
+  options={[
+    'DL_DIR (mã nguồn đã tải)',
+    'SSTATE_DIR (shared state cache)',
+    'rm_work (dọn thư mục work)',
+    'BB_NUMBER_THREADS (song song)',
+  ]}
   answer={1}
 >
 `DL_DIR` chỉ giúp không phải *tải* lại mã nguồn. `SSTATE_DIR` chứa *kết quả* các task đã build; BitBake

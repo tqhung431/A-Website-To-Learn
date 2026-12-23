@@ -302,7 +302,11 @@ Khác với bản C:
 
 <Quiz
   q="Bảng có symbol ở 0x1000 (a), 0x1040 (b), 0x1100 (c). Tra 0x1100. Kết quả?"
-  options={['b+0xc0/0xc0', 'c+0x0, không biết kích thước', 'NULL']}
+  options={[
+    'b+0xc0/0xc0',
+    'c+0x0, không biết kích thước',
+    'NULL, vì địa chỉ không thuộc hàm nào',
+  ]}
   answer={1}
 >
 `0x1100` đúng là địa chỉ của `c`, nên offset 0. `c` là symbol cuối, không có symbol kế tiếp để tính kích thước. Kernel

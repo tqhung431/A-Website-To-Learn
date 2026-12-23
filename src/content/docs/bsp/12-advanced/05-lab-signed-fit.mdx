@@ -378,7 +378,12 @@ PREFERRED_PROVIDER_virtual/dtb = "mylab-dt"
 
 <Quiz
   q="Trong fitImage.bad, chữ ký configuration vẫn báo 'dev+ OK', nhưng U-Boot vẫn từ chối. Vì sao?"
-  options={['Vì chữ ký sai', 'Chữ ký chỉ ký lên các giá trị hash ghi trong FIT; hash đó vẫn nguyên nên chữ ký đúng, nhưng dữ liệu kernel không còn khớp hash nên bị từ chối ở bước kiểm hash', 'Vì thiếu khoá', 'Vì TFTP lỗi']}
+  options={[
+    'Vì chữ ký sai',
+    'Chữ ký khớp các hash; dữ liệu không khớp hash',
+    'Vì thiếu khoá công khai trong DTB của U-Boot',
+    'Vì TFTP lỗi khi tải',
+  ]}
   answer={1}
 >
 Hai bước bổ sung cho nhau: chữ ký bảo đảm các hash là của bạn, hash bảo đảm dữ liệu đúng là dữ liệu đã được hash.
@@ -386,7 +391,12 @@ Hai bước bổ sung cho nhau: chữ ký bảo đảm các hash là của bạn
 
 <Quiz
   q="Vì sao ở bước tấn công (b), kẻ tấn công không dùng được -K để ghi khoá của hắn vào DTB của U-Boot?"
-  options={['Vì mkimage cấm', 'Vì trên board thật DTB đó nằm trong U-Boot đã được Boot ROM kiểm chữ ký; sửa nó thì U-Boot không được chạy. (Trên QEMU thì hắn làm được, bước 8.)', 'Vì khoá RSA quá dài', 'Vì DTB chỉ đọc']}
+  options={[
+    'Vì mkimage cấm ghi khoá vào DTB đã có sẵn khoá',
+    'Trên board thật, DTB đó nằm trong U-Boot đã được kiểm',
+    'Vì khoá RSA quá dài',
+    'Vì DTB chỉ đọc',
+  ]}
   answer={1}
 >
 Toàn bộ an ninh dựa vào việc khoá công khai nằm ở chỗ không sửa được. Đó là ý nghĩa của "gốc tin cậy".

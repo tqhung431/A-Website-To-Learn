@@ -233,7 +233,12 @@ một phần trong *hash* của task. Đây chính là cơ chế sstate bạn đ
 
 <Quiz
   q="Vì sao recipe nên dùng ${CC} thay vì ghi cứng aarch64-poky-linux-gcc?"
-  options={['Vì ${CC} chạy nhanh hơn', 'Vì ${CC} đã kèm đúng cờ CPU và --sysroot, và tự đổi khi đổi MACHINE', 'Vì aarch64-poky-linux-gcc không tồn tại', 'Chỉ là quy ước, không ảnh hưởng gì']}
+  options={[
+    'Vì ${CC} chạy nhanh hơn gọi trực tiếp',
+    '${CC} kèm đúng cờ CPU và --sysroot, và đổi theo MACHINE',
+    'Vì aarch64-poky-linux-gcc không tồn tại trong sysroot, chỉ có trong SDK',
+    'Chỉ là quy ước, không ảnh hưởng gì',
+  ]}
   answer={1}
 >
 `${CC}` chứa cả tên trình biên dịch lẫn cờ `-mcpu=...` và `--sysroot=...` đúng với MACHINE hiện tại.
@@ -242,7 +247,12 @@ Ghi cứng thì recipe chỉ chạy cho một kiến trúc, và có thể link n
 
 <Quiz
   q={'IMAGE_INSTALL:append = "hello" (không có dấu cách) gây ra chuyện gì?'}
-  options={['Không sao', 'Chuỗi hello bị dính vào tên gói cuối cùng trong danh sách, gây lỗi Nothing RPROVIDES', 'hello được cài hai lần', 'BitBake tự thêm dấu cách']}
+  options={[
+    'Không sao, BitBake tự tách các tên gói dính nhau khi đọc IMAGE_INSTALL',
+    'hello dính vào tên gói cuối: lỗi Nothing RPROVIDES',
+    'hello được cài hai lần',
+    'BitBake tự thêm dấu cách',
+  ]}
   answer={1}
 >
 `:append` nối chuỗi chính xác như viết. Luôn đặt dấu cách ở đầu: `" hello"`. (Toán tử `+=` thì tự

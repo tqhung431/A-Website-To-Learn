@@ -174,9 +174,9 @@ phần của server mới.
 <Quiz
   q="Vì sao P2C (hai lựa chọn ngẫu nhiên) thường được dùng thay cho least-request khi có nhiều load balancer?"
   options={[
-    'P2C luôn cho p99 thấp hơn',
-    'Least-request với nhiều LB dễ bị bầy đàn: mọi LB cùng thấy một máy rảnh và cùng dồn vào nó; P2C ngẫu nhiên nên các LB chọn khác nhau, mà vẫn gần cân bằng',
-    'P2C không cần biết số request đang chạy',
+    'P2C luôn cho p99 thấp hơn least-request, với bất kỳ số LB nào',
+    'Least-request với nhiều LB dễ dồn cùng vào một máy rảnh; P2C rải ngẫu nhiên',
+    'P2C không cần biết số request đang chạy ở backend, nên LB không phải đếm hay đồng bộ gì',
   ]}
   answer={1}
 >
@@ -187,10 +187,10 @@ của nó, hoặc thông tin tải bị trễ, sự ngẫu nhiên của P2C ch�
 <Quiz
   q="LB nhận POST /orders, gửi tới backend A, và kết nối bị đóng trước khi có phản hồi. LB nên làm gì?"
   options={[
-    'Gửi lại tới backend B',
-    'Trả 502 cho client và ghi nhận lỗi của A; không tự gửi lại vì A có thể đã tạo đơn hàng',
-    'Trả 200 vì có thể A đã xử lý xong',
-    'Chờ A khởi động lại',
+    'Gửi lại tới backend B, vì client không cần biết A đã lỗi',
+    'Trả 502 và không tự gửi lại: A có thể đã tạo đơn hàng',
+    'Trả 200, vì nhiều khả năng A đã xử lý xong trước khi đóng',
+    'Giữ request lại và chờ A khởi động lại rồi gửi tiếp',
   ]}
   answer={1}
 >

@@ -342,8 +342,8 @@ Khác với bản C:
 <Quiz
   q="Vì sao ring_write chỉ cập nhật head một lần sau khi chép xong cả hai đoạn memcpy?"
   options={[
-    'Để nhanh hơn',
-    'Để consumer không bao giờ thấy head đã tăng trong khi dữ liệu tương ứng chưa được chép xong',
+    'Để nhanh hơn, vì cập nhật head một lần rẻ hơn mỗi byte một lần',
+    'Để consumer không thấy head tăng trước khi dữ liệu chép xong',
     'Vì head là atomic nên chỉ được ghi một lần',
   ]}
   answer={1}
@@ -355,9 +355,9 @@ nhưng một lần duy nhất sau cùng đơn giản hơn và ít lệnh rào c�
 <Quiz
   q="Code dùng relaxed ở mọi chỗ vẫn qua test trên máy x86 của bạn. Kết luận nào đúng?"
   options={[
-    'Code đúng',
-    'Code có data race theo mô hình bộ nhớ C11; nó tình cờ chạy đúng nhờ x86 giữ thứ tự store khá chặt, nhưng có thể sai trên ARM hoặc khi trình biên dịch tối ưu khác đi',
-    'x86 không có data race',
+    'Code đúng, vì đã chạy qua mọi test',
+    'Có data race theo C11; x86 tình cờ giữ thứ tự, ARM thì không',
+    'x86 không có data race, vì mọi store đều đi theo thứ tự chương trình',
   ]}
   answer={1}
 >
@@ -368,8 +368,8 @@ ngôn ngữ**, nên bắt được lỗi mà phần cứng đang chạy che gi�
 <Quiz
   q="Hai ngắt khác nhau cùng gọi ring_put trên một ring buffer. Có an toàn không?"
   options={[
-    'An toàn, vì head là atomic',
-    'Không: cả hai có thể đọc cùng giá trị head, ghi cùng một ô và cùng ghi head + 1, làm mất một byte',
+    'An toàn, vì head là atomic nên hai producer không thể ghi lẫn nhau',
+    'Không: cả hai có thể đọc cùng head và ghi cùng một ô',
     'An toàn nếu size đủ lớn',
   ]}
   answer={1}

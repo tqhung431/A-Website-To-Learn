@@ -188,9 +188,9 @@ Vì `runner` cao hơn `handler`, cả loạt 5 ngắt xong **trước** khi `han
 <Quiz
   q="Một nút bấm có thể rung (bounce) và sinh 5 ngắt cho một lần nhấn. Bạn chỉ quan tâm 'đã có nhấn'. Dùng gì?"
   options={[
-    'Semaphore đếm, để không mất lần nào',
-    'Semaphore nhị phân hoặc notification với pdTRUE: các ngắt thừa gộp lại thành một lần thức — đúng điều bạn muốn',
-    'Queue',
+    'Semaphore đếm, để không mất lần ngắt nào trong 5 lần rung',
+    'Semaphore nhị phân hoặc notification: các ngắt thừa gộp làm một',
+    'Queue chứa thời điểm của từng ngắt, để task tự lọc các lần rung',
   ]}
   answer={1}
 >
@@ -201,8 +201,8 @@ Vì `runner` cao hơn `handler`, cả loạt 5 ngắt xong **trước** khi `han
   q="Vì sao notification thường được khuyên dùng thay semaphore cho việc ISR báo task?"
   options={[
     'Vì semaphore không dùng được trong ISR',
-    'Notification nằm sẵn trong TCB: không cần tạo đối tượng, không tốn RAM thêm, và nhanh hơn. Giới hạn: chỉ báo được cho một task định trước',
-    'Vì notification không bao giờ mất sự kiện',
+    'Nằm sẵn trong TCB: không tốn RAM thêm và nhanh hơn',
+    'Vì notification không bao giờ mất sự kiện, còn semaphore có thể mất khi đầy',
   ]}
   answer={1}
 >

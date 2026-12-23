@@ -269,8 +269,8 @@ mỗi lần chạy test.
   q="ready_bits = 0x0000000d. Task ở danh sách nào được chọn, và 31 - clz cho kết quả gì?"
   options={[
     'Danh sách 0, vì bit 0 bật',
-    'Danh sách 3: 0xd = 0b1101, clz = 28, 31 - 28 = 3 — bit cao nhất đang bật',
-    'Danh sách 13',
+    'Danh sách 3: 31 - 28 = 3',
+    'Danh sách 13, vì 0xd = 13',
   ]}
   answer={1}
 >
@@ -280,9 +280,9 @@ Danh sách 1 rỗng (bit 1 tắt). Danh sách 0, 2, 3 có task; cao nhất là 3
 <Quiz
   q="Vì sao delay_pop_due chỉ cần nhìn phần tử đầu tiên?"
   options={[
-    'Vì chỉ có một task được ngủ một lúc',
-    'Vì danh sách được sắp theo wake (bằng tick_reached), nên nếu task thức sớm nhất chưa đến hạn thì không task nào đến hạn',
-    'Vì SysTick chỉ đánh thức một task mỗi tick',
+    'Vì mỗi lúc chỉ có một task được phép nằm trong danh sách ngủ',
+    'Danh sách sắp theo wake: đầu chưa đến hạn thì không ai đến hạn',
+    'Vì SysTick chỉ đánh thức nhiều nhất một task trong mỗi tick',
   ]}
   answer={1}
 >

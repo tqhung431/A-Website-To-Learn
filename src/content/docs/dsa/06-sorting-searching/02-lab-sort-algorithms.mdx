@@ -286,7 +286,11 @@ Khác với bản C:
 
 <Quiz
   q="Bạn cần sắp xếp 200 phần tử trong một ISR, không được cấp phát, stack còn 512 byte. Chọn gì?"
-  options={['Merge sort đệ quy', 'Heapsort hoặc insertion sort: không đệ quy, không bộ nhớ thêm', 'qsort của libc']}
+  options={[
+    'Merge sort đệ quy, vì luôn O(n log n)',
+    'Heapsort hoặc insertion sort',
+    'qsort của libc, vì đã được kiểm chứng',
+  ]}
   answer={1}
 >
 Merge sort cần bộ đệm; đệ quy tốn stack; `qsort` của libc có thể cấp phát hoặc đệ quy tuỳ bản cài. Với 200 phần tử,
@@ -296,9 +300,9 @@ insertion sort (tối đa khoảng 20 000 phép so sánh) có thể vẫn chấp
 <Quiz
   q="Vì sao heapsort không ổn định?"
   options={[
-    'Vì nó dùng heap',
-    'Vì bước đổi gốc với phần tử cuối đưa phần tử đi một quãng xa qua đầu các phần tử bằng nó, nên thứ tự tương đối của các khoá bằng nhau bị xáo trộn',
-    'Vì nó tại chỗ',
+    'Vì heapsort dùng heap',
+    'Bước đổi gốc với cuối đưa phần tử nhảy qua các phần tử bằng nó',
+    'Vì heapsort sắp tại chỗ, mà mọi thuật toán tại chỗ đều không ổn định',
   ]}
   answer={1}
 >

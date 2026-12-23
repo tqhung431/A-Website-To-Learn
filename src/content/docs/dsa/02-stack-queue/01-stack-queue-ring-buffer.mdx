@@ -150,8 +150,8 @@ chưa, nhưng hiệu vẫn đúng. Đó là lý do không bao giờ cần so sá
 <Quiz
   q="Vì sao ring buffer chạy tự do yêu cầu size là lũy thừa của 2?"
   options={[
-    'Để tiết kiệm bộ nhớ',
-    'Để i & (size - 1) thay được i % size, và để 2³² chia hết cho size nên chỉ số vẫn đi đúng thứ tự khi tràn qua 2³²',
+    'Để tiết kiệm bộ nhớ, vì lũy thừa 2 khớp với kích thước trang',
+    'Để thay % bằng &, và chỉ số vẫn đúng khi tràn qua 2³²',
     'Vì memcpy chỉ chép được khối có kích thước lũy thừa 2',
   ]}
   answer={1}
@@ -163,8 +163,8 @@ về `0 % 12 = 0`, bỏ qua các ô 4…11. Dữ liệu sẽ bị ghi sai chỗ.
 <Quiz
   q="Producer ghi buf[head & mask] = b rồi cập nhật head bằng memory_order_relaxed. Trên ARM nhiều core, điều gì có thể xảy ra?"
   options={[
-    'Không có gì, vì phép ghi uint32_t là nguyên tử',
-    'Consumer có thể thấy head mới trước khi thấy byte mới trong buf, và đọc phải giá trị cũ',
+    'Không có gì, vì phép ghi uint32_t là nguyên tử trên mọi CPU 32 bit',
+    'Consumer có thể thấy head mới trước byte mới, và đọc giá trị cũ',
     'Producer bị treo',
   ]}
   answer={1}

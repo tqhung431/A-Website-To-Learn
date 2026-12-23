@@ -152,8 +152,8 @@ Mỗi ô ghi cả số phút của nó: nếu `slots[m % (capacity+1)]` có số
 <Quiz
   q="MinuteCounter có capacity = 43 200 (30 ngày). Vì sao vòng đệm có capacity + 1 ô?"
   options={[
-    'Để có chỗ dự phòng',
-    'window(now, capacity) cần cả cum[now] lẫn cum[now − capacity]: hai phút cách nhau capacity, nên cần capacity + 1 ô để cả hai cùng còn',
+    'Để có một ô dự phòng khi hai lần ghi rơi vào cùng một phút',
+    'window cần cả cum[now] và cum[now − capacity]',
     'Không cần, capacity ô là đủ',
   ]}
   answer={1}
@@ -164,9 +164,9 @@ Cửa sổ `k` phút là hiệu của hai điểm, cách nhau `k`. Đây là l�
 <Quiz
   q="Một cảnh báo page khi burn rate > 14,4 trên 1 giờ, KHÔNG có cửa sổ ngắn. Sự cố 10 phút đã được sửa. Cảnh báo tắt khi nào?"
   options={[
-    'Ngay khi sửa xong',
-    'Khi burn rate trung bình 1 giờ xuống dưới 14,4, có thể gần một giờ sau, vì 10 phút lỗi vẫn nằm trong cửa sổ',
-    'Không bao giờ',
+    'Ngay khi sự cố được sửa xong',
+    'Khi trung bình 1 giờ xuống dưới 14,4: gần một giờ sau',
+    'Không bao giờ tự tắt; phải tắt tay sau khi sửa',
   ]}
   answer={1}
 >

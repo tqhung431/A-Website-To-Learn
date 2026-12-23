@@ -93,7 +93,12 @@ Buildroot ở cuối.
 
 <Quiz
   q="Hai board khác nhau dùng cùng một SoC. Thành phần nào gần như CHẮC CHẮN phải khác nhau?"
-  options={['Mã nguồn glibc', 'File device tree (DTS) của board', 'Trình biên dịch GCC', 'BitBake']}
+  options={[
+    'Mã nguồn glibc, vì mỗi board cần một bản riêng',
+    'File device tree (DTS) của board',
+    'Phiên bản trình biên dịch GCC',
+    'Phiên bản BitBake',
+  ]}
   answer={1}
 >
 Device tree mô tả phần cứng *của board*: RAM bao nhiêu, thiết bị nào nối vào đâu, LED ở chân GPIO
@@ -103,7 +108,12 @@ chung của SoC).
 
 <Quiz
   q="Lợi ích quan trọng nhất của Yocto so với việc tự build tay từng thành phần là gì?"
-  options={['Chạy nhanh hơn trên board', 'Build lặp lại được, tự quản lý phụ thuộc và license', 'Không cần cross-compile', 'Kernel nhỏ hơn']}
+  options={[
+    'Chương trình chạy nhanh hơn trên board vì được tối ưu cho đúng CPU',
+    'Build lặp lại được, tự quản lý phụ thuộc và license',
+    'Không cần cross-compile nữa',
+    'Kernel tạo ra nhỏ hơn hẳn',
+  ]}
   answer={1}
 >
 Yocto không làm code chạy nhanh hơn. Giá trị của nó là *quy trình*: mô tả hệ thống bằng metadata,

@@ -418,7 +418,12 @@ bị.
 
 <Quiz
   q="Đang cài bundle vào slot B thì mất điện. Lần boot sau U-Boot chọn slot nào, vì sao?"
-  options={['B, vì BOOT_ORDER đã là B A', 'A: trước khi ghi, RAUC đánh dấu B hỏng (bỏ khỏi BOOT_ORDER, lượt = 0); chỉ sau khi ghi xong mới đưa B lên đầu', 'Không boot được', 'Ngẫu nhiên']}
+  options={[
+    'B, vì BOOT_ORDER đã được đổi thành B A ngay khi RAUC bắt đầu cài bundle',
+    'A: RAUC đánh dấu B hỏng trước khi ghi, chỉ đưa lên sau khi xong',
+    'Không boot được',
+    'Ngẫu nhiên',
+  ]}
   answer={1}
 >
 Thứ tự "đánh dấu hỏng → ghi → kích hoạt" làm cho mọi thời điểm mất điện đều để lại một trạng thái boot được.
@@ -426,7 +431,12 @@ Thứ tự "đánh dấu hỏng → ghi → kích hoạt" làm cho mọi thời 
 
 <Quiz
   q="Bundle build ra không có lỗi, nhưng thiết bị từ chối cài và báo lỗi chữ ký. Bạn vừa chạy lại openssl-ca.sh trong một thư mục mới. Nguyên nhân?"
-  options={['Bundle quá lớn', 'Bundle được ký bằng chứng chỉ của CA mới, còn thiết bị vẫn giữ ca.cert.pem của CA cũ trong keyring', 'Thiếu dm-verity', 'Sai compatible']}
+  options={[
+    'Bundle quá lớn so với slot',
+    'Bundle ký bằng CA mới; thiết bị giữ CA cũ',
+    'Thiếu dm-verity trong bundle',
+    'Sai compatible trong manifest của bundle',
+  ]}
   answer={1}
 >
 Thiết bị chỉ tin CA trong keyring của nó. Đổi CA nghĩa là phải đưa CA mới lên thiết bị **trước**, bằng một bản cập
@@ -435,7 +445,12 @@ nhật được ký bởi CA cũ. Vì vậy sản phẩm thật lên kế hoạc
 
 <Quiz
   q={'Vì sao RAUC_SLOT_rootfs[fstype] = "ext4" là cần thiết trong lab này?'}
-  options={['Vì RAUC chỉ hỗ trợ ext4', 'Vì mặc định class lấy định dạng đầu tiên trong IMAGE_FSTYPES (tar.bz2 với máy qemuarm64); slot sẽ được định dạng lại và giải nén thay vì ghi đúng image ext4 đã test', 'Vì wic không tạo ext4', 'Vì bundle phải nhỏ']}
+  options={[
+    'Vì RAUC chỉ hỗ trợ ext4 cho slot rootfs',
+    'Mặc định lấy định dạng đầu của IMAGE_FSTYPES',
+    'Vì wic không tạo được file ext4',
+    'Vì bundle phải nhỏ',
+  ]}
   answer={1}
 >
 Biến `RAUC_IMAGE_FSTYPE` mặc định là phần tử đầu của `IMAGE_FSTYPES`. Cài từ tar vẫn chạy, nhưng mất tính "giống

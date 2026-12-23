@@ -138,7 +138,12 @@ cat /sys/kernel/debug/devices_deferred     # thiết bị đang chờ (deferred 
 
 <Quiz
   q="Vì sao không chạy thẳng dtc lên arch/arm64/boot/dts/broadcom/bcm2711-rpi-4-b.dts được?"
-  options={['Vì file quá lớn', 'Vì DTS của kernel dùng #include và macro C (GPIO_ACTIVE_HIGH...), phải qua cpp trước', 'Vì dtc chỉ chạy trên board', 'Vì thiếu file .dtb']}
+  options={[
+    'Vì file quá lớn so với giới hạn của dtc',
+    'DTS dùng #include và macro C, phải qua cpp',
+    'Vì dtc chỉ chạy được trên board đích',
+    'Vì thiếu file .dtb',
+  ]}
   answer={1}
 >
 Makefile của kernel chạy `cpp` với các đường dẫn include (`include/`, `scripts/dtc/include-prefixes`) rồi mới
@@ -147,7 +152,12 @@ gọi `dtc`. Lab 6.1 làm lại đúng quy trình đó bằng tay.
 
 <Quiz
   q="Board i.MX của bạn có thêm một cảm biến I²C. Cách bền vững nhất để đưa nó vào DTB trong Yocto?"
-  options={['Sửa file .dts trong tmp/work-shared rồi build', 'Tạo patch cho DTS của board và thêm vào SRC_URI trong bbappend của recipe kernel', 'Sửa DTB bằng trình soạn thảo hex', 'Thêm vào local.conf']}
+  options={[
+    'Sửa file .dts trong tmp/work-shared rồi build lại kernel, vì đó là nơi kernel được biên dịch',
+    'Patch DTS của board, thêm vào SRC_URI của bbappend kernel',
+    'Sửa DTB bằng trình soạn thảo hex',
+    'Thêm node vào local.conf',
+  ]}
   answer={1}
 >
 Giống mọi thay đổi mã nguồn kernel (Lab 5.2): sửa → commit → `git format-patch` → `SRC_URI` trong layer.
@@ -155,7 +165,12 @@ Giống mọi thay đổi mã nguồn kernel (Lab 5.2): sửa → commit → `gi
 
 <Quiz
   q="Đọc /proc/device-tree/foo/reg bằng cat ra ký tự lạ. Vì sao?"
-  options={['File bị hỏng', 'reg là mảng số nguyên 32-bit big-endian, không phải chuỗi; dùng hexdump -C', 'Cần quyền root', 'Thiếu driver']}
+  options={[
+    'File bị hỏng khi kernel tạo nó',
+    'reg là số 32 bit big-endian, không phải chuỗi',
+    'Cần quyền root để đọc đúng nội dung',
+    'Thiếu driver cho node foo, nên kernel chưa điền dữ liệu đúng vào file',
+  ]}
   answer={1}
 >
 Chỉ property kiểu chuỗi mới đọc được bằng `cat`. Số được lưu dạng nhị phân big-endian.

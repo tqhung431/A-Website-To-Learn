@@ -196,9 +196,9 @@ import Quiz from '../../../../components/Quiz.astro';
 <Quiz
   q="Vì sao chống rung dùng xTimerReset ở mỗi cạnh thay vì đọc nút sau một vTaskDelay(10) cố định?"
   options={[
-    'Vì vTaskDelay không chạy được trong ISR — và kể cả trong task, chờ 10 ms sau cạnh ĐẦU vẫn có thể rơi vào giữa lúc nút còn rung',
-    'Vì timer chính xác hơn vTaskDelay',
-    'Không có khác biệt',
+    'vTaskDelay không chạy trong ISR, và 10 ms sau cạnh đầu vẫn có thể còn rung',
+    'Vì software timer chính xác tới micro giây, còn vTaskDelay chỉ chính xác tới tick',
+    'Không có khác biệt thật: hai cách cho cùng kết quả, chỉ khác cách viết code',
   ]}
   answer={0}
 >
@@ -208,9 +208,9 @@ Thời gian rung không cố định. Reset ở mọi cạnh đo khoảng **yên
 <Quiz
   q="Watchdog hạn 30 ms, worker đá mỗi 20 ms. Lần đá cuối là ở tick 120, rồi worker kẹt ở đâu đó trước lần đá kế tiếp (tick 140). Watchdog báo khi nào?"
   options={[
-    'Đúng tick 150 — 30 ms sau lần đá cuối, dù worker kẹt lúc nào trong khoảng 120–140',
-    'Tick 140',
-    'Tick 170',
+    'Tick 150: 30 ms sau lần đá cuối',
+    'Tick 140: lúc lẽ ra phải có lần đá kế',
+    'Tick 170: 30 ms sau lần đá bị lỡ',
   ]}
   answer={0}
 >

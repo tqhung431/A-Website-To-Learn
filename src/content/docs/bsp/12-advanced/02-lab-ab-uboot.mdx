@@ -558,7 +558,12 @@ Các file cần tạo hoặc sửa, tất cả trong BSP layer (vì đây là ch
 
 <Quiz
   q="Vì sao boot script gọi saveenv TRƯỚC khi nạp và boot kernel, chứ không phải sau?"
-  options={['Vì sau booti thì U-Boot không còn chạy để lưu được nữa; và nếu kernel treo, bộ đếm đã giảm phải được ghi lại từ trước', 'Để boot nhanh hơn', 'Vì saveenv xoá bộ nhớ', 'Không quan trọng thứ tự']}
+  options={[
+    'Sau booti U-Boot không còn chạy; kernel treo thì bộ đếm phải đã lưu',
+    'Để boot nhanh hơn, vì saveenv sau booti phải chờ kernel khởi động xong',
+    'Vì saveenv xoá vùng RAM mà kernel sẽ dùng',
+    'Không quan trọng thứ tự',
+  ]}
   answer={0}
 >
 `booti` không bao giờ quay lại nếu thành công. Muốn bộ đếm "nhớ" lần thử này dù kernel có treo, phải ghi xuống đĩa
@@ -567,7 +572,12 @@ ngay khi quyết định boot.
 
 <Quiz
   q="Bạn ghi 'part /data --fstype=ext4 ...' trong .wks. Cập nhật B bằng file rootfs .ext4, boot B thì /data không được mount. Vì sao?"
-  options={['Vì B hỏng', 'wic chỉ thêm /data vào /etc/fstab của rootfs A nằm trong file .wic; file .ext4 dùng để cập nhật không có dòng đó', 'Vì kernel B thiếu ext4', 'Vì U-Boot không truyền /data']}
+  options={[
+    'Vì rootfs B hỏng',
+    'wic chỉ thêm /data vào fstab của A trong file .wic',
+    'Vì kernel B thiếu ext4',
+    'Vì U-Boot không truyền /data cho kernel trong bootargs',
+  ]}
   answer={1}
 >
 Cấu hình mount phải nằm **trong image** (ở đây là unit `data.mount`), không được do công cụ tạo ảnh đĩa chèn vào.
@@ -576,7 +586,12 @@ Mọi bản rootfs dùng cho slot nào cũng phải giống hệt nhau.
 
 <Quiz
   q="Ứng dụng của bạn quên đặt lại bộ đếm sau mỗi lần boot. Thiết bị chạy slot A (ổn định), khởi động lại mỗi đêm. Chuyện gì xảy ra?"
-  options={['Không có gì', 'Sau vài đêm BOOT_A_LEFT về 0; U-Boot chuyển sang B (có thể là bản cũ hoặc rỗng) dù A không hề lỗi', 'U-Boot tự đặt lại bộ đếm mỗi đêm', 'Kernel panic']}
+  options={[
+    'Không có gì',
+    'BOOT_A_LEFT về 0; U-Boot chuyển sang B dù A không lỗi',
+    'U-Boot tự đặt lại bộ đếm mỗi đêm khi slot đang chạy ổn định',
+    'Kernel panic',
+  ]}
   answer={1}
 >
 Đó là lý do "mark good" phải chạy ở **mỗi** lần boot thành công, không chỉ sau cập nhật.

@@ -154,9 +154,9 @@ cache = RefreshingCache(loader, ttl, clock, rng, beta);  await cache.get(key)
 <Quiz
   q="100 request cùng miss khoá 'home'. Loader ném ConnectionError. Với single flight của lab, chuyện gì xảy ra?"
   options={[
-    'Một request nhận lỗi, 99 request chờ mãi',
-    'Cả 100 request nhận ConnectionError từ một lần nạp duy nhất; request tiếp theo sẽ thử nạp lại',
-    'Lỗi được cache lại',
+    'Request đầu nhận lỗi, 99 request còn lại chờ mãi',
+    'Cả 100 nhận ConnectionError; request sau sẽ thử nạp lại',
+    'Lỗi được cache lại cho tới khi TTL hết hạn, và mọi request sau đều nhận lỗi đó',
   ]}
   answer={1}
 >
@@ -167,9 +167,9 @@ tránh 100 lỗi cùng lúc, kết hợp với stale-if-error (bài tập mở r
 <Quiz
   q="Với XFetch, khoá A được đọc 10 000 lần/giây, khoá B được đọc mỗi giờ một lần, cả hai TTL 60 giây. Điều gì xảy ra?"
   options={[
-    'Cả hai được nạp lại sớm như nhau',
-    'A gần như luôn được nạp lại trước khi hết hạn bởi một trong hàng nghìn lần đọc cuối; B gần như luôn hết hạn và được nạp khi có người đọc',
-    'B được nạp lại mỗi 60 giây',
+    'Cả hai được nạp lại sớm như nhau, vì cùng TTL 60 giây',
+    'A gần như luôn được nạp sớm; B gần như luôn hết hạn rồi mới nạp',
+    'B được nạp lại mỗi 60 giây dù không ai đọc',
   ]}
   answer={1}
 >

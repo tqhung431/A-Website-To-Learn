@@ -198,10 +198,10 @@ class Histogram:
 <Quiz
   q="Histogram tính bằng micro giây, sub_bits = 5, báo p99 = 2 064 383 µs (khoảng 2 064 ms). Giá trị thật của p99 nằm trong khoảng nào?"
   options={[
-    'Đúng 2 064 383 µs',
-    'Từ 2 031 616 µs tới 2 064 383 µs: histogram trả về đỉnh của ô, và ô này rộng 2¹⁵ µs (khoảng 33 ms)',
-    'Từ 2 064 383 µs tới 2 097 151 µs',
-    'Không biết được',
+    'Đúng 2 064 383 µs, vì histogram lưu giá trị chính xác',
+    'Từ 2 031 616 tới 2 064 383 µs: con số là đỉnh của một ô rộng 2¹⁵ µs',
+    'Từ 2 064 383 tới 2 097 151 µs: con số là đáy của ô',
+    'Không biết được, vì histogram đã làm mất dữ liệu gốc của mọi mẫu trong ô',
   ]}
   answer={1}
 >
@@ -212,9 +212,9 @@ thật, và lớn hơn tối đa 1/32 (khoảng 3 %).
 <Quiz
   q="Vì sao histogram này dùng ít bộ nhớ dù ghi một tỉ giá trị?"
   options={[
-    'Vì nó nén dữ liệu',
-    'Vì nó chỉ lưu một bộ đếm cho mỗi ô, và số ô chỉ phụ thuộc vào giá trị lớn nhất (theo logarit) và sub_bits, không phụ thuộc số mẫu',
-    'Vì nó bỏ bớt các mẫu cũ',
+    'Vì nó nén các giá trị giống nhau bằng một thuật toán như gzip',
+    'Vì nó chỉ lưu một bộ đếm mỗi ô, và số ô không phụ thuộc số mẫu',
+    'Vì nó bỏ bớt các mẫu cũ khi bộ nhớ đầy, chỉ giữ cửa sổ gần nhất',
   ]}
   answer={1}
 >

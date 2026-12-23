@@ -235,7 +235,12 @@ Làm tay một lần như lab này giúp bạn hiểu devtool làm gì phía sau
 
 <Quiz
   q="Sau bước 4, BitBake cảnh báo task 'tainted'. Điều này có nghĩa là gì?"
-  options={['Mã nguồn kernel bị nhiễm virus', 'Một task đã bị ép chạy (-f) nên kết quả hiện tại có thể không tái tạo được từ metadata; sẽ hết sau khi build sạch', 'Patch bị lỗi', 'Kernel không boot được']}
+  options={[
+    'Mã nguồn kernel bị nhiễm mã độc',
+    'Một task bị ép chạy (-f), nên kết quả có thể không tái tạo được',
+    'Một patch áp không sạch, còn file .rej trong cây nguồn của kernel',
+    'Kernel không boot được',
+  ]}
   answer={1}
 >
 "Tainted" là lời nhắc: build hiện tại chứa thứ BitBake không theo dõi được (chỉnh sửa tay + chạy ép). Sau khi
@@ -244,7 +249,12 @@ mọi thứ nằm trong layer và build lại sạch, cảnh báo biến mất.
 
 <Quiz
   q="Vì sao phải kiểm chứng lại bằng cleansstate ở bước 8?"
-  options={['Để build nhanh hơn lần sau', 'Để chắc chắn thay đổi đến từ patch trong layer chứ không phải từ chỉnh sửa tay còn sót trong kernel-source', 'Vì patch chỉ áp được sau cleansstate', 'Để xoá sstate của image']}
+  options={[
+    'Để build nhanh hơn ở lần sau',
+    'Để chắc thay đổi đến từ patch trong layer',
+    'Vì patch chỉ áp được sau cleansstate',
+    'Để xoá sstate của image',
+  ]}
   answer={1}
 >
 Nếu bỏ bước này, có thể layer của bạn thiếu patch (quên `SRC_URI`, sai tên file) mà bạn không biết — cho tới
@@ -253,7 +263,12 @@ khi đồng nghiệp hoặc CI build và kết quả khác.
 
 <Quiz
   q="Dòng Upstream-Status trong patch dùng để làm gì?"
-  options={['BitBake dùng để quyết định thứ tự áp', 'Ghi lại tình trạng patch so với dự án gốc (đã gửi, backport, không phù hợp...) để người bảo trì biết khi nâng cấp', 'Bắt buộc để kernel biên dịch', 'Chỉ dành cho patch U-Boot']}
+  options={[
+    'BitBake dùng nó để quyết định thứ tự áp các patch trong SRC_URI',
+    'Ghi tình trạng patch so với upstream, cho người bảo trì',
+    'Bắt buộc để kernel biên dịch',
+    'Chỉ dành cho patch U-Boot',
+  ]}
   answer={1}
 >
 Khi nâng cấp kernel, patch `Backport` có thể đã có sẵn trong bản mới và nên bỏ; patch `Inappropriate` thì phải

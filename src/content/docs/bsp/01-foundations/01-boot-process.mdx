@@ -105,7 +105,12 @@ khởi động dịch vụ, và cuối cùng hiện dấu nhắc **login** trên
 
 <Quiz
   q="Vì sao cần SPL thay vì để Boot ROM nạp thẳng U-Boot đầy đủ?"
-  options={['Vì U-Boot đầy đủ viết bằng ngôn ngữ khác', 'Vì lúc đầu chỉ có SRAM nội rất nhỏ; DDR chưa được khởi tạo nên chưa chứa nổi U-Boot', 'Vì SPL chạy nhanh hơn U-Boot', 'Vì Boot ROM không đọc được SD card']}
+  options={[
+    'Vì U-Boot đầy đủ được viết bằng một ngôn ngữ Boot ROM không chạy được',
+    'Lúc đầu chỉ có SRAM nhỏ; DDR chưa khởi tạo nên chưa chứa nổi U-Boot',
+    'Vì SPL chạy nhanh hơn U-Boot',
+    'Vì Boot ROM không đọc được SD card',
+  ]}
   answer={1}
 >
 U-Boot đầy đủ thường vài trăm KB đến hơn 1 MB, lớn hơn SRAM nội. SPL đủ nhỏ để vừa SRAM, việc
@@ -114,7 +119,12 @@ chính của nó là khởi tạo DDR để có chỗ chứa U-Boot đầy đủ
 
 <Quiz
   q="Màn hình dừng ở dòng 'Starting kernel ...' và không in gì thêm. Nghi phạm hợp lý đầu tiên?"
-  options={['Sai mật khẩu root', 'Thiếu gói openssl trong rootfs', 'Kernel đang ghi log ra console khác (sai console= hoặc sai DTB)', 'Boot ROM hỏng']}
+  options={[
+    'Sai mật khẩu root',
+    'Thiếu gói openssl nên kernel không giải nén được',
+    'Kernel ghi log ra console khác (sai console= hoặc DTB)',
+    'Boot ROM hỏng sau khi đã nạp xong U-Boot vào RAM',
+  ]}
   answer={2}
 >
 U-Boot đã chuyển quyền điều khiển cho kernel. Nếu kernel không in gì, thường là nó đang in ra một

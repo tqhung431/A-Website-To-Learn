@@ -208,9 +208,9 @@ Mỗi task có `pattern` riêng (`0xa0000000`, `0xb0000000`, `0xc0000000`).
 <Quiz
   q="Frame ban đầu của một task có 16 word. 8 word nào do phần cứng lấy ra, và khi nào?"
   options={[
-    'R4–R11, khi PendSV chạy ldmia',
-    'R0–R3, R12, LR, PC, xPSR — khi PendSV_Handler thực hiện bx lr với EXC_RETURN, CPU kết thúc exception và lấy 8 word đó từ PSP',
-    'Cả 16 word, khi task được tạo',
+    'R4–R11, khi PendSV khôi phục ngữ cảnh bằng ldmia',
+    'R0–R3, R12, LR, PC, xPSR, khi PendSV thoát bằng bx lr',
+    'Cả 16 word, ngay khi task được tạo bằng xTaskCreate và nạp lần đầu vào CPU',
   ]}
   answer={1}
 >
@@ -220,9 +220,9 @@ Vì vậy R0 trong frame là tham số của task: nó xuất hiện trong R0 đ
 <Quiz
   q="Trong handler, push {r1, lr} dùng stack nào?"
   options={[
-    'PSP — stack của task đang bị đổi ra',
-    'MSP: trong handler mode Cortex-M luôn dùng MSP. Stack của task chỉ được đọc/ghi qua r0 lấy từ PSP',
-    'Stack của task mới',
+    'PSP, vì đó là stack của task đang bị đổi ra',
+    'MSP: trong handler mode Cortex-M luôn dùng MSP',
+    'PSP của task mới, vì nó đã được nạp ở đầu handler',
   ]}
   answer={1}
 >

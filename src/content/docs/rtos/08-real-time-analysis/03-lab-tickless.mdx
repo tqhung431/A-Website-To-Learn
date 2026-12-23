@@ -228,9 +228,9 @@ Dưới `-icount` của QEMU, `WFI` đôi khi bỏ lỡ lần hết hạn đầu
 <Quiz
   q="Vì sao hẹn timer thức ở left + (idle − 1) tick, không phải idle tick?"
   options={[
-    'Để thức sớm một tick cho an toàn',
-    'Tick hiện tại đã chạy được một phần; chỉ còn left chu kỳ tới biên của nó. Cộng thêm idle − 1 tick đầy đủ là đúng biên tick mà task đầu tiên đến hạn',
-    'Vì vTaskStepTick luôn tự cộng thêm một tick',
+    'Để thức sớm một tick cho an toàn, phòng khi timer chạy chậm',
+    'Tick hiện tại đã chạy một phần; left chu kỳ đưa tới biên của nó',
+    'Vì vTaskStepTick luôn tự cộng thêm một tick khi được gọi',
   ]}
   answer={1}
 >
@@ -240,9 +240,9 @@ Bỏ `left` thì mỗi lần ngủ thức muộn một phần tick, và pha củ
 <Quiz
   q="Thức vì nút bấm, fired = 0. Vì sao phải đọc cờ fired trước khi tin vào remaining?"
   options={[
-    'Vì đọc INTCLR xoá luôn VALUE',
-    'Timer CMSDK tự nạp lại sau khi về 0. Nếu nó vừa hết hạn đúng lúc ngắt kia tới, remaining đã là giá trị mới gần sleep_cycles — tính theo nó sẽ ra gần như 0 tick đã ngủ',
-    'Vì remaining luôn bằng 0 khi fired = 0',
+    'Vì đọc thanh ghi INTCLR xoá luôn giá trị VALUE của timer',
+    'Timer tự nạp lại sau khi về 0, nên remaining có thể đã là giá trị mới',
+    'Vì khi fired = 0, timer đã dừng và remaining luôn đọc ra bằng 0',
   ]}
   answer={1}
 >

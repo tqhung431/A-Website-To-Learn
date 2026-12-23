@@ -322,9 +322,9 @@ Khác với bản C:
 <Quiz
   q="mesh_bfs trả về 7 trên mạng 15 node. Ý nghĩa là gì?"
   options={[
-    'Route dài nhất có 7 hop',
-    '7 node (gồm cả gateway) tới được từ gateway; 8 node còn lại có dist = -1',
-    'Có 7 thành phần liên thông',
+    'Route dài nhất trong mạng có đúng 7 hop',
+    '7 node tới được từ gateway; 8 node còn lại có dist = -1',
+    'Mạng có 7 thành phần liên thông riêng biệt, mỗi cái một router gốc',
   ]}
   answer={1}
 >
@@ -334,9 +334,9 @@ Giá trị trả về là số node đã vào hàng đợi, và mỗi node tới
 <Quiz
   q="Vì sao union-find không dùng được trực tiếp để cập nhật khi một router chết?"
   options={[
-    'Vì nó quá chậm',
-    'Vì union-find chỉ gộp tập, không tách được: gỡ một node có thể chia một tập làm nhiều phần, nên phải dựng lại từ đầu',
-    'Vì router không có parent',
+    'Vì union-find quá chậm khi số router lớn hơn vài nghìn',
+    'Union-find không tách được tập: gỡ một node phải dựng lại',
+    'Vì mỗi router không lưu parent của mình, nên không biết tập nào chứa nó',
   ]}
   answer={1}
 >

@@ -172,7 +172,12 @@ Kết quả: BitBake tìm thấy `motd` của bạn **trước** bản gốc.
 
 <Quiz
   q={'Vì sao dùng := thay vì = trong FILESEXTRAPATHS:prepend := "${THISDIR}/files:"?'}
-  options={['Để gán nhanh hơn', 'Để THISDIR được mở rộng ngay khi đọc bbappend, mang giá trị thư mục của bbappend chứ không phải của recipe gốc', 'Vì = không hợp lệ với :prepend', 'Không có khác biệt']}
+  options={[
+    'Để gán nhanh hơn khi parse, vì := không phải mở rộng lại mỗi lần đọc biến',
+    'Để THISDIR là thư mục của bbappend, không phải của recipe gốc',
+    'Vì = không hợp lệ khi đi cùng :prepend',
+    'Không có khác biệt',
+  ]}
   answer={1}
 >
 `=` mở rộng biến *muộn* — lúc dùng. Khi đó `THISDIR` đã đổi thành thư mục của file được đọc sau cùng.
@@ -181,7 +186,12 @@ Kết quả: BitBake tìm thấy `motd` của bạn **trước** bản gốc.
 
 <Quiz
   q="Đồng nghiệp sửa trực tiếp poky/meta/recipes-core/base-files/files/motd. Vấn đề là gì?"
-  options={['Không vấn đề gì', 'Thay đổi sẽ mất/xung đột khi cập nhật poky, và không nằm trong layer sản phẩm được quản lý bằng git của team', 'BitBake sẽ báo lỗi', 'Image sẽ lớn hơn']}
+  options={[
+    'Không vấn đề gì, vì poky cũng là một repo git có thể commit vào',
+    'Thay đổi mất khi cập nhật poky, và nằm ngoài layer của team',
+    'BitBake sẽ báo lỗi checksum',
+    'Image sẽ lớn hơn',
+  ]}
   answer={1}
 >
 Layer upstream phải giữ nguyên để cập nhật dễ dàng. Mọi tuỳ biến đặt trong layer của bạn qua bbappend.

@@ -211,7 +211,7 @@ lần `wait`: lỗi "con trỏ cũ" của bản C không viết được trong R
   q="Test loads_of_one_shard_run_in_parallel dùng 4 key cùng shard thay vì 4 key ở 4 shard khác nhau. Vì sao?"
   options={[
     'Cho nhanh, vì cùng shard thì chỉ cần khởi tạo một mutex',
-    'Vì 4 shard khác nhau sẽ khoá 4 mutex, gây deadlock trong test',
+    'Vì với 4 shard khác nhau, 4 luồng giữ 4 mutex cùng lúc và test sẽ deadlock khi chúng chờ nhau',
     'Vì với 4 shard khác nhau, loader chạy dưới khoá vẫn qua; cùng shard thì không',
   ]}
   answer={2}
@@ -225,7 +225,7 @@ Một test tốt chọn đúng trường hợp làm lộ lỗi. Shard giúp các
   options={[
     'Cả 5 nhận lỗi, vì chúng chờ cùng một lần tải',
     'Chúng thức dậy, tra lại, không thấy mục; một luồng tải lại, 4 luồng kia chờ nó',
-    'Chúng chờ mãi, vì không còn mục nào để báo READY',
+    'Chúng chờ mãi, vì không còn mục nào để chuyển sang READY và không ai broadcast cho chúng nữa',
   ]}
   answer={1}
 >

@@ -193,8 +193,8 @@ Kết quả giống hệt mỗi lần chạy: QEMU chạy với `-icount`, nên 
   q="Tick 100 Hz. Một thread gọi k_sleep(K_MSEC(25)) ngay sau một tick. Nó ngủ bao lâu?"
   options={[
     'Đúng 25 ms',
-    'Khoảng 30–40 ms: 25 ms làm tròn lên bội của 10 ms, và timeout tương đối thêm một tick để bảo đảm không ngủ ít hơn yêu cầu',
-    '20 ms',
+    'Khoảng 30–40 ms',
+    'Khoảng 20–25 ms',
   ]}
   answer={1}
 >
@@ -204,9 +204,9 @@ Vì vậy tần số tick là một quyết định thiết kế, và lab đặt
 <Quiz
   q="K_MSGQ_DEFINE(samples, 8, 4, 4) cấp phát bộ nhớ lúc nào?"
   options={[
-    'Lúc main() chạy, từ heap',
-    'Lúc build: macro định nghĩa một mảng tĩnh 32 byte và đối tượng queue; linker đặt chúng vào RAM như mọi biến toàn cục',
-    'Lần đầu gọi k_msgq_put',
+    'Lúc main() chạy, cấp từ heap',
+    'Lúc build: một mảng tĩnh 32 byte',
+    'Lần đầu gọi k_msgq_put, cấp từ system heap',
   ]}
   answer={1}
 >

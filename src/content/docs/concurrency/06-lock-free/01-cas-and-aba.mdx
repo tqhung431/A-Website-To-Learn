@@ -178,7 +178,7 @@ vì sao chúng khó, và đọc được code của chúng.
   options={[
     'Vẫn tiến được: luồng bị dừng không giữ gì; CAS của nó thất bại khi chạy lại và nó thử lại',
     'Chờ luồng đó chạy lại, như khi một luồng ngủ trong lúc giữ mutex',
-    'Mọi CAS của các luồng khác đều thất bại cho tới khi luồng đó chạy tiếp',
+    'Mọi CAS của các luồng khác đều thất bại cho tới khi luồng đó chạy tiếp và hoàn tất CAS của mình',
   ]}
   answer={0}
 >
@@ -189,7 +189,7 @@ giữ khoá chặn mọi người.
 <Quiz
   q="Treiber stack dùng con trỏ, không tag, và luôn free nút đã pop. Vì sao ABA nguy hiểm hơn ở đây?"
   options={[
-    'Vì free chậm, nên cửa sổ giữa lúc đọc next và lúc CAS dài hơn',
+    'Vì free chậm và tự lấy khoá bên trong, nên cửa sổ giữa lúc đọc next và lúc CAS dài ra rất nhiều lần',
     'Vì CAS trên con trỏ không nguyên tử trên máy 64 bit',
     'Vì malloc hay trả lại đúng địa chỉ vừa free: CAS thành công, và old->next có thể đã bị giải phóng',
   ]}
@@ -204,7 +204,7 @@ hồi bộ nhớ an toàn.
   options={[
     'Tự viết hàng đợi lock-free ngay, vì server cần độ trễ thấp nhất',
     'Một blocking queue có mutex hoặc của thư viện; chỉ đổi khi đo thấy khoá là nút cổ chai',
-    'Một spinlock bao quanh std::deque, vì spinlock luôn nhanh hơn mutex',
+    'Một spinlock bao quanh std::deque, vì spinlock luôn nhanh hơn mutex khi critical section ngắn',
   ]}
   answer={1}
 >

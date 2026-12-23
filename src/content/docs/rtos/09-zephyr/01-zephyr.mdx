@@ -163,9 +163,9 @@ Hai điểm riêng của môi trường lab, đều nằm trong `labs/rtos/commo
 <Quiz
   q="Một thread Zephyr ưu tiên 5 và một thread ưu tiên 7 cùng sẵn sàng. Thread nào chạy?"
   options={[
-    'Thread ưu tiên 7, vì số lớn hơn',
-    'Thread ưu tiên 5: trong Zephyr số nhỏ hơn là khẩn cấp hơn (ngược với FreeRTOS)',
-    'Chúng chia CPU theo time slicing',
+    'Thread ưu tiên 7, vì số lớn hơn là ưu tiên cao hơn',
+    'Thread ưu tiên 5: trong Zephyr số nhỏ khẩn cấp hơn',
+    'Chúng chia CPU theo time slicing vì cùng là thread thường',
   ]}
   answer={1}
 >
@@ -175,9 +175,9 @@ Time slicing chỉ áp dụng giữa các thread **cùng** ưu tiên preemptible
 <Quiz
   q="Vì sao Zephyr biên dịch devicetree thành macro C thay vì đọc DTB lúc chạy như Linux?"
   options={[
-    'Vì Zephyr không hỗ trợ thiết bị gắn thêm',
-    'Không cần parser và cây trong RAM: địa chỉ, IRQ, thuộc tính là hằng số lúc biên dịch, driver chỉ được build cho node okay, và lỗi cấu hình hiện ra lúc build',
-    'Vì định dạng DTB không chạy trên Cortex-M',
+    'Vì Zephyr không hỗ trợ thiết bị gắn thêm lúc chạy, nên không cần đọc DTB nữa',
+    'Không cần parser lúc chạy; mọi giá trị là hằng số lúc biên dịch',
+    'Vì định dạng DTB không đọc được trên Cortex-M',
   ]}
   answer={1}
 >
@@ -188,7 +188,7 @@ Cái giá: đổi phần cứng là build lại, không chỉ đổi một file 
   q="Callback của một k_timer chạy ở đâu?"
   options={[
     'Trong một timer task riêng, như FreeRTOS',
-    'Trong ngữ cảnh ngắt của system clock: không được chặn; việc dài phải đẩy sang thread hoặc k_work',
+    'Trong ngữ cảnh ngắt: không được chặn',
     'Trong thread đã khởi động timer',
   ]}
   answer={1}

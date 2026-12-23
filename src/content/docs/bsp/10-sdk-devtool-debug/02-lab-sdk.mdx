@@ -297,7 +297,12 @@ import LabSdkUse from '../../../../components/diagrams/bsp/LabSdkUse.astro';
 
 <Quiz
   q="Bạn muốn dùng SDK trong cùng terminal đã source oe-init-build-env. Điều gì xảy ra?"
-  options={['Không sao', 'Hai môi trường đặt các biến trùng nhau (PATH, CC, CFLAGS...) và xung đột; nên dùng terminal riêng', 'SDK tự tắt môi trường bitbake', 'bitbake sẽ dùng compiler của SDK và build nhanh hơn']}
+  options={[
+    'Không sao, hai môi trường dùng biến khác nhau',
+    'Biến trùng nhau (PATH, CC, CFLAGS) xung đột; dùng terminal riêng',
+    'SDK tự tắt môi trường bitbake',
+    'bitbake sẽ dùng compiler của SDK thay cho compiler của nó và build nhanh hơn hẳn',
+  ]}
   answer={1}
 >
 Script `environment-setup` ghi đè `PATH`, `CC`, `CFLAGS`, `LDFLAGS`... BitBake thì tự quản lý các biến đó cho từng
@@ -306,7 +311,12 @@ recipe. Trộn hai môi trường dễ gây lỗi khó hiểu.
 
 <Quiz
   q="Vì sao SDK được tạo từ một image cụ thể (bitbake mylab-image-dev -c populate_sdk) chứ không tạo chung?"
-  options={['Vì SDK cần tên image', 'Vì sysroot trong SDK phải chứa đúng các thư viện (và phiên bản) có trong image đó, để chương trình link và chạy được trên target', 'Vì image chứa compiler', 'Không có lý do']}
+  options={[
+    'Vì script tạo SDK cần biết tên image để đặt tên file cài đặt',
+    'Sysroot phải chứa đúng các thư viện có trong image đó',
+    'Vì image chứa compiler',
+    'Không có lý do',
+  ]}
   answer={1}
 >
 Sysroot gồm các gói của image cộng với gói `-dev`/`-dbg` tương ứng. Image có thư viện nào, phiên bản nào, thì

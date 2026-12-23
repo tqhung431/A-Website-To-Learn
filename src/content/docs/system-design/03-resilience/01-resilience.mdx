@@ -134,9 +134,9 @@ tầng khác trả lỗi ngay.
 <Quiz
   q="Vì sao backoff mũ có jitter vẫn không cứu được hệ thống trong demo Lab 3.1?"
   options={[
-    'Vì jitter quá nhỏ',
-    'Vì backoff chỉ dời retry đi chứ không giảm số retry; mỗi request vẫn thử 4 lần, nên tải vẫn gần gấp 4 khi lỗi nhiều',
-    'Vì server quá yếu',
+    'Vì jitter quá nhỏ so với thời gian chờ của backoff',
+    'Vì backoff chỉ dời retry đi, không giảm số retry',
+    'Vì server trong demo quá yếu so với tải ban đầu',
   ]}
   answer={1}
 >
@@ -147,9 +147,9 @@ trung bình vẫn là `số lần thử × lưu lượng`. Retry budget chặn c
 <Quiz
   q="Circuit breaker đang OPEN. Dependency đã sống lại. Làm sao breaker biết?"
   options={[
-    'Dependency gửi thông báo',
-    'Sau thời gian open_for, breaker sang HALF_OPEN và cho vài lời gọi thử đi qua; nếu chúng thành công, nó đóng mạch',
-    'Breaker gọi dependency liên tục khi OPEN',
+    'Dependency gửi thông báo cho breaker khi đã sống lại',
+    'Sau open_for, breaker sang HALF_OPEN và cho vài lời gọi thử',
+    'Breaker vẫn gọi dependency liên tục trong lúc OPEN, chỉ là không trả kết quả về',
   ]}
   answer={1}
 >

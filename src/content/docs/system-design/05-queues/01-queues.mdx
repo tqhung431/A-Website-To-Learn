@@ -142,9 +142,9 @@ gì "lỗi". SLO cho xử lý bất đồng bộ là về **độ trễ từ lú
 <Quiz
   q="Worker xử lý message (gửi email), rồi chết trước khi gọi delete(). Điều gì xảy ra?"
   options={[
-    'Message mất',
-    'Sau visibility timeout, message hiện lại và một worker khác gửi email lần nữa: at least once',
-    'Broker biết email đã gửi',
+    'Message mất, vì worker đã nhận nó',
+    'Sau visibility timeout, message hiện lại và email bị gửi lần nữa',
+    'Broker biết email đã gửi nên tự xoá message khi visibility timeout hết hạn',
   ]}
   answer={1}
 >
@@ -155,9 +155,9 @@ nhận cùng lúc với việc đánh dấu đã xử lý (inbox, idempotency ke
 <Quiz
   q="Một client dùng cùng một idempotency key cho hai lần thanh toán khác số tiền. Server nên làm gì với lần thứ hai?"
   options={[
-    'Trả lại câu trả lời của lần đầu',
-    'Thực hiện lần thứ hai',
-    'Từ chối (422): khoá đã gắn với một request khác',
+    'Trả lại câu trả lời đã lưu của lần đầu',
+    'Thực hiện lần thứ hai như một request mới',
+    'Từ chối (422): khoá đã gắn với request khác',
   ]}
   answer={2}
 >
@@ -168,9 +168,9 @@ request là cách phát hiện.
 <Quiz
   q="Vì sao bảng 'processed' của consumer phải được ghi trong cùng giao dịch với hiệu ứng (trừ kho)?"
   options={[
-    'Để nhanh hơn',
-    'Nếu ghi riêng, consumer có thể chết giữa hai lần ghi: trừ kho mà chưa đánh dấu (trừ lại lần sau), hoặc đánh dấu mà chưa trừ (mất)',
-    'Vì sqlite yêu cầu',
+    'Để nhanh hơn, vì chỉ commit một lần',
+    'Nếu ghi riêng, consumer chết ở giữa sẽ trừ hai lần hoặc mất lần trừ',
+    'Vì sqlite yêu cầu mọi lệnh ghi phải nằm trong cùng một giao dịch, nếu không sẽ lỗi',
   ]}
   answer={1}
 >

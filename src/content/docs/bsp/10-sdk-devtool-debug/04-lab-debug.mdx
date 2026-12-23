@@ -272,7 +272,12 @@ SDK (`(sdk) $`) đứng trong `~/labs/mylab-ctl`. `/tmp/mylab-ctl` trên máy �
 
 <Quiz
   q={'strace cho thấy openat("/dev/mylab") = -1 ENOENT ngay trước SIGSEGV. Kết luận nào hợp lý nhất?'}
-  options={['Kernel có lỗi', 'Chương trình không xử lý trường hợp mở file thất bại và dùng con trỏ NULL sau đó', 'Thiếu quyền root', 'libc có lỗi']}
+  options={[
+    'Kernel có lỗi trong driver mylab',
+    'Chương trình bỏ qua lỗi mở file rồi dùng NULL',
+    'Thiếu quyền root để mở thiết bị /dev/mylab',
+    'libc có lỗi trong openat',
+  ]}
   answer={1}
 >
 `ENOENT` là lỗi bình thường mà chương trình phải xử lý. Crash ngay sau đó, tại địa chỉ NULL, gần như chắc chắn là
@@ -281,7 +286,12 @@ SDK (`(sdk) $`) đứng trong `~/labs/mylab-ctl`. `/tmp/mylab-ctl` trên máy �
 
 <Quiz
   q="Bản mylab-ctl trên target đã bị strip. gdb trên host vẫn hiện tên hàm và số dòng. Vì sao?"
-  options={['gdbserver gửi symbol về', 'gdb đọc symbol từ bản build có symbol trên host (build/mylab-ctl); mã máy hai bản giống hệt, chỉ khác phần symbol bị bỏ', 'Strip không xoá symbol', 'Nhờ set sysroot']}
+  options={[
+    'gdbserver gửi symbol về host',
+    'gdb đọc symbol từ bản build còn symbol trên host',
+    'Strip không xoá symbol',
+    'Nhờ set sysroot trỏ tới rootfs của target, nơi có symbol',
+  ]}
   answer={1}
 >
 Strip chỉ xoá các section debug và bảng symbol, không đổi mã máy hay địa chỉ. gdb dùng file có symbol trên host để
@@ -290,7 +300,12 @@ diễn giải địa chỉ mà gdbserver báo về.
 
 <Quiz
   q="perf report cho thấy 99% mẫu trong is_prime. Bước tiếp theo đúng là gì?"
-  options={['Tối ưu mọi hàm khác', 'Tối ưu is_prime, rồi đo lại và kiểm tra kết quả vẫn đúng', 'Tăng tốc CPU', 'Biên dịch với -O3 và không cần đo']}
+  options={[
+    'Tối ưu mọi hàm khác trước, vì is_prime đã đơn giản',
+    'Tối ưu is_prime, rồi đo lại và kiểm tra kết quả',
+    'Tăng tốc CPU',
+    'Biên dịch với -O3 và không cần đo',
+  ]}
   answer={1}
 >
 Tối ưu chỗ khác thì gần như không đổi gì (định luật Amdahl). Sau khi sửa phải đo lại để chứng minh có cải thiện,

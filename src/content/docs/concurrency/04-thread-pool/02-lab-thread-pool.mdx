@@ -205,7 +205,7 @@ không bao giờ ném ra ngoài, vì `packaged_task` bắt ngoại lệ và cấ
 <Quiz
   q="Vì sao pool_submit malloc struct task trước khi khoá mutex?"
   options={[
-    'Vì malloc không an toàn khi gọi trong lúc đang giữ một mutex',
+    'Vì malloc không an toàn khi gọi trong lúc đang giữ một mutex: nó có thể bị ngắt giữa chừng',
     'Để critical section ngắn nhất: malloc có thể chậm, và mọi worker chờ cùng mutex đó',
     'Vì malloc sau khi khoá chắc chắn gây deadlock với worker',
   ]}

@@ -191,9 +191,9 @@ File của lab:
 <Quiz
   q="Giả sử blink (ưu tiên 1) bắt đầu một busy_ms(5) ở tick 1998, và report (ưu tiên 2) hẹn thức dậy ở tick 2000. Chuyện gì xảy ra ở tick 2000?"
   options={[
-    'report đợi blink làm xong rồi mới chạy',
-    'Ngắt SysTick thấy report đã sẵn sàng và có ưu tiên cao hơn, yêu cầu PendSV; report chạy ngay, blink tiếp tục sau khi report chờ',
-    'Hai task chạy song song',
+    'report đợi blink làm xong busy_ms(5), vì blink đã bắt đầu từ trước tick 2000',
+    'SysTick thấy report sẵn sàng và cao hơn; report chạy ngay, blink chạy tiếp sau',
+    'Hai task chạy xen kẽ từng tick, mỗi task một nửa thời gian CPU cho tới khi xong',
   ]}
   answer={1}
 >
@@ -204,9 +204,9 @@ lõi Cortex-M3 chỉ chạy một task mỗi lúc.
 <Quiz
   q="Vì sao main() phải tạo task trước khi gọi vTaskStartScheduler(), và vì sao dòng ngay sau lời gọi đó chỉ chạy khi có lỗi?"
   options={[
-    'Vì vTaskStartScheduler() xoá mọi task được tạo sau nó',
-    'vTaskStartScheduler() chuyển CPU sang các task và không trả về; nó chỉ trả về nếu không cấp được bộ nhớ cho task idle hoặc task timer',
-    'Vì main() là một task có ưu tiên 0',
+    'Vì vTaskStartScheduler() xoá mọi task được tạo sau lời gọi nó',
+    'Hàm đó chuyển CPU sang các task và không trả về, trừ khi thiếu bộ nhớ',
+    'Vì main() trở thành task idle và không bao giờ được chạy lại',
   ]}
   answer={1}
 >

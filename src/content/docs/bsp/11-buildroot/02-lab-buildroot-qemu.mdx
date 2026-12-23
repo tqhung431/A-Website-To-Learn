@@ -219,7 +219,12 @@ import LabBrRebuild from '../../../../components/diagrams/bsp/LabBrRebuild.astro
 
 <Quiz
   q="Bạn đổi hostname trong menuconfig. Cần làm gì để image mới có hostname đó?"
-  options={['make clean all', 'Chỉ cần make: các thiết lập hệ thống được áp dụng lên target/ và image được tạo lại', 'Xoá dl/', 'Build lại toolchain']}
+  options={[
+    'make clean all để áp lại mọi thứ',
+    'Chỉ cần make',
+    'Xoá dl/ để tải lại skeleton',
+    'Build lại toolchain',
+  ]}
   answer={1}
 >
 Lần nào `make` cũng chạy lại các bước tinh chỉnh hệ thống và tạo lại image từ `output/target/`. Chỉ những thay đổi
@@ -228,7 +233,12 @@ Lần nào `make` cũng chạy lại các bước tinh chỉnh hệ thống và 
 
 <Quiz
   q="Trên Buildroot QEMU, ps chỉ thấy vài tiến trình; trên mylab-image (Yocto) thấy nhiều hơn hẳn. Lý do chính?"
-  options={['Buildroot dùng kernel khác', 'Cấu hình mặc định của Buildroot dùng init của BusyBox, không có systemd/udev; mylab-image dùng systemd với nhiều dịch vụ', 'QEMU khác nhau', 'Buildroot ẩn tiến trình']}
+  options={[
+    'Buildroot dùng kernel khác, không bật nhiều kthread như kernel của Yocto',
+    'Buildroot mặc định dùng init BusyBox; mylab-image chạy systemd',
+    'Hai bản QEMU khác nhau',
+    'Buildroot ẩn tiến trình',
+  ]}
   answer={1}
 >
 Đây là khác biệt về **cấu hình**, không phải về công cụ. Buildroot dùng được systemd, và Yocto tạo được image rất nhỏ

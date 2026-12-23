@@ -146,9 +146,9 @@ nhanh hơn và tốn ít RAM hơn semaphore, nhưng chỉ báo được cho **m�
 <Quiz
   q="Một IRQ được bật mà không cấu hình ưu tiên, và handler gọi xSemaphoreGiveFromISR. Chuyện gì xảy ra?"
   options={[
-    'Chạy bình thường',
-    'Ưu tiên mặc định là 0 — khẩn cấp hơn configMAX_SYSCALL_INTERRUPT_PRIORITY — nên configASSERT trong vPortValidateInterruptPriority dừng chương trình. Không có configASSERT thì dữ liệu của kernel có thể hỏng ngẫu nhiên',
-    'Ngắt không bao giờ chạy',
+    'Chạy bình thường, vì mức 0 là mức mặc định an toàn',
+    'Mức 0 cao hơn mức cho phép gọi API; configASSERT dừng chương trình',
+    'Ngắt không bao giờ chạy cho tới khi được cấu hình ưu tiên bằng NVIC_SetPriority',
   ]}
   answer={1}
 >
@@ -159,9 +159,9 @@ vùng găng của kernel. Luôn bật `configASSERT` khi phát triển.
 <Quiz
   q="ISR đánh thức một task ưu tiên 3, trong khi task bị ngắt có ưu tiên 1. ISR không gọi portYIELD_FROM_ISR. Task ưu tiên 3 chạy khi nào?"
   options={[
-    'Ngay khi ISR kết thúc',
-    'Khi scheduler chạy lần tới — thường là ở tick kế tiếp, tức có thể trễ gần 1 ms; trong lúc đó task ưu tiên 1 chạy tiếp',
-    'Không bao giờ',
+    'Ngay khi ISR kết thúc, vì kernel tự kiểm tra',
+    'Khi scheduler chạy lần tới, thường ở tick kế tiếp',
+    'Không bao giờ, cho tới khi task ưu tiên 1 chờ',
   ]}
   answer={1}
 >
@@ -174,7 +174,7 @@ vùng găng của kernel. Luôn bật `configASSERT` khi phát triển.
   options={[
     '10',
     '10 << 4 = 0xA0',
-    '10 << 5',
+    '10 << 5 = 0x140',
   ]}
   answer={1}
 >

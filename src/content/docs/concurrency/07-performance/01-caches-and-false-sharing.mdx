@@ -132,7 +132,7 @@ tuần tự": mọi luồng đi qua nó từng người một.
   options={[
     'Data race trên results; bọc mỗi lần tăng trong một mutex',
     'False sharing: 8 phần tử chung một cache line; cộng vào biến cục bộ rồi ghi một lần',
-    'Vòng lặp quá dài; chia 100 triệu lần thành nhiều luồng hơn',
+    'Vòng lặp quá dài cho một luồng; chia 100 triệu lần thành nhiều luồng hơn để mỗi luồng làm ít hơn',
   ]}
   answer={1}
 >
@@ -145,7 +145,7 @@ của luồng: không ai tranh.
   options={[
     'Một giá trị giữa tổng lúc bắt đầu và lúc đọc xong, nhưng không phải ảnh chụp tức thời',
     'Luôn chính xác tuyệt đối tại thời điểm bắt đầu đọc',
-    'Có thể là bất kỳ số nào, kể cả nhỏ hơn tổng lúc bắt đầu đọc',
+    'Có thể là bất kỳ số nào, kể cả nhỏ hơn tổng lúc bắt đầu đọc, vì shard được đọc không theo thứ tự',
   ]}
   answer={0}
 >
@@ -157,7 +157,7 @@ có test kiểm tra đúng tính chất này.
   q="20% thời gian chạy của chương trình nằm trong một critical section do một mutex bảo vệ. Với 16 lõi, tốc độ tăng tối đa là bao nhiêu?"
   options={[
     '16 lần',
-    'Khoảng 8 lần',
+    'Khoảng 8 lần, bằng nửa số lõi',
     'Khoảng 4 lần',
   ]}
   answer={2}

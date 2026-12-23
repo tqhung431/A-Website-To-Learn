@@ -190,7 +190,7 @@ hiểu cách viết này chính xác; với fence nó có thể báo sai, và GC
 <Quiz
   q="Bộ đếm số request (chỉ in ra trong log mỗi phút) cần memory order nào cho fetch_add?"
   options={[
-    'seq_cst, vì giá trị in ra phải đúng thứ tự với mọi thao tác khác',
+    'seq_cst, vì giá trị in ra trong log phải đúng thứ tự với mọi thao tác khác của chương trình',
     'relaxed: chỉ cần không mất lần cộng nào; không dữ liệu nào được công bố qua nó',
     'acq_rel, vì fetch_add vừa đọc vừa ghi',
   ]}
@@ -218,7 +218,7 @@ TSan kiểm tra theo luật của ngôn ngữ, không theo một CPU cụ thể.
   options={[
     'Writer có thể bắt đầu ghi ngay sau lần đọc đầu; reader ra cặp lệch mà không biết',
     'Không sao, vì seq chẵn ở đầu đã bảo đảm không ai đang ghi',
-    'Reader bị treo nếu writer ghi liên tục, vì seq không bao giờ chẵn',
+    'Reader bị treo nếu writer ghi liên tục, vì seq không bao giờ chẵn lúc reader đọc lần đầu',
   ]}
   answer={0}
 >

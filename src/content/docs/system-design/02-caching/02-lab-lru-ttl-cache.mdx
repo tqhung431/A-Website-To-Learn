@@ -157,9 +157,9 @@ vẫn phân biệt được với miss.
 <Quiz
   q="Một job hằng đêm đọc lần lượt toàn bộ 10 triệu bản ghi qua cùng LRU cache 100 000 mục. Sáng hôm sau chuyện gì xảy ra?"
   options={[
-    'Không ảnh hưởng gì',
-    'Mọi khoá nóng bị đẩy ra bởi các khoá chỉ được đọc một lần; tỉ lệ hit buổi sáng rơi về gần 0 cho tới khi cache nóng lại',
-    'Cache tự lớn lên',
+    'Không ảnh hưởng gì, vì job chỉ đọc chứ không ghi',
+    'Khoá nóng bị đẩy ra bởi khoá chỉ đọc một lần; tỉ lệ hit rơi về gần 0',
+    'Cache tự lớn lên để chứa thêm các bản ghi mới, rồi tự co lại vào sáng hôm sau',
   ]}
   answer={1}
 >
@@ -170,9 +170,9 @@ chính sách có tính tần suất (LFU, TinyLFU), hoặc LRU phân đoạn nh�
 <Quiz
   q="Vì sao Redis và Lab này xoá khoá hết hạn khi có người đọc, thay vì đặt một timer cho mỗi khoá?"
   options={[
-    'Vì timer không chính xác',
-    'Vì hàng triệu timer tốn bộ nhớ và CPU; xoá lười chỉ tốn một phép so sánh mỗi lần đọc, và khoá không ai đọc thì không cần vội xoá',
-    'Vì Python không có timer',
+    'Vì timer của hệ điều hành không chính xác tới mili giây',
+    'Vì hàng triệu timer tốn bộ nhớ và CPU; xoá lười chỉ tốn một phép so',
+    'Vì Python không có timer chạy được trong một luồng riêng mà không chặn vòng sự kiện',
   ]}
   answer={1}
 >

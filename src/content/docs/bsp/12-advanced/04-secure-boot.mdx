@@ -94,7 +94,12 @@ lớn nhất khi làm trên QEMU: gốc tin cậy nằm ở đâu.
 
 <Quiz
   q="U-Boot kiểm chữ ký kernel rất chặt, nhưng SPL không kiểm chữ ký U-Boot. Kẻ tấn công làm gì?"
-  options={['Không làm gì được', 'Thay U-Boot bằng bản đã sửa (bỏ kiểm tra, hoặc nhúng khoá của hắn), sau đó nạp kernel nào cũng được', 'Chỉ đọc được log', 'Phải phá eFuse']}
+  options={[
+    'Không làm gì được, vì kernel vẫn được kiểm chữ ký',
+    'Thay U-Boot bằng bản đã sửa, rồi nạp kernel bất kỳ',
+    'Chỉ đọc được log',
+    'Phải phá eFuse trước',
+  ]}
   answer={1}
 >
 Chuỗi tin cậy chỉ mạnh bằng mắt xích yếu nhất. Mỗi tầng phải kiểm tầng **ngay sau** nó, bắt đầu từ Boot ROM.
@@ -102,7 +107,12 @@ Chuỗi tin cậy chỉ mạnh bằng mắt xích yếu nhất. Mỗi tầng ph�
 
 <Quiz
   q="Vì sao FIT ký lên configuration (kernel + DTB) thay vì ký riêng từng image?"
-  options={['Để file nhỏ hơn', 'Để không ghép được hai image cùng có chữ ký hợp lệ thành một tổ hợp chưa từng được phát hành', 'Vì U-Boot không đọc được chữ ký trên image', 'Để boot nhanh hơn']}
+  options={[
+    'Để file FIT nhỏ hơn',
+    'Để không ghép được hai image hợp lệ thành tổ hợp lạ',
+    'Vì U-Boot không đọc được chữ ký trên image',
+    'Để boot nhanh hơn',
+  ]}
   answer={1}
 >
 Kernel bản 1.0 với DTB bản 2.0, cả hai đều "hợp lệ", có thể tạo ra một hệ thống có lỗ hổng. Ký cả tổ hợp ngăn
@@ -111,7 +121,12 @@ Kernel bản 1.0 với DTB bản 2.0, cả hai đều "hợp lệ", có thể t�
 
 <Quiz
   q="Thiết bị bật secure boot đầy đủ. Có người tháo flash, đọc toàn bộ firmware và tìm thấy mật khẩu cơ sở dữ liệu trong một file cấu hình. Secure boot có ngăn được việc này không?"
-  options={['Có, vì firmware đã được ký', 'Không: ký số bảo đảm tính toàn vẹn, không bảo đảm tính bí mật. Cần mã hoá (và không nên để bí mật dạng rõ trong firmware)', 'Có, nếu dùng RSA 4096', 'Có, nếu bật dm-verity']}
+  options={[
+    'Có, vì firmware đã được ký số đầy đủ',
+    'Không: ký số bảo đảm toàn vẹn, không bí mật',
+    'Có, nếu dùng khoá RSA 4096',
+    'Có, nếu bật thêm dm-verity',
+  ]}
   answer={1}
 >
 Toàn vẹn (*integrity*) và bí mật (*confidentiality*) là hai bài toán khác nhau. Bí mật cần mã hoá với khoá giữ trong

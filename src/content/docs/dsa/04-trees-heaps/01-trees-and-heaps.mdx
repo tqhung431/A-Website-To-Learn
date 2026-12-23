@@ -206,9 +206,9 @@ dùng cây tự cân bằng, không phải BST trần.
 <Quiz
   q="Vì sao heap không thay thế được BST cho bài toán 'địa chỉ X thuộc vùng nào'?"
   options={[
-    'Heap chậm hơn',
-    'Heap chỉ đảm bảo cha ≤ con, không sắp xếp giữa các nhánh, nên không biết phải đi xuống nhánh nào: tìm một khoá bất kỳ là O(n)',
-    'Heap không lưu được số 64 bit',
+    'Heap chậm hơn cây vì phải sift sau mỗi thao tác',
+    'Heap không sắp giữa các nhánh, nên tìm một khoá bất kỳ là O(n)',
+    'Heap không lưu được khoá 64 bit vì mảng chỉ số dùng int',
   ]}
   answer={1}
 >

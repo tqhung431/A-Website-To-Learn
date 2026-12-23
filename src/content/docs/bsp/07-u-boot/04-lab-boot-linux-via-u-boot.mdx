@@ -347,7 +347,12 @@ ta sẽ gặp ở Module 8.
 
 <Quiz
   q="Kernel im lặng ngay sau 'Starting kernel ...'. Bước đầu tiên hợp lý nhất là gì?"
-  options={['Build lại toàn bộ image', 'Thêm earlycon vào bootargs để kernel in log ra UART từ rất sớm', 'Thay U-Boot bằng bản khác', 'Tăng bootdelay']}
+  options={[
+    'Build lại toàn bộ image',
+    'Thêm earlycon vào bootargs',
+    'Thay U-Boot bằng bản khác',
+    'Tăng bootdelay',
+  ]}
   answer={1}
 >
 Không có log thì chỉ đoán mò. `earlycon` (dựa vào `stdout-path` trong DTB) cho thấy kernel chết ở đâu và vì sao.
@@ -355,7 +360,12 @@ Không có log thì chỉ đoán mò. `earlycon` (dựa vào `stdout-path` trong
 
 <Quiz
   q="Vì sao mylab-virt.dtb chạy tốt với runqemu nhưng làm kernel crash khi boot qua U-Boot?"
-  options={['U-Boot làm hỏng DTB', 'Ở chế độ firmware, QEMU virt bật ACPI và bỏ PL061; DTB vẫn khai báo PL061 nên kernel đọc vào địa chỉ không có phần cứng', 'Vì kernel khác phiên bản', 'Vì thiếu boot.scr']}
+  options={[
+    'U-Boot làm hỏng DTB khi nạp nó vào RAM ở địa chỉ sai',
+    'Chế độ firmware của QEMU bỏ PL061, DTB vẫn khai báo',
+    'Vì kernel khác phiên bản với DTB đã tạo',
+    'Vì thiếu boot.scr',
+  ]}
   answer={1}
 >
 Cùng là "máy virt" nhưng phần cứng khác nhau tuỳ cách khởi động. DTB phải khớp với phần cứng *thực tế*. Tắt ACPI
@@ -364,7 +374,12 @@ Cùng là "máy virt" nhưng phần cứng khác nhau tuỳ cách khởi động
 
 <Quiz
   q="bootstd tìm thấy boot.scr trên phân vùng 1. Script làm sao biết nạp kernel từ thiết bị nào mà không ghi cứng?"
-  options={['Đọc từ bootargs', 'bootstd đặt sẵn biến devtype, devnum, distro_bootpart trước khi chạy script', 'Script luôn dùng mmc 0:1', 'U-Boot hỏi người dùng']}
+  options={[
+    'Đọc từ bootargs mặc định',
+    'bootstd đặt sẵn devtype, devnum, distro_bootpart',
+    'Script luôn dùng mmc 0:1 cho mọi board',
+    'U-Boot hỏi người dùng qua console trước khi chạy script lần đầu',
+  ]}
   answer={1}
 >
 Nhờ các biến này, cùng một `boot.scr` chạy được dù đĩa là `virtio`, `mmc` hay `usb`.

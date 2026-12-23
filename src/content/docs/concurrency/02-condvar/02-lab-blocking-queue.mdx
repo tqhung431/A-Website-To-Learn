@@ -238,7 +238,7 @@ nhất để trả nó lại).
   q="Vì sao điều kiện chờ trong push là 'đầy VÀ chưa đóng', không chỉ 'đầy'?"
   options={[
     'Để push nhanh hơn, vì bớt được một lần kiểm tra trong vòng chờ',
-    'Vì hàng đợi đã đóng thì count bị đặt về 0, nên không bao giờ đầy',
+    'Vì khi hàng đợi bị đóng thì count bị đặt về 0, nên điều kiện đầy không bao giờ còn đúng nữa',
     'Để producer đang chờ chỗ trống thoát ra khi hàng bị đóng, thay vì ngủ mãi',
   ]}
   answer={2}

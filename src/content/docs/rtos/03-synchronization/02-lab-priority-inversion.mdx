@@ -188,9 +188,9 @@ void use_shared(SemaphoreHandle_t lock, unsigned hold_ms, struct use_stats *st);
 <Quiz
   q="Với mutex, high vẫn phải chờ 3 ms. Vì sao kế thừa ưu tiên không làm thời gian chờ bằng 0?"
   options={[
-    'Vì FreeRTOS cài đặt chưa tốt',
-    'Vì low đang giữ tài nguyên và phải làm xong phần việc của mình; kế thừa chỉ ngăn task khác chen vào thời gian đó',
-    'Vì tick là 1 ms',
+    'Vì FreeRTOS chỉ nâng ưu tiên ở tick kế tiếp',
+    'Vì low vẫn phải làm xong phần việc đang giữ khoá',
+    'Vì tick 1 ms làm tròn thời gian chờ lên',
   ]}
   answer={1}
 >
@@ -201,9 +201,9 @@ task ưu tiên trung bình.
 <Quiz
   q="Một ngắt cần báo cho task rằng dữ liệu đã sẵn sàng. Dùng mutex hay semaphore nhị phân?"
   options={[
-    'Mutex, vì có kế thừa ưu tiên',
-    'Semaphore nhị phân: ngắt không phải task nên không thể là chủ của mutex; đây là báo hiệu, không phải loại trừ lẫn nhau',
-    'Cả hai đều được',
+    'Mutex, vì có kế thừa ưu tiên cho task chờ',
+    'Semaphore nhị phân: ngắt không thể là chủ của mutex',
+    'Cả hai đều được, miễn là ngắt dùng đúng các hàm có hậu tố ...FromISR',
   ]}
   answer={1}
 >

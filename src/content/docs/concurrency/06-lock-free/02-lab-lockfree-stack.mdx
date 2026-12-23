@@ -206,7 +206,7 @@ sau 2³² lần thay đổi nó quay về 0, và trong debug build phép `+` th�
   options={[
     'Để tái hiện đúng một thứ tự xen kẽ mỗi lần: code sai luôn fail, code đúng luôn qua',
     'Vì ABA không bao giờ tự xảy ra trên x86, chỉ xảy ra trên ARM',
-    'Vì TSan chỉ theo dõi được các luồng đi qua một hook do test cài',
+    'Vì TSan chỉ theo dõi được các luồng đi qua một hook do test cài, nếu không nó bỏ qua mọi atomic',
   ]}
   answer={0}
 >
@@ -218,7 +218,7 @@ chạy trên CI.
   q="TSan không báo lỗi nào cho starter dù starter sai hoàn toàn khi có nhiều luồng. Vì sao?"
   options={[
     'Vì TSan không theo dõi biến atomic, nên bỏ qua cả stack',
-    'Vì starter chạy quá nhanh, các luồng hầu như không chồng lên nhau',
+    'Vì starter chạy quá nhanh, các luồng hầu như không chồng lên nhau, nên TSan không thấy hai truy cập cùng lúc',
     'Vì mọi truy cập chung đều là atomic nên không có data race; lỗi nằm ở logic',
   ]}
   answer={2}

@@ -148,8 +148,8 @@ ba), không có cách nào đảm bảo tuyệt đối chỉ một leader hành 
 <Quiz
   q="Cụm etcd 3 node chia làm hai: 2 node một bên, 1 node một bên. Bên nào còn ghi được?"
   options={[
-    'Cả hai',
-    'Bên 2 node: nó là đa số (2/3); node đơn lẻ không bầu được leader và không commit được gì',
+    'Cả hai, mỗi bên tự bầu leader',
+    'Bên 2 node, vì đó là đa số',
     'Bên 1 node nếu nó là leader cũ',
   ]}
   answer={1}
@@ -161,9 +161,9 @@ Leader cũ ở bên thiểu số vẫn có thể **tưởng** mình là leader, 
 <Quiz
   q="Vì sao leader tính hạn lease từ lúc gửi yêu cầu gia hạn chứ không phải lúc nhận trả lời?"
   options={[
-    'Để nhanh hơn',
-    'Kho lease bắt đầu đếm TTL ở đâu đó giữa lúc gửi và lúc nhận; tính từ lúc gửi thì leader luôn nghĩ lease hết hạn sớm hơn (an toàn), không bao giờ muộn hơn',
-    'Không có khác biệt',
+    'Để gia hạn nhanh hơn một vòng mạng, vì không phải chờ trả lời mới bắt đầu đếm',
+    'Kho bắt đầu đếm ở giữa lúc gửi và nhận; tính từ lúc gửi thì luôn an toàn',
+    'Không có khác biệt, vì độ trễ mạng rất nhỏ so với TTL',
   ]}
   answer={1}
 >

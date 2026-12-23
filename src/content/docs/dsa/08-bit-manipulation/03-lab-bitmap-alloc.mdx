@@ -343,8 +343,8 @@ Khác với bản C:
 <Quiz
   q="Trong bitmap_find_next_zero_area, đổi start = busy + 1 thành start = busy. Test vẫn qua. Vì sao?"
   options={[
-    'Vì test chưa đủ',
-    'Vòng sau gọi find_next_zero_bit từ busy; bit busy đang bật nên bị bỏ qua ngay, kết quả như nhau, chỉ tốn thêm một bước',
+    'Vì test chưa đủ để thấy khác biệt giữa hai cách',
+    'Bit busy đang bật nên vòng sau bỏ qua nó ngay',
     'Vì busy luôn bằng index',
   ]}
   answer={1}

@@ -480,7 +480,12 @@ dành cho LED của Lab 6.2). Driver sẽ:
 
 <Quiz
   q={'Driver dùng devm_gpiod_get_optional(dev, "status", ...). Property nào trong DT được đọc?'}
-  options={['status', 'status-gpios (hoặc status-gpio, dạng cũ)', 'gpios', 'elab,status']}
+  options={[
+    'status, giống property cùng tên',
+    'status-gpios (hoặc status-gpio, dạng cũ)',
+    'gpios',
+    'elab,status',
+  ]}
   answer={1}
 >
 gpiolib ghép tên consumer với hậu tố `-gpios`. Vì vậy `"status"` tương ứng với `status-gpios`, `"reset"` tương
@@ -489,7 +494,12 @@ gpiolib ghép tên consumer với hậu tố `-gpios`. Vì vậy `"status"` tư�
 
 <Quiz
   q="Vì sao driver không cần KERNEL_MODULE_AUTOLOAD mà vẫn được nạp lúc boot?"
-  options={['Vì module nằm trong Image', 'Vì MODULE_DEVICE_TABLE sinh alias; khi kernel tạo device từ DT, udev nhận uevent có MODALIAS và gọi modprobe module khớp', 'Vì systemd nạp mọi module', 'Vì MACHINE_EXTRA_RRECOMMENDS tự nạp module']}
+  options={[
+    'Vì module được biên dịch thẳng vào Image',
+    'MODULE_DEVICE_TABLE sinh alias; udev gọi modprobe theo MODALIAS',
+    'Vì systemd nạp mọi module có trong /lib/modules của kernel hiện tại lúc boot',
+    'Vì MACHINE_EXTRA_RRECOMMENDS tự nạp module',
+  ]}
   answer={1}
 >
 `MACHINE_EXTRA_RRECOMMENDS` chỉ đưa gói vào image. Việc nạp do udev làm, dựa trên `modules.alias`. Đây là cách mọi
@@ -498,7 +508,12 @@ driver phần cứng trong `kernel-modules` được nạp.
 
 <Quiz
   q="Sau khi echo mylab-dev > .../unbind, /dev/mylab biến mất dù driver không có hàm remove. Vì sao?"
-  options={['Vì kernel xoá mọi file trong /dev', 'Vì probe đã đăng ký misc_deregister bằng devm_add_action_or_reset; các tài nguyên devm được giải phóng khi thiết bị tách khỏi driver', 'Vì udev xoá file', 'Vì module bị gỡ']}
+  options={[
+    'Vì kernel xoá mọi file trong /dev khi unbind',
+    'misc_deregister đăng ký qua devm, chạy khi tách driver',
+    'Vì udev xoá file khi thấy uevent unbind',
+    'Vì module bị gỡ cùng lúc',
+  ]}
   answer={1}
 >
 Tài nguyên `devm` gắn với vòng đời của cặp device–driver. Unbind, gỡ module hay `probe()` thất bại giữa chừng

@@ -146,9 +146,9 @@ Receipt có dạng `"id-lần_nhận"`: mỗi lần giao là một receipt mới
 <Quiz
   q="Heap có 1 triệu mục nhưng chỉ 1000 message thật. Vì sao, và có sao không?"
   options={[
-    'Lỗi: phải xoá mục cũ ngay',
-    'Mỗi heartbeat đẩy một mục mới; mục cũ chỉ bị bỏ khi tới đầu heap. Tốn bộ nhớ; thực tế cần dọn (dựng lại heap) khi số mục vượt vài lần số message',
-    'Không thể xảy ra',
+    'Lỗi: mục cũ phải được xoá khỏi heap ngay khi gia hạn',
+    'Mỗi heartbeat đẩy một mục mới, mục cũ bỏ khi tới đầu heap; cần dọn định kỳ',
+    'Không thể xảy ra, vì heap chỉ giữ đúng một mục cho mỗi message đang chạy',
   ]}
   answer={1}
 >
@@ -158,9 +158,9 @@ Xoá lười đánh đổi bộ nhớ lấy sự đơn giản. Dựng lại heap
 <Quiz
   q="Việc thường mất 2 phút, đôi khi 20 phút. Chọn visibility timeout thế nào?"
   options={[
-    '25 phút',
-    'Ngắn (ví dụ 1 phút) cộng heartbeat mỗi 20 giây: worker chết thì việc được làm lại sau 1 phút, việc dài thì vẫn không bị trùng',
-    '2 phút',
+    '25 phút, dài hơn việc lâu nhất',
+    'Ngắn (1 phút) cộng heartbeat mỗi 20 giây',
+    '2 phút, bằng thời gian thường gặp',
   ]}
   answer={1}
 >

@@ -191,7 +191,7 @@ Rust không có `alignas` trên một trường; `#[repr(align(64))]` đặt tr�
   options={[
     'Vì acquire chỉ dùng được với store, không dùng được với load',
     'Vì không dữ liệu nào được công bố qua bộ đếm: chỉ cần mỗi shard là một giá trị hợp lệ',
-    'Vì counter_add đã dùng seq_cst, nên phía đọc không cần gì thêm',
+    'Vì counter_add đã dùng seq_cst cho mọi lần cộng, nên phía đọc không cần thêm ràng buộc thứ tự nào',
   ]}
   answer={1}
 >
@@ -204,7 +204,7 @@ bộ như `join`.
   options={[
     'False sharing: hai mutex 40 byte nằm chung một cache line 64 byte',
     'Deadlock giữa hai nhóm luồng, vì hai mutex nằm cạnh nhau',
-    'Mutex chậm vì luôn gọi vào kernel, kể cả khi không ai tranh',
+    'Mutex chậm vì mỗi lần lock đều gọi vào kernel, kể cả khi không có luồng nào tranh khoá',
   ]}
   answer={0}
 >

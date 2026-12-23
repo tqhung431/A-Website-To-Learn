@@ -225,9 +225,9 @@ xuất hiện hai lần trong danh sách và hai task nhận cùng một khối.
 <Quiz
   q="Sau khi giải phóng mọi bản tin lớn, heap còn 7760 byte trống nhưng không cấp nổi 1024. Sau khi giải phóng cả bản tin nhỏ, cấp được. Điều đó chứng tỏ gì?"
   options={[
-    'heap_4 rò rỉ bộ nhớ',
-    'Không rò rỉ: đó là phân mảnh. Các bản tin nhỏ còn sống chia chỗ trống thành nhiều khối nhỏ; khi chúng đi, heap_4 gộp các khối kề nhau lại',
-    'Heap quá nhỏ',
+    'heap_4 rò rỉ bộ nhớ khi giải phóng bản tin lớn',
+    'Phân mảnh: bản tin nhỏ còn sống chia nhỏ chỗ trống',
+    'Heap quá nhỏ cho số bản tin lab tạo ra, nên cần tăng configTOTAL_HEAP_SIZE',
   ]}
   answer={1}
 >
@@ -237,9 +237,9 @@ Rò rỉ làm **tổng** chỗ trống giảm mãi. Phân mảnh giữ nguyên t
 <Quiz
   q="Pool lưu con trỏ 'khối kế' ở đâu?"
   options={[
-    'Trong một mảng con trỏ riêng cạnh pool',
-    'Trong 4 byte đầu của chính mỗi khối trống. Khối đang được dùng không cần con trỏ đó, nên người dùng ghi đè lên được',
-    'Trong heap của FreeRTOS',
+    'Trong một mảng con trỏ riêng đặt cạnh pool',
+    'Trong 4 byte đầu của chính mỗi khối trống',
+    'Trong heap của FreeRTOS, cấp phát khi tạo pool',
   ]}
   answer={1}
 >

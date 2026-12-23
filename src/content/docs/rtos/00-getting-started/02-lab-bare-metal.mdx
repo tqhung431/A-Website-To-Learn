@@ -198,9 +198,9 @@ Thanh ghi UART CMSDK (tất cả 32 bit, base `0x40004000`):
 <Quiz
   q="Trong vector table, Reset_Handler được ghi là 0x0000027d dù hàm nằm ở 0x27c. Vì sao?"
   options={[
-    'Linker cộng thêm 1 do căn lề',
-    'Bit 0 bằng 1 đánh dấu địa chỉ là code Thumb; Cortex-M chỉ chạy Thumb nên bit này phải luôn bật',
-    'Đó là lỗi, nhưng CPU tự sửa',
+    'Linker cộng 1 để căn địa chỉ hàm theo biên 2 byte',
+    'Bit 0 bằng 1 đánh dấu code Thumb; Cortex-M chỉ chạy Thumb',
+    'Đó là lỗi của linker, nhưng CPU bỏ qua bit thấp nhất khi nhảy',
   ]}
   answer={1}
 >
@@ -211,9 +211,9 @@ yêu cầu chuyển sang chế độ ARM — không tồn tại — và gây Usa
 <Quiz
   q="Bạn dùng memcpy() từ thư viện C để chép .data trong startup_init_memory(). Có thể sai ở đâu?"
   options={[
-    'memcpy chậm hơn vòng lặp',
-    'Lúc đó .data và .bss chưa được khởi tạo; nếu thư viện dựa vào một biến toàn cục (ví dụ trạng thái hay con trỏ hàm), nó đọc giá trị rác',
-    'memcpy không chép được tới RAM',
+    'memcpy chậm hơn vòng lặp tay, nên boot lâu hơn đáng kể',
+    'Lúc đó .data và .bss chưa có; thư viện dựa vào biến toàn cục sẽ đọc rác',
+    'memcpy của thư viện chỉ chép giữa hai vùng RAM, không đọc được dữ liệu nằm trong flash',
   ]}
   answer={1}
 >

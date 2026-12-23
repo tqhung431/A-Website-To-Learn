@@ -203,7 +203,12 @@ nghĩa sản phẩm: đồng nghiệp clone layer của bạn sẽ không có `l
 
 <Quiz
   q="Vì sao nên đặt danh sách gói sản phẩm trong image/packagegroup của layer thay vì local.conf?"
-  options={['Vì local.conf không hỗ trợ IMAGE_INSTALL', 'Vì layer được quản lý bằng git và chia sẻ được; local.conf là cấu hình riêng của từng máy build', 'Vì build nhanh hơn', 'Vì local.conf chỉ đọc được một lần']}
+  options={[
+    'Vì local.conf không hỗ trợ biến IMAGE_INSTALL, chỉ image recipe mới đọc nó',
+    'Layer nằm trong git; local.conf là của riêng từng máy',
+    'Vì build nhanh hơn khi danh sách gói nằm trong layer',
+    'Vì local.conf chỉ được đọc một lần',
+  ]}
   answer={1}
 >
 Sản phẩm phải tái tạo được trên máy người khác và trên CI. Chỉ những gì nằm trong layer (và được commit)
@@ -212,7 +217,12 @@ mới đảm bảo điều đó.
 
 <Quiz
   q={'IMAGE_FEATURES += "ssh-server-dropbear" thực chất làm gì?'}
-  options={['Build lại dropbear với cờ đặc biệt', 'Thêm packagegroup-core-ssh-dropbear vào danh sách gói cài vào rootfs (qua FEATURE_PACKAGES_ssh-server-dropbear)', 'Bật systemd', 'Mở cổng 22 trên host']}
+  options={[
+    'Build lại dropbear với cờ đặc biệt cho image',
+    'Thêm packagegroup-core-ssh-dropbear vào rootfs',
+    'Bật systemd để chạy dịch vụ SSH',
+    'Mở cổng 22 trên máy host',
+  ]}
   answer={1}
 >
 `core-image.bbclass` ánh xạ mỗi feature sang một nhóm gói qua `FEATURE_PACKAGES_<feature>`. Không có gói nào

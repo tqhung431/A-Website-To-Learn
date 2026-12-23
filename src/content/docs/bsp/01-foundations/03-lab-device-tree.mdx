@@ -229,7 +229,12 @@ khi biên dịch, `dtc` thay tham chiếu này bằng một số nguyên gọi l
 
 <Quiz
   q="Kernel dựa vào property nào để quyết định driver nào điều khiển một node?"
-  options={['reg', 'status', 'compatible', 'label']}
+  options={[
+    'reg',
+    'status',
+    'compatible',
+    'label',
+  ]}
   answer={2}
 >
 `compatible` được so khớp với `of_match_table` của các driver. `status` chỉ quyết định node có được
@@ -238,7 +243,12 @@ xét hay không; `reg` là vùng thanh ghi mà driver sẽ dùng sau khi đã đ
 
 <Quiz
   q={'File .dtsi của SoC để node uart2 ở status = "disabled". Board của bạn có dùng uart2. Cách làm chuẩn?'}
-  options={['Sửa trực tiếp file .dtsi của SoC', 'Trong .dts của board, ghi đè: &uart2 { status = "okay"; };', 'Xoá property status', 'Thêm uart2 vào bootargs']}
+  options={[
+    'Sửa trực tiếp file .dtsi của SoC cho status = "okay", vì chỉ board này dùng',
+    'Trong .dts của board, ghi đè: &uart2 { status = "okay"; };',
+    'Xoá property status khỏi node',
+    'Thêm uart2 vào bootargs',
+  ]}
   answer={1}
 >
 Không sửa file dùng chung của SoC. Board tham chiếu tới node qua label và ghi đè property — giữ

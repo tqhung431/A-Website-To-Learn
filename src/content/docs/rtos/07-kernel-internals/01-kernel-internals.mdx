@@ -141,9 +141,9 @@ hơn PendSV có thể gọi API `…FromISR` và sửa ready list giữa chừng
 <Quiz
   q="Trong PendSV_Handler, vì sao chỉ cất R4–R11 bằng tay?"
   options={[
-    'Vì R0–R3 không bao giờ chứa dữ liệu quan trọng',
-    'Vì phần cứng đã đẩy R0–R3, R12, LR, PC và xPSR lên stack của task khi vào exception; R4–R11 là phần còn lại của ngữ cảnh',
-    'Vì Cortex-M3 không có R0–R3 trong thread mode',
+    'Vì R0–R3 chỉ dùng cho tham số, không bao giờ chứa dữ liệu cần giữ lại',
+    'Phần cứng đã tự đẩy R0–R3, R12, LR, PC, xPSR khi vào exception',
+    'Vì trong thread mode Cortex-M3 dùng một bộ R0–R3 riêng cho mỗi task',
   ]}
   answer={1}
 >
@@ -153,9 +153,9 @@ hơn PendSV có thể gọi API `…FromISR` và sửa ready list giữa chừng
 <Quiz
   q="Vì sao context switch không làm thẳng trong SysTick_Handler?"
   options={[
-    'Vì SysTick không đọc được PSP',
-    'SysTick có thể đang cắt ngang một ISR khác; đổi stack lúc đó làm ISR kia quay về trên stack của task khác. PendSV ở ưu tiên thấp nhất chỉ chạy khi mọi ISR đã xong',
-    'Vì SysTick chạy quá thường xuyên',
+    'Vì trong SysTick_Handler không đọc được PSP',
+    'SysTick có thể cắt ngang một ISR khác; PendSV đợi mọi ISR xong',
+    'Vì SysTick chạy quá thường xuyên, đổi task ở đó tốn CPU',
   ]}
   answer={1}
 >
@@ -165,9 +165,9 @@ SysTick chỉ quyết định và đặt PENDSVSET. Việc đổi xảy ra sau, 
 <Quiz
   q="now = 0x00000003, wake = 0xfffffffe (task ngủ trước lúc bộ đếm quay vòng). Task đã đến hạn chưa, và phép so nào cho đúng?"
   options={[
-    'Chưa: now < wake',
-    'Rồi: (int32_t)(now - wake) = 5 ≥ 0. Phép so now >= wake cho kết quả sai (3 < 0xfffffffe)',
-    'Không xác định được',
+    'Chưa: now nhỏ hơn wake',
+    'Rồi: (int32_t)(now - wake) = 5 ≥ 0',
+    'Không xác định được khi bộ đếm quay vòng',
   ]}
   answer={1}
 >

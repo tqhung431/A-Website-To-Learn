@@ -166,7 +166,7 @@ lớn hơn, nên không thể khép thành vòng.
   options={[
     'Livelock: các luồng vẫn chạy nhưng nhường nhau đúng nhịp mãi; thêm chờ ngẫu nhiên để phá nhịp',
     'Deadlock: mỗi luồng giữ một khoá và chờ khoá của luồng kia',
-    'Starvation: một luồng luôn thắng, luồng kia không bao giờ lấy được khoá',
+    'Starvation: một luồng luôn thắng try_lock, luồng kia không bao giờ lấy được khoá dù vẫn chạy liên tục',
   ]}
   answer={0}
 >
@@ -178,7 +178,7 @@ Deadlock thì các luồng ngủ, CPU về 0. Livelock thì ngược lại: bậ
   options={[
     'Reader có thể đọc phải cấu hình đang ghi dở',
     'Writer có thể chờ rất lâu hoặc mãi, vì luôn còn ít nhất một reader giữ khoá',
-    'Các reader có thể deadlock với nhau khi quá nhiều luồng cùng vào',
+    'Các reader có thể deadlock với nhau khi quá nhiều luồng cùng vào và bộ đếm reader bị tràn',
   ]}
   answer={1}
 >

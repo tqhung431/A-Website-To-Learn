@@ -162,9 +162,9 @@ key | fingerprint | state ('in_progress' | 'done') | response (JSON) | created |
 <Quiz
   q="Relay publish sự kiện 42 thành công, rồi sập trước khi UPDATE sent_at. Khi chạy lại, chuyện gì xảy ra?"
   options={[
-    'Sự kiện 42 mất',
-    'Sự kiện 42 được publish lần nữa; consumer thấy message id 42 đã có trong processed và bỏ qua',
-    'Relay biết đã gửi',
+    'Sự kiện 42 mất, vì relay chưa ghi lại',
+    'Sự kiện 42 được gửi lại; consumer thấy id 42 đã xử lý và bỏ qua',
+    'Relay biết đã gửi nhờ broker xác nhận, nên chỉ cần cập nhật sent_at',
   ]}
   answer={1}
 >
@@ -175,9 +175,9 @@ thành "hiệu ứng một lần".
 <Quiz
   q="Một request với idempotency key đang chạy thì process của nó bị kill -9. Client retry sau 10 giây với lock_timeout = 60. Kết quả?"
   options={[
-    'Được xử lý ngay',
-    '409 cho tới khi khoá hết hạn sau 60 giây; sau đó retry được nhận như request mới',
-    '422',
+    'Được xử lý ngay như một request mới',
+    '409 cho tới khi khoá hết hạn sau 60 giây',
+    '422, vì khoá đã được dùng cho một request đang chạy dở',
   ]}
   answer={1}
 >

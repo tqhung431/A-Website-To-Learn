@@ -371,7 +371,12 @@ danh sách `qemuarm64:qemuall:mylab-qemu`, nên thắng.
 
 <Quiz
   q="Vì sao các gói cần để boot (boot.scr, DTB) nên đặt trong MACHINE_ESSENTIAL_EXTRA_RDEPENDS thay vì IMAGE_INSTALL của mylab-image?"
-  options={['Vì IMAGE_INSTALL không nhận recipe BSP', 'Vì đó là yêu cầu phần cứng: mọi image cho board này đều cần, qua packagegroup-core-boot; và image không nên biết chi tiết phần cứng', 'Vì build nhanh hơn', 'Vì MACHINE_ESSENTIAL_EXTRA_RDEPENDS tự cài vào /boot']}
+  options={[
+    'Vì IMAGE_INSTALL không nhận recipe từ BSP layer',
+    'Đó là yêu cầu phần cứng: mọi image cho board đều cần',
+    'Vì build nhanh hơn',
+    'Vì MACHINE_ESSENTIAL_EXTRA_RDEPENDS tự cài file vào /boot của image',
+  ]}
   answer={1}
 >
 Đặt trong file máy thì `mylab-image`, `mylab-image-dev` hay `core-image-minimal` đều tự có các gói đó.
@@ -380,7 +385,12 @@ danh sách `qemuarm64:qemuall:mylab-qemu`, nên thắng.
 
 <Quiz
   q="KMACHINE dùng để làm gì?"
-  options={['Đặt tên file Image', 'Cho linux-yocto biết dùng mô tả BSP nào trong kernel-cache (define KMACHINE trong file .scc)', 'Chọn cross-compiler', 'Đặt hostname']}
+  options={[
+    'Đặt tên file Image của kernel trong thư mục deploy cho từng máy',
+    'Chọn mô tả BSP trong kernel-cache cho linux-yocto',
+    'Chọn cross-compiler cho kernel',
+    'Đặt hostname của máy',
+  ]}
   answer={1}
 >
 `kernel-yocto.bbclass` dùng `KMACHINE` và `LINUX_KERNEL_TYPE` để tìm file `.scc` mô tả BSP, từ đó lấy branch,

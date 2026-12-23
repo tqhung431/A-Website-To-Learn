@@ -140,7 +140,11 @@ là `None` (chưa gán) hoặc không còn trong `nodes` (node bị bỏ).
 
 <Quiz
   q="Có 16 384 slot (như Redis Cluster) và 3 node. Thêm node thứ 4. Bao nhiêu slot di chuyển?"
-  options={['16 384', '4096 (16 384 // 4), tất cả tới node mới', '5461']}
+  options={[
+    'Cả 16 384: mọi slot được chia lại',
+    '4096, tất cả tới node mới',
+    '5461: một phần ba số slot của mỗi node',
+  ]}
   answer={1}
 >
 Mỗi node cũ có khoảng 5461 slot và giữ lại 4096; phần chênh, khoảng 1365 slot mỗi node, đi tới node mới: tổng 4096.
@@ -149,9 +153,9 @@ Mỗi node cũ có khoảng 5461 slot và giữ lại 4096; phần chênh, kho�
 <Quiz
   q="Vì sao chọn P (số partition) lớn hơn hẳn số node, nhưng không quá lớn?"
   options={[
-    'P lớn cho phép thêm nhiều node và cân bằng tốt; P quá lớn làm bảng ánh xạ, metadata và chi phí mỗi partition (file, kết nối, replication) tăng',
-    'P phải là số nguyên tố',
-    'Không quan trọng',
+    'P lớn để thêm node và cân bằng tốt; quá lớn thì chi phí mỗi partition tăng',
+    'P phải là số nguyên tố để băm rải đều các khoá',
+    'Không quan trọng, vì có thể đổi P bất cứ lúc nào mà không di chuyển dữ liệu',
   ]}
   answer={0}
 >

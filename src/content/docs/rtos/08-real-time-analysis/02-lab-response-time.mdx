@@ -208,9 +208,9 @@ phát hành, một sai lệch nhỏ của mô hình (overhead, WCET đo thiếu)
 <Quiz
   q="Trong tập B, vì sao bắt đầu lặp RTA với R = tổng các C (13) mà không bằng C₃ (9) vẫn cho cùng đáp số?"
   options={[
-    'Vì hai cách luôn cho cùng số vòng lặp',
-    'Vì thời gian đáp ứng tệ nhất không thể nhỏ hơn tổng C của task đó và mọi task cao hơn (mỗi task cao hơn chạy ít nhất một job lúc cùng phát hành); bắt đầu từ bất kỳ điểm nào không vượt điểm cố định nhỏ nhất đều hội tụ về nó',
-    'Vì phép lặp không phụ thuộc điểm đầu',
+    'Vì hai điểm đầu đó luôn cần đúng cùng một số vòng lặp để hội tụ',
+    'R không thể nhỏ hơn tổng C; điểm đầu không vượt điểm cố định thì hội tụ về nó',
+    'Vì phép lặp RTA cho cùng một kết quả với bất kỳ điểm đầu nào, kể cả rất lớn',
   ]}
   answer={1}
 >
@@ -220,9 +220,9 @@ Bắt đầu ở một giá trị **lớn hơn** điểm cố định nhỏ nh�
 <Quiz
   q="Tập D có U giống tập B nhưng t1 và t2 lỡ hạn. Điều đó nói gì về hệ số sử dụng?"
   options={[
-    'Hệ số sử dụng bị tính sai',
-    'U chỉ nói tổng CPU cần; kịp hạn hay không còn phụ thuộc ai được chạy trước. Ưu tiên sai làm task chu kỳ ngắn phải chờ một job dài',
-    'FreeRTOS không hỗ trợ ưu tiên ngược',
+    'Hệ số sử dụng của tập D bị tính sai',
+    'U chỉ nói tổng CPU cần; kịp hạn còn tuỳ ai được chạy trước',
+    'FreeRTOS không hỗ trợ gán ưu tiên ngược với chu kỳ, nên scheduler xử lý sai',
   ]}
   answer={1}
 >

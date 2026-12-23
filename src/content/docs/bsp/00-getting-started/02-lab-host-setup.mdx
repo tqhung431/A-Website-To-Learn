@@ -189,7 +189,12 @@ dtc                      OK
 
 <Quiz
   q="Vì sao không nên đặt thư mục build Yocto trong /mnt/c/... khi dùng WSL2?"
-  options={['Windows không cho phép tạo file .bb', 'Filesystem Windows qua WSL rất chậm với hàng trăm nghìn file nhỏ và khác biệt về quyền/phân biệt hoa thường', 'Yocto chỉ chạy được trên ổ SSD', 'Vì /mnt/c chỉ đọc']}
+  options={[
+    'Windows không cho tạo file có đuôi .bb trên ổ NTFS',
+    'Ổ Windows qua WSL rất chậm với nhiều file nhỏ, và khác về quyền',
+    'Yocto chỉ chạy được trên ổ SSD gắn trực tiếp, mà ổ Windows là ổ ảo',
+    'Vì /mnt/c chỉ đọc được từ phía Linux',
+  ]}
   answer={1}
 >
 Yocto tạo và đọc hàng trăm nghìn file nhỏ. Truy cập ổ Windows từ WSL2 đi qua một lớp chuyển đổi

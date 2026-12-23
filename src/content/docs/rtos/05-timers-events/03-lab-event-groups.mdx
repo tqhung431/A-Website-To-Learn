@@ -173,9 +173,9 @@ void barrier(EventBits_t my_bit);               /* worker chờ đủ ba */
 <Quiz
   q="Hết thời hạn 100 ms, xEventGroupWaitBits trả về 0x3. Nghĩa là gì?"
   options={[
-    'Lỗi: lẽ ra phải trả về 0',
-    'Hết hạn, và lúc đó bit 0 (flash) và bit 1 (sensor) đã đặt; bit 2 (network) chưa',
-    'Có ba subsystem đã sẵn sàng',
+    'Lỗi: khi hết hạn, xEventGroupWaitBits phải trả về 0',
+    'Hết hạn; flash và sensor đã sẵn sàng, network thì chưa',
+    'Có ba subsystem đã sẵn sàng, vì 0x3 có giá trị là 3',
   ]}
   answer={1}
 >
@@ -185,9 +185,9 @@ Hàm luôn trả về giá trị các bit lúc thoát. Thành công hay hết h�
 <Quiz
   q="Vì sao xEventGroupSync phải đặt bit, chờ và xoá trong một thao tác?"
   options={[
-    'Để nhanh hơn',
-    'Nếu tách ra, task đầu tiên thấy đủ bit sẽ xoá chúng, và những task đến sau (hoặc chưa kịp chạy) không bao giờ thấy đủ',
-    'Vì event group không cho chờ và đặt cùng lúc',
+    'Để nhanh hơn, vì chỉ vào critical section một lần',
+    'Nếu tách ra, task đầu tiên xoá bit và task sau không thấy đủ',
+    'Vì event group không cho đặt bit trong lúc đang có task chờ trên chính nó',
   ]}
   answer={1}
 >

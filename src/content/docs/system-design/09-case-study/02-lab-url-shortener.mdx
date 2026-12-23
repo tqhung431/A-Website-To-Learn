@@ -180,9 +180,9 @@ Bố cục id Snowflake:
 <Quiz
   q="Hai worker Snowflake có cùng worker id, chạy cùng lúc. Chuyện gì có thể xảy ra?"
   options={[
-    'Không sao',
-    'Hai id trùng nhau khi cả hai sinh id trong cùng một ms với cùng số thứ tự: INSERT thứ hai lỗi khoá chính, hoặc tệ hơn, ghi đè',
-    'Id của worker sau lớn hơn',
+    'Không sao, vì id gồm cả thời gian',
+    'Hai id có thể trùng trong cùng ms: lỗi khoá chính hoặc ghi đè',
+    'Id của worker chạy sau luôn lớn hơn, nên hai id không bao giờ trùng',
   ]}
   answer={1}
 >
@@ -192,9 +192,9 @@ Worker id phải được **cấp** duy nhất: từ cấu hình, từ thứ t�
 <Quiz
   q="Vì sao đưa link mới vào cache ngay khi tạo, thay vì đợi lượt đọc đầu tiên?"
   options={[
-    'Để tiết kiệm bộ nhớ',
-    'Link vừa tạo thường được bấm ngay (người tạo thử nó), và với database có replica, lượt đọc đầu tiên có thể tới một replica chưa có link: 404 cho một link vừa tạo',
-    'Không có lý do',
+    'Để tiết kiệm bộ nhớ của cache',
+    'Link mới thường được bấm ngay, và replica có thể chưa có nó',
+    'Không có lý do kỹ thuật, chỉ để lượt đọc đầu nhanh hơn vài mili giây',
   ]}
   answer={1}
 >

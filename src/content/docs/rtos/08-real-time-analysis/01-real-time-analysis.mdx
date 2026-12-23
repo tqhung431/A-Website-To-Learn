@@ -143,8 +143,8 @@ cho Cortex-M (`configUSE_TICKLESS_IDLE 1`, dùng chính SysTick), và các vendo
   q="Ba task RM có U = 0,85, vượt cận Liu & Layland 0,780. Kết luận nào đúng?"
   options={[
     'Chắc chắn có task lỡ hạn',
-    'Chưa kết luận được: cận là điều kiện đủ, không cần. Phải chạy RTA cho từng task',
-    'Chắc chắn kịp hạn vì U < 1',
+    'Chưa kết luận được: phải chạy RTA',
+    'Chắc chắn kịp hạn, vì U vẫn nhỏ hơn 1',
   ]}
   answer={1}
 >
@@ -154,9 +154,9 @@ cho Cortex-M (`configUSE_TICKLESS_IDLE 1`, dùng chính SysTick), và các vendo
 <Quiz
   q="Vì sao RTA giả sử mọi task ưu tiên cao hơn được phát hành cùng lúc với task đang xét?"
   options={[
-    'Vì trong thực tế chúng luôn phát hành cùng lúc',
-    'Đó là thời điểm tới hạn: với ưu tiên cố định, không cách sắp pha nào làm task i bị chen nhiều hơn. Tính đúng trường hợp này là tính đúng trường hợp tệ nhất',
-    'Để phép tính đơn giản hơn, dù kết quả không an toàn',
+    'Vì trong thực tế chúng luôn được phát hành cùng lúc',
+    'Đó là thời điểm tới hạn: không pha nào làm task i bị chen nhiều hơn',
+    'Để phép tính đơn giản hơn, dù kết quả có thể không an toàn với mọi cách sắp pha',
   ]}
   answer={1}
 >
@@ -166,9 +166,9 @@ Lab 8.1 phát hành mọi task cùng một tick để đo đúng trường hợp
 <Quiz
   q="Một hàm tickless thức dậy vì ngắt nút bấm sau 37,5 tick, nhưng chỉ cộng 37 tick và khởi động lại tick với chu kỳ đầy đủ. Hậu quả?"
   options={[
-    'Không sao, sai số nhỏ hơn 1 tick',
-    'Pha của tick lệch 0,5 ms so với thời gian thật, mãi mãi; mỗi lần thức sớm như vậy lệch thêm, và đồng hồ của kernel trôi dần',
-    'Task bị chặn sẽ không bao giờ thức',
+    'Không sao, sai số nhỏ hơn một tick sẽ tự bù ở lần ngủ sau',
+    'Pha tick lệch 0,5 ms mãi mãi, và đồng hồ kernel trôi dần',
+    'Task đang bị chặn có timeout sẽ không bao giờ được đánh thức',
   ]}
   answer={1}
 >

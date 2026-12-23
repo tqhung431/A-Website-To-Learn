@@ -163,9 +163,9 @@ sáng nay không được làm breaker nhạy cảm cả ngày.
 <Quiz
   q="Một dịch vụ có 100 server, mỗi server có breaker riêng cho cùng một dependency. Dependency chết. Có bao nhiêu lời gọi thử mỗi chu kỳ open_for?"
   options={[
-    '1',
+    '1: các breaker chia sẻ trạng thái với nhau',
     'Khoảng 100 × trial_calls: mỗi server tự thăm dò',
-    'Không có',
+    'Không có lời gọi thử nào',
   ]}
   answer={1}
 >
@@ -176,9 +176,9 @@ Breaker là trạng thái **cục bộ** của từng tiến trình. Với số 
 <Quiz
   q="Server có 200 worker; bulkhead cho dependency 'recommendations' là 20. Dependency đó treo. Chuyện gì xảy ra với request không cần recommendations?"
   options={[
-    'Chúng cũng treo',
-    'Chúng vẫn chạy: tối đa 20 worker kẹt ở recommendations, 180 worker còn lại phục vụ phần khác; request thứ 21 cần recommendations bị từ chối ngay',
-    'Server khởi động lại',
+    'Chúng cũng treo, vì mọi request dùng chung 200 worker',
+    'Chúng vẫn chạy: tối đa 20 worker kẹt, 180 worker còn lại phục vụ',
+    'Server tự khởi động lại khi phát hiện worker bị treo quá thời gian cho phép',
   ]}
   answer={1}
 >

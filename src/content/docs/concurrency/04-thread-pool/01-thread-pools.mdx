@@ -208,7 +208,7 @@ worker hơn giúp CPU không ngồi không.
   q="Pool 4 worker. Mỗi việc cha submit một việc con rồi gọi future.get() để chờ nó. Nộp 4 việc cha cùng lúc. Chuyện gì có thể xảy ra?"
   options={[
     'Treo: 4 worker đều chờ trong việc cha, còn 4 việc con nằm trong hàng không ai chạy',
-    'Chạy bình thường nhưng chậm hơn, vì việc con phải xếp hàng sau việc cha',
+    'Chạy bình thường nhưng chậm hơn, vì việc con phải xếp hàng sau mọi việc cha đã nộp trước nó',
     'Việc con tự chạy trên luồng của việc cha khi pool hết worker rảnh',
   ]}
   answer={0}

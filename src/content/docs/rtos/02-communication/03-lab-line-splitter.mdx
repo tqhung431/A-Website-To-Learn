@@ -217,9 +217,9 @@ struct line_stats { uint32_t lines, empty, truncated, idle_flushes; };
 <Quiz
   q="xStreamBufferReceive(rx_stream, buf, 8, timeout) trả về 3. Điều đó nghĩa là gì?"
   options={[
-    'Có lỗi: lẽ ra phải là 8',
-    'Lúc đó chỉ có 3 byte trong buffer (đủ trigger level 1), nên hàm trả về ngay với 3 byte; phần còn lại của dòng sẽ tới sau',
-    'Đã hết một dòng',
+    'Có lỗi: với độ dài 8, hàm lẽ ra phải chờ cho đủ 8 byte',
+    'Lúc đó chỉ có 3 byte (đủ trigger level), phần còn lại tới sau',
+    'Đã nhận đủ một dòng: stream buffer tự dừng ở ký tự xuống dòng, và dòng đó dài 3 byte',
   ]}
   answer={1}
 >
@@ -229,9 +229,9 @@ Stream buffer không biết "dòng" là gì. `n` chỉ là số byte có sẵn, 
 <Quiz
   q="Vì sao Lab dùng stream buffer ở đầu vào nhưng message buffer ở đầu ra, chứ không dùng một loại cho cả hai?"
   options={[
-    'Chỉ để thử cả hai API',
-    'Đầu vào là dòng byte không có ranh giới (như UART thật); đầu ra đã có ranh giới (mỗi dòng), và message buffer giữ ranh giới đó để printer không phải tách lại',
-    'Message buffer nhanh hơn',
+    'Chỉ để lab thử cả hai API của FreeRTOS',
+    'Đầu vào không có ranh giới; đầu ra cần giữ ranh giới từng dòng',
+    'Message buffer nhanh hơn, nên dùng cho đầu ra cần nhanh',
   ]}
   answer={1}
 >

@@ -166,7 +166,11 @@ list_for_each_entry_safe(pos, n, &q, run)
 
 <Quiz
   q="Mảng động tăng dung lượng thêm 16 phần tử mỗi lần đầy. Đẩy n phần tử tốn bao nhiêu lần chép?"
-  options={['O(n), vì 16 là hằng số', 'O(n²), vì tổng số lần chép xấp xỉ n²/32', 'O(n log n)']}
+  options={[
+    'O(n), vì 16 là hằng số nên mỗi lần đầy chỉ tốn O(1) chia đều',
+    'O(n²), vì tổng số lần chép xấp xỉ n²/32',
+    'O(n log n), vì số lần đầy tăng theo log n',
+  ]}
   answer={1}
 >
 Lần đầy thứ k chép 16·k phần tử. Có n/16 lần đầy, tổng 16·(1 + 2 + … + n/16) ≈ n²/32. Hằng số 16 chỉ làm nhỏ hệ số,
@@ -185,9 +189,9 @@ ra 0x5010, sai. Kernel kiểm tra kiểu của `ptr` và `member` lúc biên d�
 <Quiz
   q="Vì sao danh sách vòng có head giả không cần kiểm tra trường hợp danh sách rỗng khi thêm phần tử?"
   options={[
-    'Vì head luôn có hàng xóm hợp lệ (chính nó khi rỗng), nên code chèn giữa hai node kề nhau luôn chạy đúng',
-    'Vì danh sách vòng không bao giờ rỗng',
-    'Vì head giả chứa sẵn một phần tử',
+    'Head luôn có hàng xóm hợp lệ (chính nó khi rỗng), nên chèn luôn đúng',
+    'Vì danh sách vòng không bao giờ rỗng: luôn còn ít nhất một phần tử thật',
+    'Vì head giả chứa sẵn một phần tử để chèn vào sau nó',
   ]}
   answer={0}
 >

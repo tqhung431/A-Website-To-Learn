@@ -212,7 +212,12 @@ Nếu cần biết chính xác lệnh nào được chạy, xem tiếp `run.do_c
 
 <Quiz
   q="Vì sao Yocto chia zlib thành gói zlib và zlib-dev?"
-  options={['Để build nhanh hơn', 'Để image sản phẩm chỉ chứa thứ cần khi chạy, còn header/symlink phát triển tách riêng — image nhỏ hơn', 'Vì license khác nhau', 'Vì zlib-dev chạy trên host']}
+  options={[
+    'Để build nhanh hơn, vì hai gói build song song',
+    'Để image chỉ chứa thứ cần khi chạy; header tách riêng',
+    'Vì header và thư viện thường có license khác nhau, phải tách để ghi license riêng',
+    'Vì zlib-dev chạy trên host',
+  ]}
   answer={1}
 >
 Tách runtime và development giúp image gọn. Đây là quy ước của mọi distro (Debian cũng có `zlib1g` và `zlib1g-dev`).

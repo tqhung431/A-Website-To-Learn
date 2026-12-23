@@ -139,9 +139,9 @@ chậm, làm cache nạp lâu hơn, làm nhiều request miss hơn. Ba lớp ph�
   q="Sau khi cập nhật giá sản phẩm trong database, cách nào an toàn nhất với cache-aside?"
   options={[
     'Ghi giá mới vào cache trước, rồi ghi database',
-    'Ghi database, rồi xoá khoá trong cache; lần đọc sau sẽ nạp lại',
+    'Ghi database, rồi xoá khoá trong cache',
     'Ghi database, rồi ghi giá mới vào cache',
-    'Không làm gì, chờ TTL',
+    'Không làm gì, chờ TTL tự hết hạn',
   ]}
   answer={1}
 >
@@ -161,9 +161,9 @@ sống lâu hơn tiến trình, và làm nóng cache trước khi nhận toàn b
 <Quiz
   q="Single flight gộp các miss đồng thời của một khoá. Nó có chống được 1000 khoá khác nhau cùng hết hạn một lúc không?"
   options={[
-    'Có, nó gộp mọi lần nạp',
-    'Không: mỗi khoá vẫn cần một lần nạp, nên vẫn là 1000 truy vấn cùng lúc; cần TTL ngẫu nhiên để rải chúng ra',
-    'Có, nếu dùng XFetch',
+    'Có, vì single flight gộp mọi lần nạp đang chạy cùng lúc',
+    'Không: mỗi khoá vẫn cần một lần nạp; cần TTL ngẫu nhiên để rải ra',
+    'Có, nếu dùng thêm XFetch để nạp lại các khoá sớm trước khi chúng cùng hết hạn',
   ]}
   answer={1}
 >

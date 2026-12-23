@@ -128,7 +128,7 @@ group**. Cần chở dữ liệu → **queue** hoặc **stream buffer** (Module 
   q="Bạn gọi xTimerReset(debounce, 0) ở tick 100 trên một timer one-shot 10 ms đang chạy, sẽ hết hạn ở tick 104. Khi nào callback chạy?"
   options={[
     'Tick 104',
-    'Tick 110: reset tính lại từ lúc gọi',
+    'Tick 110',
     'Tick 114',
   ]}
   answer={1}
@@ -140,9 +140,9 @@ cùng**.
 <Quiz
   q="Ba task cùng chờ 'cấu hình đã nạp xong'. Dùng gì?"
   options={[
-    'Task notification',
-    'Event group với một bit, chờ bằng xEventGroupWaitBits(…, pdFALSE /* không xoá */, …): một lần đặt bit đánh thức cả ba, và task đến sau vẫn thấy bit',
-    'Semaphore nhị phân',
+    'Task notification gửi lần lượt tới từng task trong ba task',
+    'Event group một bit, chờ mà không xoá bit',
+    'Semaphore nhị phân Give một lần',
   ]}
   answer={1}
 >
@@ -153,8 +153,8 @@ Notification chỉ có một người nhận. Semaphore chỉ đánh thức mộ
   q="Callback của một software timer gọi xQueueSend(q, &x, portMAX_DELAY) và queue đầy. Hậu quả?"
   options={[
     'Không sao, callback là một hàm bình thường',
-    'Task dịch vụ timer bị chặn: mọi software timer khác ngừng chạy cho tới khi queue có chỗ',
-    'configASSERT dừng chương trình',
+    'Task dịch vụ timer bị chặn: mọi timer khác ngừng',
+    'configASSERT dừng chương trình ngay lập tức vì callback không được phép chờ',
   ]}
   answer={1}
 >

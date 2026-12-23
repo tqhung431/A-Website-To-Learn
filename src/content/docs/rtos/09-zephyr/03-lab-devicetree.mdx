@@ -215,9 +215,9 @@ trong một RTOS lớn cũng là code — khi một tính năng không chạy, �
 <Quiz
   q="Trong main.c, DT_PROP(DT_PATH(zephyr_user), sample_period_us) trả về gì, và lúc nào?"
   options={[
-    'Một con trỏ tới chuỗi "2500", đọc từ flash lúc chạy',
-    'Hằng số nguyên 2500, thay vào lúc biên dịch: devicetree đã được sinh thành macro trong devicetree_generated.h',
-    'Giá trị mặc định 0 nếu chưa gọi hàm khởi tạo devicetree',
+    'Con trỏ tới chuỗi "2500", đọc từ flash lúc chạy',
+    'Hằng số nguyên 2500, thay vào lúc biên dịch',
+    'Giá trị 0 nếu chưa khởi tạo devicetree',
   ]}
   answer={1}
 >
@@ -227,9 +227,9 @@ Không có hàm khởi tạo devicetree nào trong Zephyr: không có gì để 
 <Quiz
   q="Đặt status = &quot;disabled&quot; cho timer1 tiết kiệm được gì?"
   options={[
-    'Không gì: node vẫn được build',
-    'Không có instance driver nào cho nó: không struct device, không dữ liệu driver, không hàm ngắt nối vào IRQ 9; và nếu không còn node arm,cmsdk-timer nào okay, cả driver cũng không được build',
-    'Chỉ tắt ngắt của nó lúc chạy',
+    'Không gì: node vẫn được build, chỉ được đánh dấu là tắt',
+    'Không có instance driver nào cho node đó được build',
+    'Chỉ tắt ngắt của timer1 lúc chạy, driver vẫn khởi tạo nó',
   ]}
   answer={1}
 >

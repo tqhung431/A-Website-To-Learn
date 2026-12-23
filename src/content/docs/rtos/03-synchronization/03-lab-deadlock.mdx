@@ -200,9 +200,9 @@ in ra ai giữ gì, chờ gì.
 <Quiz
   q="teller_a chuyển 3 → 0 và teller_b chuyển 0 → 3, cả hai đều khoá số nhỏ trước. Có thể deadlock không?"
   options={[
-    'Có, vì hai giao dịch ngược chiều',
-    'Không: cả hai cùng khoá acct0 trước. Ai lấy được acct0 sẽ lấy được acct3; bên kia chờ ở acct0 mà không giữ gì',
-    'Chỉ khi auditor đang chạy',
+    'Có, vì hai giao dịch đi ngược chiều nhau giữa hai tài khoản',
+    'Không: cả hai cùng khoá acct0 trước, nên không có vòng chờ',
+    'Chỉ khi auditor cũng đang giữ một khoá trong lúc hai teller chạy',
   ]}
   answer={1}
 >
@@ -213,9 +213,9 @@ nên không thể có vòng.
 <Quiz
   q="Bản audit khoá từng tài khoản một cho tổng sai, dù mỗi lần đọc đều được khoá. Vì sao?"
   options={[
-    'Vì mutex không hoạt động',
-    'Mỗi lần đọc riêng lẻ đúng, nhưng giữa hai lần đọc một chuyển khoản có thể đưa tiền từ tài khoản chưa đếm sang tài khoản đã đếm (hoặc ngược lại)',
-    'Vì auditor ưu tiên thấp',
+    'Vì mutex không bảo vệ được lần đọc',
+    'Giữa hai lần đọc, một chuyển khoản có thể đưa tiền qua lại',
+    'Vì auditor ưu tiên thấp nên bị ngắt giữa chừng',
   ]}
   answer={1}
 >

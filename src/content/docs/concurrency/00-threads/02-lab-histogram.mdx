@@ -244,7 +244,7 @@ Dùng `std::thread::scope`: luồng con được mượn `&data` mà không cầ
   q="Vì sao bản sửa cộng local vào out sau pthread_join mà không cần khoá?"
   options={[
     'Vì phép cộng uint64_t là một lệnh, nên atomic trên x86-64',
-    'Vì các luồng con đã kết thúc, nên không ai còn chạm vào local của chúng',
+    'Vì các luồng con đã kết thúc và stack của chúng đã được giải phóng, nên không ai còn chạm vào local của chúng nữa',
     'Vì chỉ luồng chính ghi out, và join làm mọi lần ghi local của luồng con xảy ra trước lần đọc sau join',
   ]}
   answer={2}
@@ -258,7 +258,7 @@ cộng `uint64_t` thường **không** atomic theo C11, dù CPU có thể làm t
   options={[
     'Vì mọi luồng cùng đọc rồi ghi một ô liên tục, nên cơ hội xen giữa đọc và ghi là lớn nhất',
     'Vì 8 luồng nhiều hơn số lõi, nên hệ điều hành chuyển luồng thường xuyên nhất',
-    'Vì dữ liệu chỉ có một byte, nên vòng lặp đếm ngắn và chạy nhanh hơn TSan theo dõi được',
+    'Vì dữ liệu chỉ là một byte lặp lại, nên vòng đếm ngắn tới mức TSan không kịp theo dõi mọi lần ghi',
   ]}
   answer={0}
 >

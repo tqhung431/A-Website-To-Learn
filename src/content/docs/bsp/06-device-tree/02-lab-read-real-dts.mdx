@@ -193,7 +193,12 @@ Lab này **không cần board** và không cần build gì mới: chỉ dùng m�
 
 <Quiz
   q="Bỏ cờ -undef khi chạy cpp lên DTS thì chuyện gì có thể xảy ra?"
-  options={['Không có gì khác', 'Các macro có sẵn như linux bị thay thành 1, làm hỏng chuỗi như "linux,default-trigger"', 'cpp chạy chậm hơn', 'Mất hết comment']}
+  options={[
+    'Không có gì khác',
+    'Macro có sẵn như linux bị thay thành 1',
+    'cpp chạy chậm hơn vì phải tra mọi macro',
+    'Mất hết comment trong DTS',
+  ]}
   answer={1}
 >
 GCC định nghĩa sẵn `linux=1` trên Linux. Không có `-undef`, mọi chữ `linux` đứng riêng trong DTS bị thay thế.
@@ -201,7 +206,12 @@ GCC định nghĩa sẵn `linux=1` trên Linux. Không có `-undef`, mọi chữ
 
 <Quiz
   q="Trong DTB cuối cùng, vì sao gpios = <0x06 0x2a 0x00> mà không phải <&gpio 42 GPIO_ACTIVE_HIGH>?"
-  options={['DTB bị lỗi', 'cpp thay macro thành số, dtc thay tham chiếu &gpio bằng phandle; DTB chỉ chứa số', 'Vì dịch ngược sai', 'Vì chân 42 không tồn tại']}
+  options={[
+    'DTB bị lỗi khi dịch từ DTS',
+    'cpp thay macro bằng số, dtc thay &gpio bằng phandle',
+    'Vì công cụ dịch ngược làm mất tên macro và nhãn, rồi ghi ra số sai',
+    'Vì chân 42 không tồn tại',
+  ]}
   answer={1}
 >
 Label và macro chỉ tồn tại ở dạng nguồn. DTB chỉ lưu dữ liệu: số nguyên, chuỗi và phandle.

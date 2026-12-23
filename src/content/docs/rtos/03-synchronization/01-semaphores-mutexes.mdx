@@ -151,9 +151,9 @@ khi deadlock thật xảy ra.
 <Quiz
   q="Trong kịch bản high/mid/low, kế thừa ưu tiên làm gì với task mid?"
   options={[
-    'Hạ ưu tiên của mid xuống 0',
-    'Không làm gì với mid: nó nâng low lên ưu tiên của high, nên mid không chiếm được quyền của low nữa',
-    'Cho mid giữ khoá thay low',
+    'Hạ ưu tiên của mid xuống 0 trong lúc low giữ khoá',
+    'Không làm gì mid: nó nâng low lên ưu tiên của high',
+    'Cho mid giữ khoá thay low trong lúc chờ, để high được nhận khoá sớm hơn',
   ]}
   answer={1}
 >
@@ -163,9 +163,9 @@ Kế thừa ưu tiên chỉ thay đổi ưu tiên của **chủ khoá**. `mid` v
 <Quiz
   q="Bạn tạo khoá bằng xSemaphoreCreateBinary() rồi Take ngay. Task bị chặn mãi. Vì sao?"
   options={[
-    'Semaphore nhị phân hỏng',
-    'Semaphore nhị phân được tạo ở trạng thái 0 (đã bị lấy); phải Give một lần trước. Mutex thì bắt đầu ở trạng thái mở',
-    'Phải gọi vTaskStartScheduler trước',
+    'Semaphore nhị phân được tạo ra ở trạng thái hỏng nếu Take ngay sau khi tạo',
+    'Semaphore nhị phân bắt đầu ở 0; phải Give một lần trước',
+    'Phải gọi vTaskStartScheduler trước khi Take được',
   ]}
   answer={1}
 >
@@ -176,9 +176,9 @@ Lab 3.1 có đúng mutation này.
 <Quiz
   q="Ba task, ba mutex A < B < C. Task 1 khoá A rồi C; task 2 khoá B rồi C; task 3 khoá C rồi A. Có thể deadlock không?"
   options={[
-    'Không, vì mỗi task chỉ khoá hai mutex',
-    'Có: task 3 lấy C trước A, ngược với thứ tự A < C của task 1. Task 1 giữ A chờ C, task 3 giữ C chờ A',
-    'Chỉ khi ba task cùng ưu tiên',
+    'Không, vì mỗi task chỉ giữ tối đa hai mutex cùng lúc',
+    'Có: task 3 khoá C trước A, ngược thứ tự của task 1',
+    'Chỉ khi cả ba task có cùng mức ưu tiên và time slicing',
   ]}
   answer={1}
 >

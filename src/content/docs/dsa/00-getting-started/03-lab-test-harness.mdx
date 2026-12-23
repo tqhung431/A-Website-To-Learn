@@ -353,9 +353,9 @@ bên phải. `hi = mid - 1` bỏ sót phần tử `mid - 1`, và với `mid = 0`
 <Quiz
   q="Vì sao demo-plain không crash dù đọc ngoài mảng?"
   options={[
-    'Vì đọc 1 phần tử ngoài mảng là hợp lệ trong C',
-    'Vì byte ngay sau vùng malloc vẫn thuộc vùng nhớ của tiến trình, nên phần cứng không chặn; chương trình chỉ đọc được giá trị rác',
-    'Vì trình biên dịch tự sửa lỗi ở -O0',
+    'Vì đọc đúng 1 phần tử ngoài mảng là hành vi hợp lệ trong C',
+    'Byte đó vẫn thuộc vùng nhớ của tiến trình, nên phần cứng không chặn',
+    'Vì ở -O0 trình biên dịch tự thêm kiểm tra biên và sửa chỉ số sai',
   ]}
   answer={1}
 >
@@ -367,9 +367,9 @@ và kiểm tra mọi lần truy cập, nên bắt được ngay.
 <Quiz
   q="Vì sao lệnh make bench build không có sanitizer?"
   options={[
-    'Vì sanitizer không chạy được với -O2',
-    'Vì sanitizer thêm kiểm tra vào mọi lần truy cập bộ nhớ, làm số đo sai lệch, đặc biệt với vòng lặp đọc mảng',
-    'Vì bench.c có lỗi bộ nhớ',
+    'Vì sanitizer không chạy được khi bật -O2',
+    'Vì sanitizer kiểm tra mọi lần truy cập bộ nhớ, làm số đo sai lệch',
+    'Vì bench.c có lỗi bộ nhớ, và sanitizer sẽ dừng nó trước khi đo xong',
   ]}
   answer={1}
 >

@@ -241,7 +241,12 @@ ngay kernel của nó được cấu hình thế nào.
 
 <Quiz
   q="Vì sao phải chạy cleansstate trước khi kiểm chứng fragment ở bước 7?"
-  options={['Vì fragment chỉ được đọc lúc fetch', 'Vì .config đang có sẵn thay đổi từ menuconfig; build sạch mới chứng minh được cấu hình đến từ fragment trong layer', 'Vì bbappend chỉ có hiệu lực sau cleansstate', 'Không cần thiết, chỉ để chắc chắn']}
+  options={[
+    'Vì fragment chỉ được đọc lúc do_fetch, nên phải fetch lại',
+    'Để chứng minh cấu hình đến từ fragment, không phải menuconfig',
+    'Vì bbappend chỉ có hiệu lực sau cleansstate',
+    'Không cần thiết, chỉ để chắc chắn',
+  ]}
   answer={1}
 >
 Nếu không xoá sạch, kết quả đúng có thể chỉ là "dư âm" của menuconfig. Kiểm chứng từ trạng thái sạch là thói
@@ -250,7 +255,12 @@ quen quan trọng: CI và đồng nghiệp luôn build từ trạng thái sạch
 
 <Quiz
   q={'Bạn đặt CONFIG_LOCALVERSION="-abc" trong fragment cho linux-yocto nhưng uname -r không đổi. Vì sao?'}
-  options={['Fragment không hỗ trợ chuỗi', 'kernel-yocto.bbclass ghi đè CONFIG_LOCALVERSION bằng giá trị của LINUX_VERSION_EXTENSION', 'Phải viết LOCALVERSION không có CONFIG_', 'Vì cần reboot hai lần']}
+  options={[
+    'Fragment không hỗ trợ giá trị chuỗi',
+    'kernel-yocto.bbclass ghi đè nó bằng LINUX_VERSION_EXTENSION',
+    'Phải viết LOCALVERSION không có tiền tố CONFIG_ trong fragment',
+    'Vì cần reboot hai lần',
+  ]}
   answer={1}
 >
 Với linux-yocto, hậu tố phiên bản được điều khiển bằng biến BitBake `LINUX_VERSION_EXTENSION`.

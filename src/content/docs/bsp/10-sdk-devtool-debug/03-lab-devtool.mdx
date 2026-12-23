@@ -253,7 +253,12 @@ devtool là cách làm chuẩn:
 
 <Quiz
   q="devtool finish tạo patch từ đâu?"
-  options={['Từ diff giữa thư mục làm việc và tmp/work', 'Từ các commit git nằm giữa thẻ devtool-base và HEAD trong workspace/sources/<recipe>', 'Từ lịch sử bash', 'Từ sstate']}
+  options={[
+    'Từ diff giữa thư mục làm việc và tmp/work của recipe',
+    'Từ các commit giữa thẻ devtool-base và HEAD',
+    'Từ lịch sử bash',
+    'Từ sstate',
+  ]}
   answer={1}
 >
 `devtool-base` đánh dấu mã gốc. Mỗi commit của bạn phía trên thẻ đó thành một file patch. Thay đổi chưa commit không
@@ -262,7 +267,12 @@ devtool là cách làm chuẩn:
 
 <Quiz
   q="Vì sao bước 8 chạy bitbake u-boot -c cleansstate rồi build lại?"
-  options={['Để build nhanh hơn', 'Để chứng minh mọi thay đổi đã nằm trong layer (patch + bbappend), không còn dựa vào workspace hay kết quả build cũ', 'Vì devtool yêu cầu', 'Để xoá workspace']}
+  options={[
+    'Để build nhanh hơn',
+    'Để chứng minh mọi thay đổi đã nằm trong layer',
+    'Vì devtool yêu cầu chạy cleansstate sau mỗi lần finish',
+    'Để xoá workspace',
+  ]}
   answer={1}
 >
 Một đồng nghiệp clone layer của bạn chỉ có những gì trong layer. Build sạch từ layer là cách duy nhất chắc chắn

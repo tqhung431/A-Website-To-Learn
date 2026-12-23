@@ -174,9 +174,9 @@ việc như trong một hệ thật.
 <Quiz
   q="Trong ISR, xQueueSendFromISR đặt woken = pdTRUE. Context switch xảy ra ở đâu khi gọi portYIELD_FROM_ISR(woken)?"
   options={[
-    'Ngay giữa ISR, trước khi ISR kết thúc',
-    'Khi ISR (và mọi ISR lồng nhau) kết thúc: PendSV ở mức ưu tiên thấp nhất nên chỉ chạy lúc không còn ngắt nào',
-    'Ở tick tiếp theo',
+    'Ngay giữa ISR, tại dòng gọi portYIELD_FROM_ISR',
+    'Khi ISR và mọi ISR lồng nhau kết thúc, qua PendSV',
+    'Ở tick tiếp theo, khi SysTick chạy và scheduler chọn lại task',
   ]}
   answer={1}
 >
@@ -187,9 +187,9 @@ giờ cắt ngang một ISR.
 <Quiz
   q="Vì sao lấy dấu thời gian ngay dòng đầu ISR, trước khi xoá cờ ngắt?"
   options={[
-    'Không quan trọng',
-    'Để đo từ thời điểm gần với ngắt nhất; mọi lệnh trước đó cộng thêm vào thời gian đo một sai số phụ thuộc mức tối ưu',
-    'Vì xoá cờ ngắt làm hỏng timer',
+    'Không quan trọng, vì vài lệnh đầu ISR chỉ tốn vài chu kỳ máy',
+    'Để đo gần thời điểm ngắt nhất; lệnh trước đó cộng thêm sai số',
+    'Vì xoá cờ ngắt làm timer nạp lại và đếm lại từ đầu chu kỳ',
   ]}
   answer={1}
 >

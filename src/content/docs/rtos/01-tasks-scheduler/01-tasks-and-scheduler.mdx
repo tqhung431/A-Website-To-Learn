@@ -118,9 +118,9 @@ vẽ biểu đồ ai chạy khi nào. Module 7 sẽ tự viết lại đoạn Pe
 <Quiz
   q="Task A (ưu tiên 3) đang chạy một vòng tính toán dài, không gọi hàm chờ nào. Task B (ưu tiên 1) và task idle đều Ready. Chuyện gì xảy ra?"
   options={[
-    'Time slicing chia CPU đều cho A, B và idle',
-    'A chạy mãi; B và idle không bao giờ chạy cho tới khi A chờ hoặc bị suspend',
-    'Scheduler hạ ưu tiên của A sau một thời gian',
+    'Time slicing chia CPU đều cho A, B và idle theo từng tick',
+    'A chạy mãi; B và idle không chạy cho tới khi A chờ hoặc bị suspend',
+    'Scheduler tự hạ ưu tiên của A sau một số tick chạy liên tục để B và idle được chạy',
   ]}
   answer={1}
 >
@@ -131,9 +131,9 @@ không chờ thì bỏ đói mọi task thấp hơn. Mọi task trong RTOS nên 
 <Quiz
   q="uxTaskGetStackHighWaterMark() trả về 12 cho một task có stack 128 word. Điều đó nghĩa là gì?"
   options={[
-    'Task đang dùng 12 word',
-    'Ở thời điểm tệ nhất cho tới giờ, task chỉ còn 12 word (48 byte) chưa từng bị ghi: rất sát, nên tăng stack',
-    'Task đã tràn stack 12 word',
+    'Task đang dùng 12 word stack ở thời điểm gọi hàm',
+    'Lúc tệ nhất, task chỉ còn 12 word chưa từng bị ghi: nên tăng stack',
+    'Task đã tràn stack 12 word, và kernel đã ghi nhận lỗi đó',
   ]}
   answer={1}
 >
@@ -144,9 +144,9 @@ cảnh (16 word): một ngắt hay một lời gọi hàm sâu hơn chưa từng
 <Quiz
   q="vTaskDelay(1) với tick 1 kHz chờ bao lâu?"
   options={[
-    'Đúng 1 ms',
-    'Từ gần 0 tới 1 ms: task thức dậy ở tick kế tiếp, mà tick kế tiếp có thể chỉ còn một phần ms nữa',
-    'Ít nhất 2 ms',
+    'Đúng 1 ms, vì một tick dài đúng 1 ms',
+    'Từ gần 0 tới 1 ms, tuỳ lúc gọi nằm ở đâu trong tick hiện tại',
+    'Ít nhất 2 ms, vì kernel luôn cộng thêm một tick an toàn vào mọi lần delay',
   ]}
   answer={1}
 >

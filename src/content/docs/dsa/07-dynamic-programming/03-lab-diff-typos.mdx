@@ -296,9 +296,9 @@ Khác với bản C:
 <Quiz
   q="edit_distance chỉ giữ hai hàng, còn line_diff giữ cả bảng. Vì sao?"
   options={[
-    'Vì diff cần nhiều bộ nhớ hơn',
-    'Edit distance chỉ cần con số cuối cùng; diff cần đi lại qua bảng để biết dòng nào giữ, xoá hay chèn, nên phải còn mọi ô',
-    'Vì chuỗi ngắn hơn file',
+    'Vì diff cần nhiều bộ nhớ hơn edit distance',
+    'Diff phải đi lại qua bảng để biết dòng nào giữ, xoá, chèn',
+    'Vì chuỗi ngắn hơn file, nên edit distance chỉ cần một hàng',
   ]}
   answer={1}
 >

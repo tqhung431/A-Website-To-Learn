@@ -176,7 +176,12 @@ Khi BitBake khởi động, nó đọc `conf/bblayers.conf` trong thư mục bui
 
 <Quiz
   q="Recipe đặt ở meta-mylab/recipes-apps/hello.bb (thiếu một cấp thư mục). Chuyện gì xảy ra?"
-  options={['Build bình thường', 'BitBake không tìm thấy recipe vì BBFILES khớp mẫu recipes-*/*/*.bb', 'BitBake tự di chuyển file', 'Lỗi cú pháp']}
+  options={[
+    'Build bình thường, vì BitBake tìm recipe đệ quy trong layer',
+    'BitBake không thấy recipe vì BBFILES khớp recipes-*/*/*.bb',
+    'BitBake tự di chuyển file vào đúng thư mục',
+    'Lỗi cú pháp khi parse',
+  ]}
   answer={1}
 >
 Mẫu trong `BBFILES` yêu cầu đúng hai cấp: `recipes-<nhóm>/<tên-recipe>/<file>.bb`. Đặt sai cấp, file

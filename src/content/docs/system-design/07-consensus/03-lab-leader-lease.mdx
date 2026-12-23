@@ -154,9 +154,9 @@ không có cách nào đảm bảo; khi đó, làm cho hành động idempotent 
 <Quiz
   q="Leader cũ (token 7) ghi vào storage sau khi leader mới (token 8) đã được bầu nhưng CHƯA ghi gì. Fencing có chặn không?"
   options={[
-    'Có',
-    'Không: storage chỉ biết token lớn nhất nó đã thấy (7); lệnh ghi được nhận. Nó vẫn an toàn vì mọi lệnh ghi sau của token 8 sẽ thắng và token 7 bị từ chối từ đó',
-    'Storage hỏi kho lease',
+    'Có, vì token 8 đã được cấp',
+    'Không: storage mới thấy token 7, nên vẫn nhận lệnh ghi này',
+    'Có: storage hỏi kho lease xem token nào đang giữ lease trước mỗi lệnh ghi',
   ]}
   answer={1}
 >

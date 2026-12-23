@@ -179,8 +179,8 @@ buffer lớn **sớm** (lúc probe) thay vì mỗi lần mở thiết bị.
 <Quiz
   q="genmask32(h, l) viết là ((1u << (h + 1)) - 1) & (~0u << l). Test nào hỏng?"
   options={[
-    'Không test nào, công thức đúng',
-    'h = 31: dịch 1u đi 32 bit là hành vi không định nghĩa; trên x86 thường ra (1 - 1) = 0 thay vì 0xffffffff',
+    'Không test nào, công thức đúng với mọi h và l',
+    'h = 31: dịch 1u đi 32 bit là UB',
     'l = 0: ~0u << 0 là UB',
   ]}
   answer={1}
@@ -192,8 +192,8 @@ Dịch một số 32 bit đi 32 vị trí là UB. UBSan báo `shift exponent 32 
 <Quiz
   q="Thanh ghi trạng thái ngắt là W1C. Code làm st = readl(STATUS); xử lý bit 0; writel(st, STATUS). Chuyện gì xảy ra?"
   options={[
-    'Đúng: ghi lại giá trị đã đọc thì không đổi gì',
-    'Ghi 1 vào mọi bit đang bật nên xoá luôn các cờ ngắt chưa xử lý — mất ngắt',
+    'Đúng: ghi lại giá trị đã đọc thì thanh ghi không đổi gì',
+    'Ghi 1 vào mọi bit đang bật nên xoá luôn cờ chưa xử lý',
     'Thanh ghi W1C không đọc được',
   ]}
   answer={1}

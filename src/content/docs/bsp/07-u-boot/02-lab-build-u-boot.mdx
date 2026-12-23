@@ -191,7 +191,12 @@ import LabQemuBios from '../../../../components/diagrams/bsp/LabQemuBios.astro';
 
 <Quiz
   q="Vì sao U-Boot tự relocate (di chuyển) mình lên cuối RAM?"
-  options={['Để chạy nhanh hơn', 'Để chừa vùng RAM thấp, liên tục cho kernel, initramfs và DTB được nạp vào', 'Vì Boot ROM yêu cầu', 'Để tiết kiệm điện']}
+  options={[
+    'Để chạy nhanh hơn ở vùng RAM cao',
+    'Để chừa RAM thấp cho kernel, initramfs và DTB',
+    'Vì Boot ROM yêu cầu U-Boot nằm ở cuối RAM trước khi nhảy vào kernel',
+    'Để tiết kiệm điện',
+  ]}
   answer={1}
 >
 Kernel và dữ liệu đi kèm cần vùng nhớ lớn, liên tục ở các địa chỉ quy ước (`kernel_addr_r`...). U-Boot dọn mình lên cuối RAM để không chắn đường.
@@ -199,7 +204,12 @@ Kernel và dữ liệu đi kèm cần vùng nhớ lớn, liên tục ở các đ
 
 <Quiz
   q="4 byte d0 0d fe ed ở đầu một vùng nhớ cho bạn biết điều gì?"
-  options={['Đó là kernel arm64', 'Đó là một Device Tree Blob', 'Đó là boot.scr', 'Vùng nhớ bị hỏng']}
+  options={[
+    'Đó là header kernel arm64',
+    'Đó là một Device Tree Blob',
+    'Đó là header của boot.scr',
+    'Vùng nhớ bị hỏng',
+  ]}
   answer={1}
 >
 `0xd00dfeed` là magic number của định dạng FDT/DTB. Kernel arm64 `Image` có magic khác (`ARM\x64` ở offset 0x38).

@@ -207,7 +207,7 @@ Quy tắc khởi đầu cho việc tính toán thuần: số luồng bằng số
   q="Hai luồng cùng đọc một mảng toàn cục mà không ai ghi. Có data race không?"
   options={[
     'Có, vì hai luồng cùng truy cập một vị trí nhớ cùng lúc',
-    'Có, trừ khi mảng được khai báo const hoặc volatile',
+    'Có, trừ khi mảng được khai báo const, vì chỉ const mới cấm hẳn mọi lần ghi',
     'Không: data race cần ít nhất một trong hai lần truy cập là ghi',
   ]}
   answer={2}
@@ -233,7 +233,7 @@ nên báo được race ngay cả ở lần chạy cho kết quả đúng.
   options={[
     'Cần: mọi dữ liệu dùng chung giữa hai luồng đều phải đọc ghi dưới cùng một khoá',
     'Không: join tạo quan hệ xảy ra trước từ mọi việc trong luồng con tới mọi việc sau join',
-    'Cần, trừ khi results là volatile để luồng cha không đọc giá trị cũ trong thanh ghi',
+    'Cần, trừ khi results là volatile, để luồng cha không đọc giá trị cũ còn trong thanh ghi',
   ]}
   answer={1}
 >

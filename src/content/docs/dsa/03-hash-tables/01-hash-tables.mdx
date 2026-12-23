@@ -232,9 +232,9 @@ Căn lề 64 nghĩa là 6 bit thấp luôn bằng 0. Trong 8 bit thấp chỉ c�
 <Quiz
   q="Trong bảng linear probing, xoá một khoá bằng cách đặt slot về EMPTY. Lỗi gì xảy ra?"
   options={[
-    'Không lỗi gì, chỉ tốn chỗ',
-    'Các khoá chèn sau khoá đó trên cùng chuỗi probe trở nên "không tìm thấy", vì get dừng ở slot trống',
-    'Bảng bị đầy sớm',
+    'Không lỗi gì, chỉ tốn chỗ cho tới lần resize sau',
+    'Các khoá sau nó trên cùng chuỗi probe thành không tìm thấy',
+    'Bảng bị đầy sớm hơn, nhưng mọi khoá vẫn tìm thấy được',
   ]}
   answer={1}
 >
@@ -245,9 +245,9 @@ tìm, và vẫn dùng lại được khi chèn.
 <Quiz
   q="Vì sao hlist_node có pprev (con trỏ tới con trỏ) thay vì prev (con trỏ tới node đứng trước)?"
   options={[
-    'Để duyệt ngược nhanh hơn',
-    'Vì đầu bucket chỉ là một con trỏ, không phải một node: pprev trỏ được tới cả head->first lẫn next của node trước, nên xoá không cần trường hợp đặc biệt',
-    'Để tiết kiệm bộ nhớ trong node',
+    'Để duyệt ngược nhanh hơn trong một bucket, giống prev của list_head đầy đủ',
+    'Đầu bucket chỉ là một con trỏ; pprev trỏ được tới nó, nên xoá không cần ca riêng',
+    'Để tiết kiệm bộ nhớ trong mỗi node, vì pprev nhỏ hơn prev',
   ]}
   answer={1}
 >
@@ -258,9 +258,9 @@ trỏ tới **ô nhớ chứa con trỏ** tới mình, ô đó tồn tại cho m
 <Quiz
   q="Bảng open addressing 1024 slot, ISR phải tra trong tối đa 2 µs, mỗi probe tốn 50 ns. Load factor 0,75 và trung bình 2,2 probe. Có đạt không?"
   options={[
-    'Đạt: 2,2 × 50 ns = 110 ns',
-    'Chưa biết: phải kiểm tra trường hợp xấu nhất — số đo cho thấy có khoá cần hơn 40 probe, tức trên 2 µs',
-    'Không bao giờ đạt với hash table',
+    'Đạt: 2,2 probe × 50 ns = 110 ns, dưới xa 2 µs',
+    'Chưa biết: phải xét ca xấu nhất, và có khoá cần hơn 40 probe',
+    'Không bao giờ đạt với hash table, vì băm không có thời gian xấu nhất bị chặn',
   ]}
   answer={1}
 >

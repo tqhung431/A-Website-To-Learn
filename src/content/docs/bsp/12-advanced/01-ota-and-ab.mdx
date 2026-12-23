@@ -119,7 +119,12 @@ chế của nó tách bạch đúng như sơ đồ trên. Học xong RAUC, chuy�
 
 <Quiz
   q="Đang cập nhật thì mất điện, khi phần mềm đang ghi vào rootfs B. Hệ thống A/B xử lý thế nào?"
-  options={['Thiết bị hỏng, phải nạp lại bằng tay', 'Không sao: BOOT_ORDER vẫn là A B vì chỉ đổi sau khi ghi xong, nên lần sau bootloader vẫn boot A', 'Bootloader tự sửa B', 'Kernel tự chuyển về A']}
+  options={[
+    'Thiết bị hỏng, phải nạp lại bằng tay qua cổng nối tiếp vì rootfs B ghi dở',
+    'Không sao: BOOT_ORDER chỉ đổi sau khi ghi xong, nên vẫn boot A',
+    'Bootloader tự sửa B',
+    'Kernel tự chuyển về A',
+  ]}
   answer={1}
 >
 Thứ tự boot chỉ được đổi **sau khi** ghi và kiểm tra B xong. Trước thời điểm đó, B chỉ là một phân vùng không ai dùng.
@@ -127,7 +132,12 @@ Thứ tự boot chỉ được đổi **sau khi** ghi và kiểm tra B xong. Tr�
 
 <Quiz
   q="Bản mới trên B bị kernel panic ngay khi boot. Thành phần nào bảo đảm thiết bị tự quay về A?"
-  options={['Ứng dụng trên B gọi mark-bad', 'panic=/watchdog tự khởi động lại, và mỗi lần U-Boot trừ BOOT_B_LEFT; về 0 thì U-Boot chọn A', 'Server OTA gửi lệnh rollback', 'Người dùng bấm nút reset 3 lần']}
+  options={[
+    'Ứng dụng trên B gọi mark-bad trước khi panic',
+    'Watchdog reset; U-Boot trừ BOOT_B_LEFT tới 0 rồi chọn A',
+    'Server OTA gửi lệnh rollback xuống thiết bị',
+    'Người dùng bấm nút reset ba lần liên tiếp',
+  ]}
   answer={1}
 >
 Khi kernel panic, userspace chưa chạy nên không ai gọi được `mark-bad`. Cơ chế phải nằm hoàn toàn ở bootloader
@@ -136,7 +146,12 @@ Khi kernel panic, userspace chưa chạy nên không ai gọi được `mark-bad
 
 <Quiz
   q="Vì sao kernel và DTB nên nằm trong rootfs của từng slot, thay vì nằm chung ở phân vùng boot?"
-  options={['Để phân vùng boot nhỏ hơn', 'Để kernel, DTB và module kernel luôn đi cùng phiên bản với rootfs; cập nhật và quay lui cả bộ một lúc', 'Vì U-Boot không đọc được FAT', 'Vì Yocto bắt buộc']}
+  options={[
+    'Để phân vùng boot nhỏ hơn',
+    'Để kernel, DTB, module cùng phiên bản với rootfs',
+    'Vì U-Boot không đọc được FAT',
+    'Vì Yocto bắt buộc như vậy cho mọi cấu hình A/B',
+  ]}
   answer={1}
 >
 Kernel mới với module cũ trong `/lib/modules`, hoặc DTB cũ với driver mới, là nguồn lỗi kinh điển. Gói chúng chung

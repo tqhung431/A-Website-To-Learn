@@ -228,7 +228,12 @@ nguyên. Với `qemuarm64` thì có vấn đề, vì recipe khớp theo **tên m
 
 <Quiz
   q={'Recipe X có COMPATIBLE_MACHINE = "^rpi$". Bạn tạo máy mylab-rpi4 bằng cách require conf/machine/raspberrypi4-64.conf. Recipe X có được build cho mylab-rpi4 không?'}
-  options={['Không, vì tên máy là mylab-rpi4', 'Có, vì COMPATIBLE_MACHINE được so với từng phần tử của MACHINEOVERRIDES, và rpi (từ SOC_FAMILY) vẫn còn trong đó', 'Chỉ khi thêm X vào IMAGE_INSTALL', 'Chỉ khi đổi tên máy bắt đầu bằng rpi']}
+  options={[
+    'Không, vì tên máy là mylab-rpi4',
+    'Có: rpi vẫn nằm trong MACHINEOVERRIDES',
+    'Chỉ khi thêm X vào IMAGE_INSTALL',
+    'Chỉ khi đổi tên máy để bắt đầu bằng rpi, vì biểu thức có dấu ^',
+  ]}
   answer={1}
 >
 `rpi-base.inc` đặt `SOC_FAMILY = "rpi"`, và `soc-family.inc` chèn nó vào `MACHINEOVERRIDES`. Máy kế thừa giữ nguyên
@@ -237,7 +242,12 @@ override đó. `base.bbclass` duyệt từng phần tử, gặp `rpi` khớp `^r
 
 <Quiz
   q={'Nhóm muốn ảnh sản phẩm có nginx. Đặt IMAGE_INSTALL:append = " nginx" vào đâu là đúng?'}
-  options={['File máy conf/machine/myboard.conf', 'Recipe image (hoặc packagegroup) trong software layer', 'layer.conf của BSP layer', 'local.conf của mọi người trong nhóm']}
+  options={[
+    'File máy conf/machine/myboard.conf, vì đó là cấu hình của sản phẩm',
+    'Recipe image (hoặc packagegroup) trong software layer',
+    'layer.conf của BSP layer',
+    'local.conf của mọi người trong nhóm',
+  ]}
   answer={1}
 >
 nginx là chính sách sản phẩm, không phải yêu cầu phần cứng. File máy chỉ mô tả phần cứng; layer.conf chỉ khai
@@ -246,7 +256,12 @@ báo layer; local.conf không được quản lý bằng git và không chia s�
 
 <Quiz
   q="Đổi MACHINE từ qemuarm64 sang máy mới cùng tune cortexa57. Vì sao busybox không bị build lại?"
-  options={['Vì busybox không phụ thuộc kiến trúc', 'Vì busybox là gói theo tune (PACKAGE_ARCH = cortexa57), chữ ký không đổi nên lấy lại từ sstate; chỉ gói theo máy mới build lại', 'Vì bitbake nhớ lần build trước trong RAM', 'Vì busybox nằm trong poky']}
+  options={[
+    'Vì busybox không phụ thuộc kiến trúc CPU',
+    'busybox là gói theo tune; chữ ký không đổi nên lấy lại từ sstate',
+    'Vì bitbake nhớ kết quả lần build trước trong RAM của máy build nên không build lại gì',
+    'Vì busybox nằm trong poky',
+  ]}
   answer={1}
 >
 Sstate dựa trên chữ ký của task. Chữ ký của gói theo tune không chứa `MACHINE`, nên giữ nguyên khi đổi sang máy

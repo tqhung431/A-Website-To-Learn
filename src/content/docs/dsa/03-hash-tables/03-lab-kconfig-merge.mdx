@@ -373,9 +373,9 @@ gộp văn bản — nhưng đó chính là phần cần hash table.
 <Quiz
   q="Trong struct sym, vì sao hnode và order là hai trường riêng thay vì một?"
   options={[
-    'Một trường là đủ, hai trường chỉ để dễ đọc',
-    'Vì symbol nằm trong hai cấu trúc khác nhau cùng lúc — một bucket và danh sách thứ tự — và mỗi cấu trúc cần con trỏ riêng của nó',
-    'Vì hlist_node và list_head không tương thích kiểu',
+    'Một trường là đủ, hai trường chỉ để code dễ đọc hơn',
+    'Symbol nằm trong hai cấu trúc cùng lúc, mỗi cấu trúc cần con trỏ riêng',
+    'Vì hlist_node và list_head không tương thích kiểu, nên không dùng chung một trường được',
   ]}
   answer={1}
 >
@@ -386,9 +386,9 @@ cấp phát thêm. `struct task_struct` của kernel có hàng chục trường 
 <Quiz
   q="symtab_set thay giá trị bằng cách free(s->value) trước rồi mới strdup(value). Có vấn đề gì?"
   options={[
-    'Không vấn đề gì',
-    'Nếu strdup thất bại, s->value đã bị giải phóng: symbol trỏ tới vùng nhớ đã free, và bảng không còn hợp lệ',
-    'Chậm hơn',
+    'Không vấn đề gì, vì strdup hiếm khi thất bại trên hệ có bộ nhớ ảo',
+    'Nếu strdup thất bại, s->value đã bị free: symbol trỏ vùng đã giải phóng',
+    'Chậm hơn, vì chuỗi phải được chép hai lần trước khi gán vào s->value',
   ]}
   answer={1}
 >
@@ -398,7 +398,12 @@ vì `-ENOMEM` là chuyện thật trên thiết bị ít RAM.
 
 <Quiz
   q="Bảng có 512 bucket và 1586 symbol. Tra một tên KHÔNG có trong bảng tốn trung bình bao nhiêu lần strcmp?"
-  options={['1', 'Khoảng 3 — độ dài trung bình một bucket', 'Khoảng 793 — nửa số symbol', '1586']}
+  options={[
+    '1, vì bảng băm luôn O(1)',
+    'Khoảng 3: độ dài trung bình một bucket',
+    'Khoảng 793: nửa số symbol trong bảng, như danh sách thường',
+    '1586, toàn bộ số symbol',
+  ]}
   answer={1}
 >
 Tra không thấy phải duyệt **hết** bucket, dài trung bình α = 1586/512 ≈ 3,1. Tra thấy dừng sớm hơn, trung bình khoảng

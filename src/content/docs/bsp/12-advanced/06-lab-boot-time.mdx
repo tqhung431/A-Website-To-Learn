@@ -287,7 +287,12 @@ Về `quiet`: ở 115200 baud, UART truyền khoảng 11,5 KB/s. Kernel in 30 KB
 
 <Quiz
   q="systemd-analyze blame cho thấy dịch vụ X mất 3 giây, nhưng tắt X đi thì thời gian boot gần như không đổi. Vì sao?"
-  options={['Đo sai', 'X chạy song song và không nằm trên critical-chain; multi-user.target không chờ nó', 'blame tính bằng ms', 'Vì QEMU chậm']}
+  options={[
+    'Đo sai do QEMU',
+    'X chạy song song, ngoài critical-chain',
+    'blame tính bằng ms nên 3 giây là nhỏ',
+    'Vì QEMU chậm',
+  ]}
   answer={1}
 >
 `blame` liệt kê thời gian từng unit, không cho biết ai chờ ai. Chỉ thứ nằm trên `critical-chain` mới quyết định thời
@@ -296,7 +301,12 @@ Về `quiet`: ở 115200 baud, UART truyền khoảng 11,5 KB/s. Kernel in 30 KB
 
 <Quiz
   q="Trên QEMU, thêm 'quiet' gần như không đổi thời gian boot. Trên board thật với console 115200 baud, kết quả có giống vậy không?"
-  options={['Giống, quiet không có tác dụng', 'Không: UART thật chỉ khoảng 11,5 KB/s và printk ra console là đồng bộ, nên vài chục KB log tốn vài giây', 'Chỉ khác nếu dùng systemd', 'Chỉ khác với kernel nén']}
+  options={[
+    'Giống, quiet không có tác dụng đáng kể',
+    'Không: UART chậm và printk ra console là đồng bộ',
+    'Chỉ khác nếu dùng systemd',
+    'Chỉ khác với kernel nén',
+  ]}
   answer={1}
 >
 Cổng serial ảo của QEMU gần như không tốn thời gian. Đây là ví dụ điển hình vì sao số đo trên QEMU không thay được
@@ -305,7 +315,12 @@ số đo trên phần cứng thật.
 
 <Quiz
   q="Vì sao không nên đo thời gian boot ở lần boot đầu tiên sau khi ghi ảnh đĩa?"
-  options={['Vì kernel chưa nóng', 'Vì lần đầu có các việc chỉ chạy một lần (postinst, tạo khoá SSH, machine-id, ldconfig...) làm số đo lớn hơn bình thường', 'Vì U-Boot chưa có env', 'Không có lý do']}
+  options={[
+    'Vì kernel chưa nóng',
+    'Lần đầu có việc chỉ chạy một lần',
+    'Vì U-Boot chưa có environment',
+    'Không có lý do',
+  ]}
   answer={1}
 >
 Nhưng đừng bỏ qua lần đầu: với một số sản phẩm (kiểm tra ở nhà máy, máy thuê theo lượt), chính lần boot đầu lại quan

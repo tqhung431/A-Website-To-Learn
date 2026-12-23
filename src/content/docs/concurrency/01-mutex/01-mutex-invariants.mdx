@@ -183,7 +183,7 @@ lần kiểm tra mà quyết định dựa vào.
   q="transfer khoá theo chỉ số tăng dần. bank_total khoá mọi tài khoản theo chỉ số GIẢM dần. Điều gì có thể xảy ra?"
   options={[
     'Không sao: bank_total chỉ đọc nên không xung đột với transfer',
-    'bank_total có thể trả tổng sai nhưng chương trình không bao giờ treo',
+    'bank_total có thể trả tổng sai trong lúc chuyển tiền, nhưng chương trình không bao giờ treo',
     'Deadlock: total giữ khoá 7 chờ khoá 2, còn transfer 2→7 giữ khoá 2 chờ khoá 7',
   ]}
   answer={2}

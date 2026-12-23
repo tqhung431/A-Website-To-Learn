@@ -139,9 +139,9 @@ vẫn privileged.
 <Quiz
   q="Heap còn 8 KB trống nhưng pvPortMalloc(2048) trả NULL. Giải thích hợp lý nhất?"
   options={[
-    'Bug trong heap_4',
-    'Phân mảnh: tổng chỗ trống đủ nhưng không có khối trống liên tục nào từ 2048 byte (cộng 8 byte đầu khối) trở lên',
-    'configTOTAL_HEAP_SIZE quá nhỏ',
+    'Bug trong heap_4 khi cấp phát khối lớn',
+    'Phân mảnh: không có khối trống liên tục nào đủ lớn',
+    'configTOTAL_HEAP_SIZE quá nhỏ để chứa một khối 2048 byte liên tục',
   ]}
   answer={1}
 >
@@ -151,9 +151,9 @@ vẫn privileged.
 <Quiz
   q="Vì sao cấp phát và giải phóng trong một pool khối cố định có thời gian hằng số, còn heap_4 thì không?"
   options={[
-    'Vì pool viết bằng assembly',
-    'Pool chỉ lấy/đẩy đầu một danh sách liên kết; heap_4 phải duyệt danh sách khối trống tìm khối đầu tiên đủ lớn, và độ dài danh sách phụ thuộc lịch sử cấp phát',
-    'Vì heap_4 tạm dừng scheduler',
+    'Vì pool được viết bằng assembly cho nhanh',
+    'Pool chỉ lấy đầu danh sách; heap_4 phải duyệt tìm khối vừa',
+    'Vì heap_4 tạm dừng scheduler trong lúc cấp phát',
   ]}
   answer={1}
 >
@@ -163,9 +163,9 @@ Thời gian hằng số và biết trước là điều phân tích thời gian 
 <Quiz
   q="Vùng MPU 32 byte ở địa chỉ 0x20000410. Có hợp lệ không?"
   options={[
-    'Có',
-    'Không: địa chỉ gốc phải chia hết cho kích thước vùng; 0x410 không chia hết cho 32 (0x20). 0x20000400 hoặc 0x20000420 thì được',
-    'Chỉ khi PRIVDEFENA bật',
+    'Có, vì địa chỉ đó nằm trong vùng SRAM hợp lệ',
+    'Không: địa chỉ gốc phải chia hết cho kích thước vùng',
+    'Chỉ hợp lệ khi bit PRIVDEFENA trong MPU_CTRL được bật',
   ]}
   answer={1}
 >
