@@ -130,7 +130,7 @@ momentum_descent(grad, x0, lr, beta, steps) -> path
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `numerical_grad` trả về toàn số 0 | `x` là mảng số nguyên, `+= 1e-5` bị làm tròn | `x = np.asarray(x, dtype=float)` trước khi sao chép |
-| Đường đi chỉ có 1 hàng | `path.append(x)` rồi sửa `x` tại chỗ: mọi phần tử trỏ cùng một mảng | `path.append(x.copy())` |
+| Mọi hàng của đường đi giống hệt nhau (đều là điểm cuối); `test_descent_path` hỏng | `path.append(x)` rồi sửa `x` tại chỗ (`x -= ...`): mọi phần tử trỏ cùng một mảng | `path.append(x.copy())` |
 | `RuntimeWarning: overflow` in ra màn hình | Bước phân kỳ | Bình thường với lr lớn; bọc phép tính trong `np.errstate(over="ignore", invalid="ignore")` |
 | Momentum với `beta = 0` khác gradient descent | Cập nhật `x` trước rồi mới tính `v` | Thứ tự: `v` trước, rồi `x ← x − lr·v` |
 

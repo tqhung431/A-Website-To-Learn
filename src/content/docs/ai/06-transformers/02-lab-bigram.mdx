@@ -109,7 +109,7 @@ sample(P, itos, rng, temperature=1.0, max_len=40) -> str
 
    | Phá | Kết quả |
    | --- | --- |
-   | `alpha = 0` (không làm trơn) | `test_smoothing_keeps_unseen_pairs_finite` hỏng: một tên chứa một cặp chưa từng gặp có nll vô cùng |
+   | `alpha = 0` (không làm trơn) | `test_probs` và `test_smoothing_keeps_unseen_pairs_finite` hỏng: một tên chứa một cặp chưa từng gặp có nll vô cùng |
    | Không thêm `.` ở cuối tên khi đếm | `test_counts_by_hand` và `test_nll` hỏng: hàng của các ký tự cuối tên toàn 0, xác suất thành `nan`, và mô hình không bao giờ học được cách dừng |
    | Nhiệt độ áp sai chiều (`row ** T`) | `test_sampling` hỏng: với T = 0,05, mô hình "lạnh" lại rút gần như đều |
 

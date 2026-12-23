@@ -30,6 +30,8 @@ class TestShapes(unittest.TestCase):
         np.testing.assert_allclose(top_p(p, 0.81), [0.15 / 0.95, 0.5 / 0.95, 0, 0.3 / 0.95])
         np.testing.assert_allclose(top_p(p, 0.1), [0, 1, 0, 0])
         np.testing.assert_allclose(top_p(p, 1.0), p)
+        q = np.array([0.7, 0.1, 0.08, 0.07, 0.05])  # 0.7 + 0.1 is 0.7999999999999999 in floats
+        self.assertEqual(int((top_p(q, 0.8) > 0).sum()), 2)
 
     def test_entropy(self):
         self.assertEqual(entropy(np.array([1.0, 0.0])), 0.0)

@@ -87,3 +87,6 @@ class TestBlock(unittest.TestCase):
         Z = layer_norm(self.X * 100 + 7, np.ones(8), np.zeros(8))
         np.testing.assert_allclose(Z.mean(axis=1), 0, atol=1e-9)
         np.testing.assert_allclose(Z.var(axis=1), 1, atol=1e-4)
+        x = np.array([[1.0, 1.01, 0.99, 1.0]])  # variance 5e-5: here eps placement matters
+        want = (x - x.mean()) / np.sqrt(x.var() + 1e-5) * 2 + 1
+        np.testing.assert_allclose(layer_norm(x, np.full(4, 2.0), np.ones(4)), want, rtol=1e-9)

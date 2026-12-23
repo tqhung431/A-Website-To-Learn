@@ -137,7 +137,7 @@ predict(Xb, w, threshold=0.5)
 | `RuntimeWarning: overflow encountered in exp` | Sigmoid một nhánh | Hai nhánh trên `np.abs(z)` |
 | Mất mát đứng yên ở 0,693 | `w` không được cập nhật: viết `w - lr * g` mà không gán lại | `w = w - lr * bce_grad(...)` |
 | `ValueError: shapes ... not aligned` hoặc bộ nhớ tăng vọt | `y` có hình dạng (n, 1), nên `p - y` thành ma trận (n, n) | In `.shape`; `y` phải là (n,) |
-| Trọng số đúng độ lớn nhưng sai dấu | Gradient `y - p` thay vì `p - y` | `Xb.T @ (p - y) / n` |
+| Mất mát **tăng** thay vì giảm (khoảng 26 sau 3 000 bước); `test_loss_goes_down_and_beats_the_base_rate` và `test_signs_of_the_weights` hỏng | Gradient `y - p` thay vì `p - y`: mỗi bước đi **lên** dốc | `Xb.T @ (p - y) / n` |
 | `test_grad_matches_numerical` hỏng chỉ khi `l2 > 0` | Phạt cả bias, hoặc sửa `w` tại chỗ (`w[0] = 0`) | Tạo mảng mới `reg = l2 * w` rồi `reg[0] = 0` |
 
 ## Bài tập mở rộng

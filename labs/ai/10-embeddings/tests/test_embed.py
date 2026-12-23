@@ -55,6 +55,7 @@ class TestEmbeddings(unittest.TestCase):
         for items, _, _ in GROUPS.values():
             for it in items:
                 near = most_similar(it, E, vocab, 3)
+                self.assertNotIn(it, near)  # the word itself is not its own neighbour
                 hits += sum(n in items for n in near)
                 total += 3
         self.assertGreater(hits / total, 0.8)

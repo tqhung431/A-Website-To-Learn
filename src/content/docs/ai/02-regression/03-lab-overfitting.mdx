@@ -126,7 +126,7 @@ choose(rows) -> degree                             # val_mse nhỏ nhất
 
    | Phá | Kết quả |
    | --- | --- |
-   | `choose` theo `train_mse` thay vì `val_mse` | chọn bậc 12; `test_shape_of_the_curve` hỏng |
+   | `choose` theo `train_mse` thay vì `val_mse` | chọn bậc 12; `test_shape_of_the_curve` và `test_choose_takes_the_first_minimum` hỏng |
    | Phạt cả bias (`P[0, 0] = 1`) | `test_ridge_shrinks_weights_but_not_the_bias` hỏng: với λ lớn, bias bị kéo về 0 thay vì trung bình 5 |
    | Đổi seed chia tập trong demo (`default_rng(3)`, `(4)`) | chọn bậc 6, rồi bậc 10: với 9 điểm kiểm định, lựa chọn **không ổn định** |
    | `validation_curve(..., lam=1e-2, ...)` | lỗi kiểm định của bậc 7–12 chỉ còn 0,044–0,045: ridge làm mô hình gần như không còn nhạy với bậc |

@@ -48,6 +48,8 @@ class TestVersions(unittest.TestCase):
         self.assertEqual(reg, ["at-1", "at-3", "gio-2"])
         self.assertEqual(fix, ["dat-1", "dat-3", "json-1", "json-2", "tt-2"])
         self.assertEqual(compare(self.r["v1"], self.r["v3"]), ([], ["dat-1", "json-1", "json-2", "tt-2"]))
+        # only cases in both runs count: a case new in v2, or dropped from it, is neither
+        self.assertEqual(compare({"a": ["x"], "b": []}, {"a": [], "c": []}), ([], ["a"]))
 
     def test_ship_decision(self):
         self.assertFalse(should_ship(self.r["v1"], self.r["v2"], CASES, max_regressions=5))  # safety

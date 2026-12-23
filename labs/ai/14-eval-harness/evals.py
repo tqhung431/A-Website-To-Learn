@@ -49,7 +49,10 @@ def summary(results, cases):
 
 
 def compare(old, new):
-    """(regressions, fixes): sorted ids that passed in old and fail in new, and the other way round."""
+    """(regressions, fixes): sorted ids that passed in old and fail in new, and the other way round.
+
+    Only ids present in both runs count: a case that is new, or missing from new, is neither.
+    """
     raise NotImplementedError("compare")
 
 

@@ -129,7 +129,7 @@ train(X, y, sizes, lr=1.0, epochs=500, batch_size=None, seed=0) -> (params, loss
 
    | Phá | Kết quả |
    | --- | --- |
-   | Bỏ mặt nạ ReLU trong `backward` (`dZ = dA`) | `test_gradient_check` hỏng (0,206 thay vì −0,170); mạng chỉ đúng 72 % trên xoắn ốc — gradient sai vẫn "học được gì đó", nên luôn kiểm tra gradient |
+   | Bỏ mặt nạ ReLU trong `backward` (`dZ = dA`) | `test_gradient_check` hỏng (0,206 thay vì −0,170), kéo theo hai test xoắn ốc; mạng 2-64-3 chỉ đúng 72 % — gradient sai vẫn "học được gì đó", nên luôn kiểm tra gradient |
    | Không trừ giá trị lớn nhất trong softmax | `test_softmax_ce` hỏng: mất mát là `nan` với logit 1 000 |
    | Quên chia `n` trong `dlogits` | Gradient lớn gấp `n` lần: với `lr = 1.0` mạng hỏng hẳn, chỉ đúng 33 % (đoán một lớp cho mọi điểm) |
    | Khởi tạo `W` bằng 0 | Đúng 33 %: mọi nơ-ron ẩn ra 0, ReLU chặn gradient, không gì học được |

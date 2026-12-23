@@ -133,9 +133,9 @@ roc_auc(y_true, scores) -> float
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `confusion` đếm sai khi nhãn là float | `~` trên mảng float báo lỗi hoặc ra số lạ | `.astype(bool)` trước |
-| AUC lớn hơn 1 | Thứ hạng bắt đầu từ 0 thay vì 1 | `(i + j) / 2 + 1` |
-| Ngưỡng cho recall 100 % lớn hơn điểm nhỏ nhất của các đơn dương | Lấy phần tử `k` thay vì `k − 1` (đếm từ 0) | `pos[k - 1]` |
+| `TypeError: ufunc 'bitwise_and' not supported for the input types` trong `confusion` | Nhãn là float: `&` và `~` chỉ chạy trên bool hoặc số nguyên | `.astype(bool)` trước |
+| `test_auc_matches_all_pairs` hỏng: AUC thấp hơn đúng 1/N (0,686 thay vì 0,708) | Thứ hạng bắt đầu từ 0 thay vì 1: mỗi đơn dương mất 1 hạng | `(i + j) / 2 + 1` |
+| `test_threshold_for_recall` hỏng: ngưỡng **thấp** hơn cần (0,3 thay vì 0,5), và `IndexError` khi target là 100 % | Lấy phần tử `k` thay vì `k − 1` (đếm từ 0) | `pos[k - 1]` |
 
 ## Bài tập mở rộng
 

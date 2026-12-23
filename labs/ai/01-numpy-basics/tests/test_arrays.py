@@ -32,8 +32,10 @@ class TestArrays(unittest.TestCase):
         with np.errstate(over="raise"):
             p = softmax(np.array([[1000.0, 1000.0], [0.0, -1000.0]]))
         np.testing.assert_allclose(p, [[0.5, 0.5], [1.0, 0.0]], atol=1e-12)
-        q = softmax(np.array([[1.0, 2.0], [3.0, 5.0]]), axis=0)
+        Z = np.array([[1.0, 2.0], [3.0, 5.0]])
+        q = softmax(Z, axis=0)
         np.testing.assert_allclose(q.sum(axis=0), [1, 1])
+        np.testing.assert_allclose(q, np.exp(Z) / np.exp(Z).sum(axis=0))  # max along the same axis
 
     def test_one_hot(self):
         np.testing.assert_array_equal(one_hot([2, 0, 1], 3), [[0, 0, 1], [1, 0, 0], [0, 1, 0]])

@@ -139,7 +139,7 @@ từng số. Dòng cuối của bảng trên là lý do mọi vòng huấn luy�
 | `AttributeError: 'float' object has no attribute 'data'` | Quên bọc `other` | `other = Value._wrap(other)` ở đầu `__add__`, `__mul__` |
 | Mọi `grad` đều 0 | Quên `out._backward = _backward`, hoặc quên `self.grad = 1.0` trong `backward()` | Kiểm tra hai dòng đó |
 | `RecursionError` với mạng lớn | Duyệt đệ quy quá sâu | Với lab này đủ dùng; mạng lớn hơn cần duyệt bằng vòng lặp |
-| Đạo hàm của `tanh` sai ở dấu | Dùng `self.data` thay vì `t` | `1 - t * t` với `t = math.tanh(self.data)` |
+| `test_relu_tanh` hỏng (0,663 thay vì 0,825), và `test_learns_xor` cho mất mát `nan` | Dùng `self.data` thay vì `t`: `1 − x²` chỉ đúng gần 0 và âm khi `|x| > 1`, nên gradient đẩy ngược và bùng nổ | `1 - t * t` với `t = math.tanh(self.data)` |
 
 ## Bài tập mở rộng
 

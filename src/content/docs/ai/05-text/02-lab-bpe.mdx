@@ -111,7 +111,7 @@ decode(tokens) -> str
 
    | Phá | Kết quả |
    | --- | --- |
-   | Phá hoà theo cặp lớn nhất (sắp `p` ngược) | `test_train_toy` hỏng (gộp đầu tiên là `t+</w>`) và `test_merge_order_matters` hỏng: "newer" thành `ne w e r` |
+   | Phá hoà theo cặp lớn nhất (sắp `p` ngược) | `test_train_toy` hỏng (gộp đầu tiên là `t+</w>`) và `test_merge_order_matters` hỏng: "newer" thành `n e w e r`, không gộp được gì |
    | `pair_counts` cộng 1 thay vì `c` cho mỗi từ | 4 test hỏng: "low ×5" chỉ được tính một lần, và "cà" không còn là một token |
    | `merge_pair` nhảy 1 thay vì 2 sau khi gộp | 5 test hỏng; "từng" giải mã ra "từngggggg…" — mỗi ký tự được dùng hai lần |
 

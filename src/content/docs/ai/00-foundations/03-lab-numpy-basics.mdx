@@ -141,7 +141,7 @@ knn_predict(X_train, y_train, X, k) -> labels
 
    | Phá | Kết quả |
    | --- | --- |
-   | Bỏ dòng trừ max trong `softmax` | `test_softmax` hỏng: `exp(1000)` tràn số, kết quả `nan` |
+   | Bỏ dòng trừ max trong `softmax` | `test_softmax` hỏng: `FloatingPointError: overflow encountered in exp` — `exp(1000)` tràn số (test bật `np.errstate(over="raise")`; không có nó, kết quả là `nan`) |
    | Bỏ `np.maximum(..., 0)` | test vẫn qua với dữ liệu nhỏ; thử `A = rng.normal(1e6, 1, size=(50, 4))`: một số khoảng cách thành số âm vì sai số làm tròn, và `np.sqrt` cho `nan` |
    | Chuẩn hoá tập kiểm tra bằng mean và std **của chính nó** | 98,0 %, gần như không đổi vì hai tập được sinh giống nhau; ngoài đời dữ liệu mới thường lệch, và một khách lẻ không có "trung bình của chính nó" |
    | `k = 1` | 96,3 %: một láng giềng là một lá phiếu, dễ bị điểm nhiễu đánh lừa |
@@ -162,8 +162,8 @@ knn_predict(X_train, y_train, X, k) -> labels
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `ValueError: operands could not be broadcast together` | Hình dạng không khớp, ví dụ (n,) với (n, d) | In `.shape` của từng mảng; dùng `[:, None]` hoặc `keepdims=True` |
-| `softmax` trả về sai khi `axis=0` | Lấy max theo trục cố định | Dùng cùng `axis` cho `max` và `sum`, với `keepdims=True` |
-| k-NN trả về kiểu `float` | `y_train` là float | `np.bincount` cần số nguyên: `y_train.astype(int)` |
+| `test_softmax` hỏng ở phần `axis=0`: tổng mỗi cột vẫn là 1, nhưng giá trị sai | Lấy max theo trục cố định (`axis=-1`) trong khi cộng theo `axis` | Dùng cùng `axis` cho `max` và `sum`, với `keepdims=True` |
+| `TypeError: Cannot cast array data from dtype('float64') to dtype('int64')` trong `knn_predict` | `y_train` là float, mà `np.bincount` chỉ nhận số nguyên | `y_train.astype(int)` |
 | `minibatches` mất phần tử cuối | `range(0, n - batch_size, ...)` | `range(0, n, batch_size)`; lô cuối được phép nhỏ hơn |
 
 ## Bài tập mở rộng
