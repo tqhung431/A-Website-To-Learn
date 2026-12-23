@@ -13,9 +13,12 @@ The lessons themselves are on the website (in Vietnamese):
 | `00-histogram/` | 0.1 | Split work across threads; see a data race lose counts; fix it with per-thread results |
 | `01-bank/` | 1.1 | One mutex per account, an invariant across two locks, lock ordering, consistent snapshots |
 | `02-blocking-queue/` | 2.1 | Bounded blocking queue: two condition variables, wait in a loop, close that wakes everyone |
-
-Modules 3 to 8 (deadlock and RW locks, thread pools, atomics and memory order, lock-free
-structures, performance, capstone) are being written.
+| `03-rwlock/` | 3.1 | Writer-preferring reader-writer lock from a mutex and two condition variables; a config table |
+| `04-thread-pool/` | 4.1 | Fixed-size thread pool: task queue, `wait` that counts running tasks, tasks that submit tasks, draining shutdown (C++: futures) |
+| `05-spin-seqlock/` | 5.1 | Spinlock (test-and-test-and-set) and seqlock on atomics with explicit memory orders |
+| `06-lockfree-stack/` | 6.1 | Treiber stack with compare-and-swap and a tagged head; the ABA problem replayed step by step |
+| `07-sharded-counter/` | 7.1 | Sharded counter with one cache line per shard; `make bench` measures false sharing |
+| `08-cache/` | 8.1 | Capstone: sharded read-through cache with single-flight loads, loads outside the lock, failures not cached |
 
 ## Requirements
 
@@ -47,6 +50,7 @@ make            # build with ThreadSanitizer (-fsanitize=thread), run the tests 
 make SOL=1      # the same tests against the reference solution
 make asan       # the same tests with AddressSanitizer + UBSan instead (they cannot be combined)
 make race       # -O2, no sanitizer: watch a race give wrong answers at full speed
+make bench      # 07-sharded-counter only: one atomic vs packed vs padded shards, -O2
 make cpp        # the C++ version (cpp/), also under ThreadSanitizer; make cpp SOL=1 for the solution
 make rust       # the Rust version: cargo test in rust/; make rust SOL=1 for the solution
 make clean
@@ -73,8 +77,9 @@ the test instead of hanging.
 ### Rust
 
 Safe Rust refuses to compile a data race: you cannot share `&mut` between threads, and a
-`Mutex<T>` owns the data it protects. The Rust starters therefore begin at `todo!()` rather than
-with the racy version, and the tests aim at what the compiler cannot check: deadlocks, lost
+`Mutex<T>` owns the data it protects. Most Rust starters therefore begin at `todo!()` rather than
+with the racy version (labs 6.1 to 8.1 start from a version that compiles and gives wrong
+results), and the tests aim at what the compiler cannot check: deadlocks, lost
 wake-ups, wrong results. Debug builds keep integer overflow checks.
 
 ## Test harness

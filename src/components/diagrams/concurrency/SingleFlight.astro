@@ -1,0 +1,38 @@
+---
+// Concurrency Module 8: single-flight loading in one cache shard.
+import Figure from '../Figure.astro';
+---
+<Figure id="conc-sf" w={720} h={300}
+  title="Single flight: một lần tải cho nhiều luồng cùng chờ một key"
+  desc="Ba luồng cùng hỏi key 42 khi nó chưa có trong cache. Luồng A đến đầu tiên: dưới khoá của shard, nó chèn một mục ở trạng thái LOADING, nhả khoá, rồi gọi loader (ví dụ một truy vấn database chậm). Luồng B và C thấy mục LOADING nên chờ trên condition variable của shard, không gọi loader. Khi loader trả về, A khoá lại, đặt mục thành READY với giá trị, broadcast, nhả khoá. B và C thức dậy, tra lại key, thấy READY và trả giá trị. Nếu loader thất bại, A xoá mục, broadcast, và một luồng đang chờ sẽ thành người tải tiếp theo."
+  caption="Ba quy tắc: một key chỉ có một người tải; người tải không giữ khoá trong lúc tải; tải thất bại thì xoá mục, không lưu lỗi. Người chờ luôn tra lại key sau khi thức dậy.">
+  <text class="t-sm t-muted" x="20" y="60">A</text>
+  <rect class="bx" x="50" y="42" width="120" height="28" rx="4" />
+  <text class="t-mono t-sm t-mid" x="110" y="61">chèn LOADING</text>
+  <rect class="bx-acc" x="180" y="42" width="290" height="28" rx="4" />
+  <text class="t-sm t-mid" x="325" y="61">gọi loader, KHÔNG giữ khoá (database chậm)</text>
+  <rect class="bx-ok" x="480" y="42" width="150" height="28" rx="4" />
+  <text class="t-mono t-sm t-mid" x="555" y="61">READY, broadcast</text>
+
+  <text class="t-sm t-muted" x="20" y="120">B</text>
+  <rect class="bx-ghost dash" x="210" y="102" width="270" height="28" rx="4" />
+  <text class="t-sm t-mid t-muted" x="345" y="121">thấy LOADING: chờ trên cond của shard</text>
+  <rect class="bx-ok" x="490" y="102" width="140" height="28" rx="4" />
+  <text class="t-sm t-mid" x="560" y="121">tra lại: READY</text>
+
+  <text class="t-sm t-muted" x="20" y="170">C</text>
+  <rect class="bx-ghost dash" x="300" y="152" width="180" height="28" rx="4" />
+  <text class="t-sm t-mid t-muted" x="390" y="171">chờ</text>
+  <rect class="bx-ok" x="490" y="152" width="140" height="28" rx="4" />
+  <text class="t-sm t-mid" x="560" y="171">tra lại: READY</text>
+
+  <text class="t-sm t-muted" x="20" y="220">D</text>
+  <rect class="bx-ok" x="150" y="202" width="140" height="28" rx="4" />
+  <text class="t-mono t-sm t-mid" x="220" y="221">key 50: tải riêng</text>
+  <text class="t-sm t-ok" x="300" y="221">cùng shard, không chờ A</text>
+
+  <line class="ln-acc" x1="480" y1="72" x2="480" y2="236" />
+  <line class="ln" x1="20" y1="262" x2="700" y2="262" marker-end="url(#conc-sf-arr)" />
+  <text class="t-sm t-muted t-end" x="700" y="282">thời gian</text>
+  <text class="t-sm t-bad" x="20" y="292">Không có single flight: A, B, C cùng gọi loader, database nhận 3 truy vấn giống hệt (cache stampede).</text>
+</Figure>

@@ -1,0 +1,229 @@
+---
+title: "Lab 4.1: Thread pool có hàng đợi việc"
+description: Viết thread pool cố định N worker; submit đưa việc vào hàng đợi, wait chờ mọi việc kể cả việc đang chạy, việc có thể sinh thêm việc, destroy rút hết hàng đợi rồi mới dừng; bản C++ trả về std::future.
+sidebar:
+  order: 2
+lab:
+  duration: 90–120 phút
+  level: Trung bình
+  requires: [Lab 2.1, 'Bài "Thread pool, fork-join và future"']
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết vòng lặp worker: chờ việc, chạy **ngoài khoá**, báo xong.
+- Viết `wait` đúng nghĩa: mọi việc đã nộp **đã chạy xong**, không chỉ đã rời hàng đợi.
+- Tắt pool không mất việc, không worker nào ngủ mãi.
+
+## Hợp đồng
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+typedef void (*task_fn)(void *arg);
+
+int pool_init(struct pool *p, unsigned n);          /* cho sẵn: tạo n (1..64) worker */
+void *pool_worker(void *arg);                       /* bạn viết: thân của mỗi worker */
+int pool_submit(struct pool *p, task_fn fn, void *arg); /* bạn viết: 0, hoặc -1 nếu đang tắt */
+void pool_wait(struct pool *p);                     /* bạn viết: chờ tới pending == 0 */
+void pool_destroy(struct pool *p);                  /* bạn viết: chạy nốt hàng đợi, dừng, join */
+```
+
+Cấu trúc `struct pool` như trong bài học: mutex `m`, hai condition variable `has_work` và `all_done`, hàng đợi liên kết
+`head`/`tail`, `pending`, `stopping`.
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+class ThreadPool {
+public:
+	explicit ThreadPool(unsigned n);  // cho sẵn: tạo worker, ném invalid_argument nếu n ngoài 1..64
+	~ThreadPool();                    // bạn viết: chạy nốt hàng đợi, dừng, join
+
+	template <typename F>             // cho sẵn: bọc f trong packaged_task, trả về future
+	auto submit(F f) -> std::future<std::invoke_result_t<F>>;
+
+	void wait();                      // bạn viết
+private:
+	void enqueue(std::function<void()> job); // bạn viết: ném runtime_error nếu đang tắt
+	void worker();                           // bạn viết
+	std::mutex m_;
+	std::condition_variable has_work_, all_done_;
+	std::deque<std::function<void()>> queue_;
+	std::size_t pending_ = 0;
+	bool stopping_ = false;
+	std::vector<std::thread> threads_;
+};
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+type Job = Box<dyn FnOnce() + Send + 'static>;
+
+pub struct ThreadPool { shared: Arc<Shared>, workers: Vec<JoinHandle<()>> }
+struct Shared { state: Mutex<State>, has_work: Condvar, all_done: Condvar }
+struct State { queue: VecDeque<Job>, pending: usize, stopping: bool }
+
+impl ThreadPool {
+    pub fn new(n: usize) -> ThreadPool;     // cho sẵn
+    // src/pool.rs: bạn viết
+    pub fn execute<F: FnOnce() + Send + 'static>(&self, f: F) -> Result<(), Stopped>;
+    pub fn wait(&self);
+}
+impl Drop for ThreadPool { fn drop(&mut self); } // bạn viết
+fn worker(shared: &Shared);                       // bạn viết
+```
+
+</TabItem>
+</Tabs>
+
+Các test:
+
+| Test | Kiểm tra |
+| --- | --- |
+| `rejects_bad_sizes` | 0 hoặc hơn 64 worker bị từ chối |
+| `runs_every_task_and_wait_orders_results` | 10 000 việc đếm và 2 000 việc ghi `squares[i] = i*i` vào mảng **thường**: sau `wait`, đủ số và mảng đúng (TSan kiểm tra `wait` thật sự là điểm đồng bộ); dùng lại pool sau `wait` |
+| `tasks_run_in_parallel` | 4 việc gặp nhau ở một barrier của 4: chỉ được nếu 4 worker chạy chúng **cùng lúc** |
+| `wait_includes_running_tasks` | 4 việc, mỗi việc ngủ 50 ms, trên 2 worker: `wait` không được trả về khi việc cuối còn đang chạy |
+| `tasks_can_submit_tasks` | Một cây nhị phân sâu 10: mỗi việc nộp hai việc con, `wait` phải chờ cả 2047 việc |
+| `destroy_runs_the_queued_tasks` | Nộp 1 000 việc rồi `destroy` ngay, không `wait`: cả 1 000 việc vẫn phải chạy |
+
+Bản C++ có thêm `futures_carry_results_and_exceptions`: 1 000 future trả đúng `i*i`, và một việc ném `std::out_of_range`
+thì `get()` ném lại đúng ngoại lệ đó. Bản Rust có `results_come_back_through_a_channel`.
+
+### Làm lab bằng C++
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `pool.c` | `cpp/pool.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_pool.c` | `cpp/tests/test_pool.cpp` |
+
+`submit` (template, trong header) đã cho sẵn. Bạn viết phần không phụ thuộc kiểu: hàng đợi `std::function<void()>`. Việc
+không bao giờ ném ra ngoài, vì `packaged_task` bắt ngoại lệ và cất vào future.
+
+### Làm lab bằng Rust
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `pool.c` | `rust/src/pool.rs` |
+| Chạy test | `make` | `make rust` |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` |
+| Test | `tests/test_pool.c` | `rust/tests/test_pool.rs` |
+
+`let Some(job) = st.queue.pop_front() else { return };` lấy việc và thoát khi đang tắt mà hàng đợi rỗng. Nhớ `drop(st)`
+(nhả khoá) **trước** khi gọi `job()`. `Drop` trong starter cố ý để rỗng thay vì `todo!()`: một panic trong `drop` khi test
+đang panic sẽ huỷ cả tiến trình test.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy starter.** Worker thoát ngay, `submit` từ chối mọi việc:
+
+   ```bash
+   cd ~/elab/labs/concurrency/04-thread-pool
+   make
+   ```
+
+   ```text
+       FAIL tests/test_pool.c:56: rejected == 0 (got 12000, want 0)
+       FAIL tests/test_pool.c:57: atomic_load(&counter) == 10000 (got 0, want 10000)
+       ...
+   1/6 tests passed, 8/10 checks failed
+   ```
+
+2. **`pool_submit`.** `malloc` một `struct task` **trước** khi khoá (không cấp phát trong critical section). Dưới khoá:
+   nếu `stopping` thì nhả, `free`, trả `-1`; nếu không, nối vào `tail`, `pending++`, `signal(has_work)`.
+
+3. **`pool_worker`.** Viết theo vòng lặp trong bài học. Kiểm tra lại hai điều: hàm `t->fn(t->arg)` được gọi khi **không**
+   giữ `p->m`, và `pending--` nằm **sau** lời gọi đó.
+
+4. **`pool_wait`.** Ba dòng: khoá, `while (pending > 0) wait(all_done)`, nhả.
+
+5. **`pool_destroy`.** Dưới khoá đặt `stopping = true`, `broadcast(has_work)`, nhả khoá; `join` từng worker; huỷ mutex và
+   condition variable.
+
+6. **Chạy lại:** `make`, `make race`, `make asan` đều phải in `6/6 tests passed, 0/10 checks failed`.
+
+7. **Phá có chủ đích:**
+
+   - **Giảm `pending` khi lấy việc ra** (trước khi chạy):
+
+     ```text
+         FAIL tests/test_pool.c:91: atomic_load(&counter) == 4 (got 0, want 4)
+       FAIL tasks_run_in_parallel
+         FAIL tests/test_pool.c:113: slow_done[0] + slow_done[1] + slow_done[2] + slow_done[3] == 4 (got 2, want 4)
+     WARNING: ThreadSanitizer: data race
+     ```
+
+     `wait` trả về khi các việc vẫn đang chạy, và luồng chính đọc mảng trong lúc worker còn ghi.
+
+   - **Chạy việc khi vẫn giữ khoá**: `tasks_run_in_parallel` treo, watchdog dừng sau 60 giây. Việc đầu tiên giữ mutex
+     và chờ ở barrier; ba worker kia không lấy được việc nào để tới barrier.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make`, `make race` và `make asan` đều in `6/6 tests passed`, không có cảnh báo TSan.
+- Bạn giải thích được vì sao `tasks_can_submit_tasks` qua mà không cần thêm code nào riêng cho việc sinh việc.
+- (C++ / Rust) `make cpp` hoặc `make rust` qua hết, kể cả test future hoặc channel.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `destroy_runs_the_queued_tasks`: thiếu việc | Worker thoát ngay khi thấy `stopping`, không xét hàng đợi | Chỉ thoát khi `stopping` **và** hàng đợi rỗng |
+| Watchdog ở `destroy`: `join` treo | `destroy` dùng `signal` thay vì `broadcast`, chỉ một worker dậy | `broadcast(has_work)` |
+| Watchdog ở `tasks_can_submit_tasks` | Việc gọi `pool_submit` trong khi worker vẫn giữ `p->m` (chạy việc dưới khoá): tự khoá lại mutex của chính mình | Nhả khoá trước khi chạy việc |
+| `pool_wait` treo dù mọi việc đã xong | Quên `broadcast(all_done)` khi `pending` về 0 | Báo khi `--pending == 0` |
+| (C++) test future treo | `enqueue` quên `notify_one` | Báo `has_work_` sau khi `push_back` |
+| (Rust) `cannot borrow ... as mutable` khi gọi `job()` | Vẫn giữ guard `st` trong lúc chạy việc | `drop(st)` trước, rồi khoá lại sau |
+
+## Bài tập mở rộng
+
+1. **Hàng đợi có giới hạn.** Thay hàng đợi vô hạn bằng blocking queue của Lab 2.1 (capacity 64). `submit` giờ chờ khi
+   đầy: backpressure. Còn cây việc ở `tasks_can_submit_tasks` thì sao, vì việc con được nộp từ trong worker?
+2. **Huỷ việc.** Thêm `pool_cancel_pending()`: xoá các việc còn trong hàng đợi (chưa chạy) và cập nhật `pending` đúng.
+3. **Work stealing.** Mỗi worker một hàng đợi riêng; worker rảnh lấy việc từ **cuối** hàng đợi của worker khác. Đo trên
+   cây sâu 20 so với một hàng đợi chung.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao pool_submit malloc struct task trước khi khoá mutex?"
+  options={[
+    'Vì malloc không an toàn khi giữ khoá',
+    'Để critical section ngắn nhất có thể: malloc có thể chậm (thậm chí tự lấy khoá bên trong), và mọi worker đều đang chờ cùng mutex đó',
+    'Vì malloc sau khi khoá gây deadlock chắc chắn',
+  ]}
+  answer={1}
+>
+Chuẩn bị mọi thứ có thể ngoài khoá, chỉ vào khoá để sửa trạng thái chung. Nếu `stopping` thì `free` cái vừa cấp: rẻ, và
+hiếm.
+</Quiz>
+
+<Quiz
+  q="Test tasks_run_in_parallel dùng barrier của 4 thay vì đo thời gian. Ưu điểm là gì?"
+  options={[
+    'Nhanh hơn',
+    'Kết quả không phụ thuộc tốc độ máy: barrier chỉ mở khi bốn việc thật sự chạy cùng lúc; nếu không thì treo và watchdog báo, không có kết quả "tuỳ máy"',
+    'Barrier đo được số lõi',
+  ]}
+  answer={1}
+>
+Test dựa trên thời gian dễ chập chờn trên máy CI đang bận. Barrier biến câu hỏi "có song song không?" thành câu hỏi có
+hoặc không.
+</Quiz>

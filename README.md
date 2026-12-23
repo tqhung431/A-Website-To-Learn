@@ -150,7 +150,12 @@ even when the result happens to be right, and a watchdog turns a deadlock into a
 | 0 | `concurrency/00-threads` | 0.1 a parallel histogram: a data race loses counts, per-thread results fix it (`00-histogram`) |
 | 1 | `concurrency/01-mutex` | 1.1 a bank: one mutex per account, lock ordering, a consistent snapshot (`01-bank`) |
 | 2 | `concurrency/02-condvar` | 2.1 a bounded blocking queue: two condition variables, close and drain (`02-blocking-queue`) |
-| 3–8 | | deadlock and RW locks, thread pools, atomics and memory order, lock-free structures, performance, a capstone (being written) |
+| 3 | `concurrency/03-rwlock` | 3.1 a writer-preferring reader-writer lock from a mutex and two condition variables, guarding a config table (`03-rwlock`) |
+| 4 | `concurrency/04-thread-pool` | 4.1 a fixed-size thread pool: `wait` that counts running tasks, tasks that submit tasks, draining shutdown, futures in C++ (`04-thread-pool`) |
+| 5 | `concurrency/05-atomics` | 5.1 a test-and-test-and-set spinlock and a seqlock with explicit memory orders (`05-spin-seqlock`) |
+| 6 | `concurrency/06-lock-free` | 6.1 a Treiber stack with a tagged head; the ABA problem replayed step by step (`06-lockfree-stack`) |
+| 7 | `concurrency/07-performance` | 7.1 a sharded counter with one cache line per shard; `make bench` measures false sharing (`07-sharded-counter`) |
+| 8 | `concurrency/08-capstone` | 8.1 capstone: a sharded read-through cache with single-flight loads (`08-cache`) |
 
 ### English — one phrase a day
 

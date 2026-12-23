@@ -1,0 +1,227 @@
+---
+title: Atomics và memory order
+description: Vì sao CPU và compiler được phép đảo thứ tự đọc ghi; atomic là gì; relaxed, acquire, release, seq_cst và khi nào dùng loại nào; quan hệ happens-before; spinlock bằng exchange; seqlock cho dữ liệu đọc rất nhiều, ghi rất ít; fence.
+sidebar:
+  order: 1
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import Seqlock from '../../../../components/diagrams/concurrency/Seqlock.astro';
+
+## Ai đảo thứ tự code của bạn?
+
+Đọc đoạn sau, bạn đoán luồng B in gì?
+
+```c
+int data = 0;
+bool ready = false;
+
+/* luồng A */                 /* luồng B */
+data = 42;                     while (!ready) { }
+ready = true;                  printf("%d\n", data);
+```
+
+"42" là câu trả lời tự nhiên, nhưng chương trình này có thể in **0**, hoặc lặp mãi. Ba lớp đều được phép đảo:
+
+1. **Compiler** thấy `data` và `ready` không liên quan, nên có thể ghi `ready` trước. Nó cũng có thể đọc `ready` một lần
+   rồi lặp mãi trên giá trị trong thanh ghi, vì "không ai khác sửa nó" trong một chương trình một luồng.
+2. **CPU** thực thi không theo thứ tự và có **store buffer**: lệnh ghi nằm chờ trong bộ đệm riêng của lõi một lúc trước
+   khi tới cache chung. Trên ARM và RISC-V, hai lệnh ghi có thể tới bộ nhớ theo thứ tự ngược lại. x86 giữ thứ tự chặt hơn,
+   nhưng vẫn cho một lệnh đọc vượt lên trước một lệnh ghi trước đó.
+3. Trong C, C++ và Rust, cái tên chính xác cho đoạn code trên là **data race**: hành vi không xác định. Compiler không nợ
+   bạn kết quả nào cả.
+
+Mutex giải quyết chuyện này giùm bạn: mọi thứ ghi trước `unlock` được thấy bởi luồng `lock` sau đó. Module này là về những
+công cụ **dưới** mutex, nơi bạn tự nói với compiler và CPU thứ tự nào là cần thiết.
+
+## Atomic
+
+Biến **atomic** (`_Atomic int`, `std::atomic<int>`, `AtomicI32`) hứa hai điều:
+
+- **Không bị xé**: mỗi lần đọc hoặc ghi là một khối, không ai thấy được nửa giá trị.
+- **Không phải data race**: nhiều luồng đọc ghi cùng lúc là hợp lệ.
+
+Ngoài ra còn các phép **đọc-sửa-ghi** không thể chen ngang: `fetch_add`, `exchange`, `compare_exchange` (Module 6). Đây
+là thứ mà `counter++` thường thiếu (Module 0).
+
+Mỗi thao tác atomic nhận thêm một **memory order**, nói thao tác đó có ràng buộc thứ tự với những truy cập bộ nhớ
+**khác** hay không:
+
+| Order | Hứa gì | Dùng cho |
+| --- | --- | --- |
+| `relaxed` | Chỉ không xé và không race. Không ràng buộc gì với các biến khác | Bộ đếm thống kê, ID tăng dần: chỉ cần chính con số đúng |
+| `release` (khi ghi) | Mọi đọc ghi **trước** nó không bị đẩy xuống **sau** nó | "Công bố": ghi dữ liệu xong rồi mới bật cờ |
+| `acquire` (khi đọc) | Mọi đọc ghi **sau** nó không bị kéo lên **trước** nó | "Nhận": thấy cờ rồi mới đọc dữ liệu |
+| `acq_rel` | Cả hai, cho thao tác đọc-sửa-ghi | `compare_exchange` vừa nhận vừa công bố |
+| `seq_cst` (mặc định) | Như acq_rel, cộng một thứ tự toàn cục duy nhất cho mọi thao tác seq_cst | Khi không chắc; đắt hơn một chút trên vài kiến trúc |
+
+## Release và acquire: chuyền dữ liệu qua một cờ
+
+Sửa ví dụ trên:
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+int data = 0;                 /* biến thường */
+atomic_bool ready = false;
+
+/* A */
+data = 42;
+atomic_store_explicit(&ready, true, memory_order_release);
+
+/* B */
+while (!atomic_load_explicit(&ready, memory_order_acquire)) { }
+printf("%d\n", data);         /* luôn 42 */
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+int data = 0;
+std::atomic<bool> ready{ false };
+
+// A
+data = 42;
+ready.store(true, std::memory_order_release);
+
+// B
+while (!ready.load(std::memory_order_acquire)) { }
+std::cout << data;            // luôn 42
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// A: data là AtomicI32 hoặc nằm trong UnsafeCell; ở đây dùng atomic cho gọn
+DATA.store(42, Relaxed);
+READY.store(true, Release);
+
+// B
+while !READY.load(Acquire) {}
+assert_eq!(DATA.load(Relaxed), 42); // luôn đúng
+```
+
+</TabItem>
+</Tabs>
+
+Quy tắc: nếu luồng B **acquire-đọc** được giá trị mà luồng A đã **release-ghi**, thì mọi thứ A làm trước lần ghi đó
+**happens-before** mọi thứ B làm sau lần đọc đó. `data` không cần là atomic: nó được bảo vệ bởi cặp release/acquire, đúng
+như cách mutex bảo vệ dữ liệu. Thật ra mutex **chính là** một cặp như vậy: `lock` là acquire, `unlock` là release.
+
+## Spinlock: mutex không bao giờ ngủ
+
+Mutex của hệ điều hành cho luồng **ngủ** khi phải chờ: tốn một system call và một lần chuyển ngữ cảnh. Với critical
+section chỉ vài chục nano giây, chờ quay tại chỗ (**spin**) có thể rẻ hơn. Một spinlock tối giản:
+
+```c
+void spin_lock(struct spinlock *s)
+{
+	for (;;) {
+		if (!atomic_exchange_explicit(&s->locked, true, memory_order_acquire))
+			return;                                   /* giá trị cũ là false: mình thắng */
+		while (atomic_load_explicit(&s->locked, memory_order_relaxed))
+			spin_pause();                             /* chỉ ĐỌC trong lúc chờ */
+	}
+}
+
+void spin_unlock(struct spinlock *s)
+{
+	atomic_store_explicit(&s->locked, false, memory_order_release);
+}
+```
+
+- `exchange` với **acquire**: lấy được khoá thì mọi thứ luồng trước ghi trong critical section đều thấy được.
+- `store` với **release**: mọi ghi trong critical section được "công bố" cho người lấy khoá kế tiếp.
+- Vòng chờ bên trong chỉ **đọc** (*test-and-test-and-set*). Mỗi `exchange` là một lần ghi, kéo cache line về lõi mình và
+  xoá nó khỏi lõi khác. Nhiều lõi cùng `exchange` liên tục thì cache line nhảy qua lại không ngừng. Đọc thì nhiều lõi giữ
+  bản sao cùng lúc được.
+- `spin_pause()` là lệnh `PAUSE` (x86) hay `YIELD` (ARM): báo cho CPU "tôi đang chờ", giúp tiết kiệm điện và nhường tài
+  nguyên cho luồng phần cứng kia của cùng lõi.
+
+<Aside type="caution" title="Spinlock không dành cho code ứng dụng thông thường">
+Nếu luồng giữ spinlock bị hệ điều hành cho tạm ngừng (hết lượt, bị ngắt), mọi luồng khác quay vô ích cho tới khi nó chạy
+lại. Mutex hiện đại (futex trên Linux) đã tự quay một chút trước khi ngủ. Spinlock hợp với **kernel** và trình xử lý ngắt
+(không được phép ngủ), hoặc khi mỗi lõi được ghim một luồng. Ở chỗ khác, dùng mutex.
+</Aside>
+
+## Seqlock: reader không ghi gì cả
+
+RW lock (Module 3) vẫn bắt mỗi reader **ghi** vào bộ đếm chung, và chính lần ghi đó làm cache line nhảy giữa các lõi.
+**Seqlock** đi xa hơn: reader không ghi gì vào bộ nhớ chung. Linux dùng nó cho đồng hồ hệ thống, thứ được đọc hàng triệu
+lần mỗi giây.
+
+- Writer (một writer mỗi lúc): tăng `seq` thành **lẻ**, ghi dữ liệu, tăng `seq` thành **chẵn**.
+- Reader: đọc `seq`; nếu lẻ thì đang có ghi, thử lại. Đọc dữ liệu. Đọc lại `seq`: nếu khác lần đầu thì đã có ghi chen vào,
+  **bỏ** kết quả và đọc lại.
+
+<Seqlock />
+
+Memory order là phần khó. Cách viết dùng ở Lab 5.1 chỉ cần acquire và release:
+
+```c
+/* writer */                                         /* reader */
+s = load(seq, relaxed);                              do {
+store(seq, s + 1, relaxed);                              s1 = load(seq, acquire);
+store(x, x, release);  /* không vượt lên trước  */       if (s1 & 1) continue;
+store(y, y, release);  /* seq lẻ ở trên         */       x = load(x, acquire);  /* lần đọc seq thứ hai */
+store(seq, s + 2, release);                              y = load(y, acquire);  /* không lên trước */
+                                                         s2 = load(seq, relaxed);
+                                                     } while (s1 != s2);
+```
+
+Lần đọc dữ liệu bằng acquire giữ lần đọc `seq` thứ hai đứng **sau** chúng. Lần ghi dữ liệu bằng release giữ lần ghi `seq`
+lẻ đứng **trước** chúng. Nếu reader thấy được một giá trị writer mới ghi, nó cũng thấy `seq` lẻ, và lần so sánh thất bại.
+Dữ liệu cũng phải là atomic (relaxed hay acquire đều được), vì reader **có** đọc trong lúc writer đang ghi; đó là lý do
+seqlock hợp với vài con số, không hợp với một cấu trúc có con trỏ.
+
+<Aside type="note" title="Fence">
+Bản seqlock trong kernel Linux và trong nhiều sách dùng **fence** (`atomic_thread_fence(memory_order_acquire)`,
+`std::atomic_thread_fence`, `std::sync::atomic::fence`) thay cho acquire trên từng lần đọc dữ liệu: một fence đặt rào cho
+mọi truy cập quanh nó. Cách viết đó nhanh hơn khi dữ liệu lớn. Lab dùng acquire/release trên từng biến vì ThreadSanitizer
+hiểu cách viết này chính xác; với fence nó có thể báo sai, và GCC còn cảnh báo khi dùng fence cùng `-fsanitize=thread`.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bộ đếm số request (chỉ in ra trong log mỗi phút) cần memory order nào cho fetch_add?"
+  options={[
+    'seq_cst, cho chắc',
+    'relaxed: chỉ cần mỗi lần cộng không bị mất; không có dữ liệu nào khác được công bố qua bộ đếm này',
+    'acquire',
+  ]}
+  answer={1}
+>
+`fetch_add` relaxed vẫn không thể chen ngang: không lần cộng nào mất. Relaxed chỉ bỏ ràng buộc thứ tự với các biến
+**khác**, mà ở đây không cần.
+</Quiz>
+
+<Quiz
+  q="Spinlock của bạn dùng relaxed cho cả exchange và store. Trên x86, bộ đếm thường được bảo vệ ra đúng 200 000. Có ổn không?"
+  options={[
+    'Ổn, vì kết quả đúng',
+    'Không: không có happens-before giữa critical section này và critical section sau, nên đó là data race theo chuẩn ngôn ngữ; x86 tình cờ giữ thứ tự, ARM và compiler thì không bắt buộc',
+    'Ổn trên mọi kiến trúc vì exchange luôn là rào',
+  ]}
+  answer={1}
+>
+Lab 5.1 cho thấy đúng điều này: bản relaxed vẫn ra 200 000 trên x86, nhưng ThreadSanitizer báo `data race ... in add_many`.
+TSan kiểm tra theo luật của ngôn ngữ, không theo một CPU cụ thể.
+</Quiz>
+
+<Quiz
+  q="Reader của seqlock bỏ bước đọc lại seq ở cuối (chỉ kiểm tra seq chẵn ở đầu). Chuyện gì xảy ra?"
+  options={[
+    'Không sao, vì seq chẵn nghĩa là không ai đang ghi',
+    'Writer có thể bắt đầu ghi ngay sau lần đọc seq đầu tiên; reader đọc x mới và y cũ, ra một cặp lệch mà không biết',
+    'Reader bị treo',
+  ]}
+  answer={1}
+>
+Lần đọc đầu chỉ nói "lúc đó chưa ai ghi". Lần đọc cuối mới nói "trong suốt lúc mình đọc không ai ghi". Lab 5.1 đo được
+hàng nghìn cặp lệch với lỗi này.
+</Quiz>

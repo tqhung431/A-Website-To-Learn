@@ -1,0 +1,34 @@
+---
+// Concurrency Module 6: the ABA problem on a Treiber stack, and how a tag stops it.
+import Figure from '../Figure.astro';
+
+const cols = [
+  { x: 20, title: '1. A đọc head', nodes: ['0', '1', '2'], note: 'A nhớ: top = 0, next = 1', tag: 'tag 7' },
+  { x: 260, title: '2. B: pop, pop, push 0', nodes: ['0', '2'], note: 'Nút 1 giờ thuộc về B', tag: 'tag 10' },
+  { x: 500, title: '3. A làm CAS', nodes: ['1', '?'], note: 'Không có tag: CAS thành công', tag: '' },
+];
+---
+<Figure id="conc-aba" w={720} h={300}
+  title="Vấn đề ABA trên stack không khoá"
+  desc="Cột 1: stack là 0, 1, 2. Luồng A đọc head thấy đỉnh là nút 0, nút kế là 1, rồi bị tạm dừng trước lệnh CAS. Cột 2: luồng B pop nút 0, pop nút 1 (B giữ nút 1), rồi push lại nút 0. Stack là 0, 2: đỉnh lại là nút 0. Cột 3: A chạy tiếp, CAS so sánh đỉnh vẫn là 0 nên thành công và đặt nút 1 làm đỉnh, dù nút 1 đang thuộc về B và nút 2 bị mất. Với tag tăng mỗi lần đổi head, head lúc này có tag 10 thay vì 7, nên CAS của A thất bại và A đọc lại."
+  caption="CAS chỉ hỏi 'giá trị có còn như cũ không?', không hỏi 'có ai đổi nó rồi đổi lại không?'. Gắn thêm một tag tăng mỗi lần đổi: cùng chỉ số mà khác tag thì CAS thất bại.">
+  {cols.map((c) => (
+    <>
+      <text class="t-b t-sm" x={c.x} y="28">{c.title}</text>
+      <rect class="bx-ghost" x={c.x} y="44" width="120" height="30" rx="4" />
+      <text class="t-mono t-sm t-mid" x={c.x + 60} y="64">head {c.tag}</text>
+      {c.nodes.map((n, i) => (
+        <>
+          <rect class={n === '?' ? 'bx-bad dash' : (c.x === 500 && i === 0 ? 'bx-bad' : 'bx-acc')} x={c.x + 30} y={96 + i * 50} width="60" height="34" rx="6" />
+          <text class="t-mono t-mid" x={c.x + 60} y={118 + i * 50}>{n === '?' ? '2 mất?' : `nút ${n}`}</text>
+          {i > 0 && <line class="ln" x1={c.x + 60} y1={130 + (i - 1) * 50} x2={c.x + 60} y2={94 + i * 50} marker-end="url(#conc-aba-arr)" />}
+        </>
+      ))}
+      <line class="ln" x1={c.x + 60} y1="74" x2={c.x + 60} y2="94" marker-end="url(#conc-aba-arr)" />
+      <text class="t-sm t-muted" x={c.x} y="262">{c.note}</text>
+    </>
+  ))}
+  <text class="t-sm t-bad" x="500" y="280">nút 1 của B nằm trên stack</text>
+  <text class="t-sm t-ok" x="260" y="280">Có tag: head là (tag 10, 0) ≠ (tag 7, 0)</text>
+  <text class="t-sm t-ok" x="260" y="296">nên CAS của A thất bại, A đọc lại</text>
+</Figure>

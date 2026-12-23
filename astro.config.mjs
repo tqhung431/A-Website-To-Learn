@@ -174,6 +174,12 @@ export default defineConfig({
             mod('Module 0 — Luồng & data race', 'concurrency/00-threads'),
             mod('Module 1 — Mutex & bất biến', 'concurrency/01-mutex'),
             mod('Module 2 — Condition variable', 'concurrency/02-condvar'),
+            mod('Module 3 — Deadlock & RW lock', 'concurrency/03-rwlock'),
+            mod('Module 4 — Thread pool', 'concurrency/04-thread-pool'),
+            mod('Module 5 — Atomics & memory order', 'concurrency/05-atomics'),
+            mod('Module 6 — Lock-free', 'concurrency/06-lock-free'),
+            mod('Module 7 — Hiệu năng đa lõi', 'concurrency/07-performance'),
+            mod('Module 8 — Capstone: cache', 'concurrency/08-capstone'),
           ],
         },
         {

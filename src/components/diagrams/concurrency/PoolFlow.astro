@@ -1,0 +1,42 @@
+---
+// Concurrency Module 4: a thread pool, its queue and the pending counter.
+import Figure from '../Figure.astro';
+---
+<Figure id="conc-pool" w={720} h={300}
+  title="Thread pool: một hàng đợi việc, N worker, một bộ đếm pending"
+  desc="Bên trái, các luồng gọi submit: đưa việc vào cuối hàng đợi, tăng pending và signal has_work. Ở giữa là hàng đợi FIFO được một mutex bảo vệ. Bên phải là bốn worker: mỗi worker khoá mutex, chờ has_work khi hàng đợi rỗng, lấy việc ở đầu hàng đợi, nhả khoá, chạy việc, rồi khoá lại và giảm pending. Khi pending về 0 thì broadcast all_done, đánh thức luồng đang gọi wait."
+  caption="pending đếm việc đang xếp hàng cộng việc đang chạy, và chỉ giảm SAU khi việc chạy xong. Việc chạy ngoài khoá, nên bốn worker thật sự chạy song song.">
+  <rect class="bx" x="20" y="60" width="130" height="34" rx="6" />
+  <text class="t-mono t-mid" x="85" y="82">submit(f)</text>
+  <rect class="bx" x="20" y="110" width="130" height="34" rx="6" />
+  <text class="t-mono t-mid" x="85" y="132">submit(g)</text>
+  <text class="t-sm t-muted" x="20" y="166">pending++, signal has_work</text>
+  <line class="ln" x1="150" y1="100" x2="196" y2="100" marker-end="url(#conc-pool-arr)" />
+
+  <rect class="bx-ghost" x="200" y="50" width="250" height="110" rx="8" />
+  <text class="t-sm t-muted" x="210" y="70">hàng đợi (dưới mutex m)</text>
+  <rect class="bx-acc" x="215" y="84" width="50" height="34" rx="4" />
+  <text class="t-mono t-mid" x="240" y="106">h</text>
+  <rect class="bx-acc" x="275" y="84" width="50" height="34" rx="4" />
+  <text class="t-mono t-mid" x="300" y="106">g</text>
+  <rect class="bx-acc" x="335" y="84" width="50" height="34" rx="4" />
+  <text class="t-mono t-mid" x="360" y="106">f</text>
+  <text class="t-sm t-muted" x="215" y="146">cuối</text>
+  <text class="t-sm t-muted t-end" x="440" y="146">đầu</text>
+  <line class="ln" x1="450" y1="100" x2="496" y2="100" marker-end="url(#conc-pool-arr)" />
+
+  {[0, 1, 2, 3].map((i) => (
+    <>
+      <rect class={i === 3 ? 'bx-ghost dash' : 'bx-ok'} x="500" y={40 + i * 40} width="200" height="30" rx="6" />
+      <text class="t-sm t-mid" x="600" y={60 + i * 40}>{i === 3 ? 'worker 4: chờ has_work' : `worker ${i + 1}: đang chạy việc`}</text>
+    </>
+  ))}
+  <path class="ln-acc" d="M600 200 C 600 240, 300 240, 300 212" marker-end="url(#conc-pool-arr-acc)" />
+  <rect class="bx" x="200" y="180" width="200" height="30" rx="6" />
+  <text class="t-mono t-mid" x="300" y="200">pending: 6 → … → 0</text>
+  <text class="t-sm t-acc t-mid" x="450" y="262">xong việc: pending--</text>
+  <line class="ln-ok" x1="200" y1="195" x2="154" y2="195" marker-end="url(#conc-pool-arr-ok)" />
+  <text class="t-sm t-ok" x="20" y="200">wait():</text>
+  <text class="t-sm t-ok" x="20" y="218">ngủ tới pending == 0</text>
+  <text class="t-sm t-muted" x="20" y="290">Tắt: stopping = true, broadcast has_work; worker rút hết hàng đợi rồi mới thoát, sau đó join.</text>
+</Figure>

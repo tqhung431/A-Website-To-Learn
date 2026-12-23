@@ -66,6 +66,12 @@ const THEORY = [
   '00-threads/01-threads-and-races/',
   '01-mutex/01-mutex-invariants/',
   '02-condvar/01-condition-variables/',
+  '03-rwlock/01-deadlock-and-rwlock/',
+  '04-thread-pool/01-thread-pools/',
+  '05-atomics/01-memory-order/',
+  '06-lock-free/01-cas-and-aba/',
+  '07-performance/01-caches-and-false-sharing/',
+  '08-capstone/01-designing-a-cache/',
 ].map((p) => `concurrency/${p}`), 'chinese/00-pinyin/01-pinyin-tones/', ...[
   '00-getting-started/01-what-is-bsp/',
   '01-foundations/01-boot-process/',

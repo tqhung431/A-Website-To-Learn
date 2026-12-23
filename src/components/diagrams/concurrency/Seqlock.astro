@@ -1,0 +1,38 @@
+---
+// Concurrency Module 5: a seqlock write and three readers.
+import Figure from '../Figure.astro';
+---
+<Figure id="conc-seq" w={720} h={290}
+  title="Seqlock: số thứ tự lẻ khi đang ghi, reader đọc lại nếu số đổi"
+  desc="Trục thời gian. Writer tăng seq từ 4 lên 5 (lẻ: đang ghi), ghi x rồi ghi y, rồi tăng seq lên 6. Reader A đọc seq 4, đọc x và y, đọc lại seq vẫn là 4: kết quả dùng được. Reader B đọc seq 4, đọc x và y trong lúc writer đang ghi, đọc lại seq thấy 6 khác 4: bỏ kết quả và đọc lại. Reader C đọc seq 5 là số lẻ, biết đang có ghi nên chờ rồi thử lại."
+  caption="Reader không lấy khoá và không ghi gì vào bộ nhớ chung, nên hàng trăm reader không làm chậm nhau. Đổi lại, reader có thể phải đọc lại, và dữ liệu phải là thứ đọc 'dở' cũng không gây hại (số, không phải con trỏ).">
+  <text class="t-sm t-muted" x="20" y="54">Writer</text>
+  <rect class="bx" x="100" y="38" width="60" height="26" rx="4" />
+  <text class="t-mono t-sm t-mid" x="130" y="56">seq=5</text>
+  <rect class="bx-acc" x="170" y="38" width="200" height="26" rx="4" />
+  <text class="t-mono t-sm t-mid" x="270" y="56">ghi x, ghi y</text>
+  <rect class="bx" x="380" y="38" width="60" height="26" rx="4" />
+  <text class="t-mono t-sm t-mid" x="410" y="56">seq=6</text>
+  <line class="grid dash" x1="100" y1="30" x2="100" y2="240" />
+  <line class="grid dash" x1="440" y1="30" x2="440" y2="240" />
+  <text class="t-sm t-muted t-mid" x="270" y="24">seq lẻ: đang ghi</text>
+
+  <text class="t-sm t-muted" x="20" y="112">Reader A</text>
+  <rect class="bx-ok" x="20" y="120" width="70" height="26" rx="4" />
+  <text class="t-mono t-sm t-mid" x="55" y="138">4 x y 4</text>
+  <text class="t-sm t-ok" x="20" y="164">bằng nhau: dùng được</text>
+
+  <rect class="bx-bad" x="60" y="172" width="400" height="26" rx="4" />
+  <text class="t-mono t-sm t-mid" x="260" y="190">Reader B: seq=4 … x, y (đọc dở) … seq=6</text>
+  <text class="t-sm t-bad" x="470" y="190">4 ≠ 6: đọc lại</text>
+
+  <text class="t-sm t-muted" x="20" y="226">Reader C</text>
+  <rect class="bx-ghost dash" x="200" y="212" width="90" height="26" rx="4" />
+  <text class="t-mono t-sm t-mid" x="245" y="230">seq=5: lẻ</text>
+  <line class="ln-acc" x1="290" y1="225" x2="456" y2="225" marker-end="url(#conc-seq-arr-acc)" />
+  <rect class="bx-ok" x="460" y="212" width="90" height="26" rx="4" />
+  <text class="t-mono t-sm t-mid" x="505" y="230">6 x y 6</text>
+  <text class="t-sm t-acc t-mid" x="373" y="250">chờ tới khi chẵn</text>
+  <line class="ln" x1="20" y1="272" x2="700" y2="272" marker-end="url(#conc-seq-arr)" />
+  <text class="t-sm t-muted t-end" x="700" y="288">thời gian</text>
+</Figure>

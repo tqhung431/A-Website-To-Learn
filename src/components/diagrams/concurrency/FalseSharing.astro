@@ -1,0 +1,49 @@
+---
+// Concurrency Module 7: false sharing between two cores, and the measured cost (make bench).
+import Figure from '../Figure.astro';
+
+const bars = [
+  { label: 'một atomic chung', s: 1.14, cls: 'bx-bad' },
+  { label: 'shard xếp sát nhau', s: 1.04, cls: 'bx-bad' },
+  { label: 'shard đệm 64 byte', s: 0.25, cls: 'bx-ok' },
+];
+const scale = 230; // px per second
+---
+<Figure id="conc-fs" w={720} h={320}
+  title="False sharing: hai biến khác nhau, một cache line"
+  desc="Bên trái: lõi 0 ghi shard 0, lõi 1 ghi shard 1. Hai shard nằm chung một cache line 64 byte, nên mỗi lần một lõi ghi, cache line bị huỷ ở lõi kia và phải chuyển qua lại. Khi mỗi shard được đệm thành 64 byte, mỗi lõi giữ cache line riêng và không ai làm phiền ai. Bên phải là kết quả make bench trên máy 4 lõi, 4 luồng, mỗi luồng 20 triệu lần cộng: một atomic chung 1,14 giây, shard xếp sát nhau 1,04 giây, shard đệm 64 byte 0,25 giây."
+  caption="Shard xếp sát nhau gần như chậm bằng một biến chung: không có dữ liệu nào được chia sẻ, nhưng cache line thì có. Đệm mỗi shard ra một cache line nhanh hơn khoảng 4 lần (make bench, 4 lõi).">
+  <rect class="bx" x="20" y="30" width="120" height="34" rx="6" />
+  <text class="t-mid" x="80" y="52">lõi 0</text>
+  <rect class="bx" x="200" y="30" width="120" height="34" rx="6" />
+  <text class="t-mid" x="260" y="52">lõi 1</text>
+  <rect class="bx-ghost" x="20" y="110" width="300" height="34" rx="4" />
+  {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+    <>
+      <rect class={i < 2 ? 'bx-bad' : 'bx-ghost'} x={24 + i * 37} y="114" width="33" height="26" rx="3" />
+      <text class="t-mono t-sm t-mid" x={40 + i * 37} y="132">{i}</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x="20" y="160">một cache line 64 byte: 8 shard × 8 byte</text>
+  <line class="ln-bad" x1="80" y1="66" x2="60" y2="108" marker-end="url(#conc-fs-arr-bad)" />
+  <line class="ln-bad" x1="260" y1="66" x2="80" y2="108" marker-end="url(#conc-fs-arr-bad)" />
+  <path class="ln-bad dash" d="M140 47 C 160 30, 180 30, 196 47" marker-end="url(#conc-fs-arr-bad)" />
+  <text class="t-sm t-bad t-mid" x="170" y="22">cache line nhảy qua lại</text>
+
+  <rect class="bx-ok" x="20" y="200" width="140" height="30" rx="4" />
+  <text class="t-mono t-sm t-mid" x="90" y="220">shard 0 + đệm</text>
+  <rect class="bx-ok" x="180" y="200" width="140" height="30" rx="4" />
+  <text class="t-mono t-sm t-mid" x="250" y="220">shard 1 + đệm</text>
+  <text class="t-sm t-ok" x="20" y="250">mỗi shard một cache line: mỗi lõi giữ line của mình</text>
+
+  <line class="grid" x1="360" y1="20" x2="360" y2="300" />
+  <text class="t-b t-sm" x="380" y="40">make bench: 4 luồng × 20 triệu lần cộng</text>
+  {bars.map((b, i) => (
+    <>
+      <text class="t-sm" x="380" y={84 + i * 64}>{b.label}</text>
+      <rect class={b.cls} x="380" y={92 + i * 64} width={b.s * scale} height="22" rx="3" />
+      <text class="t-mono t-sm" x={388 + b.s * scale} y={108 + i * 64}>{b.s.toFixed(2).replace('.', ',')} s</text>
+    </>
+  ))}
+  <text class="t-sm t-muted" x="380" y="296">Intel Xeon 4 lõi; số trên máy bạn sẽ khác.</text>
+</Figure>

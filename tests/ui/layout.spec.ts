@@ -23,6 +23,12 @@ const PAGES = [
   'concurrency/00-threads/02-lab-histogram/', // TSan report, long code lines
   'concurrency/01-mutex/02-lab-bank/', // lock-order-inversion report
   'concurrency/02-condvar/01-condition-variables/', // wait-loop diagram
+  'concurrency/03-rwlock/02-lab-rwlock/',
+  'concurrency/04-thread-pool/02-lab-thread-pool/',
+  'concurrency/05-atomics/01-memory-order/', // long two-column code block
+  'concurrency/06-lock-free/02-lab-lockfree-stack/',
+  'concurrency/07-performance/01-caches-and-false-sharing/', // bar chart diagram
+  'concurrency/08-capstone/02-lab-cache/', // ASan report line
   'english/today/', // daily phrase card, speech toolbar
   'chinese/00-pinyin/01-pinyin-tones/', // tone chart, pinyin tables
   'chinese/04-food/02-practice/', // role-play dialogue, word chips

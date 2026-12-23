@@ -1,0 +1,231 @@
+---
+title: "Lab 5.1: Spinlock và seqlock"
+description: Viết spinlock test-and-test-and-set bằng atomic exchange với acquire/release, và seqlock cho một cặp số mà reader không cần khoá; thấy ThreadSanitizer bắt memory order sai ngay cả khi x86 cho kết quả đúng.
+sidebar:
+  order: 2
+lab:
+  duration: 60–90 phút
+  level: Nâng cao
+  requires: [Lab 1.1, 'Bài "Atomics và memory order"']
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết spinlock với `exchange`/`store` và chọn đúng memory order cho từng thao tác.
+- Viết seqlock: writer đánh dấu lẻ/chẵn, reader đọc lại khi có ghi chen vào.
+- Hiểu vì sao "chạy đúng trên máy tôi" không chứng minh memory order đúng, và dùng ThreadSanitizer để kiểm tra.
+
+## Hợp đồng
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+struct spinlock { atomic_bool locked; };
+void spin_init(struct spinlock *s);     /* cho sẵn */
+bool spin_trylock(struct spinlock *s);  /* bạn viết: true nếu lần gọi này lấy được khoá */
+void spin_lock(struct spinlock *s);     /* bạn viết */
+void spin_unlock(struct spinlock *s);   /* bạn viết */
+
+struct seqpair { atomic_uint seq; atomic_long x, y; };
+void seq_init(struct seqpair *p);                       /* cho sẵn */
+void seq_write(struct seqpair *p, long x, long y);      /* bạn viết: mỗi lúc một writer */
+unsigned seq_read(struct seqpair *p, long *x, long *y); /* bạn viết: trả về số lần phải đọc lại */
+```
+
+`spin_pause()` (lệnh `PAUSE`/`YIELD`) có sẵn trong `spinseq.h`.
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+class SpinLock {           // có lock/unlock/try_lock: dùng được với std::lock_guard
+public:
+	bool try_lock();
+	void lock();
+	void unlock();
+private:
+	std::atomic<bool> locked_{ false };
+};
+
+class SeqPair {
+public:
+	void write(long x, long y);
+	std::pair<long, long> read(unsigned *retries = nullptr) const;
+private:
+	std::atomic<unsigned> seq_{ 0 };
+	std::atomic<long> x_{ 0 }, y_{ 0 };
+};
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+pub struct SpinLock { locked: AtomicBool }
+pub struct SeqPair { seq: AtomicU32, x: AtomicI64, y: AtomicI64 }
+
+impl SpinLock {                     // src/spinseq.rs: bạn viết
+    pub fn try_lock(&self) -> bool;
+    pub fn lock(&self);
+    pub fn unlock(&self);
+}
+impl SeqPair {
+    pub fn write(&self, x: i64, y: i64);
+    pub fn read(&self) -> ((i64, i64), u32); // ((x, y), số lần đọc lại)
+}
+```
+
+</TabItem>
+</Tabs>
+
+Các test:
+
+| Test | Kiểm tra |
+| --- | --- |
+| `trylock_in_one_thread` | `trylock` thành công một lần, thất bại khi đang bị giữ |
+| `spinlock_protects_a_plain_counter` | 4 luồng × 50 000 lần `counter++` trên một biến **thường** dưới spinlock: đúng 200 000, và TSan không báo race |
+| `lock_waits_while_held` | Khoá đang bị giữ: luồng khác gọi `lock` phải chờ (100 ms) |
+| `seqlock_in_one_thread` | Một lần ghi đưa `seq` từ 0 lên 2; đọc ra đúng cặp vừa ghi |
+| `seqlock_readers_never_see_a_torn_pair` | 1 writer ghi 200 000 cặp `(i, -i)`, 3 reader đọc liên tục: không cặp nào có `x + y ≠ 0`, `x` không bao giờ lùi |
+
+### Làm lab bằng C++
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `spinseq.c` | `cpp/spinseq.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_spinseq.c` | `cpp/tests/test_spinseq.cpp` |
+
+Tham số memory order viết tường minh: `locked_.exchange(true, std::memory_order_acquire)`. Bỏ tham số là `seq_cst`:
+đúng, nhưng bài lab muốn bạn chọn.
+
+### Làm lab bằng Rust
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `spinseq.c` | `rust/src/spinseq.rs` |
+| Chạy test | `make` | `make rust` |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` |
+| Test | `tests/test_spinseq.c` | `rust/tests/test_spinseq.rs` |
+
+`std::hint::spin_loop()` là `spin_pause()` của Rust. Spinlock ở đây là khoá "trần" để giữ bài trong Rust an toàn; spinlock
+thật trong Rust bọc `UnsafeCell<T>` và trả về guard, cần `unsafe` (xem crate `spin`). Trong test, bộ đếm được tăng bằng một
+lần `load` rồi một lần `store` riêng, nên chỉ có khoá mới giữ cho không lần cộng nào bị mất.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy starter.** Spinlock không khoá gì, seqlock bỏ qua `seq`:
+
+   ```bash
+   cd ~/elab/labs/concurrency/05-spin-seqlock
+   make
+   ```
+
+   ```text
+       FAIL tests/test_spinseq.c:26: !spin_trylock(&s)
+       FAIL tests/test_spinseq.c:31: !spin_trylock(&s)
+     FAIL trylock_in_one_thread
+   WARNING: ThreadSanitizer: data race (pid=5495)
+   SUMMARY: ThreadSanitizer: data race tests/test_spinseq.c:45 in add_many
+   ```
+
+   `make race` chạy hết và cho thấy hậu quả: `sh.counter == 200000 (got 77548, ...)` và
+   `torn == 0 (got 13941, ...)`.
+
+2. **Spinlock.** `trylock` là một dòng: `return !atomic_exchange_explicit(&s->locked, true, memory_order_acquire);`.
+   `lock` là vòng test-and-test-and-set trong bài học. `unlock` là một `store` với `memory_order_release`.
+
+3. **`seq_write`.** Đọc `s` (relaxed, chỉ có một writer), ghi `s + 1` (relaxed), ghi `x` và `y` (release), ghi `s + 2`
+   (release).
+
+4. **`seq_read`.** Vòng lặp: `s1` (acquire); nếu lẻ thì `spin_pause()` và lặp; đọc `x`, `y` (acquire); `s2` (relaxed);
+   `s1 == s2` thì trả về số lần đã lặp.
+
+5. **Chạy lại:** `make`, `make race`, `make asan`. Cả ba phải in `5/5 tests passed, 0/17 checks failed`.
+
+6. **Phá memory order, không phá logic.** Đổi `acquire` và `release` của spinlock thành `relaxed`:
+
+   ```bash
+   make race     # 5/5 tests passed, 0/17 checks failed
+   make          # WARNING: ThreadSanitizer: data race ... in add_many
+   ```
+
+   Trên x86, bản `-O2` vẫn đúng: CPU này giữ thứ tự ghi chặt, và lần thử này compiler tình cờ không đảo gì. Theo luật của
+   C thì đây vẫn là data race, và trên ARM (điện thoại, Apple Silicon, phần lớn máy nhúng) nó có thể sai thật. TSan kiểm
+   tra theo luật của ngôn ngữ, nên bắt được ngay trên x86.
+
+7. **Phá seqlock.** Trong `seq_read`, bỏ điều kiện `s1 == s2` (luôn trả về sau lần đọc đầu):
+
+   ```text
+       FAIL tests/test_spinseq.c:175: torn == 0 (got 3141, want 0)
+     FAIL seqlock_readers_never_see_a_torn_pair
+   4/5 tests passed, 1/17 checks failed
+   ```
+
+   TSan không báo gì (mọi biến đều atomic, nên không có data race), nhưng kết quả sai. Memory order đúng là điều kiện cần,
+   không phải điều kiện đủ.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make`, `make race` và `make asan` đều in `5/5 tests passed`, không có cảnh báo TSan.
+- Bạn đã thấy bước 6: `make race` qua nhưng `make` báo race, và giải thích được vì sao.
+- (C++ / Rust) `make cpp` hoặc `make rust` qua hết.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `trylock` luôn trả `false` | Trả về giá trị cũ của `exchange` thay vì phủ định nó | Lấy được khoá khi giá trị **cũ** là `false` |
+| `lock_waits_while_held` treo | Vòng chờ bên trong đọc một biến thường, compiler giữ nó trong thanh ghi | Đọc `locked` bằng `atomic_load` |
+| TSan báo race trên `counter` | Thiếu `acquire` khi lấy hoặc `release` khi nhả | `exchange(..., acquire)` và `store(false, release)` |
+| `seqlock_in_one_thread`: `seq` là 1 | Quên lần ghi `s + 2` cuối | Writer luôn để lại `seq` chẵn |
+| Reader treo trong `seq_read` | Writer ghi `s + 1` hai lần (`seq` lẻ mãi) | Lần thứ hai là `s + 2`, tính từ `s` đọc lúc đầu |
+| `torn` khác 0 nhưng TSan im lặng | Thiếu lần so sánh `s1 == s2`, hoặc so sánh với `seq` đọc lại sau khi đã trả kết quả | Đọc lại `seq` sau dữ liệu, đọc lại cả cặp nếu khác |
+
+## Bài tập mở rộng
+
+1. **Đo spinlock và mutex.** 4 luồng, critical section là một phép cộng, rồi là 10 µs tính toán. Spinlock thắng ở trường
+   hợp nào? Chạy 16 luồng trên 4 lõi thì sao?
+2. **Ticket lock.** Hai bộ đếm `next` và `serving`: `lock` lấy vé bằng `fetch_add(next)` rồi chờ `serving` bằng vé
+   mình. Khoá này công bằng (FIFO). Viết và chứng minh bằng test rằng không luồng nào bị bỏ đói.
+3. **Seqlock cho struct lớn.** Thay cặp số bằng một struct 64 byte gồm 8 trường. Đổi sang cách viết dùng fence và so tốc
+   độ đọc. Vì sao fence có thể nhanh hơn ở đây?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao vòng chờ bên trong spin_lock chỉ load (relaxed) mà không exchange liên tục?"
+  options={[
+    'Vì exchange không dùng được trong vòng lặp',
+    'Vì mỗi exchange là một lần ghi, kéo cache line về lõi mình và huỷ bản sao ở các lõi khác; nhiều lõi exchange liên tục làm cache line nhảy qua lại, còn đọc thì nhiều lõi cùng giữ bản sao được',
+    'Vì load nhanh hơn trên mọi CPU nên tiết kiệm điện',
+  ]}
+  answer={1}
+>
+Chỉ khi thấy khoá vừa được nhả (load ra `false`) mới thử `exchange` lần nữa. Đó là test-and-test-and-set.
+</Quiz>
+
+<Quiz
+  q="Trong seq_write, vì sao lần ghi x và y dùng release thay vì relaxed?"
+  options={[
+    'Để x và y không bị xé',
+    'Để lần ghi seq lẻ ở trước không bị đẩy xuống sau chúng; nếu không, một reader có thể thấy x mới trong khi seq vẫn còn chẵn cũ, và lần so sánh không phát hiện được',
+    'Release là bắt buộc với mọi lần ghi atomic',
+  ]}
+  answer={1}
+>
+Release giữ mọi thứ **trước** nó ở trước. Lần ghi `seq` lẻ đứng trước, nên reader nào thấy dữ liệu mới thì cũng thấy
+`seq` đã đổi.
+</Quiz>

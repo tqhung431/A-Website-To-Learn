@@ -1,0 +1,227 @@
+---
+title: "Lab 6.1: Stack không khoá và vấn đề ABA"
+description: Viết Treiber stack trên một pool nút cố định với compare-and-swap và head có tag; một test dừng một luồng đúng giữa lúc đọc và CAS để tái hiện ABA mỗi lần chạy; stress test kiểm tra không nút nào mất hay bị pop hai lần.
+sidebar:
+  order: 2
+lab:
+  duration: 60–90 phút
+  level: Nâng cao
+  requires: [Lab 5.1, 'Bài "Compare-and-swap, lock-free và vấn đề ABA"']
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `push` và `pop` bằng vòng compare-and-swap.
+- Thấy ABA xảy ra **mỗi lần chạy**, không phải "thỉnh thoảng": test dùng một hook để dừng luồng ở đúng chỗ.
+- Chặn ABA bằng tag và kiểm chứng bằng stress test.
+
+Stack quản lý **chỉ số** 0..n-1 của một pool mà người gọi sở hữu: danh sách bộ đệm trống, slot kết nối, descriptor DMA. Đây
+là cách cấu trúc lock-free hay gặp nhất trong firmware và driver, và nó né được bài toán thu hồi bộ nhớ.
+
+## Hợp đồng
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+#define LFS_EMPTY UINT32_MAX
+
+struct lfstack {
+	_Atomic uint64_t head;   /* (tag << 32) | (chỉ số đỉnh + 1); nửa thấp 0 = rỗng */
+	_Atomic uint32_t *next;  /* next[i]: nút dưới nút i, hoặc LFS_EMPTY */
+	uint32_t n;
+};
+
+/* cho sẵn: lfs_pack(tag, index), lfs_index(head), lfs_tag(head), lfs_init, lfs_destroy */
+void lfs_push(struct lfstack *s, uint32_t idx);  /* bạn viết */
+uint32_t lfs_pop(struct lfstack *s);             /* bạn viết: LFS_EMPTY nếu rỗng */
+
+/* lfs_pop phải gọi LFS_HOOK() một lần mỗi lần thử: SAU khi đọc next, TRƯỚC lệnh CAS */
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+class LockFreeStack {
+public:
+	static constexpr std::uint32_t kEmpty = UINT32_MAX;
+	explicit LockFreeStack(std::uint32_t n);
+	void push(std::uint32_t idx);   // bạn viết
+	std::uint32_t pop();            // bạn viết: gọi hook() sau khi đọc next, trước CAS
+	static std::uint64_t pack(std::uint32_t tag, std::uint32_t index);
+	static std::uint32_t index_of(std::uint64_t h);
+	static std::uint32_t tag_of(std::uint64_t h);
+private:
+	std::atomic<std::uint64_t> head_;
+	std::unique_ptr<std::atomic<std::uint32_t>[]> next_;
+};
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+pub const EMPTY: u32 = u32::MAX;
+pub struct LockFreeStack { head: AtomicU64, next: Vec<AtomicU32>, hook: Option<fn()> }
+pub fn pack(tag: u32, index: u32) -> u64;  // cho sẵn, cùng index_of, tag_of
+
+impl LockFreeStack {                       // src/lfstack.rs: bạn viết
+    pub fn push(&self, idx: u32);
+    pub fn pop(&self) -> u32;              // gọi self.call_hook() sau khi đọc next, trước CAS
+}
+```
+
+</TabItem>
+</Tabs>
+
+Các test:
+
+| Test | Kiểm tra |
+| --- | --- |
+| `lifo_in_one_thread` | Thứ tự LIFO, stack rỗng trả `LFS_EMPTY` |
+| `every_change_bumps_the_tag` | Sau một `push` và một `pop`, head lại rỗng nhưng tag phải khác |
+| `aba_does_not_corrupt_the_stack` | Tái hiện đúng hình trong bài học: luồng A dừng ở hook, luồng chính pop 0, pop 1, push 0. A phải thất bại CAS lần đầu, thử lại và pop đúng nút 0; stack còn lại đúng một nút 2 |
+| `stress_no_node_lost_or_duplicated` | 64 nút, 4 luồng × 50 000 lần pop rồi push lại. Mỗi nút có một cờ "đang có chủ": không lần pop nào lấy được nút đang có chủ, và cuối cùng stack có đúng 64 nút, mỗi nút một lần |
+
+### Làm lab bằng C++
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `lfstack.c` | `cpp/lfstack.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_lfstack.c` | `cpp/tests/test_lfstack.cpp` |
+
+`compare_exchange_weak(old, desired, success, failure)` nhận `old` bằng tham chiếu: khi thất bại nó ghi giá trị hiện tại
+vào `old`, nên vòng lặp không cần đọc lại.
+
+### Làm lab bằng Rust
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `lfstack.c` | `rust/src/lfstack.rs` |
+| Chạy test | `make` | `make rust` |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` |
+| Test | `tests/test_lfstack.c` | `rust/tests/test_lfstack.rs` |
+
+`compare_exchange_weak` trả `Result`: `Ok(_)` là thắng, `Err(cur)` mang giá trị hiện tại. Dùng `wrapping_add(1)` cho tag:
+sau 2³² lần thay đổi nó quay về 0, và trong debug build phép `+` thường sẽ panic.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy starter.** Starter đọc head rồi **ghi đè** head mới: đúng trong một luồng, sai khi có hai.
+
+   ```bash
+   cd ~/elab/labs/concurrency/06-lockfree-stack
+   make
+   ```
+
+   ```text
+       FAIL tests/test_lfstack.c:40: lfs_tag(atomic_load(&s.head)) != t0
+     FAIL every_change_bumps_the_tag
+       FAIL tests/test_lfstack.c:99: atomic_load(&aba_hook_calls) >= 2
+       FAIL tests/test_lfstack.c:100: lfs_pop(&s) == 2 (got 1, want 2)
+       ...
+       FAIL tests/test_lfstack.c:157: doubles == 0 (got 72575, want 0)
+   1/4 tests passed, 7/18 checks failed
+   ```
+
+   ThreadSanitizer không báo gì: mọi biến chung đều atomic nên không có data race. Lỗi là lỗi **logic**, và chỉ test bắt
+   được nó. 72 575 lần hai luồng cùng pop một nút.
+
+2. **`lfs_push`.**
+
+   ```c
+   uint64_t old = atomic_load_explicit(&s->head, memory_order_relaxed);
+   uint64_t new;
+   do {
+   	atomic_store_explicit(&s->next[idx], lfs_index(old), memory_order_relaxed);
+   	new = lfs_pack(lfs_tag(old) + 1, idx);
+   } while (!atomic_compare_exchange_weak_explicit(&s->head, &old, new,
+   						memory_order_release, memory_order_relaxed));
+   ```
+
+   `next[idx]` được ghi lại trong mỗi vòng, vì đỉnh cũ có thể đã đổi.
+
+3. **`lfs_pop`.** Đọc `head` (acquire). Trong vòng: lấy `top`; rỗng thì trả `LFS_EMPTY`; đọc `nxt = next[top]`; gọi
+   `LFS_HOOK()`; CAS sang `lfs_pack(lfs_tag(old) + 1, nxt)` với acquire. Thắng thì trả `top`.
+
+   Đọc `next[top]` khi `top` có thể đã bị pop bởi luồng khác là **vô hại** ở đây: nút nằm trong pool, không bao giờ bị
+   giải phóng, nên lần đọc chỉ có thể ra một giá trị cũ, và tag làm CAS thất bại.
+
+4. **Chạy lại:** `make`, `make race`, `make asan` đều phải in `4/4 tests passed, 0/18 checks failed`.
+
+5. **Bỏ tag, giữ CAS.** Đổi `lfs_tag(old) + 1` thành `lfs_tag(old)` ở cả hai hàm. CAS vẫn ở đó, nhưng:
+
+   ```text
+       FAIL tests/test_lfstack.c:99: atomic_load(&aba_hook_calls) >= 2
+       FAIL tests/test_lfstack.c:100: lfs_pop(&s) == 2 (got 1, want 2)
+       FAIL tests/test_lfstack.c:101: lfs_pop(&s) == LFS_EMPTY (got 2, want 4294967295)
+     FAIL aba_does_not_corrupt_the_stack
+       FAIL tests/test_lfstack.c:157: doubles == 0 (got 77017, want 0)
+   ```
+
+   CAS của A thắng ngay lần đầu (hook chỉ được gọi một lần), và đặt nút 1, nút mà luồng chính đang giữ, lên đỉnh. Stress
+   test cho thấy ABA không chỉ là chuyện lý thuyết: hàng chục nghìn lần trong một giây.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make`, `make race` và `make asan` đều in `4/4 tests passed`.
+- Bạn đã thấy bước 5 làm test ABA fail, và kể lại được từng bước trong `aba_does_not_corrupt_the_stack`.
+- (C++ / Rust) `make cpp` hoặc `make rust` qua hết.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Watchdog ở `aba_does_not_corrupt_the_stack` | Không gọi `LFS_HOOK()`, hoặc gọi trước khi đọc `next` | Gọi đúng một lần mỗi vòng, giữa lần đọc `next` và CAS |
+| `aba_hook_calls >= 2` sai dù đã có tag | Gọi hook ở ngoài vòng lặp (chỉ một lần cho mọi lần thử) | Hook nằm trong vòng, để lần thử thứ hai cũng gọi nó |
+| `lifo_in_one_thread`: pop ra nút sai | `lfs_pack` với chỉ số thay vì chỉ số của `nxt` | Đỉnh mới là `nxt`, đọc từ `next[top]` |
+| `push` mất nút khi chạy nhiều luồng | Ghi `next[idx]` một lần trước vòng, không cập nhật khi CAS thua | Ghi lại `next[idx] = lfs_index(old)` trong mỗi vòng |
+| (Rust) panic `attempt to add with overflow` | Tag tăng bằng `+ 1` trong debug build | `tag_of(old).wrapping_add(1)` |
+
+## Bài tập mở rộng
+
+1. **Chỉ số 16 bit.** Đổi sang 16 bit chỉ số và 48 bit tag. Rồi thử 16 bit tag: cần bao nhiêu lần thay đổi giữa lúc đọc và
+   CAS để ABA quay lại?
+2. **Pool bộ đệm.** Dùng stack này làm danh sách bộ đệm trống cho 4 luồng: lấy một bộ đệm, ghi dữ liệu, chuyển qua blocking
+   queue của Lab 2.1 cho luồng khác, luồng đó trả bộ đệm về stack. Memory order nào bảo đảm luồng nhận thấy dữ liệu?
+3. **So với mutex.** Viết cùng stack với một mutex. Đo bản `-O2` với 1, 2, 4, 8 luồng. Bản nào nhanh hơn trên máy bạn?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao test ABA dùng hook để dừng luồng A, thay vì chạy thật nhiều luồng và chờ ABA tự xảy ra?"
+  options={[
+    'Vì ABA không bao giờ tự xảy ra',
+    'Để tái hiện đúng một thứ tự xen kẽ mỗi lần chạy: test luôn fail với code sai và luôn qua với code đúng, không phụ thuộc may rủi hay tốc độ máy',
+    'Vì TSan cần hook',
+  ]}
+  answer={1}
+>
+Stress test vẫn cần (nó bắt các thứ tự bạn chưa nghĩ ra), nhưng một test tất định cho lỗi đã biết đáng tin hơn nhiều khi
+chạy trên CI.
+</Quiz>
+
+<Quiz
+  q="TSan không báo lỗi nào cho starter dù starter sai hoàn toàn khi có nhiều luồng. Vì sao?"
+  options={[
+    'TSan không hỗ trợ atomic',
+    'Vì mọi truy cập chung đều là atomic: không có data race theo định nghĩa. Lỗi nằm ở logic (đọc rồi ghi không nguyên tử), và chỉ test kiểm tra kết quả mới bắt được',
+    'Vì starter chạy quá nhanh',
+  ]}
+  answer={1}
+>
+"Không có data race" không có nghĩa là "đúng". Đây là lý do các lab vừa dùng TSan vừa có test kiểm tra kết quả.
+</Quiz>

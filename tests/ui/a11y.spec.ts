@@ -23,6 +23,8 @@ const PAGES = [
   'concurrency/',
   'concurrency/01-mutex/01-mutex-invariants/', // tabs, lock-order diagram
   'concurrency/02-condvar/02-lab-blocking-queue/', // break-it table, troubleshooting
+  'concurrency/06-lock-free/01-cas-and-aba/', // ABA diagram, MPMC code
+  'concurrency/08-capstone/02-lab-cache/', // troubleshooting table
   'english/today/', // daily phrase, speech tools
   'english/library/',
   'chinese/',

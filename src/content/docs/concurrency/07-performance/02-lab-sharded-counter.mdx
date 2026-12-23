@@ -1,0 +1,212 @@
+---
+title: "Lab 7.1: Bộ đếm chia shard"
+description: Viết sharded counter với mỗi shard một cache line; cộng bằng fetch_add relaxed vào shard của mình, đọc bằng tổng các shard; đo false sharing bằng make bench.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Trung bình
+  requires: [Lab 5.1, 'Bài "Hiệu năng đa lõi — cache line, false sharing, tranh chấp"']
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Căn mỗi shard vào một cache line riêng và kiểm chứng bằng `sizeof`/`alignof`.
+- Viết `add` và `read` với memory order vừa đủ.
+- Đo tận mắt false sharing trên máy của bạn.
+
+Lần này bạn sửa **hai** file: layout trong `shard.h` và code trong `counter.c`.
+
+## Hợp đồng
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+/* shard.h: bạn sửa layout */
+#define CACHE_LINE 64
+struct shard { _Atomic uint64_t value; };   /* TODO: một cache line mỗi shard */
+
+/* counter.h */
+#define SHARDS 8
+struct counter { struct shard shard[SHARDS]; };
+void counter_init(struct counter *c);                          /* cho sẵn */
+void counter_add(struct counter *c, unsigned hint, uint64_t n); /* bạn viết: vào shard hint % SHARDS */
+uint64_t counter_read(struct counter *c);                      /* bạn viết: tổng các shard */
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+// shard.hpp: bạn sửa layout
+constexpr std::size_t kCacheLine = 64;
+struct Shard { std::atomic<std::uint64_t> value{ 0 }; };
+
+// counter.hpp
+class ShardedCounter {
+public:
+	static constexpr unsigned kShards = 8;
+	void add(unsigned hint, std::uint64_t n);  // bạn viết
+	std::uint64_t read() const;                // bạn viết
+private:
+	std::array<Shard, kShards> shards_;
+};
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// src/counter.rs: bạn sửa layout VÀ viết add, read
+#[derive(Default)]
+pub struct Shard { value: AtomicU64 }   // TODO: #[repr(align(64))]
+
+impl ShardedCounter {                   // lib.rs: shards: [Shard; 8]
+    pub fn add(&self, hint: usize, n: u64);
+    pub fn read(&self) -> u64;
+}
+```
+
+</TabItem>
+</Tabs>
+
+Các test (tốc độ không được test, vì nó phụ thuộc máy; xem `make bench`):
+
+| Test | Kiểm tra |
+| --- | --- |
+| `each_shard_has_its_own_cache_line` | `alignof` và `sizeof` của shard là 64; shard 1 bắt đầu ở byte 64 |
+| `one_thread` | Tổng đúng, và `hint` chọn đúng shard (`11 % 8 == 3`) |
+| `no_add_is_lost` | 8 luồng × 100 000 lần cộng, cố ý dùng chung 3 shard: tổng đúng 800 000 |
+| `reads_while_adding_only_go_up` | Một luồng đọc liên tục trong lúc 8 luồng cộng: giá trị đọc được không bao giờ giảm, không bao giờ vượt tổng cuối |
+
+### Làm lab bằng C++
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `shard.h`, `counter.c` | `cpp/shard.hpp`, `cpp/counter.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_counter.c` | `cpp/tests/test_counter.cpp` |
+
+`alignas(kCacheLine)` đặt trên struct (`struct alignas(kCacheLine) Shard`). `std::array<Shard, 8>` khi đó chiếm 512 byte.
+
+### Làm lab bằng Rust
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `shard.h`, `counter.c` | `rust/src/counter.rs` |
+| Chạy test | `make` | `make rust` |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` |
+| Test | `tests/test_counter.c` | `rust/tests/test_counter.rs` |
+
+Rust không có `alignas` trên một trường; `#[repr(align(64))]` đặt trên struct, và `size_of` tự làm tròn lên bội của độ căn.
+`read` gọn nhất là `self.shards.iter().map(|s| s.value.load(Relaxed)).sum()`.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy starter.** Mọi lần cộng vào shard 0 bằng một lần đọc và một lần ghi riêng, các shard xếp sát nhau:
+
+   ```bash
+   cd ~/elab/labs/concurrency/07-sharded-counter
+   make
+   ```
+
+   ```text
+       FAIL tests/test_counter.c:17: alignof(struct shard) == CACHE_LINE (got 8, want 64)
+       FAIL tests/test_counter.c:18: sizeof(struct shard) == CACHE_LINE (got 8, want 64)
+       ...
+       FAIL tests/test_counter.c:64: counter_read(&c) == (uint64_t)ADDERS * ADDS (got 292991, want 800000)
+   0/4 tests passed, 7/9 checks failed
+   ```
+
+   Không có cảnh báo TSan: các trường đều atomic. Nhưng "đọc rồi ghi" bằng hai thao tác atomic riêng vẫn mất hơn nửa số
+   lần cộng.
+
+2. **Layout.** Trong `shard.h`: `_Alignas(CACHE_LINE) _Atomic uint64_t value;`. Chạy `make` lại: test layout qua.
+
+3. **`counter_add`.** Một dòng:
+   `atomic_fetch_add_explicit(&c->shard[hint % SHARDS].value, n, memory_order_relaxed);`. Relaxed là đủ vì bộ đếm không
+   công bố dữ liệu nào khác; ta chỉ cần lần cộng không bị chen ngang.
+
+4. **`counter_read`.** Cộng `atomic_load_explicit(..., memory_order_relaxed)` của 8 shard.
+
+5. **Chạy lại:** `make`, `make race`, `make asan` đều phải in `4/4 tests passed, 0/9 checks failed`.
+
+6. **Đo:**
+
+   ```bash
+   make bench
+   ```
+
+   ```text
+   4 threads x 20000000 adds each, 4 CPUs online
+     one atomic        1.14 s
+     packed shards     1.04 s
+     padded shards     0.25 s
+   ```
+
+   `bench.c` không dùng code của bạn: nó tự định nghĩa ba layout để so sánh. Số trên máy bạn sẽ khác, nhưng thứ tự thì
+   không: shard xếp sát nhau gần như không hơn gì một biến chung. Máy chỉ có một lõi thì cả ba gần bằng nhau, vì các luồng
+   chạy lần lượt và không có cache line nào để tranh.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make`, `make race` và `make asan` đều in `4/4 tests passed`.
+- Bạn đã chạy `make bench` và giải thích được vì sao "packed shards" chậm.
+- (C++ / Rust) `make cpp` hoặc `make rust` qua hết.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `alignof` đúng nhưng `offsetof(shard[1])` sai | Căn cả `struct counter` thay vì từng shard | Căn trường `value` (hoặc struct `shard`), để mỗi phần tử mảng được đệm |
+| `no_add_is_lost` thiếu lần cộng | Vẫn dùng `load` + `store` thay vì `fetch_add` | Một lệnh đọc-sửa-ghi atomic |
+| `one_thread`: shard 3 là 0 | Luôn cộng vào shard 0, bỏ qua `hint` | `shard[hint % SHARDS]` |
+| `make bench` báo `one CPU` | Máy ảo hoặc container chỉ có một lõi | Chạy trên máy có ít nhất 2 lõi để thấy khác biệt |
+
+## Bài tập mở rộng
+
+1. **Bao nhiêu shard?** Đổi `SHARDS` thành 1, 2, 4, 16, 64 và sửa `bench.c` để đo bản có đệm với 4 và 8 luồng. Khi nào
+   thêm shard không còn giúp gì?
+2. **Hint tốt hơn.** Thay vì truyền `hint`, dùng một biến `_Thread_local` (C), `thread_local` (C++) hay `thread_local!`
+   (Rust) gán cho mỗi luồng một số khi nó gọi `add` lần đầu.
+3. **`perf c2c`.** Trên Linux có `perf`, chạy `perf c2c record ./build/bench` rồi `perf c2c report`. Tìm cache line của
+   mảng `packed` trong báo cáo.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao counter_read dùng relaxed load mà không cần acquire?"
+  options={[
+    'Vì acquire không dùng được với load',
+    'Vì không có dữ liệu nào được công bố qua bộ đếm: đọc chỉ cần mỗi shard là một giá trị hợp lệ, không cần thấy thứ gì khác mà người cộng đã ghi',
+    'Vì relaxed luôn nhanh hơn trên mọi CPU',
+  ]}
+  answer={1}
+>
+Nếu bộ đếm báo "đã xử lý xong N phần tử, đọc kết quả đi" thì lại khác: khi đó cần cặp release/acquire, hoặc một điểm đồng
+bộ như `join`.
+</Quiz>
+
+<Quiz
+  q="Một struct có hai mutex nằm cạnh nhau: lock_a (bảo vệ a) và lock_b (bảo vệ b), hai nhóm luồng dùng riêng. Vẫn chậm. Nghi ngờ đầu tiên là gì?"
+  options={[
+    'Deadlock',
+    'False sharing: hai mutex (40 byte mỗi cái trên Linux) nằm chung một cache line, nên lấy lock_a làm line của lock_b bị huỷ ở lõi kia',
+    'Mutex quá nhỏ',
+  ]}
+  answer={1}
+>
+Đệm mỗi mutex cùng dữ liệu của nó ra cache line riêng. Đây là lý do nhiều thư viện có kiểu `CachePadded<T>`.
+</Quiz>

@@ -1,0 +1,253 @@
+---
+title: "Lab 3.1: Reader-writer lock cho bảng cấu hình"
+description: Tự viết reader-writer lock ưu tiên writer từ một mutex và hai condition variable; nhiều reader cùng giữ khoá, writer giữ một mình, writer đang chờ chặn reader mới; dùng nó bảo vệ một bảng cấu hình.
+sidebar:
+  order: 2
+lab:
+  duration: 60–90 phút
+  level: Trung bình
+  requires: [Lab 2.1, 'Bài "Deadlock, starvation và reader-writer lock"']
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết bốn hàm `rdlock`, `rdunlock`, `wrlock`, `wrunlock` của một RW lock ưu tiên writer.
+- Biết chính xác khi nào cần `signal`, khi nào cần `broadcast`.
+- Kiểm chứng rằng reader không bao giờ thấy một bản cấu hình ghi dở.
+
+Thư viện chuẩn đã có RW lock (`pthread_rwlock_t`, `std::shared_mutex`, `std::sync::RwLock`), và trong code thật bạn nên
+dùng chúng. Tự viết một lần cho bạn thấy bên trong không có phép màu: vẫn chỉ là mutex và condition variable của
+Module 2, cộng một **chính sách**.
+
+## Hợp đồng
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+struct rwlock {
+	pthread_mutex_t m;          /* bảo vệ bốn trường dưới */
+	pthread_cond_t readers_ok;  /* reader chờ ở đây */
+	pthread_cond_t writer_ok;   /* writer chờ ở đây */
+	int readers;                /* số reader đang giữ khoá */
+	int waiting_writers;        /* số writer đang chờ trong rw_wrlock */
+	bool writer;                /* có writer đang giữ khoá */
+};
+
+void rw_init(struct rwlock *rw);     /* cho sẵn */
+void rw_destroy(struct rwlock *rw);  /* cho sẵn */
+void rw_rdlock(struct rwlock *rw);   /* bạn viết: chờ khi có writer đang giữ HOẶC đang chờ */
+void rw_rdunlock(struct rwlock *rw);
+void rw_wrlock(struct rwlock *rw);   /* bạn viết: chờ khi có writer hoặc bất kỳ reader nào */
+void rw_wrunlock(struct rwlock *rw);
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+class RwLock {   // cùng tên hàm với std::shared_mutex, nên dùng được với
+public:          // std::shared_lock<RwLock> và std::lock_guard<RwLock>
+	void lock_shared();
+	void unlock_shared();
+	void lock();
+	void unlock();
+	// readers(), writer(), waiting_writers(): cho test
+private:
+	std::mutex m_;
+	std::condition_variable readers_ok_, writer_ok_;
+	int readers_ = 0, waiting_writers_ = 0;
+	bool writer_ = false;
+};
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+struct State { readers: usize, waiting_writers: usize, writer: bool }
+
+pub struct RwLock {            // khoá "trần": không sở hữu dữ liệu,
+    state: Mutex<State>,       // mỗi read_lock phải đi cùng một read_unlock
+    readers_ok: Condvar,
+    writer_ok: Condvar,
+}
+
+impl RwLock {
+    pub fn read_lock(&self);    // src/rwlock.rs: bạn viết cả bốn
+    pub fn read_unlock(&self);
+    pub fn write_lock(&self);
+    pub fn write_unlock(&self);
+}
+```
+
+</TabItem>
+</Tabs>
+
+Các test:
+
+| Test | Kiểm tra |
+| --- | --- |
+| `one_thread_lock_and_unlock` | Bộ đếm `readers` và cờ `writer` đúng sau mỗi lần lấy/nhả |
+| `readers_share_the_lock` | 4 reader gặp nhau ở một barrier **trong khi đang giữ** khoá đọc: chỉ được nếu họ thật sự cùng giữ |
+| `writer_waits_for_readers_and_readers_for_writer` | Writer chờ khi có reader; reader chờ khi có writer (mỗi bên được 100 ms để "lỡ" vào) |
+| `waiting_writer_blocks_new_readers` | Reader đang giữ, writer đến chờ, rồi một reader **mới** đến: reader mới phải chờ sau writer |
+| `writer_unlock_wakes_every_waiting_reader` | 3 reader chờ một writer: khi writer nhả, cả ba phải cùng vào được |
+| `config_readers_never_see_half_an_update` | 6 reader × 20 000 lần đọc, 2 writer × 2 000 lần ghi một bảng cấu hình hai trường (`version`, `checksum = version*31+7`): không lần đọc nào thấy hai trường lệch nhau |
+
+### Làm lab bằng C++
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `rwlock.c` | `cpp/rwlock.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_rwlock.c` | `cpp/tests/test_rwlock.cpp` |
+
+Vì `RwLock` có đủ bốn hàm `lock_shared`, `unlock_shared`, `lock`, `unlock`, test dùng nó qua `std::shared_lock` và
+`std::lock_guard` y như dùng `std::shared_mutex`. Viết bằng `wait(lk, pred)`, điều kiện ghi theo chiều "được phép đi tiếp".
+
+### Làm lab bằng Rust
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `rwlock.c` | `rust/src/rwlock.rs` |
+| Chạy test | `make` | `make rust` |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` |
+| Test | `tests/test_rwlock.c` | `rust/tests/test_rwlock.rs` |
+
+Đây là khoá "trần" (không bọc dữ liệu), nên Rust không kiểm tra giúp bạn rằng mỗi `read_lock` có một `read_unlock`. Bản
+thật, `std::sync::RwLock<T>`, sở hữu dữ liệu và trả về guard, nên không thể quên nhả. Bảng cấu hình trong test dùng
+`AtomicU64` chỉ để Rust an toàn cho phép chia sẻ; mỗi lần ghi vẫn là hai lệnh riêng, nên không có khoá thì reader vẫn thấy
+được trạng thái lệch.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy starter.** Các hàm rỗng: không ai chờ ai.
+
+   ```bash
+   cd ~/elab/labs/concurrency/03-rwlock
+   make
+   ```
+
+   ```text
+       FAIL tests/test_rwlock.c:26: rw.readers == 1 (got 0, want 1)
+       FAIL tests/test_rwlock.c:30: rw.writer
+     FAIL one_thread_lock_and_unlock
+     ...
+   WARNING: ThreadSanitizer: data race (pid=5320)
+   SUMMARY: ThreadSanitizer: data race tests/test_rwlock.c:204 in write_config
+   ```
+
+   TSan dừng ở test cuối: writer ghi bảng cấu hình trong khi reader đang đọc. Với `make race` (không sanitizer), test đó
+   chạy tới cùng và cho thấy hậu quả thật: `bad == 0 (got 186, want 0)`, tức 186 lần đọc thấy cấu hình ghi dở.
+
+2. **`rw_rdlock` và `rw_rdunlock`.**
+
+   ```c
+   void rw_rdlock(struct rwlock *rw)
+   {
+   	pthread_mutex_lock(&rw->m);
+   	while (rw->writer || rw->waiting_writers > 0)
+   		pthread_cond_wait(&rw->readers_ok, &rw->m);
+   	rw->readers++;
+   	pthread_mutex_unlock(&rw->m);
+   }
+   ```
+
+   `rdunlock` giảm `readers`; nếu về 0 thì `signal(writer_ok)`: chỉ cần một writer, vì chỉ một writer vào được.
+
+3. **`rw_wrlock`.** Báo danh trước rồi mới chờ:
+
+   ```c
+   pthread_mutex_lock(&rw->m);
+   rw->waiting_writers++;        /* từ đây, reader mới phải chờ */
+   while (rw->writer || rw->readers > 0)
+   	pthread_cond_wait(&rw->writer_ok, &rw->m);
+   rw->waiting_writers--;
+   rw->writer = true;
+   pthread_mutex_unlock(&rw->m);
+   ```
+
+4. **`rw_wrunlock`.** `writer = false`, rồi: nếu còn writer chờ thì `signal(writer_ok)`, nếu không thì
+   **`broadcast(readers_ok)`**, vì mọi reader đang chờ đều vào được cùng lúc.
+
+5. **Chạy lại:** `make`, `make race`, `make asan`. Cả ba phải in `6/6 tests passed, 0/18 checks failed`.
+
+6. **Phá có chủ đích:**
+
+   - **Ưu tiên reader**: xoá `|| rw->waiting_writers > 0` trong `rdlock`. Test về chính sách bắt ngay:
+
+     ```text
+         FAIL tests/test_rwlock.c:164: atomic_load(&r.done) == 0 (got 1, want 0)
+         FAIL tests/test_rwlock.c:169: w.ticket == 0 (got 1, want 0)
+         FAIL tests/test_rwlock.c:170: r.ticket == 1 (got 0, want 1)
+       FAIL waiting_writer_blocks_new_readers
+     5/6 tests passed, 3/18 checks failed
+     ```
+
+     Mọi test khác vẫn qua: khoá vẫn **đúng**, chỉ là chính sách khác.
+
+   - **`broadcast` trong `wrunlock` thành `signal`**: `writer_unlock_wakes_every_waiting_reader` treo và watchdog dừng
+     sau 60 giây. Chỉ một reader được đánh thức; hai reader kia ngủ mãi dù không có gì cản chúng.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make`, `make race` và `make asan` đều in `6/6 tests passed`, không có cảnh báo TSan.
+- Bạn giải thích được vì sao `rdunlock` dùng `signal` còn `wrunlock` dùng `broadcast` cho reader.
+- (C++ / Rust) `make cpp` hoặc `make rust` qua hết.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| Watchdog dừng ở `readers_share_the_lock` | `rdlock` chờ cả khi chỉ có reader khác (`readers > 0` trong điều kiện) | Reader chỉ chờ writer: `writer` hoặc `waiting_writers > 0` |
+| Watchdog dừng ở `writer_waits_for_readers...` | `rdunlock` không đánh thức writer khi reader cuối ra | `if (--readers == 0) signal(writer_ok)` |
+| `one_thread_lock_and_unlock`: `waiting_writers` khác 0 | Quên giảm `waiting_writers` sau vòng chờ trong `wrlock` | Giảm ngay trước khi đặt `writer = true` |
+| Writer vào trong khi reader đang đọc | Điều kiện chờ của writer chỉ xét `writer` | Writer chờ khi `writer` **hoặc** `readers > 0` |
+| (Rust) test treo dù logic đúng | Giữ guard của `state` trong lúc gọi `wait_while` thứ hai | Mỗi hàm lấy `state.lock()` một lần, `wait_while` nhận và trả guard |
+
+## Bài tập mở rộng
+
+1. **Đo.** Viết chương trình `-O2`: 8 luồng, mỗi luồng 1 triệu lần đọc một số nguyên dưới khoá. So mutex thường, RW lock
+   của bạn và `pthread_rwlock_t`. Kết quả có khiến bạn bất ngờ không? Làm lại với phần đọc là chép một mảng 4 KB.
+2. **Khoá công bằng.** Thêm "vé": mỗi lần gọi `rdlock`/`wrlock` lấy một số thứ tự, và chỉ được vào khi tới lượt (reader
+   liên tiếp vào cùng nhau). Starvation còn không?
+3. **Nâng cấp khoá.** Thêm `rw_upgrade` (đang giữ khoá đọc thì xin lên khoá ghi). Vì sao hai luồng cùng upgrade sẽ
+   deadlock? Thư viện chuẩn của bạn xử lý chuyện này thế nào?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao wrlock tăng waiting_writers TRƯỚC vòng chờ, không phải sau?"
+  options={[
+    'Để test one_thread qua',
+    'Vì chính bộ đếm đó báo cho reader mới rằng có writer đang chờ; tăng sau vòng chờ thì trong suốt lúc chờ reader mới vẫn vào được và writer có thể chờ mãi',
+    'Vì pthread_cond_wait yêu cầu như vậy',
+  ]}
+  answer={1}
+>
+Đó là toàn bộ cơ chế ưu tiên writer: `waiting_writers > 0` nằm trong điều kiện chờ của reader.
+</Quiz>
+
+<Quiz
+  q="Khi writer nhả khoá và không còn writer nào chờ, tại sao broadcast(readers_ok) mà không signal?"
+  options={[
+    'broadcast nhanh hơn',
+    'Vì mọi reader đang chờ đều có thể vào cùng lúc; signal chỉ đánh thức một và những reader còn lại ngủ mãi dù không có gì cản',
+    'Vì signal không dùng được với nhiều condition variable',
+  ]}
+  answer={1}
+>
+Cùng bài học với `close` trong Lab 2.1: khi một thay đổi mở đường cho **nhiều** luồng, phải `broadcast`.
+</Quiz>

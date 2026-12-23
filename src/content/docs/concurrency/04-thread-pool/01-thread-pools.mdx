@@ -1,0 +1,202 @@
+---
+title: Thread pool, fork-join và future
+description: Vì sao không tạo một luồng cho mỗi việc; thread pool gồm hàng đợi việc và N worker; chọn số worker; chờ mọi việc xong bằng bộ đếm pending; việc sinh thêm việc; future và promise để lấy kết quả và lỗi; fork-join; tắt pool gọn gàng.
+sidebar:
+  order: 1
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import PoolFlow from '../../../../components/diagrams/concurrency/PoolFlow.astro';
+
+## Một luồng cho mỗi việc?
+
+Server nhận 10 000 request mỗi giây. Cách đơn giản nhất là tạo một luồng cho mỗi request rồi `join` (hoặc `detach`) nó.
+Cách này gãy vì ba lý do:
+
+- **Tạo luồng không rẻ.** Mỗi lần `pthread_create` là một system call, cấp stack (mặc định 8 MB bộ nhớ ảo trên Linux) và
+  cấu trúc dữ liệu trong kernel: vài chục micro giây. Với việc chỉ mất 50 µs, phần lớn thời gian là chi phí quản lý.
+- **Không có giới hạn.** Khi tải tăng vọt, số luồng tăng theo cho tới khi hết bộ nhớ hoặc chạm giới hạn của hệ điều hành.
+- **Quá nhiều luồng chạy làm chậm tất cả.** 4 lõi chạy 1 000 luồng nghĩa là chuyển ngữ cảnh liên tục và bộ nhớ đệm của
+  mỗi lõi bị xoá đi xoá lại.
+
+**Thread pool** giải cả ba: tạo sẵn N luồng (worker) một lần, rồi đưa **việc** (task, một hàm cùng tham số) vào một hàng
+đợi chung. Worker lấy việc, chạy, lấy việc tiếp. Số luồng cố định, chi phí tạo luồng chỉ trả một lần, và khi tải quá cao
+thì việc xếp hàng thay vì đè sập máy.
+
+<PoolFlow />
+
+## Bên trong một pool
+
+Một pool tối giản là Lab 2.1 cộng thêm một bộ đếm:
+
+```c
+struct pool {
+	pthread_mutex_t m;
+	pthread_cond_t has_work;  /* worker chờ: "có việc, hoặc đang tắt" */
+	pthread_cond_t all_done;  /* pool_wait chờ: "pending == 0" */
+	struct task *head, *tail; /* hàng đợi FIFO */
+	size_t pending;           /* việc đã nộp mà chưa xong: đang xếp hàng + đang chạy */
+	bool stopping;
+	pthread_t threads[64];
+	unsigned n;
+};
+```
+
+Vòng lặp của mỗi worker:
+
+```c
+pthread_mutex_lock(&p->m);
+for (;;) {
+	while (!p->head && !p->stopping)
+		pthread_cond_wait(&p->has_work, &p->m);
+	if (!p->head)
+		break;                      /* đang tắt và hàng đợi đã rỗng */
+	struct task *t = lấy_đầu_hàng_đợi(p);
+	pthread_mutex_unlock(&p->m);
+	t->fn(t->arg);                  /* chạy NGOÀI khoá */
+	free(t);
+	pthread_mutex_lock(&p->m);
+	if (--p->pending == 0)
+		pthread_cond_broadcast(&p->all_done);
+}
+pthread_mutex_unlock(&p->m);
+```
+
+Hai chi tiết quyết định pool đúng hay sai:
+
+1. **Chạy việc ngoài khoá.** Nếu worker giữ mutex trong lúc chạy việc, cả pool chỉ chạy được một việc mỗi lúc: bốn worker
+   mà như một.
+2. **`pending` giảm sau khi việc chạy xong**, không phải khi việc rời hàng đợi. Nếu không, `pool_wait` thấy hàng đợi rỗng và
+   trả về trong khi các worker vẫn đang chạy những việc cuối cùng. Người gọi đọc kết quả chưa được ghi: một data race mà
+   ThreadSanitizer bắt được.
+
+## Bao nhiêu worker?
+
+| Loại việc | Số worker hợp lý | Vì sao |
+| --- | --- | --- |
+| **Tốn CPU** (nén, mã hoá, xử lý ảnh) | Bằng số lõi (`nproc`, `std::thread::hardware_concurrency()`, `std::thread::available_parallelism()`) | Nhiều hơn chỉ thêm chuyển ngữ cảnh |
+| **Chờ I/O** (gọi database, HTTP, đọc file) | Nhiều hơn số lõi, theo tỷ lệ thời gian chờ | Luồng chờ I/O không dùng CPU; ước lượng: lõi × (1 + thời gian chờ / thời gian tính) |
+| **Trộn lẫn** | Hai pool riêng | Việc I/O chậm không chiếm hết worker của việc CPU |
+
+Với rất nhiều kết nối chờ I/O (hàng chục nghìn), người ta không dùng thêm luồng nữa mà chuyển sang I/O bất đồng bộ
+(`epoll`, `io_uring`, async/await): ít luồng, mỗi luồng phục vụ nhiều kết nối.
+
+## Lấy kết quả về: future và promise
+
+`pool_submit(fn, arg)` không trả gì. Muốn lấy kết quả, việc phải tự ghi vào đâu đó, và người gọi phải biết **khi nào** ghi
+xong. **Future** gói gọn chuyện này: `submit` trả về một vật "hứa sẽ có giá trị", gọi `get()` để chờ tới khi có.
+Nếu việc ném ngoại lệ, `get()` ném lại ngoại lệ đó ở luồng gọi.
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+C không có future sẵn. Cách thường gặp: mỗi việc nhận một con trỏ tới chỗ ghi kết quả, rồi người gọi `pool_wait`.
+`pool_wait` là điểm đồng bộ, nên mọi ghi của các việc được thấy sau khi nó trả về (Lab 4.1 kiểm tra đúng điều này).
+
+```c
+static long squares[1000];
+static void square(void *arg) { long i = (intptr_t)arg; squares[i] = i * i; }
+
+for (long i = 0; i < 1000; i++)
+	pool_submit(&p, square, (void *)(intptr_t)i);
+pool_wait(&p);          /* từ đây đọc squares[] an toàn */
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+template <typename F>
+auto submit(F f) -> std::future<std::invoke_result_t<F>>
+{
+	using R = std::invoke_result_t<F>;
+	auto task = std::make_shared<std::packaged_task<R()>>(std::move(f));
+	std::future<R> result = task->get_future();
+	enqueue([task] { (*task)(); });   // hàng đợi chứa std::function<void()>
+	return result;
+}
+
+auto f = pool.submit([] { return 6 * 7; });
+int x = f.get();                      // chờ, rồi 42 (hoặc ném lại ngoại lệ của việc)
+```
+
+`std::packaged_task` là promise và hàm gộp làm một: chạy hàm, ghi kết quả (hoặc ngoại lệ) vào future. Vì
+`std::function` cần đối tượng chép được mà `packaged_task` chỉ move được, ta bọc nó trong `shared_ptr`.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let (tx, rx) = std::sync::mpsc::channel();
+for i in 0..1000u64 {
+    let tx = tx.clone();
+    pool.execute(move || tx.send((i, i * i)).unwrap()).unwrap();
+}
+drop(tx);                              // còn lại chỉ các bản tx trong các việc
+let results: Vec<_> = rx.iter().collect(); // kết thúc khi mọi tx đã bị huỷ
+```
+
+Kênh (`mpsc::channel`) là cách tự nhiên trong Rust: mỗi việc gửi kết quả, luồng gọi nhận. Việc phải là
+`FnOnce() + Send + 'static`: `Send` vì nó sang luồng khác, `'static` vì pool có thể sống lâu hơn biến cục bộ của người gọi.
+Muốn mượn dữ liệu cục bộ thì dùng `std::thread::scope` (Lab 0.1) hoặc thư viện như `rayon`.
+
+</TabItem>
+</Tabs>
+
+## Fork-join: việc sinh thêm việc
+
+Nhiều thuật toán chia đôi bài toán (sắp xếp trộn, duyệt cây, tìm kiếm). Với pool, mỗi việc có thể `submit` thêm việc
+con. Khi đó `pool_wait` phải chờ **cả cây**, kể cả những việc được nộp **sau** khi `wait` đã bắt đầu. Với bộ đếm `pending`
+thì đúng một cách tự nhiên: việc cha chỉ giảm `pending` khi đã chạy xong, mà trước đó nó đã tăng `pending` cho các việc
+con, nên `pending` không về 0 giữa chừng.
+
+<Aside type="caution" title="Đừng chờ trong một việc">
+Một việc gọi `future.get()` để chờ việc con trong cùng pool có thể làm **cả pool deadlock**: nếu mọi worker đều đang chờ
+việc con, mà việc con nằm trong hàng đợi và không còn worker nào để chạy chúng. Pool fork-join thật (TBB, Rayon, Java
+`ForkJoinPool`) giải quyết bằng **work stealing**: luồng đang chờ thì tự chạy việc trong hàng đợi. Pool đơn giản thì
+tránh chờ bên trong việc.
+</Aside>
+
+## Tắt pool
+
+Thứ tự đúng giống hàng đợi ở Module 2: đặt `stopping = true` dưới khoá, **broadcast** `has_work` (mọi worker đang ngủ
+phải dậy xem), rồi `join` từng worker. Worker vẫn lấy việc cho tới khi hàng đợi rỗng, nên việc đã nộp không bị vứt.
+Trong C++ và Rust, việc này nằm trong destructor (`~ThreadPool`, `impl Drop`): pool ra khỏi phạm vi là tự tắt gọn.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một pool giảm pending ngay khi worker lấy việc ra khỏi hàng đợi. Test nào sẽ lộ lỗi?"
+  options={[
+    'Không test nào, vì tổng số việc vẫn đúng',
+    'Test kiểm tra wait chờ cả việc đang chạy: wait trả về khi hàng đợi rỗng nhưng việc cuối chưa xong, và kết quả đọc ra chưa có',
+    'Chỉ test về tắt pool',
+  ]}
+  answer={1}
+>
+Lab 4.1 đo đúng chuyện này: bốn việc mỗi việc ngủ 50 ms trên pool hai worker. Với lỗi này, `wait` trả về khi mới xong hai
+việc (`got 2, want 4`), và TSan báo data race trên mảng kết quả.
+</Quiz>
+
+<Quiz
+  q="Pool cho việc nén ảnh (tốn CPU) trên máy 8 lõi nên có bao nhiêu worker?"
+  options={['1', 'Khoảng 8, bằng số lõi', '1000, càng nhiều càng nhanh']}
+  answer={1}
+>
+Việc tốn CPU không chờ gì cả; nhiều worker hơn số lõi chỉ làm các luồng tranh nhau lõi. Việc chờ I/O thì khác: nhiều
+worker hơn giúp CPU không ngồi không.
+</Quiz>
+
+<Quiz
+  q="Pool 4 worker. Mỗi việc cha submit một việc con rồi gọi future.get() để chờ nó. Nộp 4 việc cha cùng lúc. Chuyện gì có thể xảy ra?"
+  options={[
+    'Chạy bình thường, chỉ chậm hơn',
+    'Treo: cả 4 worker đều bận chờ trong việc cha, còn 4 việc con nằm trong hàng đợi mà không còn worker nào chạy',
+    'Việc con chạy trên luồng của người gọi',
+  ]}
+  answer={1}
+>
+Đây là deadlock do cạn tài nguyên: vòng chờ là "việc cha chờ việc con, việc con chờ một worker rảnh, worker chờ việc cha
+xong". Work stealing hoặc không chờ bên trong việc sẽ phá vòng đó.
+</Quiz>

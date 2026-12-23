@@ -101,6 +101,12 @@ const conc: Mod[] = [
   { n: '00', dir: 'concurrency/00-threads', title: 'Luồng & data race', note: 'Histogram song song, ThreadSanitizer' },
   { n: '01', dir: 'concurrency/01-mutex', title: 'Mutex & bất biến', note: 'Chuyển tiền, thứ tự khoá, snapshot' },
   { n: '02', dir: 'concurrency/02-condvar', title: 'Condition variable', note: 'Blocking queue, đóng hàng đợi gọn' },
+  { n: '03', dir: 'concurrency/03-rwlock', title: 'Deadlock & RW lock', note: 'Coffman, reader-writer lock ưu tiên writer' },
+  { n: '04', dir: 'concurrency/04-thread-pool', title: 'Thread pool', note: 'Hàng đợi việc, future, fork-join' },
+  { n: '05', dir: 'concurrency/05-atomics', title: 'Atomics & memory order', note: 'Acquire/release, spinlock, seqlock' },
+  { n: '06', dir: 'concurrency/06-lock-free', title: 'Lock-free', note: 'CAS, Treiber stack, ABA' },
+  { n: '07', dir: 'concurrency/07-performance', title: 'Hiệu năng đa lõi', note: 'False sharing, sharded counter' },
+  { n: '08', dir: 'concurrency/08-capstone', title: 'Capstone: cache', note: 'Shard, single flight, tải ngoài khoá' },
 ];
 
 const zh: Mod[] = [
@@ -609,7 +615,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
             </a>
             <a class="card card--conc" href={url('concurrency')} data-reveal data-labs={JSON.stringify(concT.labIds)}>
               <div class="card__head">
-                <span class="card__k">Track 07 · {concT.mods.length}/9 module</span>
+                <span class="card__k">Track 07 · {concT.mods.length} module</span>
                 <h3>Concurrency: lập trình đồng thời</h3>
                 <p>
                   Luồng, mutex, condition variable, rồi atomics và lock-free, bằng C, C++17 và Rust. Mọi lab chạy dưới ThreadSanitizer: một data race là lab fail, kể cả khi kết quả tình cờ đúng. Deadlock thì có watchdog.

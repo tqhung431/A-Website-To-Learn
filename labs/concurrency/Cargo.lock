@@ -17,7 +17,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "conc-cache"
+version = "0.1.0"
+dependencies = [
+ "labtest",
+]
+
+[[package]]
 name = "conc-histogram"
+version = "0.1.0"
+dependencies = [
+ "labtest",
+]
+
+[[package]]
+name = "conc-lockfree-stack"
+version = "0.1.0"
+dependencies = [
+ "labtest",
+]
+
+[[package]]
+name = "conc-rwlock"
+version = "0.1.0"
+dependencies = [
+ "labtest",
+]
+
+[[package]]
+name = "conc-sharded-counter"
+version = "0.1.0"
+dependencies = [
+ "labtest",
+]
+
+[[package]]
+name = "conc-spin-seqlock"
+version = "0.1.0"
+dependencies = [
+ "labtest",
+]
+
+[[package]]
+name = "conc-thread-pool"
 version = "0.1.0"
 dependencies = [
  "labtest",

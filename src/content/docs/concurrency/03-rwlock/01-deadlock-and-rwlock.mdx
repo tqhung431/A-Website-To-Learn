@@ -1,0 +1,187 @@
+---
+title: Deadlock, starvation và reader-writer lock
+description: Bốn điều kiện Coffman và cách phá từng điều kiện; livelock và starvation; try_lock và timeout; reader-writer lock cho dữ liệu đọc nhiều ghi ít, chính sách ưu tiên reader hay writer; std::shared_mutex và std::sync::RwLock.
+sidebar:
+  order: 1
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import RwPolicy from '../../../../components/diagrams/concurrency/RwPolicy.astro';
+
+## Deadlock: bốn điều kiện
+
+Ở [Module 1](../../01-mutex/01-mutex-invariants/) bạn đã gặp deadlock khi hai lần chuyển tiền khoá hai tài khoản theo
+thứ tự ngược nhau. Năm 1971, Coffman và cộng sự chỉ ra rằng deadlock chỉ xảy ra khi **cả bốn** điều kiện sau cùng đúng.
+Phá được **một** là đủ:
+
+| Điều kiện | Nghĩa là | Cách phá |
+| --- | --- | --- |
+| **Loại trừ lẫn nhau** | Tài nguyên chỉ một luồng giữ được mỗi lúc | Dùng dữ liệu không cần khoá: bất biến (immutable), bản sao riêng mỗi luồng, atomic (Module 5–6) |
+| **Giữ và chờ** | Luồng đang giữ một khoá thì đi chờ khoá khác | Lấy mọi khoá **cùng lúc** (`std::scoped_lock(a, b)`), hoặc nhả hết trước khi chờ |
+| **Không cướp được** | Không ai lấy được khoá khỏi tay luồng đang giữ | `try_lock`: không được thì **tự nhả** những gì đang giữ và thử lại sau |
+| **Chờ vòng tròn** | T1 chờ T2, T2 chờ ... chờ T1 | Một **thứ tự khoá toàn cục**: mọi luồng lấy khoá theo cùng thứ tự (Lab 1.1) |
+
+Trong thực tế, thứ tự khoá là cách phổ biến nhất. Khó là ở chỗ giữ được thứ tự đó khi code lớn lên: một hàm gọi callback
+trong lúc đang giữ khoá, callback lại lấy một khoá khác, và thứ tự bị đảo mà không ai thấy. Hai thói quen giúp nhiều:
+
+- **Không gọi code lạ khi đang giữ khoá** (callback, hàm ảo, hàm của module khác). Chép dữ liệu cần thiết ra, nhả khoá,
+  rồi mới gọi.
+- **Giữ khoá ngắn nhất có thể.** Không đọc file, không gửi mạng, không `sleep` trong critical section.
+
+ThreadSanitizer giúp phần còn lại: nó ghi nhớ thứ tự mọi cặp khoá từng được lấy và báo **lock-order-inversion** ngay khi
+thấy hai thứ tự ngược nhau, kể cả khi lần chạy đó chưa treo. Lab 1.1 cho bạn thấy điều này.
+
+## `try_lock` và timeout
+
+Đôi khi không có thứ tự tự nhiên (hai đối tượng bất kỳ người dùng chọn), hoặc bạn không muốn chờ mãi. Khi đó dùng
+`try_lock`: lấy khoá thứ nhất, **thử** khoá thứ hai; không được thì nhả khoá thứ nhất, chờ một chút và làm lại.
+
+```c
+for (;;) {
+	pthread_mutex_lock(&a->m);
+	if (pthread_mutex_trylock(&b->m) == 0)
+		break;                      /* có cả hai */
+	pthread_mutex_unlock(&a->m);   /* không giữ gì trong lúc chờ: không thể có vòng */
+	sched_yield();                 /* hoặc ngủ một khoảng ngẫu nhiên */
+}
+```
+
+`std::lock(a, b)` và `std::scoped_lock` trong C++ làm đúng việc này cho bạn. Còn `pthread_mutex_timedlock` hay
+`std::timed_mutex::try_lock_for` thì đặt giới hạn thời gian. Hết giờ thì báo lỗi lên trên thay vì treo im lặng, rất có ích
+cho server.
+
+## Livelock và starvation
+
+Phá deadlock bằng `try_lock` có thể đẻ ra lỗi khác:
+
+- **Livelock**: các luồng không ngủ, vẫn chạy, nhưng không ai tiến được. Hai luồng cùng khoá `a`, cùng thử `b` thất bại,
+  cùng nhả, cùng thử lại ... đúng nhịp với nhau mãi. Giống hai người tránh nhau trên hành lang, cùng bước sang trái rồi
+  cùng bước sang phải. Cách chữa: chờ một khoảng **ngẫu nhiên** trước khi thử lại (như backoff trong
+  [System design Module 3](../../../system-design/03-resilience/01-resilience/)).
+- **Starvation** (bỏ đói): hệ thống vẫn tiến, nhưng **một** luồng mãi không được phục vụ, vì luôn có người khác giành
+  trước. Mutex của pthread và của C++ không hứa công bằng. Ví dụ kinh điển nằm ngay dưới đây: reader-writer lock.
+
+## Reader-writer lock
+
+Nhiều dữ liệu được **đọc** thường xuyên và **ghi** hiếm: bảng cấu hình, bảng định tuyến, danh sách người dùng đang trực
+tuyến, cache DNS. Mutex thường bắt các reader xếp hàng từng người dù họ không hề xung đột. **Reader-writer lock**
+(RW lock, shared mutex) có hai chế độ:
+
+| Chế độ | Ai giữ được cùng lúc | Dùng khi |
+| --- | --- | --- |
+| **Đọc** (shared) | Bao nhiêu reader cũng được, nhưng không writer nào | Chỉ đọc dữ liệu |
+| **Ghi** (exclusive) | Một writer, và không reader nào | Sửa dữ liệu |
+
+Bên trong, một RW lock đơn giản chỉ là một mutex, hai condition variable và vài bộ đếm:
+
+```c
+struct rwlock {
+	pthread_mutex_t m;
+	pthread_cond_t readers_ok, writer_ok;
+	int readers;           /* số reader đang giữ */
+	int waiting_writers;   /* số writer đang chờ */
+	bool writer;           /* có writer đang giữ */
+};
+```
+
+Câu hỏi thiết kế thật nằm ở **chính sách**: một reader mới đến trong lúc đang có writer **chờ** thì sao?
+
+<RwPolicy />
+
+- **Ưu tiên reader**: reader mới vào ngay (vì không xung đột với các reader đang giữ). Thông lượng đọc cao nhất, nhưng nếu
+  reader đến liên tục, số reader không bao giờ về 0 và writer **chờ mãi**.
+- **Ưu tiên writer**: khi có writer đang chờ, reader mới cũng phải chờ. Writer vào ngay khi reader cuối cùng ra. Đổi lại,
+  nếu writer đến liên tục thì reader bị bỏ đói.
+- **Công bằng (FIFO)**: phục vụ theo thứ tự đến. Phức tạp hơn, cần một hàng đợi vé.
+
+Lab 3.1 viết bản ưu tiên writer: điều kiện chờ của reader là `writer || waiting_writers > 0`.
+
+## Trong thư viện chuẩn
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+pthread_rwlock_t lock = PTHREAD_RWLOCK_INITIALIZER;
+pthread_rwlock_rdlock(&lock);  /* ... đọc ... */  pthread_rwlock_unlock(&lock);
+pthread_rwlock_wrlock(&lock);  /* ... ghi ... */  pthread_rwlock_unlock(&lock);
+```
+
+Chính sách mặc định của glibc là **ưu tiên reader**. Muốn ưu tiên writer phải đặt thuộc tính riêng của glibc
+(`pthread_rwlockattr_setkind_np` với `PTHREAD_RWLOCK_PREFER_WRITER_NONRECURSIVE_NP`).
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+#include <shared_mutex>
+mutable std::shared_mutex m_;
+Config get() const { std::shared_lock lk(m_); return config_; }       // đọc
+void set(Config c) { std::unique_lock lk(m_); config_ = std::move(c); } // ghi
+```
+
+`std::shared_mutex` (C++17) không quy định chính sách; thực tế phụ thuộc vào thư viện và hệ điều hành.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use std::sync::RwLock;
+let config = RwLock::new(Config::default());
+let snapshot = config.read().unwrap().clone();   // nhiều luồng read() cùng lúc được
+*config.write().unwrap() = new_config;           // write() một mình
+```
+
+Tài liệu của `std::sync::RwLock` nói rõ chính sách phụ thuộc hệ điều hành; trên Linux hiện nay nó ưu tiên writer.
+
+</TabItem>
+</Tabs>
+
+<Aside type="caution" title="RW lock không phải lúc nào cũng nhanh hơn mutex">
+RW lock tốn hơn mutex ở mỗi lần lấy và nhả, vì phải cập nhật bộ đếm reader dùng chung. Khi critical section rất ngắn
+(đọc một số nguyên), chính bộ đếm đó trở thành điểm tranh chấp và RW lock có thể **chậm hơn** mutex. Nó chỉ đáng giá khi
+phần đọc đủ dài (duyệt một bảng, sao chép một cấu trúc). Còn khi ghi cực hiếm và đọc cực nhiều thì seqlock
+([Module 5](../../05-atomics/01-memory-order/)) hay RCU, nơi reader không ghi gì vào bộ nhớ chung, tốt hơn. Luôn đo
+([Module 7](../../07-performance/01-caches-and-false-sharing/)).
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn dùng một thứ tự khoá toàn cục cho mọi mutex trong chương trình. Điều kiện Coffman nào bị phá?"
+  options={[
+    'Loại trừ lẫn nhau',
+    'Giữ và chờ',
+    'Chờ vòng tròn: khi mọi luồng lấy khoá theo cùng thứ tự, không thể có vòng T1 chờ T2 chờ ... chờ T1',
+  ]}
+  answer={2}
+>
+Luồng vẫn giữ khoá này trong lúc chờ khoá kia (giữ và chờ vẫn đúng), nhưng mọi mũi tên "chờ" đều đi từ khoá nhỏ sang khoá
+lớn hơn, nên không thể khép thành vòng.
+</Quiz>
+
+<Quiz
+  q="Hai luồng dùng vòng lock(a); try_lock(b) thất bại thì unlock(a) và thử lại ngay. CPU 100% nhưng không luồng nào xong. Đây là gì?"
+  options={[
+    'Deadlock',
+    'Livelock: các luồng vẫn chạy nhưng nhường nhau đúng nhịp mãi; thêm chờ ngẫu nhiên trước khi thử lại để phá nhịp',
+    'Data race',
+  ]}
+  answer={1}
+>
+Deadlock thì các luồng ngủ, CPU về 0. Livelock thì ngược lại: bận rộn mà vô ích.
+</Quiz>
+
+<Quiz
+  q="Một RW lock ưu tiên reader bảo vệ bảng cấu hình. 50 luồng đọc liên tục, mỗi 10 phút có một lần ghi. Rủi ro là gì?"
+  options={[
+    'Reader đọc phải dữ liệu ghi dở',
+    'Writer có thể chờ rất lâu hoặc mãi mãi, vì luôn còn ít nhất một reader đang giữ khoá',
+    'Deadlock giữa các reader',
+  ]}
+  answer={1}
+>
+Starvation, không phải lỗi dữ liệu. Ưu tiên writer (như Lab 3.1) chặn reader mới khi có writer chờ, nên số reader giảm
+dần về 0 và writer vào được.
+</Quiz>

@@ -1,0 +1,38 @@
+---
+// Concurrency Module 3: writer preference in a reader-writer lock.
+import Figure from '../Figure.astro';
+---
+<Figure id="conc-rw" w={720} h={300}
+  title="Reader-writer lock ưu tiên writer"
+  desc="Trục thời gian. R1 và R2 cùng giữ khoá đọc. Writer W đến và phải chờ vì còn reader. R3 đến sau W: với khoá ưu tiên reader, R3 vào ngay và W tiếp tục chờ, nếu reader đến liên tục thì W chờ mãi (starvation). Với khoá ưu tiên writer, R3 phải chờ sau W; khi R1 và R2 nhả khoá, W vào một mình, rồi khi W nhả thì mọi reader đang chờ cùng vào."
+  caption="Ưu tiên reader: thông lượng đọc cao, nhưng writer có thể chờ mãi. Ưu tiên writer: reader mới xếp hàng sau writer đang chờ, nên writer không bị bỏ đói.">
+  <text class="t-b" x="20" y="26">Ưu tiên writer (Lab 3.1)</text>
+  <line class="grid" x1="90" y1="44" x2="90" y2="230" />
+  <text class="t-sm t-muted" x="20" y="72">R1</text>
+  <rect class="bx-ok" x="100" y="56" width="220" height="24" rx="4" />
+  <text class="t-sm t-mid" x="210" y="73">đọc</text>
+  <text class="t-sm t-muted" x="20" y="108">R2</text>
+  <rect class="bx-ok" x="130" y="92" width="190" height="24" rx="4" />
+  <text class="t-sm t-mid" x="225" y="109">đọc</text>
+  <text class="t-sm t-muted" x="20" y="144">W</text>
+  <rect class="bx-ghost dash" x="200" y="128" width="120" height="24" rx="4" />
+  <text class="t-sm t-mid t-muted" x="260" y="145">chờ reader ra</text>
+  <rect class="bx-acc" x="320" y="128" width="130" height="24" rx="4" />
+  <text class="t-sm t-mid" x="385" y="145">ghi một mình</text>
+  <text class="t-sm t-muted" x="20" y="180">R3</text>
+  <rect class="bx-ghost dash" x="250" y="164" width="200" height="24" rx="4" />
+  <text class="t-sm t-mid t-muted" x="350" y="181">chờ: đã có writer đang chờ</text>
+  <rect class="bx-ok" x="450" y="164" width="120" height="24" rx="4" />
+  <text class="t-sm t-mid" x="510" y="181">đọc</text>
+  <text class="t-sm t-muted" x="20" y="216">R4</text>
+  <rect class="bx-ghost dash" x="400" y="200" width="50" height="24" rx="4" />
+  <rect class="bx-ok" x="450" y="200" width="150" height="24" rx="4" />
+  <text class="t-sm t-mid" x="525" y="217">đọc cùng R3</text>
+  <line class="ln-acc" x1="450" y1="130" x2="450" y2="236" />
+  <text class="t-sm t-acc t-mid" x="450" y="252">W nhả: broadcast readers_ok</text>
+  <line class="ln" x1="100" y1="270" x2="690" y2="270" marker-end="url(#conc-rw-arr)" />
+  <text class="t-sm t-muted t-end" x="690" y="290">thời gian</text>
+  <text class="t-sm t-bad" x="470" y="72">Ưu tiên reader: R3, R4 vào ngay,</text>
+  <text class="t-sm t-bad" x="470" y="90">W chờ tới khi KHÔNG còn reader nào:</text>
+  <text class="t-sm t-bad" x="470" y="108">reader đến liên tục thì W chờ mãi.</text>
+</Figure>

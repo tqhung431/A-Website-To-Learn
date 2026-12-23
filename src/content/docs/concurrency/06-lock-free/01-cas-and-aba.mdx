@@ -1,0 +1,213 @@
+---
+title: Compare-and-swap, lock-free và vấn đề ABA
+description: Compare-and-swap và vòng thử lại; lock-free, wait-free nghĩa là gì; Treiber stack; vấn đề ABA và cách chặn bằng tag; thu hồi bộ nhớ với hazard pointer và epoch; hàng đợi MPMC có giới hạn kiểu Vyukov; khi nào không nên dùng lock-free.
+sidebar:
+  order: 1
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import Aba from '../../../../components/diagrams/concurrency/Aba.astro';
+
+## Compare-and-swap
+
+`fetch_add` chỉ làm được một phép tính cố định. Muốn sửa một biến chung theo cách bất kỳ (đổi con trỏ đầu danh sách,
+cập nhật giá trị lớn nhất) mà không dùng khoá, ta cần **compare-and-swap** (CAS):
+
+```c
+/* Một lệnh không thể chen ngang. Nếu *obj == *expected thì ghi desired và trả true.
+ * Nếu không, chép giá trị hiện tại vào *expected và trả false. */
+bool atomic_compare_exchange_weak(_Atomic T *obj, T *expected, T desired);
+```
+
+Mọi thuật toán không khoá đều theo cùng một khuôn: **đọc, tính, CAS, thua thì làm lại**.
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+/* cập nhật giá trị lớn nhất mà không khoá */
+long old = atomic_load_explicit(&max, memory_order_relaxed);
+while (v > old &&
+       !atomic_compare_exchange_weak_explicit(&max, &old, v, memory_order_relaxed, memory_order_relaxed))
+	;   /* thua: old đã là giá trị mới nhất, kiểm tra lại v > old */
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+long old = max.load(std::memory_order_relaxed);
+while (v > old && !max.compare_exchange_weak(old, v, std::memory_order_relaxed))
+	;
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+// fetch_update gói sẵn vòng CAS; ở đây viết tay cho thấy khuôn
+let mut old = max.load(Relaxed);
+while v > old {
+    match max.compare_exchange_weak(old, v, Relaxed, Relaxed) {
+        Ok(_) => break,
+        Err(cur) => old = cur, // thua: thử lại với giá trị mới
+    }
+}
+```
+
+</TabItem>
+</Tabs>
+
+`weak` được phép thất bại "giả" dù giá trị bằng nhau (trên ARM, CAS được làm bằng cặp lệnh LL/SC và có thể bị ngắt quãng).
+Trong vòng lặp thì không sao, và nó rẻ hơn `strong`. Dùng `strong` khi không có vòng lặp.
+
+## Lock-free nghĩa là gì?
+
+| Mức | Hứa gì |
+| --- | --- |
+| **Có khoá** (blocking) | Một luồng giữ khoá bị tạm dừng thì mọi luồng khác chờ theo |
+| **Lock-free** | Dù luồng nào bị dừng ở đâu, **ít nhất một** luồng vẫn tiến được: CAS của ai đó luôn thắng |
+| **Wait-free** | **Mọi** luồng xong trong một số bước có giới hạn, không ai thua mãi |
+
+Lock-free **không** có nghĩa là nhanh hơn. Một mutex không bị tranh chấp chỉ tốn một lệnh atomic. Cái lock-free mua được
+là **tiến độ**: không deadlock, không đảo ưu tiên (luồng ưu tiên thấp giữ khoá chặn luồng ưu tiên cao), dùng được trong
+trình xử lý tín hiệu hay ngắt (nơi không được chờ khoá). Đổi lại là code khó viết, khó kiểm chứng hơn rất nhiều.
+
+## Treiber stack
+
+Stack không khoá kinh điển (R. K. Treiber, 1986): danh sách liên kết, chỉ có một biến chung là `head`.
+
+```c
+void push(node *n) {
+	node *old = load(head);
+	do {
+		n->next = old;                           /* chuẩn bị: nút mới trỏ vào đỉnh cũ */
+	} while (!CAS(&head, &old, n));              /* đỉnh vẫn là old? thì n là đỉnh mới */
+}
+
+node *pop(void) {
+	node *old = load(head);
+	while (old && !CAS(&head, &old, old->next))  /* đỉnh vẫn là old? thì next là đỉnh mới */
+		;
+	return old;
+}
+```
+
+Memory order: `push` thắng CAS bằng **release** (ai `pop` được nút này thì thấy `n->next` và nội dung nút), `pop` đọc
+`head` và CAS bằng **acquire**.
+
+## Vấn đề ABA
+
+`pop` có một lỗi tinh vi. Giữa lúc đọc `old->next` và lúc CAS, các luồng khác có thể thay đổi stack rồi đưa **đúng nút
+`old`** trở lại đỉnh. CAS chỉ so sánh giá trị, nên nó thấy "vẫn là A" và thành công, với một `next` đã cũ.
+
+<Aba />
+
+Kết quả: một nút đang có chủ lại nằm trên stack, nút khác bị mất, hai luồng cùng `pop` ra một nút. Trong code có `free`,
+`old->next` còn có thể đọc vào bộ nhớ đã giải phóng.
+
+**Cách chặn phổ biến: tag (version counter).** Gói `head` cùng một bộ đếm tăng sau **mỗi** lần thay đổi, và CAS cả hai
+trong một lệnh. Lab 6.1 dùng chỉ số nút 32 bit cộng tag 32 bit trong một từ 64 bit:
+
+```c
+head = (tag << 32) | (index + 1);   /* index + 1 để 0 nghĩa là rỗng */
+new  = lfs_pack(lfs_tag(old) + 1, nxt);
+```
+
+Đỉnh đã đi một vòng A → B → A thì chỉ số giống nhưng tag khác, nên CAS thất bại. Với con trỏ 64 bit thật, cần CAS hai từ
+(`cmpxchg16b` trên x86-64) hoặc giấu tag trong các bit không dùng của con trỏ.
+
+## Thu hồi bộ nhớ: phần khó thật sự
+
+Tag chặn ABA, nhưng nếu các nút là bộ nhớ `malloc`, vẫn còn một câu hỏi: **khi nào được `free` một nút đã pop?** Một luồng
+khác có thể vừa đọc con trỏ tới nó và sắp đọc `->next`. Lab 6.1 né câu hỏi này bằng một **pool nút cố định** (chỉ số trong
+một mảng, không bao giờ giải phóng), cách rất phổ biến trong firmware và driver. Với bộ nhớ động có ba hướng chính:
+
+- **Hazard pointer**: mỗi luồng công bố "tôi đang đọc nút này"; chỉ `free` nút không ai công bố.
+- **Epoch-based reclamation** (crate `crossbeam-epoch` trong Rust): nút bị loại được giữ lại tới khi mọi luồng đã qua một
+  "kỷ nguyên" mới.
+- **RCU** (Linux kernel): reader không ghi gì; writer chờ mọi reader đang chạy ra hết rồi mới giải phóng.
+
+Java và Go có garbage collector, nên vấn đề này (và phần lớn ABA với con trỏ) biến mất: một nút còn được tham chiếu thì
+không bị tái sử dụng.
+
+## Hàng đợi MPMC có giới hạn
+
+Stack chỉ có một điểm tranh chấp. Hàng đợi có hai (đầu và cuối) và khó hơn nhiều. Thiết kế được dùng rộng rãi nhất cho
+hàng đợi có giới hạn, nhiều producer nhiều consumer, là của Dmitry Vyukov: một mảng vòng, mỗi ô có **số thứ tự riêng**.
+
+```c
+struct cell { _Atomic size_t seq; T data; };
+/* khởi tạo: cell[i].seq = i; enq_pos = deq_pos = 0; dung lượng là luỹ thừa của 2 */
+
+bool enqueue(T x) {
+	size_t pos = load(enq_pos, relaxed);
+	struct cell *c;
+	for (;;) {
+		c = &buf[pos & mask];
+		intptr_t dif = (intptr_t)load(c->seq, acquire) - (intptr_t)pos;
+		if (dif == 0 && CAS(&enq_pos, &pos, pos + 1, relaxed))
+			break;                      /* ô trống và mình giành được vị trí pos */
+		else if (dif < 0)
+			return false;               /* ô vẫn chứa phần tử của vòng trước: đầy */
+		else if (dif > 0)
+			pos = load(enq_pos, relaxed);   /* có producer khác đi trước, đọc lại */
+	}
+	c->data = x;
+	store(c->seq, pos + 1, release);    /* công bố: ô có dữ liệu cho consumer ở vị trí pos */
+	return true;
+}
+/* dequeue đối xứng: chờ seq == pos + 1, đọc data, rồi ghi seq = pos + mask + 1 (trống cho vòng sau) */
+```
+
+Mỗi producer chỉ tranh nhau một lần CAS trên `enq_pos`; dữ liệu được ghi **sau** khi đã giành được ô, và `seq` của ô là
+"cờ release" cho đúng một consumer. Lab 2.2 của [DSA](../../../dsa/02-stack-queue/03-lab-ring-buffer/) là trường hợp đơn
+giản nhất của ý tưởng này: một producer, một consumer, không cần CAS.
+
+<Aside type="tip" title="Dùng thư viện">
+Trong code sản phẩm, gần như không bao giờ nên tự viết cấu trúc lock-free. Dùng `crossbeam` (Rust), `folly` hay
+`moodycamel::ConcurrentQueue` (C++), `liblfds` hoặc `ck` (C), hay `java.util.concurrent`. Viết một lần trong lab để hiểu
+vì sao chúng khó, và đọc được code của chúng.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một thuật toán dùng CAS trong vòng lặp. Một luồng bị hệ điều hành tạm dừng giữa chừng 1 giây. Với thuật toán lock-free, các luồng khác thì sao?"
+  options={[
+    'Chờ luồng đó chạy lại, như với mutex',
+    'Vẫn tiến được: luồng bị dừng không giữ gì; CAS của nó sẽ thất bại khi chạy lại và nó thử lại',
+    'Tất cả CAS đều thất bại trong 1 giây đó',
+  ]}
+  answer={1}
+>
+Đó là định nghĩa lock-free: không trạng thái trung gian nào bắt người khác phải chờ. Với mutex, luồng bị dừng trong lúc
+giữ khoá chặn mọi người.
+</Quiz>
+
+<Quiz
+  q="Treiber stack dùng con trỏ, không tag, và luôn free nút đã pop. Vì sao ABA nguy hiểm hơn ở đây?"
+  options={[
+    'Vì free chậm',
+    'Vì malloc rất hay trả lại đúng địa chỉ vừa free cho nút mới: một nút "khác" có cùng địa chỉ làm CAS thành công, và old->next có thể là bộ nhớ đã giải phóng',
+    'Vì không thể CAS con trỏ',
+  ]}
+  answer={1}
+>
+Bộ cấp phát tái sử dụng địa chỉ là chuyện thường ngày. Đó là lý do cấu trúc lock-free cần cả cách chặn ABA lẫn cách thu
+hồi bộ nhớ an toàn.
+</Quiz>
+
+<Quiz
+  q="Bạn cần một hàng đợi giữa 4 luồng mạng và 8 luồng xử lý trong một server bình thường. Lựa chọn hợp lý đầu tiên là gì?"
+  options={[
+    'Tự viết hàng đợi lock-free cho nhanh',
+    'Một blocking queue có mutex (Lab 2.1) hoặc hàng đợi của thư viện; chỉ đổi sang lock-free nếu đo thấy khoá thật sự là nút cổ chai',
+    'Không dùng hàng đợi',
+  ]}
+  answer={1}
+>
+Mutex đúng ngay từ đầu, dễ kiểm chứng, và thường đủ nhanh. Lock-free là tối ưu hoá, và mọi tối ưu hoá bắt đầu bằng đo đạc
+(Module 7).
+</Quiz>

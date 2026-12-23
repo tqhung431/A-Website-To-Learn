@@ -1,0 +1,162 @@
+---
+title: Hiệu năng đa lõi — cache line, false sharing, tranh chấp
+description: Bộ nhớ đệm và cache line; giao thức nhất quán cache; vì sao một biến atomic chung không mở rộng được; false sharing và cách đệm; sharded counter; tranh chấp khoá; luật Amdahl; đo hiệu năng đồng thời cho đúng.
+sidebar:
+  order: 1
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import FalseSharing from '../../../../components/diagrams/concurrency/FalseSharing.astro';
+
+## Thêm luồng mà không nhanh hơn
+
+Bạn chia việc cho 8 luồng trên máy 8 lõi, và chương trình chậm hơn bản một luồng. Chuyện này phổ biến hơn bạn nghĩ, và
+gần như luôn do một trong ba lý do: các luồng **tranh nhau một khoá**, **tranh nhau một cache line**, hoặc phần việc
+**không song song được** quá lớn. Module này giúp bạn nhận ra và sửa từng loại.
+
+## Cache line và tính nhất quán
+
+CPU không đọc từng byte từ RAM. Nó đọc từng khối 64 byte (trên x86 và phần lớn ARM), gọi là **cache line**, vào bộ nhớ
+đệm L1 riêng của mỗi lõi. Đọc L1 mất khoảng 1 ns; đọc RAM mất khoảng 100 ns.
+
+Khi nhiều lõi cùng giữ bản sao một cache line, phần cứng phải giữ cho chúng **nhất quán**. Giao thức MESI (và các biến
+thể) cho mỗi line một trạng thái trong mỗi cache:
+
+- Nhiều lõi cùng **đọc**: mỗi lõi giữ một bản sao (*Shared*). Nhanh, không ai làm phiền ai.
+- Một lõi **ghi**: nó phải giữ line **độc quyền** (*Modified*). Bản sao ở mọi lõi khác bị huỷ. Lần sau lõi khác đọc hay ghi
+  line đó, nó phải lấy lại từ lõi đang giữ: mất vài chục tới hơn trăm nano giây.
+
+Hệ quả: một biến bị **nhiều lõi ghi** liên tục là một nút cổ chai, kể cả khi mỗi lần ghi là một `fetch_add` "không khoá".
+Cache line chỉ ở một lõi mỗi lúc, nên các lần ghi thực chất xếp hàng từng cái một.
+
+## False sharing
+
+Tệ hơn nữa: hai luồng ghi vào hai biến **khác nhau** nhưng nằm chung một cache line. Không có dữ liệu nào được chia sẻ,
+nhưng cache line vẫn nhảy qua lại như thể có. Đó là **false sharing**.
+
+<FalseSharing />
+
+Số liệu trên là của `make bench` trong Lab 7.1. Bốn luồng, mỗi luồng cộng vào **ô riêng** của mình, nhưng 8 ô nằm sát nhau
+trong một mảng `uint64_t[8]`: chậm gần bằng bốn luồng cùng cộng vào **một** biến. Đệm mỗi ô thành 64 byte thì nhanh hơn
+4 lần.
+
+Cách sửa là căn và đệm:
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+struct shard {
+	_Alignas(64) _Atomic uint64_t value;   /* sizeof(struct shard) cũng thành 64 */
+};
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+struct alignas(64) Shard {
+	std::atomic<std::uint64_t> value{ 0 };
+};
+// C++17 có std::hardware_destructive_interference_size trong <new>, nhưng GCC cảnh báo khi
+// dùng nó trong header (giá trị có thể khác giữa các cờ biên dịch); nhiều dự án ghi thẳng 64.
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+#[repr(align(64))]
+struct Shard {
+    value: AtomicU64,
+}
+// crossbeam_utils::CachePadded<T> làm đúng việc này (128 byte trên x86-64 và aarch64)
+```
+
+</TabItem>
+</Tabs>
+
+<Aside type="note" title="64 hay 128?">
+Một số CPU Intel nạp cache line theo **cặp** (bộ prefetch "adjacent line"), và Apple M-series dùng line 128 byte. Vì vậy
+`crossbeam` và Folly đệm 128 byte trên các nền đó. Lab dùng 64 cho đơn giản; khi tối ưu thật, đo cả hai.
+</Aside>
+
+False sharing hay nấp ở những chỗ không ai để ý: mảng kết quả `results[thread_id]` mà mỗi luồng cập nhật trong vòng lặp,
+hai mutex nằm cạnh nhau trong một struct, bộ đếm `head` và `tail` của một ring buffer (producer ghi `tail`, consumer ghi
+`head`). Cách chữa ở Lab 0.1 (mỗi luồng tích luỹ vào biến **cục bộ**, chỉ ghi vào mảng chung một lần ở cuối) là cách tốt
+nhất khi làm được.
+
+## Sharded counter
+
+Nhiều luồng cộng, ít luồng đọc: số request, số byte đã gửi, số lỗi. Thay vì một atomic chung:
+
+- **Cộng**: vào shard của mình (`shard[thread_id % N]`), một `fetch_add` relaxed trên một cache line mà gần như chỉ mình
+  dùng.
+- **Đọc**: cộng tất cả các shard. Chậm hơn và không phải "ảnh chụp tức thời": trong lúc cộng, các shard vẫn đang tăng.
+  Kết quả nằm giữa giá trị lúc bắt đầu đọc và lúc đọc xong, đủ tốt cho thống kê.
+
+Linux dùng ý tưởng này ở khắp nơi (*per-CPU counters*), và Java có sẵn `LongAdder`.
+
+## Tranh chấp khoá
+
+Một mutex chỉ chậm khi bị **tranh chấp**: không ai tranh thì lấy và nhả chỉ tốn vài chục nano giây. Khi tranh chấp cao,
+các luồng phải ngủ và được đánh thức, mỗi lần vài micro giây. Thứ tự ưu tiên khi sửa:
+
+1. **Giữ khoá ngắn hơn**: chuẩn bị ngoài khoá, chỉ vào khoá để sửa trạng thái (như `pool_submit` ở Lab 4.1).
+2. **Chia khoá**: một khoá cho mỗi phần dữ liệu thay vì một khoá cho tất cả (mỗi tài khoản ở Lab 1.1, mỗi shard ở Lab 8.1).
+3. **Bớt chia sẻ**: dữ liệu riêng mỗi luồng, gộp lại ở cuối.
+4. Chỉ sau đó mới tính tới RW lock, atomic hay lock-free.
+
+## Luật Amdahl
+
+Nếu một phần `s` của chương trình không song song được, thì với `N` lõi, tốc độ tăng tối đa là `1 / (s + (1 − s) / N)`.
+Với 10% phải chạy tuần tự, 8 lõi chỉ cho tối đa 4,7 lần; vô hạn lõi cũng chỉ 10 lần. Một khoá tranh chấp chính là "phần
+tuần tự": mọi luồng đi qua nó từng người một.
+
+## Đo cho đúng
+
+- **Build tối ưu** (`-O2`, `cargo build --release`), **không** sanitizer: TSan làm chậm 5 tới 15 lần, và làm chậm không
+  đều.
+- **Đo nhiều lần** và nhìn cả độ dao động, không chỉ trung bình. Máy ảo và laptop có tần số CPU thay đổi.
+- **Thay đổi số luồng** 1, 2, 4, 8: đường cong cho biết nhiều hơn một con số.
+- **Profiler**: `perf stat -e cache-misses` và `perf c2c` (Linux) tìm thẳng cache line bị tranh chấp; `perf record` và
+  flamegraph cho biết thời gian đi đâu.
+- Cẩn thận với compiler: một vòng lặp mà kết quả không được dùng có thể bị **xoá hẳn**. Ghi kết quả ra (hay dùng
+  `std::hint::black_box` trong Rust).
+
+## Tự kiểm tra
+
+<Quiz
+  q="8 luồng, mỗi luồng tăng results[thread_id] (mảng long, 8 phần tử) trong một vòng lặp 100 triệu lần. Chậm hơn hẳn bản một luồng. Vì sao, và sửa thế nào?"
+  options={[
+    'Data race; thêm mutex',
+    'False sharing: 8 phần tử nằm chung một cache line; tích luỹ vào biến cục bộ rồi ghi results[thread_id] một lần ở cuối (hoặc đệm mỗi phần tử ra 64 byte)',
+    'Mảng quá nhỏ; dùng mảng lớn hơn',
+  ]}
+  answer={1}
+>
+Mỗi luồng ghi ô riêng, nên không có data race, nhưng cache line thì chung. Biến cục bộ nằm trong thanh ghi hay stack riêng
+của luồng: không ai tranh.
+</Quiz>
+
+<Quiz
+  q="Đọc một sharded counter trong lúc các luồng khác đang cộng cho kết quả thế nào?"
+  options={[
+    'Luôn chính xác tuyệt đối tại một thời điểm',
+    'Một giá trị nằm giữa tổng lúc bắt đầu đọc và lúc đọc xong: không lùi, không vượt quá, nhưng không phải ảnh chụp tức thời',
+    'Có thể là bất kỳ số nào',
+  ]}
+  answer={1}
+>
+Mỗi shard chỉ tăng, và mỗi lần đọc một shard là atomic, nên tổng không thể nhỏ hơn lúc đầu hay lớn hơn lúc cuối. Lab 7.1
+có test kiểm tra đúng tính chất này.
+</Quiz>
+
+<Quiz
+  q="20% thời gian chạy của chương trình nằm trong một critical section do một mutex bảo vệ. Với 16 lõi, tốc độ tăng tối đa là bao nhiêu?"
+  options={['16 lần', 'Khoảng 4 lần: 1 / (0,2 + 0,8 / 16)', '8 lần']}
+  answer={1}
+>
+1 / (0,2 + 0,05) = 4. Thêm lõi gần như vô ích; phải thu nhỏ phần tuần tự, ví dụ bằng cách chia khoá.
+</Quiz>

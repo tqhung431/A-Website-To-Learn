@@ -1,0 +1,233 @@
+---
+title: "Lab 8.1 (capstone): Cache đồng thời với single flight"
+description: Viết cache_get cho một cache chia shard dùng chung giữa nhiều luồng; một lần tải cho mọi luồng cùng hỏi một key, loader chạy ngoài khoá, lỗi không được lưu; kiểm chứng bằng ThreadSanitizer, AddressSanitizer và stress test.
+sidebar:
+  order: 2
+lab:
+  duration: 90–120 phút
+  level: Nâng cao
+  requires: [Lab 2.1, Lab 7.1, 'Bài "Thiết kế một cache đồng thời"']
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `cache_get` theo ba quy tắc: **single flight**, **tải ngoài khoá**, **không lưu lỗi**.
+- Dùng condition variable của shard đúng cách: `broadcast`, chờ trong vòng lặp, tra lại sau khi thức dậy.
+- Vượt qua một bộ test đánh vào đúng từng quy tắc, cộng một stress test 8 luồng.
+
+Đây là lab tổng hợp: không có khái niệm mới, chỉ có những gì bạn đã làm ở Lab 1.1, 2.1 và 7.1, ghép vào một thành phần mà
+backend nào cũng có.
+
+## Hợp đồng
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+#define CACHE_SHARDS 8
+typedef int (*loader_fn)(void *ctx, uint64_t key, long *value); /* 0, hoặc -1 nếu lỗi */
+
+enum entry_state { LOADING, READY };
+struct entry { uint64_t key; long value; enum entry_state state; struct entry *next; };
+struct shard { pthread_mutex_t m; pthread_cond_t loaded; struct entry *head; };
+struct cache { struct shard shard[CACHE_SHARDS]; loader_fn load; void *ctx; };
+
+void cache_init(struct cache *c, loader_fn load, void *ctx);   /* cho sẵn */
+void cache_destroy(struct cache *c);                           /* cho sẵn */
+int cache_get(struct cache *c, uint64_t key, long *value);     /* bạn viết: 0, hoặc -1 nếu tải lỗi */
+
+/* cho sẵn, gọi khi đang giữ khoá của shard: */
+struct entry *shard_find(struct shard *s, uint64_t key);    /* NULL nếu không có */
+struct entry *shard_insert(struct shard *s, uint64_t key);  /* mục mới, LOADING */
+void shard_remove(struct shard *s, struct entry *e);        /* gỡ và free */
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+class Cache {
+public:
+	using Loader = std::function<std::optional<long>(std::uint64_t)>; // nullopt: lỗi
+	static constexpr std::size_t kShards = 8;
+	explicit Cache(Loader load);
+	std::optional<long> get(std::uint64_t key);   // bạn viết
+	std::size_t size();                           // số mục, cho test
+private:
+	struct Entry { bool ready = false; long value = 0; };
+	struct Shard {
+		std::mutex m;
+		std::condition_variable loaded;
+		std::unordered_map<std::uint64_t, Entry> map;
+	};
+	Loader load_;
+	std::array<Shard, kShards> shards_;
+};
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+enum Slot { Loading, Ready(i64) }
+struct Shard { map: Mutex<HashMap<u64, Slot>>, loaded: Condvar }
+
+pub struct Cache<F> { load: F, shards: Vec<Shard> }
+
+impl<F: Fn(u64) -> Option<i64> + Sync> Cache<F> {
+    pub fn new(load: F) -> Self;              // cho sẵn
+    pub fn get(&self, key: u64) -> Option<i64>; // src/cache.rs: bạn viết
+}
+```
+
+</TabItem>
+</Tabs>
+
+Loader giả trong test đếm số lần được gọi cho từng key và trả `key * 10`. Các test:
+
+| Test | Kiểm tra |
+| --- | --- |
+| `second_get_is_served_from_the_cache` | `get(7)` hai lần chỉ gọi loader một lần |
+| `sixteen_threads_one_load` | 16 luồng cùng xuất phát ở một barrier, cùng hỏi key 42, loader mất 50 ms: đúng **một** lần gọi loader, cả 16 nhận 420 |
+| `loads_of_one_shard_run_in_parallel` | 4 key **cùng shard** (0, 8, 16, 24); loader của mỗi key chờ ở một barrier của 4. Chỉ qua được nếu bốn lần tải chạy cùng lúc, tức là loader không chạy dưới khoá |
+| `a_failed_load_is_retried` | 6 luồng cùng hỏi key 5, lần tải đầu tiên lỗi: đúng một luồng nhận lỗi, 5 luồng nhận 50, loader được gọi đúng 2 lần; lần `get` sau không gọi thêm |
+| `stress_every_key_loaded_once` | 8 luồng × 20 000 lần `get` ngẫu nhiên trên 200 key: mọi giá trị đúng, mỗi key được tải đúng một lần |
+
+### Làm lab bằng C++
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `cache.c` | `cpp/cache.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_cache.c` | `cpp/tests/test_cache.cpp` |
+
+Sau khi khoá lại, tra mục **theo key** (`s.map.find(key)`, `s.map.at(key)`), đừng giữ iterator qua lần nhả khoá: một lần
+chèn của luồng khác có thể rehash bảng, và một lần xoá thì huỷ hẳn nút. `std::optional<long>` so sánh được trực tiếp với
+`long`: test viết `c.get(42) == 420L`.
+
+### Làm lab bằng Rust
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `cache.c` | `rust/src/cache.rs` |
+| Chạy test | `make` | `make rust` |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` |
+| Test | `tests/test_cache.c` | `rust/tests/test_cache.rs` |
+
+`match map.get(&key)` với ba nhánh `Some(Slot::Ready(v))`, `Some(Slot::Loading)` và `None`. Trong nhánh `Loading`,
+`map = shard.loaded.wait(map).unwrap()` rồi vòng lặp tra lại. Borrow checker không cho bạn giữ tham chiếu vào `Slot` qua
+lần `wait`: lỗi "con trỏ cũ" của bản C không viết được trong Rust an toàn.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy starter.** Starter không cache gì: gọi loader mỗi lần.
+
+   ```bash
+   cd ~/elab/labs/concurrency/08-cache
+   make
+   ```
+
+   ```text
+       FAIL tests/test_cache.c:64: atomic_load(&db.calls[7]) == 1 (got 2, want 1)
+     FAIL second_get_is_served_from_the_cache
+       FAIL tests/test_cache.c:107: atomic_load(&db.calls[42]) == 1 (got 16, want 1)
+     FAIL sixteen_threads_one_load
+       ...
+       FAIL tests/test_cache.c:216: not_once == 0 (got 200, want 0)
+   1/5 tests passed, 6/20 checks failed
+   ```
+
+   Mọi giá trị trả về đều **đúng**: chỉ có số lần gọi database là sai. 16 luồng hỏi một key là 16 truy vấn, cache stampede
+   ngay trong test.
+
+2. **Khung hàm.** `s = &c->shard[key % CACHE_SHARDS]`, khoá `s->m`, rồi `for (;;)` với `e = shard_find(s, key)`.
+
+3. **Nhánh `READY`.** Chép giá trị, nhả khoá, trả 0. Chạy `make`: `second_get_is_served_from_the_cache` chưa qua, vì chưa ai
+   lưu gì.
+
+4. **Nhánh "chưa có": mình là người tải.** `shard_insert` (LOADING), **nhả khoá**, gọi loader, khoá lại. Thành công thì
+   ghi `value`, `state = READY`; thất bại thì `shard_remove`. Cả hai trường hợp: `broadcast(&s->loaded)`, nhả khoá, trả
+   kết quả.
+
+5. **Nhánh `LOADING`.** `pthread_cond_wait(&s->loaded, &s->m)`, rồi để vòng lặp quay lại `shard_find`.
+
+6. **Chạy lại:** `make`, `make race`, `make asan` đều phải in `5/5 tests passed, 0/20 checks failed`.
+
+7. **Phá có chủ đích:**
+
+   - **Gọi loader khi vẫn giữ khoá** (bỏ cặp unlock/lock quanh lời gọi): `loads_of_one_shard_run_in_parallel` treo, watchdog
+     dừng sau 60 giây. Loader đầu tiên giữ khoá shard và chờ ở barrier; ba luồng còn lại không vào được shard để bắt đầu
+     tải.
+   - **Giữ con trỏ cũ**: trong nhánh `LOADING`, viết `while (e->state == LOADING) cond_wait(...)` rồi đọc `e->value`
+     thay vì tra lại. Với `make asan`:
+
+     ```text
+     ==28087==ERROR: AddressSanitizer: heap-use-after-free on address 0x50300000dac0
+     ```
+
+     Lỗi lộ ra ở `a_failed_load_is_retried`: lần tải lỗi đã `free` mục mà người chờ vẫn cầm. ThreadSanitizer cũng báo
+     (`heap-use-after-free`). Đây là lý do hàm chờ **luôn** tra lại từ đầu.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make`, `make race` và `make asan` đều in `5/5 tests passed`, không có cảnh báo sanitizer.
+- Bạn giải thích được từng quy tắc (single flight, tải ngoài khoá, không lưu lỗi) bằng đúng test bảo vệ nó.
+- (C++ / Rust) `make cpp` hoặc `make rust` qua hết.
+- Từ `labs/concurrency/`: `make SOL=1`, `make cpp SOL=1` và `make rust SOL=1` qua cả 9 lab. Bạn đã xong track Concurrency.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `sixteen_threads_one_load`: loader được gọi nhiều lần | Chèn mục `LOADING` **sau** khi tải xong, hoặc nhả khoá giữa `shard_find` và `shard_insert` | Tra và chèn trong cùng một critical section |
+| Watchdog ở `sixteen_threads_one_load` | Người tải quên `broadcast` | `broadcast` sau khi đổi trạng thái, cả khi thành công lẫn khi lỗi |
+| `a_failed_load_is_retried`: 6 luồng đều nhận lỗi | Người chờ thấy mục bị xoá và trả lỗi, thay vì thử tải lại | Không có mục thì quay lại nhánh "chưa có": mình thành người tải |
+| `a_failed_load_is_retried`: loader được gọi 1 lần, rồi cứ trả lỗi | Lưu lỗi vào cache (mục READY với giá trị rác hoặc cờ lỗi) | Lỗi thì `shard_remove` |
+| TSan báo race trên `e->value` | Đọc hoặc ghi `value`/`state` khi không giữ khoá shard | Mọi truy cập mục đều dưới `s->m` |
+| (C++) `std::out_of_range` từ `map.at` | Người tải xoá mục rồi lại `at(key)` | Chỉ `at(key)` trong nhánh thành công; nhánh lỗi chỉ `erase` |
+
+## Bài tập mở rộng
+
+1. **TTL.** Thêm thời điểm tải vào mục và tham số `ttl_ms` cho cache: mục quá hạn được tải lại, vẫn single flight.
+2. **Thống kê.** Thêm bộ đếm hit, miss, load_error bằng sharded counter của Lab 7.1, và in tỷ lệ hit sau stress test.
+3. **Giới hạn kích thước.** Mỗi shard tối đa 32 mục, đuổi mục `READY` dùng lâu nhất (LRU). Không được đuổi mục `LOADING`:
+   vì sao?
+4. **So sánh.** Đo stress test bản `-O2` với `CACHE_SHARDS` = 1, 8, 64. Khi nào thêm shard thôi giúp?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Test loads_of_one_shard_run_in_parallel dùng 4 key cùng shard thay vì 4 key ở 4 shard khác nhau. Vì sao?"
+  options={[
+    'Cho nhanh',
+    'Vì với 4 shard khác nhau, loader chạy dưới khoá vẫn qua được (mỗi lần tải giữ một khoá khác); cùng shard thì chỉ qua nếu loader thật sự chạy ngoài khoá',
+    'Vì cache chỉ có một shard',
+  ]}
+  answer={1}
+>
+Một test tốt chọn đúng trường hợp làm lộ lỗi. Shard giúp các key khác shard, nhưng quy tắc "tải ngoài khoá" là để các key
+**cùng** shard cũng không chặn nhau.
+</Quiz>
+
+<Quiz
+  q="Sau khi lần tải đầu tiên của key 5 thất bại, chuyện gì xảy ra với 5 luồng đang chờ?"
+  options={[
+    'Cả 5 nhận lỗi',
+    'Chúng được broadcast đánh thức, tra lại, thấy không còn mục; luồng đầu tiên lấy được khoá chèn LOADING và tải lại, 4 luồng kia lại chờ nó',
+    'Chúng chờ mãi',
+  ]}
+  answer={1}
+>
+Single flight vẫn giữ sau khi lỗi: loader được gọi đúng hai lần, không phải sáu. Test kiểm tra con số đó.
+</Quiz>

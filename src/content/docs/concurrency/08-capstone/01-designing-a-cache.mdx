@@ -1,0 +1,152 @@
+---
+title: Thiết kế một cache đồng thời
+description: Ghép mọi thứ của track vào một thành phần thật — cache đọc xuyên (read-through) dùng chung giữa nhiều luồng; chia shard để giảm tranh chấp; single flight chống cache stampede; tải ngoài khoá; không lưu lỗi; tra lại sau khi chờ; vòng đời con trỏ; chọn công cụ.
+sidebar:
+  order: 1
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import SingleFlight from '../../../../components/diagrams/concurrency/SingleFlight.astro';
+
+## Bài toán
+
+Một dịch vụ trả thông tin sản phẩm. Mỗi request cần dữ liệu từ database, mỗi truy vấn mất 20 ms. 32 luồng phục vụ request,
+và phần lớn request hỏi cùng một nhóm nhỏ sản phẩm đang hot. Ta muốn một **cache đọc xuyên** (read-through) dùng chung:
+
+```c
+int cache_get(struct cache *c, uint64_t key, long *value);
+/* có trong cache: trả ngay; chưa có: gọi loader (truy vấn database), lưu lại, trả về */
+```
+
+Viết bản đúng cho một luồng mất năm phút. Viết bản đúng **và** nhanh cho 32 luồng là toàn bộ track này.
+
+## Bước 1: một mutex
+
+Một bảng băm, một mutex bọc mọi thứ, kể cả lời gọi loader. Đúng, nhưng:
+
+- 32 luồng xếp hàng qua một khoá, kể cả khi chỉ đọc giá trị đã có (Module 7: khoá tranh chấp là phần tuần tự).
+- Tệ hơn: trong 20 ms một luồng tải sản phẩm A, **mọi** luồng khác chờ, kể cả luồng hỏi sản phẩm B đã có sẵn.
+
+Quy tắc đầu tiên: **không gọi code chậm khi đang giữ khoá** (Module 3). Loader là truy vấn mạng, có thể mất vài giây,
+có thể treo.
+
+## Bước 2: tải ngoài khoá, và cache stampede
+
+Nhả khoá trước khi gọi loader, khoá lại khi có kết quả. Giờ các key khác không bị chặn. Nhưng xuất hiện vấn đề mới: sản phẩm
+hot hết hạn, 32 request đến cùng lúc, cả 32 thấy "chưa có" và cả 32 cùng truy vấn database. Đó là **cache stampede**
+(thundering herd), và nó từng làm sập nhiều hệ thống thật đúng vào lúc tải cao nhất.
+
+## Bước 3: single flight
+
+Người đầu tiên thấy "chưa có" để lại một **mục giữ chỗ** ở trạng thái `LOADING` trước khi nhả khoá. Người đến sau thấy
+`LOADING` thì **chờ** (Module 2: condition variable) thay vì tải lần nữa.
+
+<SingleFlight />
+
+```c
+pthread_mutex_lock(&s->m);
+for (;;) {
+	struct entry *e = shard_find(s, key);
+	if (!e) {                                /* mình là người tải */
+		e = shard_insert(s, key);            /* LOADING */
+		pthread_mutex_unlock(&s->m);
+		long v;
+		int rc = c->load(c->ctx, key, &v);   /* không giữ khoá */
+		pthread_mutex_lock(&s->m);
+		if (rc == 0) { e->value = v; e->state = READY; *value = v; }
+		else shard_remove(s, e);             /* lỗi: không lưu */
+		pthread_cond_broadcast(&s->loaded);
+		pthread_mutex_unlock(&s->m);
+		return rc == 0 ? 0 : -1;
+	}
+	if (e->state == READY) { *value = e->value; pthread_mutex_unlock(&s->m); return 0; }
+	pthread_cond_wait(&s->loaded, &s->m);    /* LOADING: chờ, rồi TRA LẠI từ đầu */
+}
+```
+
+Ba chi tiết đáng nghĩ:
+
+- **`broadcast`, không `signal`**: mọi luồng chờ key này đều cần dậy (Module 2). Mọi luồng chờ key **khác** trong cùng
+  shard cũng dậy và ngủ lại: chấp nhận được, vì shard nhỏ.
+- **Tra lại sau khi thức dậy**, không giữ con trỏ `e` từ trước khi ngủ. Nếu lần tải thất bại, người tải đã xoá và `free`
+  mục đó. Giữ con trỏ cũ là đọc bộ nhớ đã giải phóng: Lab 8.1 cho thấy AddressSanitizer bắt đúng lỗi này.
+- **Không lưu lỗi**: một lần database chập chờn không được biến thành "sản phẩm không tồn tại" cho tới khi hết hạn. Người
+  tải trả lỗi cho **chính nó**; những người đang chờ tra lại, thấy không có mục, và một người trong số đó thành người tải mới.
+
+## Bước 4: chia shard
+
+Một mutex cho cả bảng vẫn là điểm tranh chấp. Chia bảng thành `N` **shard** theo `key % N`, mỗi shard có mutex,
+condition variable và bảng băm riêng (Module 1: khoá theo phần dữ liệu; Module 7: giảm tranh chấp). Hai luồng hỏi hai key
+ở hai shard khác nhau không bao giờ đụng nhau. Mỗi shard nên nằm trên cache line riêng.
+
+Tại sao không RW lock cho mỗi shard? Có thể, nhưng mỗi lần "đọc" ở đây có thể biến thành "ghi" (chèn mục `LOADING`), và
+critical section rất ngắn (tra bảng băm), nên RW lock thường không thắng mutex (Module 3). Đo trước khi đổi.
+
+## Những gì còn thiếu cho bản sản phẩm
+
+| Tính năng | Ý tưởng |
+| --- | --- |
+| **Hết hạn (TTL)** | Lưu thời điểm tải; mục quá hạn được coi như không có. Làm mới **trước** khi hết hạn để tránh stampede ngay lúc hết |
+| **Giới hạn bộ nhớ** | Đuổi bớt mục theo LRU hay CLOCK trong từng shard (cache LRU có TTL ở [System design Lab 2.1](../../../system-design/02-caching/02-lab-lru-ttl-cache/)) |
+| **Timeout cho người chờ** | `pthread_cond_timedwait`: không ai chờ mãi một loader đang treo |
+| **Giá trị lớn** | Trả về con trỏ có đếm tham chiếu (`shared_ptr`, `Arc`), để giá trị không bị giải phóng khi đang có người dùng |
+| **Nhiều máy** | Cache phân tán và cache stampede ở quy mô hệ thống: [System design Module 2](../../../system-design/02-caching/01-caching/) |
+
+<Aside type="tip" title="Trong thư viện thật">
+Go có `golang.org/x/sync/singleflight`. Java có `ConcurrentHashMap.computeIfAbsent` và thư viện Caffeine (cache có
+single flight, TTL, đuổi theo tần suất). Rust có `moka` và `OnceCell` theo từng key. C++ có `folly::ConcurrentHashMap`.
+Ý tưởng bên trong vẫn là những thứ bạn vừa học: shard, khoá ngắn, trạng thái "đang tải", condition variable.
+</Aside>
+
+## Nhìn lại cả track
+
+| Module | Dùng ở đâu trong cache này |
+| --- | --- |
+| 0. Luồng và data race | Mọi truy cập mục cache đều dưới khoá của shard; TSan kiểm tra |
+| 1. Mutex và bất biến | Bất biến: mỗi key có tối đa một mục; mục `LOADING` có đúng một người tải |
+| 2. Condition variable | Người chờ ngủ trên `loaded`, chờ trong vòng lặp, `broadcast` khi xong |
+| 3. Deadlock | Loader chạy ngoài khoá; không bao giờ giữ hai khoá shard cùng lúc |
+| 4. Thread pool | Các luồng phục vụ request gọi cache; có thể tải trước bằng pool |
+| 5–6. Atomics, lock-free | Bộ đếm thống kê (hit, miss) dùng `fetch_add` relaxed |
+| 7. Hiệu năng | Shard để giảm tranh chấp, mỗi shard một cache line |
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao người tải phải chèn mục LOADING TRƯỚC khi nhả khoá để gọi loader?"
+  options={[
+    'Để tiết kiệm bộ nhớ',
+    'Để người đến sau thấy có người đang tải và chờ; chèn sau khi tải xong thì trong suốt lúc tải ai cũng thấy "chưa có" và cùng gọi loader',
+    'Vì loader cần mục đó',
+  ]}
+  answer={1}
+>
+Mục `LOADING` chính là "lá cờ" single flight. Nó phải được cắm trong cùng critical section với lần tra "chưa có".
+</Quiz>
+
+<Quiz
+  q="Một người chờ giữ con trỏ e từ trước khi gọi cond_wait, và sau khi thức dậy đọc e->value nếu e->state == READY. Khi nào lỗi lộ ra?"
+  options={[
+    'Không bao giờ',
+    'Khi lần tải thất bại: người tải đã xoá và free mục, người chờ đọc bộ nhớ đã giải phóng (heap-use-after-free)',
+    'Khi có hai shard',
+  ]}
+  answer={1}
+>
+Sau mỗi lần thức dậy, mọi thứ bạn biết trước khi ngủ có thể đã cũ. Tra lại từ đầu. Rust không cho bạn viết lỗi này: tham
+chiếu vào bảng không thể sống qua lần nhả guard trong `wait`.
+</Quiz>
+
+<Quiz
+  q="Database trả lỗi tạm thời cho key 5. Cache nên làm gì?"
+  options={[
+    'Lưu lỗi lại để không gọi database nữa',
+    'Trả lỗi cho người tải, xoá mục LOADING, đánh thức người chờ để một người thử tải lại; không lưu lỗi vào cache',
+    'Treo cho tới khi database hết lỗi',
+  ]}
+  answer={1}
+>
+Lưu lỗi biến một trục trặc vài mili giây thành một lỗi kéo dài. Nếu muốn giảm tải khi database có vấn đề, dùng circuit
+breaker ([System design Module 3](../../../system-design/03-resilience/01-resilience/)).
+</Quiz>
