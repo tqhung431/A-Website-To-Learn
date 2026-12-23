@@ -128,7 +128,7 @@ không có cách nào đảm bảo; khi đó, làm cho hành động idempotent 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `test_renew_extends_only_for_the_holder` hỏng | `renew` chỉ so `who`, không so `token` | So cả hai: cùng tên có thể là một "đời" leader khác |
-| `test_release` hỏng, B không lấy được lease sau khi A trả | `release` xoá `last_token` | Chỉ đặt `expires_at = now`; token không bao giờ giảm |
+| `test_release` hỏng: B lấy lease sau khi A trả nhưng nhận lại token 1 thay vì 2 | `release` xoá `last_token` | Chỉ đặt `expires_at = now`; token không bao giờ giảm |
 | `test_lower_tokens_are_refused` và kịch bản tạm dừng hỏng | `highest` không được nâng khi ghi thành công: tài nguyên không nhớ token nào | `self.highest = max(self.highest, token)` |
 | `test_valid_until_ttl_minus_drift` hỏng ở biên | `<=` thay vì `<` | Ở đúng thời điểm hết hạn là đã hết |
 

@@ -79,9 +79,9 @@ class Histogram:
    ```text
    NotImplementedError: bucket_index
    ...
-   Ran 12 tests in 0.017s
+   Ran 13 tests in 0.017s
 
-   FAILED (errors=12)
+   FAILED (errors=13)
    ```
 
 2. **Chỉ số ô và khoảng của ô.** Viết đúng theo công thức ở trên. `bucket_range` là hàm ngược: với `index ≥ 2ᵐ`,
@@ -133,7 +133,7 @@ class Histogram:
    ```text
    ............
    ----------------------------------------------------------------------
-   Ran 12 tests in 0.051s
+   Ran 13 tests in 0.051s
 
    OK
    ```
@@ -160,8 +160,8 @@ class Histogram:
 
    | Phá | Kết quả |
    | --- | --- |
-   | `percentile` trả về giá trị **thấp nhất** của ô | `test_relative_error_on_skewed_latencies` hỏng: kết quả nhỏ hơn giá trị thật |
-   | Bỏ `min(..., self.max)` | p100 thành đỉnh của ô, lớn hơn giá trị lớn nhất từng ghi |
+   | `percentile` trả về giá trị **thấp nhất** của ô | `test_relative_error_on_skewed_latencies` và `test_count_records_many_samples` hỏng: kết quả nhỏ hơn giá trị thật (p99,5 ra 8 960 thay vì 9 000) |
+   | Bỏ `min(..., self.max)` | p100 thành đỉnh của ô, lớn hơn giá trị lớn nhất từng ghi: hai test hỏng, p99,5 ra 9 215 thay vì 9 000 |
    | `rank = int(p / 100 * total)` (làm tròn xuống) | `test_count_records_many_samples` hỏng: p99,5 của 100 mẫu ra 5 thay vì 9000 |
    | `Histogram(..., sub_bits=3)` trong demo | 191 ô thay vì 698, nhưng sai số lên tới 1/8: p99,9 thành 786 ms thay vì 754 ms |
 
@@ -170,7 +170,7 @@ class Histogram:
 ## Checkpoint
 
 <Checkpoint>
-- `make` in `OK` cho 12 test.
+- `make` in `OK` cho 13 test.
 - Bạn tính tay được chỉ số ô của `v = 100` với `sub_bits = 5` (đáp án: 82, ô 100 … 101).
 - Bạn giải thích được vì sao gộp histogram cho đúng p99 của cả cụm, còn lấy trung bình các p99 thì không.
 </Checkpoint>
@@ -181,8 +181,8 @@ class Histogram:
 | --- | --- | --- |
 | `IndexError` khi ghi `highest` | Danh sách ô thiếu một phần tử, hoặc `bucket_index` lệch một | `__init__` (cho sẵn) cần `bucket_index(highest) + 1` ô; kiểm tra lại công thức `shift` |
 | `test_buckets_tile_the_number_line` báo ô hở hoặc chồng | `bucket_range` không phải hàm ngược của `bucket_index` | Thử tay với `index = 64` (phải ra 64 … 65) và `190` (992 … 1007) |
-| p99,9 của 1 000 mẫu bằng giá trị lớn nhất | Tính hạng bằng số thực rồi làm tròn lên | Dùng phép chia nguyên như ở bước 4 |
-| `merge` làm `min` thành `None` | Lấy `min(self.min, other.min)` khi một bên là `None` | Bỏ qua bên rỗng |
+| `test_rank_uses_exact_arithmetic` hỏng: p99,9 của 1 000 mẫu bằng giá trị lớn nhất | Tính hạng bằng số thực rồi làm tròn lên: `99.9 / 100 * 1000` là `999.0000000000001` | Dùng phép chia nguyên như ở bước 4 |
+| `TypeError: '<' not supported between instances of 'int' and 'NoneType'` trong `merge` | Lấy `min(self.min, other.min)` khi một bên là `None` (histogram rỗng) | Bỏ qua bên rỗng |
 
 ## Bài tập mở rộng
 

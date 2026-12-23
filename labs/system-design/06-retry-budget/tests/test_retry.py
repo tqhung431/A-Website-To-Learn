@@ -64,6 +64,8 @@ class TestBudget(unittest.TestCase):
         for _ in range(1000):
             b.deposit()
         self.assertLessEqual(b.tokens, 5)
+        clock.now += 100  # 100 idle seconds refill 200 tokens, but the cap is 5
+        self.assertEqual(sum(b.try_withdraw() for _ in range(10)), 5)
 
 
 class TestPolicy(unittest.TestCase):

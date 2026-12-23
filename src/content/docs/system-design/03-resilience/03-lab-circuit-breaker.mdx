@@ -147,7 +147,7 @@ sáng nay không được làm breaker nhạy cảm cả ngày.
 | Mạch mở ngay lần lỗi đầu tiên | Không kiểm tra `min_calls` | Chỉ tính tỉ lệ khi `len(results) >= min_calls` |
 | `test_trips_on_the_rate_over_the_window` hỏng | Đếm tổng số lỗi từ đầu thay vì trong cửa sổ | `deque(maxlen=window)` tự bỏ kết quả cũ; đếm trên nó |
 | Mạch không bao giờ đóng lại | Chuyển sang HALF_OPEN mà không đặt lại `trials_ok` | Dùng `_go(HALF_OPEN)` (cho sẵn), đừng gán `self.state` trực tiếp |
-| Bulkhead cho chạy hơn `max_concurrent` | Tăng `running` trước khi `acquire` xong | Chỉ tăng sau khi `await self.sem.acquire()` trả về |
+| `running` lớn hơn số lời gọi thật sự đang chạy; `test_cancelled_waiter_is_not_counted` hỏng | Tăng `running` trước khi `acquire` xong: người đang chờ bị đếm là đang chạy | Chỉ tăng sau khi `await self.sem.acquire()` trả về |
 
 ## Bài tập mở rộng
 

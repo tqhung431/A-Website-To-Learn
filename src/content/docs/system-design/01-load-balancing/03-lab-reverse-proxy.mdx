@@ -173,7 +173,7 @@ chờ 10 giây.
    Con số của bạn có thể khác một chút (thứ tự request đồng thời thay đổi giữa các lần chạy), nhưng hình dạng thì giống:
 
    - Backend chậm `b` nhận ít hơn hẳn: nó giữ request lâu hơn, nên P2C thường chọn bên kia.
-   - Khi `c` hỏng, người dùng thấy **7** lỗi 500 chứ không phải 3: với 20 request đồng thời, vài request đã ở trên đường tới
+   - Khi `c` hỏng, người dùng thấy khoảng **6–7** lỗi 500 chứ không phải 3: với 20 request đồng thời, vài request đã ở trên đường tới
      `c` trước khi lỗi thứ ba loại nó. Health check (mỗi 0,5 giây) cũng sẽ đánh dấu nó `down`.
    - Khi `c` được sửa, health check kế tiếp đưa nó trở lại ngay, không phải chờ hết thời gian loại.
 

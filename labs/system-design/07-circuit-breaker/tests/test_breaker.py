@@ -155,10 +155,10 @@ class TestBulkhead(unittest.IsolatedAsyncioTestCase):
         await asyncio.sleep(0)
         w = asyncio.create_task(bh.__aenter__())
         await asyncio.sleep(0.01)
-        self.assertEqual(bh.waiting, 1)
+        self.assertEqual((bh.running, bh.waiting), (1, 1))  # a waiter is not running yet
         w.cancel()
         await asyncio.sleep(0.01)
-        self.assertEqual(bh.waiting, 0)
+        self.assertEqual((bh.running, bh.waiting), (1, 0))
         hold.set()
         await h
         async with bh:

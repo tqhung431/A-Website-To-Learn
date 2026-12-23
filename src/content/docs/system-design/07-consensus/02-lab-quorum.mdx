@@ -128,7 +128,7 @@ nhau thì so tên. Mọi node so cùng một cách, nên **cùng chọn** một 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `test_writer_learns_the_counter...` hỏng | Bộ đếm lấy từ `self` (bộ đếm cục bộ của client) | Lấy từ lệnh đọc quorum: client khác có thể đã ghi |
-| `test_write_reaches_w_now...` và `test_without_overlap...` hỏng | Ghi ngay lên mọi node: không còn bản sao chậm nào, nên không đo được gì | Chỉ `now`; `rest` đi qua `cluster.later` |
+| `test_write_reaches_w_now...`, `test_without_overlap...` và `test_down_nodes_miss_late_deliveries` hỏng | Ghi ngay lên mọi node: không còn bản sao chậm nào, nên không đo được gì | Chỉ `now`; `rest` đi qua `cluster.later` |
 | 5 test hỏng, kể cả `test_overlapping_quorums_are_never_stale` | `fastest(1)` thay vì `fastest(self.r)` trong `read` | Lệnh đọc hỏi đúng R node |
 | `Unavailable` không được ném | Bắt exception của `fastest` rồi trả giá trị mặc định | Để `Unavailable` đi ra ngoài: client cần biết thao tác không thành |
 

@@ -106,7 +106,7 @@ là `None` (chưa gán) hoặc không còn trong `nodes` (node bị bỏ).
    | Phá | Kết quả |
    | --- | --- |
    | Phần `+1` của hạn mức cho các node đầu tiên theo **tên**, không theo số partition đang có | 2 test hỏng, trong đó `test_adding_a_node_moves_only_to_it`: node cũ trao đổi partition với nhau |
-   | Coi partition của node đã bị bỏ là của một node mới có tên đó (`owned.setdefault`) | 6 test lỗi: partition không bao giờ được gán |
+   | Coi partition của node đã bị bỏ là của một node mới có tên đó (`owned.setdefault`) | 7 test lỗi `IndexError: pop from empty list`: partition của node cũ không vào danh sách phải chuyển, nên không đủ partition để chia theo hạn mức |
 
 </Steps>
 
@@ -124,7 +124,7 @@ là `None` (chưa gán) hoặc không còn trong `nodes` (node bị bỏ).
 | --- | --- | --- |
 | `KeyError` với `None` | Gọi `owned[n]` cho partition chưa gán | Partition có chủ không thuộc `nodes` (kể cả `None`) đi vào danh sách phải chuyển |
 | `test_nodes_already_holding_more_keep_the_extra` hỏng, có `moves` dù đã cân bằng | Hạn mức tính theo thứ tự `nodes`, không theo số đang có | Xem bước 2 |
-| `test_deterministic` hỏng | Duyệt một `set` hoặc dùng `random` | Chỉ dùng list và sắp xếp có quy tắc khi bằng nhau |
+| Kết quả khác nhau giữa hai lần chạy chương trình | Duyệt một `set` (thứ tự phụ thuộc `PYTHONHASHSEED`) hoặc dùng `random`. `test_deterministic` chạy trong một tiến trình nên có thể vẫn qua | Chỉ dùng list và sắp xếp có quy tắc khi bằng nhau |
 | `pop(0)` trên list rỗng | Tổng hạn mức khác `P` | `sum(quota.values())` phải bằng `len(assignment)` |
 
 ## Bài tập mở rộng

@@ -114,8 +114,8 @@ class Shortener:
     def resolve(self, code):
         """The URL for `code`, or None. Cache first (hits and misses counted in metrics as
         cache_hit / cache_miss); a code that does not decode is None without a lookup;
-        an unknown code is cached as MISSING. So is a code too large to be an id (>= 2**63):
-        sqlite3 cannot even look it up."""
+        an unknown code is cached as MISSING. A code too large to be an id (>= 2**63) is
+        None without a lookup too: sqlite3 cannot even look it up."""
         # TODO: decode62 (ValueError, or an id >= 2**63 -> None). cache.get(code): a hit returns
         # TODO: the URL (None for MISSING). A miss: store.get(id), cache.put(code, url or
         # TODO: MISSING), return url.

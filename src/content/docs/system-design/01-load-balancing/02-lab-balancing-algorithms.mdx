@@ -134,8 +134,8 @@ không có (khoá băm lớn hơn mọi điểm), vòng **quay về** điểm đ
    | Phá | Kết quả |
    | --- | --- |
    | P2C dùng hai lần `self.rng.randrange(self.n)` | `test_power_of_two_never_picks_the_busiest` hỏng: server bận nhất bị chọn khi rút trùng |
-   | `node_for` bỏ `% len(self.points)` | `IndexError` ở ba test vòng băm: khoá băm lớn hơn điểm cuối không có server |
-   | `HashRing(..., vnodes=1)` trong demo | Năm server nhận từ 5,8 % tới 31,7 % số khoá thay vì khoảng 20 % mỗi server |
+   | `node_for` bỏ `% len(self.points)` | `IndexError` ở bốn test vòng băm: khoá băm lớn hơn điểm cuối không có server |
+   | `HashRing(..., vnodes=1)` trong demo | Với 10 000 khoá, năm server nhận từ 5,8 % tới 31,5 % số khoá thay vì khoảng 20 % mỗi server |
 
 </Steps>
 
@@ -152,8 +152,8 @@ không có (khoá băm lớn hơn mọi điểm), vòng **quay về** điểm đ
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `test_virtual_nodes_spread_keys` lệch nhiều | Mỗi server chỉ có một điểm, hoặc tên virtual node không theo `f"{node}#{i}"` | Đặt đủ `vnodes` điểm cho mỗi server |
-| `remove` xoá nhầm điểm của server khác | Tìm vị trí bằng `index()` trên giá trị sai, hoặc xoá theo chỉ số trước khi tìm | `del self.points[bisect_left(self.points, point)]` cho đúng giá trị băm của server đó |
+| `test_virtual_nodes_spread_keys` lệch nhiều, cùng ba test vòng băm khác | Mỗi server chỉ có một điểm: vòng lặp không chạy đủ `vnodes` lần | Đặt đủ `vnodes` điểm cho mỗi server, tên `f"{node}#{i}"` |
+| `KeyError` trong `remove`, hoặc `remove` xoá nhầm điểm của server khác | Tên virtual node trong `remove` khác trong `add`, hoặc xoá theo chỉ số trước khi tìm | Dùng cùng `f"{node}#{i}"`; `del self.points[bisect_left(self.points, point)]` cho đúng giá trị băm của server đó |
 | P2C trả về cùng một chuỗi với mọi seed | Dùng module `random` toàn cục thay vì `self.rng` | Gọi `self.rng.sample`, để test và mô phỏng lặp lại được |
 | Test mô phỏng chạy rất lâu | Least-request duyệt danh sách lớn, hoặc vòng in debug | Mô phỏng 30 000 request phải xong trong khoảng một giây |
 

@@ -87,6 +87,13 @@ class TestHistogram(unittest.TestCase):
         self.assertEqual(h.percentile(99.5), 9000)  # rank 100: the slow one
         self.assertEqual(h.max, 9000)
 
+    def test_rank_uses_exact_arithmetic(self):
+        h = Histogram(1000, sub_bits=10)  # every value 0..1023 has its own bucket
+        for v in range(1, 1001):
+            h.record(v)
+        # rank 999; in floats 99.9 / 100 * 1000 is 999.0000000000001, and ceil gives 1000
+        self.assertEqual(h.percentile(99.9), 999)
+
     def test_relative_error_on_skewed_latencies(self):
         rng = random.Random(7)
         values = [int(rng.lognormvariate(8, 1.2)) for _ in range(20_000)]

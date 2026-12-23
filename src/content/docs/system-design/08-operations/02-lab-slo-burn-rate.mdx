@@ -115,7 +115,7 @@ Mỗi ô ghi cả số phút của nó: nếu `slots[m % (capacity+1)]` có số
 
    | Phá | Kết quả |
    | --- | --- |
-   | `add` không ghi những phút bị bỏ trống | 2 test lỗi: `window` gặp ô của một phút cũ hơn và báo "no longer kept" |
+   | `add` không ghi những phút bị bỏ trống | 2 test lỗi: `window` gặp ô của một phút cũ hơn (`ValueError: ... no longer kept`) hoặc ô chưa từng ghi (`TypeError: cannot unpack non-iterable NoneType`) |
    | `firing` bỏ kiểm tra cửa sổ dài | `test_short_window_alone_does_not_page` hỏng: một đợt lỗi 2 phút đánh thức người |
    | `firing` bỏ kiểm tra cửa sổ ngắn | `test_outage_pages_and_stops` hỏng: page kêu tiếp tới một giờ sau khi sự cố hết |
 
@@ -134,7 +134,7 @@ Mỗi ô ghi cả số phút của nó: nếu `slots[m % (capacity+1)]` có số
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `window` chậm khi có khoảng trống dài | Vòng lặp lấp chỗ trống chạy qua mọi phút | Bắt đầu từ `max(last + 1, minute - capacity)` |
-| 6 test lỗi, kể cả `test_now_after_the_last_add` | `_at` tra ô cho cả những phút từ `last` trở đi | Sau `last`, tổng tích luỹ không đổi: trả tổng hiện tại |
+| `test_now_after_the_last_add` lỗi `TypeError: cannot unpack non-iterable NoneType object` | `_at` tra ô cho cả những phút sau `last`, nơi chưa có gì được ghi | Từ `last` trở đi, tổng tích luỹ không đổi: trả tổng hiện tại |
 | `ZeroDivisionError` | `burn_rate` khi không có request | Trả `0.0` |
 | Ngân sách lệch khi test với `period_minutes=100` | Cửa sổ ngân sách cố định 30 ngày thay vì `self.period` | Dùng `self.period` |
 

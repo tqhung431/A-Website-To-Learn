@@ -42,6 +42,9 @@ class TestGenerators(unittest.TestCase):
         self.assertEqual(pairs, [(0, 10), (0, 20), (10, 30), (20, 40)])
         pairs = closed_loop([10, 10, 10, 10], clients=2, workers=2)
         self.assertEqual(pairs, [(0, 10), (0, 10), (10, 20), (10, 20)])
+        # the client whose answer came back first sends next, not the next client in turn
+        pairs = closed_loop([10, 1, 1, 1], clients=2, workers=2)
+        self.assertEqual(pairs, [(0, 10), (0, 1), (1, 2), (2, 3)])
         with self.assertRaises(ValueError):
             closed_loop([1], clients=0)
 
