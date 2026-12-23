@@ -130,9 +130,9 @@ tuần tự": mọi luồng đi qua nó từng người một.
 <Quiz
   q="8 luồng, mỗi luồng tăng results[thread_id] (mảng long, 8 phần tử) trong một vòng lặp 100 triệu lần. Chậm hơn hẳn bản một luồng. Vì sao, và sửa thế nào?"
   options={[
-    'Data race; thêm mutex',
-    'False sharing: 8 phần tử nằm chung một cache line; tích luỹ vào biến cục bộ rồi ghi results[thread_id] một lần ở cuối (hoặc đệm mỗi phần tử ra 64 byte)',
-    'Mảng quá nhỏ; dùng mảng lớn hơn',
+    'Data race trên results; bọc mỗi lần tăng trong một mutex',
+    'False sharing: 8 phần tử chung một cache line; cộng vào biến cục bộ rồi ghi một lần',
+    'Vòng lặp quá dài; chia 100 triệu lần thành nhiều luồng hơn',
   ]}
   answer={1}
 >
@@ -143,11 +143,11 @@ của luồng: không ai tranh.
 <Quiz
   q="Đọc một sharded counter trong lúc các luồng khác đang cộng cho kết quả thế nào?"
   options={[
-    'Luôn chính xác tuyệt đối tại một thời điểm',
-    'Một giá trị nằm giữa tổng lúc bắt đầu đọc và lúc đọc xong: không lùi, không vượt quá, nhưng không phải ảnh chụp tức thời',
-    'Có thể là bất kỳ số nào',
+    'Một giá trị giữa tổng lúc bắt đầu và lúc đọc xong, nhưng không phải ảnh chụp tức thời',
+    'Luôn chính xác tuyệt đối tại thời điểm bắt đầu đọc',
+    'Có thể là bất kỳ số nào, kể cả nhỏ hơn tổng lúc bắt đầu đọc',
   ]}
-  answer={1}
+  answer={0}
 >
 Mỗi shard chỉ tăng, và mỗi lần đọc một shard là atomic, nên tổng không thể nhỏ hơn lúc đầu hay lớn hơn lúc cuối. Lab 7.1
 có test kiểm tra đúng tính chất này.
@@ -155,8 +155,12 @@ có test kiểm tra đúng tính chất này.
 
 <Quiz
   q="20% thời gian chạy của chương trình nằm trong một critical section do một mutex bảo vệ. Với 16 lõi, tốc độ tăng tối đa là bao nhiêu?"
-  options={['16 lần', 'Khoảng 4 lần: 1 / (0,2 + 0,8 / 16)', '8 lần']}
-  answer={1}
+  options={[
+    '16 lần',
+    'Khoảng 8 lần',
+    'Khoảng 4 lần',
+  ]}
+  answer={2}
 >
 1 / (0,2 + 0,05) = 4. Thêm lõi gần như vô ích; phải thu nhỏ phần tuần tự, ví dụ bằng cách chia khoá.
 </Quiz>

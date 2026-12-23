@@ -22,7 +22,17 @@ cd "$(dirname "$0")" || exit 1
 LOG=${TMPDIR:-/tmp}/labs-ci.$$
 fails=0
 
-# check DIR MAKE_ARGS... : SOL=1 must pass, the starter must fail.
+# Starters that fail to build on purpose. dsa/15-bits-register: tests/test_const.rs evaluates the
+# learner's const fns at compile time, so it cannot compile until they work (the page says so).
+build_may_fail() {
+	case $1 in
+	dsa/15-bits-register*) return 0 ;;
+	esac
+	return 1
+}
+
+# check DIR MAKE_ARGS... : SOL=1 must pass, the starter must fail (by failing tests, not by
+# failing to build).
 check() {
 	dir=$1
 	shift
@@ -38,6 +48,13 @@ check() {
 	if timeout 120 make -s -C "$dir" "$@" >"$LOG" 2>&1; then
 		starter="PASSES (the tests do not catch the unfinished starter)"
 		fails=$((fails + 1))
+	elif ! build_may_fail "$dir" && grep -Eq '^[^ ]+:[0-9]+:[0-9]+: (fatal )?error:|could not compile' "$LOG"; then
+		# A starter must build: the learner starts from failing TESTS, not a compiler error.
+		starter="DOES NOT BUILD"
+		fails=$((fails + 1))
+		echo "::group::$dir: starter build output"
+		grep -E 'error' "$LOG" | head -20
+		echo "::endgroup::"
 	else
 		starter="fails, as it should"
 	fi

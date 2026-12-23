@@ -153,7 +153,7 @@ phần đọc đủ dài (duyệt một bảng, sao chép một cấu trúc). C�
   options={[
     'Loại trừ lẫn nhau',
     'Giữ và chờ',
-    'Chờ vòng tròn: khi mọi luồng lấy khoá theo cùng thứ tự, không thể có vòng T1 chờ T2 chờ ... chờ T1',
+    'Chờ vòng tròn',
   ]}
   answer={2}
 >
@@ -164,11 +164,11 @@ lớn hơn, nên không thể khép thành vòng.
 <Quiz
   q="Hai luồng dùng vòng lock(a); try_lock(b) thất bại thì unlock(a) và thử lại ngay. CPU 100% nhưng không luồng nào xong. Đây là gì?"
   options={[
-    'Deadlock',
-    'Livelock: các luồng vẫn chạy nhưng nhường nhau đúng nhịp mãi; thêm chờ ngẫu nhiên trước khi thử lại để phá nhịp',
-    'Data race',
+    'Livelock: các luồng vẫn chạy nhưng nhường nhau đúng nhịp mãi; thêm chờ ngẫu nhiên để phá nhịp',
+    'Deadlock: mỗi luồng giữ một khoá và chờ khoá của luồng kia',
+    'Starvation: một luồng luôn thắng, luồng kia không bao giờ lấy được khoá',
   ]}
-  answer={1}
+  answer={0}
 >
 Deadlock thì các luồng ngủ, CPU về 0. Livelock thì ngược lại: bận rộn mà vô ích.
 </Quiz>
@@ -176,9 +176,9 @@ Deadlock thì các luồng ngủ, CPU về 0. Livelock thì ngược lại: bậ
 <Quiz
   q="Một RW lock ưu tiên reader bảo vệ bảng cấu hình. 50 luồng đọc liên tục, mỗi 10 phút có một lần ghi. Rủi ro là gì?"
   options={[
-    'Reader đọc phải dữ liệu ghi dở',
-    'Writer có thể chờ rất lâu hoặc mãi mãi, vì luôn còn ít nhất một reader đang giữ khoá',
-    'Deadlock giữa các reader',
+    'Reader có thể đọc phải cấu hình đang ghi dở',
+    'Writer có thể chờ rất lâu hoặc mãi, vì luôn còn ít nhất một reader giữ khoá',
+    'Các reader có thể deadlock với nhau khi quá nhiều luồng cùng vào',
   ]}
   answer={1}
 >

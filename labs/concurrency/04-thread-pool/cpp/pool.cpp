@@ -23,6 +23,8 @@ void ThreadPool::worker()
 	// queue is empty (so stopping_), return. Move the front job out, pop it, UNLOCK, run
 	// it, lock again, --pending_, and notify_all on all_done_ when it reaches 0.
 	// A job never throws: packaged_task stores exceptions in the future.
+	(void)pending_;  // (only so that the starter compiles with clang's -Wunused-private-field;
+	(void)stopping_; //  delete these two lines when you write the function)
 }
 
 void ThreadPool::wait()

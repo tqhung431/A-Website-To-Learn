@@ -176,11 +176,11 @@ vì sao chúng khó, và đọc được code của chúng.
 <Quiz
   q="Một thuật toán dùng CAS trong vòng lặp. Một luồng bị hệ điều hành tạm dừng giữa chừng 1 giây. Với thuật toán lock-free, các luồng khác thì sao?"
   options={[
-    'Chờ luồng đó chạy lại, như với mutex',
-    'Vẫn tiến được: luồng bị dừng không giữ gì; CAS của nó sẽ thất bại khi chạy lại và nó thử lại',
-    'Tất cả CAS đều thất bại trong 1 giây đó',
+    'Vẫn tiến được: luồng bị dừng không giữ gì; CAS của nó thất bại khi chạy lại và nó thử lại',
+    'Chờ luồng đó chạy lại, như khi một luồng ngủ trong lúc giữ mutex',
+    'Mọi CAS của các luồng khác đều thất bại cho tới khi luồng đó chạy tiếp',
   ]}
-  answer={1}
+  answer={0}
 >
 Đó là định nghĩa lock-free: không trạng thái trung gian nào bắt người khác phải chờ. Với mutex, luồng bị dừng trong lúc
 giữ khoá chặn mọi người.
@@ -189,11 +189,11 @@ giữ khoá chặn mọi người.
 <Quiz
   q="Treiber stack dùng con trỏ, không tag, và luôn free nút đã pop. Vì sao ABA nguy hiểm hơn ở đây?"
   options={[
-    'Vì free chậm',
-    'Vì malloc rất hay trả lại đúng địa chỉ vừa free cho nút mới: một nút "khác" có cùng địa chỉ làm CAS thành công, và old->next có thể là bộ nhớ đã giải phóng',
-    'Vì không thể CAS con trỏ',
+    'Vì free chậm, nên cửa sổ giữa lúc đọc next và lúc CAS dài hơn',
+    'Vì CAS trên con trỏ không nguyên tử trên máy 64 bit',
+    'Vì malloc hay trả lại đúng địa chỉ vừa free: CAS thành công, và old->next có thể đã bị giải phóng',
   ]}
-  answer={1}
+  answer={2}
 >
 Bộ cấp phát tái sử dụng địa chỉ là chuyện thường ngày. Đó là lý do cấu trúc lock-free cần cả cách chặn ABA lẫn cách thu
 hồi bộ nhớ an toàn.
@@ -202,9 +202,9 @@ hồi bộ nhớ an toàn.
 <Quiz
   q="Bạn cần một hàng đợi giữa 4 luồng mạng và 8 luồng xử lý trong một server bình thường. Lựa chọn hợp lý đầu tiên là gì?"
   options={[
-    'Tự viết hàng đợi lock-free cho nhanh',
-    'Một blocking queue có mutex (Lab 2.1) hoặc hàng đợi của thư viện; chỉ đổi sang lock-free nếu đo thấy khoá thật sự là nút cổ chai',
-    'Không dùng hàng đợi',
+    'Tự viết hàng đợi lock-free ngay, vì server cần độ trễ thấp nhất',
+    'Một blocking queue có mutex hoặc của thư viện; chỉ đổi khi đo thấy khoá là nút cổ chai',
+    'Một spinlock bao quanh std::deque, vì spinlock luôn nhanh hơn mutex',
   ]}
   answer={1}
 >

@@ -169,9 +169,9 @@ Thứ tự khoá thì Rust **không** kiểm tra: deadlock vẫn viết được
 <Quiz
   q="Mọi truy cập tới balance đều khoá đúng, TSan không báo gì, nhưng số dư vẫn có lúc âm. Nguyên nhân khả dĩ nhất?"
   options={[
-    'TSan bỏ sót race',
-    'Kiểm tra số dư và trừ tiền nằm trong hai critical section khác nhau: luồng khác chen vào giữa (check-then-act)',
-    'Mutex không bảo đảm "xảy ra trước"',
+    'TSan bỏ sót race khi hai lần truy cập cách nhau quá xa về thời gian',
+    'Kiểm tra số dư và trừ tiền nằm trong hai critical section khác nhau (check-then-act)',
+    'Mutex chỉ bảo đảm loại trừ lẫn nhau, không bảo đảm quan hệ xảy ra trước',
   ]}
   answer={1}
 >
@@ -182,11 +182,11 @@ lần kiểm tra mà quyết định dựa vào.
 <Quiz
   q="transfer khoá theo chỉ số tăng dần. bank_total khoá mọi tài khoản theo chỉ số GIẢM dần. Điều gì có thể xảy ra?"
   options={[
-    'Không sao, total chỉ đọc',
-    'Deadlock: total giữ khoá 7 và chờ khoá 2, trong khi một transfer 2→7 giữ khoá 2 và chờ khoá 7',
-    'total trả kết quả sai nhưng không treo',
+    'Không sao: bank_total chỉ đọc nên không xung đột với transfer',
+    'bank_total có thể trả tổng sai nhưng chương trình không bao giờ treo',
+    'Deadlock: total giữ khoá 7 chờ khoá 2, còn transfer 2→7 giữ khoá 2 chờ khoá 7',
   ]}
-  answer={1}
+  answer={2}
 >
 Thứ tự toàn cục phải được **mọi** chỗ lấy nhiều khoá tuân theo, kể cả chỗ chỉ đọc. Đọc hay ghi không quan trọng: lấy khoá
 là lấy khoá.
@@ -195,9 +195,9 @@ là lấy khoá.
 <Quiz
   q="Vì sao Rust bắt buộc lock() trước khi đọc số dư, còn C thì không?"
   options={[
-    'Vì Mutex<T> của Rust sở hữu giá trị T: cách duy nhất lấy tham chiếu tới T là qua MutexGuard mà lock() trả về',
-    'Vì Rust kiểm tra lúc chạy',
-    'Vì pthread_mutex_t chậm hơn',
+    'Vì Mutex<T> sở hữu T: chỉ lấy được tham chiếu tới T qua MutexGuard mà lock() trả về',
+    'Vì Rust chèn kiểm tra lúc chạy, và báo panic nếu đọc số dư mà chưa khoá',
+    'Vì borrow checker cấm mọi biến dùng chung giữa các luồng, kể cả biến chỉ đọc',
   ]}
   answer={0}
 >

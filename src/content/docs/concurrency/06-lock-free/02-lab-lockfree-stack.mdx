@@ -185,10 +185,10 @@ sau 2³² lần thay đổi nó quay về 0, và trong debug build phép `+` th�
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| Watchdog ở `aba_does_not_corrupt_the_stack` | Không gọi `LFS_HOOK()`, hoặc gọi trước khi đọc `next` | Gọi đúng một lần mỗi vòng, giữa lần đọc `next` và CAS |
+| Watchdog, `still running: aba_does_not_corrupt_the_stack` | Không gọi `LFS_HOOK()`, hoặc gọi trước khi đọc `next` | Gọi đúng một lần mỗi vòng, giữa lần đọc `next` và CAS |
 | `aba_hook_calls >= 2` sai dù đã có tag | Gọi hook ở ngoài vòng lặp (chỉ một lần cho mọi lần thử) | Hook nằm trong vòng, để lần thử thứ hai cũng gọi nó |
 | `lifo_in_one_thread`: pop ra nút sai | `lfs_pack` với chỉ số thay vì chỉ số của `nxt` | Đỉnh mới là `nxt`, đọc từ `next[top]` |
-| `push` mất nút khi chạy nhiều luồng | Ghi `next[idx]` một lần trước vòng, không cập nhật khi CAS thua | Ghi lại `next[idx] = lfs_index(old)` trong mỗi vòng |
+| `stress_no_node_lost_or_duplicated`: `doubles` khác 0, nút bị mất (chỉ khi nhiều luồng) | Ghi `next[idx]` một lần trước vòng, không cập nhật khi CAS thua | Ghi lại `next[idx] = lfs_index(old)` trong mỗi vòng |
 | (Rust) panic `attempt to add with overflow` | Tag tăng bằng `+ 1` trong debug build | `tag_of(old).wrapping_add(1)` |
 
 ## Bài tập mở rộng
@@ -204,11 +204,11 @@ sau 2³² lần thay đổi nó quay về 0, và trong debug build phép `+` th�
 <Quiz
   q="Vì sao test ABA dùng hook để dừng luồng A, thay vì chạy thật nhiều luồng và chờ ABA tự xảy ra?"
   options={[
-    'Vì ABA không bao giờ tự xảy ra',
-    'Để tái hiện đúng một thứ tự xen kẽ mỗi lần chạy: test luôn fail với code sai và luôn qua với code đúng, không phụ thuộc may rủi hay tốc độ máy',
-    'Vì TSan cần hook',
+    'Để tái hiện đúng một thứ tự xen kẽ mỗi lần: code sai luôn fail, code đúng luôn qua',
+    'Vì ABA không bao giờ tự xảy ra trên x86, chỉ xảy ra trên ARM',
+    'Vì TSan chỉ theo dõi được các luồng đi qua một hook do test cài',
   ]}
-  answer={1}
+  answer={0}
 >
 Stress test vẫn cần (nó bắt các thứ tự bạn chưa nghĩ ra), nhưng một test tất định cho lỗi đã biết đáng tin hơn nhiều khi
 chạy trên CI.
@@ -217,11 +217,11 @@ chạy trên CI.
 <Quiz
   q="TSan không báo lỗi nào cho starter dù starter sai hoàn toàn khi có nhiều luồng. Vì sao?"
   options={[
-    'TSan không hỗ trợ atomic',
-    'Vì mọi truy cập chung đều là atomic: không có data race theo định nghĩa. Lỗi nằm ở logic (đọc rồi ghi không nguyên tử), và chỉ test kiểm tra kết quả mới bắt được',
-    'Vì starter chạy quá nhanh',
+    'Vì TSan không theo dõi biến atomic, nên bỏ qua cả stack',
+    'Vì starter chạy quá nhanh, các luồng hầu như không chồng lên nhau',
+    'Vì mọi truy cập chung đều là atomic nên không có data race; lỗi nằm ở logic',
   ]}
-  answer={1}
+  answer={2}
 >
 "Không có data race" không có nghĩa là "đúng". Đây là lý do các lab vừa dùng TSan vừa có test kiểm tra kết quả.
 </Quiz>

@@ -17,6 +17,9 @@ static int check_failed_;
 static int check_total_;
 static int tests_failed_;
 static int tests_run_;
+/* The test running now, for watchdog.h. Atomic builtins: a signal handler on another
+ * thread reads it. */
+static const char *check_current_;
 
 #define CHECK(cond)                                                              \
 	do {                                                                     \
@@ -89,6 +92,7 @@ static inline void check_call_(void (*fn)(void), const char *name)
 	do {                                                                     \
 		int before_ = check_failed_;                                     \
 		tests_run_++;                                                    \
+		__atomic_store_n(&check_current_, (const char *)#name, __ATOMIC_RELAXED); \
 		CHECK_CALL_(name);                                               \
 		if (check_failed_ == before_) {                                  \
 			printf("  ok   %s\n", #name);                            \

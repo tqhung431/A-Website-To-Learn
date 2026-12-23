@@ -211,8 +211,8 @@ thật, `std::sync::RwLock<T>`, sở hữu dữ liệu và trả về guard, nê
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| Watchdog dừng ở `readers_share_the_lock` | `rdlock` chờ cả khi chỉ có reader khác (`readers > 0` trong điều kiện) | Reader chỉ chờ writer: `writer` hoặc `waiting_writers > 0` |
-| Watchdog dừng ở `writer_waits_for_readers...` | `rdunlock` không đánh thức writer khi reader cuối ra | `if (--readers == 0) signal(writer_ok)` |
+| Watchdog, `still running: readers_share_the_lock` | `rdlock` chờ cả khi chỉ có reader khác (`readers > 0` trong điều kiện) | Reader chỉ chờ writer: `writer` hoặc `waiting_writers > 0` |
+| Watchdog, `still running: writer_waits_for_readers_and_readers_for_writer` | `rdunlock` không đánh thức writer khi reader cuối ra | `if (--readers == 0) signal(writer_ok)` |
 | `one_thread_lock_and_unlock`: `waiting_writers` khác 0 | Quên giảm `waiting_writers` sau vòng chờ trong `wrlock` | Giảm ngay trước khi đặt `writer = true` |
 | Writer vào trong khi reader đang đọc | Điều kiện chờ của writer chỉ xét `writer` | Writer chờ khi `writer` **hoặc** `readers > 0` |
 | (Rust) test treo dù logic đúng | Giữ guard của `state` trong lúc gọi `wait_while` thứ hai | Mỗi hàm lấy `state.lock()` một lần, `wait_while` nhận và trả guard |
@@ -231,11 +231,11 @@ thật, `std::sync::RwLock<T>`, sở hữu dữ liệu và trả về guard, nê
 <Quiz
   q="Vì sao wrlock tăng waiting_writers TRƯỚC vòng chờ, không phải sau?"
   options={[
-    'Để test one_thread qua',
-    'Vì chính bộ đếm đó báo cho reader mới rằng có writer đang chờ; tăng sau vòng chờ thì trong suốt lúc chờ reader mới vẫn vào được và writer có thể chờ mãi',
-    'Vì pthread_cond_wait yêu cầu như vậy',
+    'Vì bộ đếm đó chặn reader mới; tăng sau vòng chờ thì reader mới vẫn vào và writer có thể chờ mãi',
+    'Vì pthread_cond_wait yêu cầu mọi bộ đếm phải được cập nhật trước khi gọi nó',
+    'Vì tăng sau vòng chờ thì phải khoá mutex thêm một lần, làm wrlock chậm hơn',
   ]}
-  answer={1}
+  answer={0}
 >
 Đó là toàn bộ cơ chế ưu tiên writer: `waiting_writers > 0` nằm trong điều kiện chờ của reader.
 </Quiz>
@@ -243,11 +243,11 @@ thật, `std::sync::RwLock<T>`, sở hữu dữ liệu và trả về guard, nê
 <Quiz
   q="Khi writer nhả khoá và không còn writer nào chờ, tại sao broadcast(readers_ok) mà không signal?"
   options={[
-    'broadcast nhanh hơn',
-    'Vì mọi reader đang chờ đều có thể vào cùng lúc; signal chỉ đánh thức một và những reader còn lại ngủ mãi dù không có gì cản',
-    'Vì signal không dùng được với nhiều condition variable',
+    'Vì broadcast nhanh hơn signal khi có nhiều luồng đang chờ',
+    'Vì signal không dùng được khi lock có hai condition variable',
+    'Vì mọi reader đang chờ đều vào được cùng lúc; signal chỉ đánh thức một, số còn lại ngủ mãi',
   ]}
-  answer={1}
+  answer={2}
 >
 Cùng bài học với `close` trong Lab 2.1: khi một thay đổi mở đường cho **nhiều** luồng, phải `broadcast`.
 </Quiz>

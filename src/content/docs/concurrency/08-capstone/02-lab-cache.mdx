@@ -191,7 +191,7 @@ lần `wait`: lỗi "con trỏ cũ" của bản C không viết được trong R
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `sixteen_threads_one_load`: loader được gọi nhiều lần | Chèn mục `LOADING` **sau** khi tải xong, hoặc nhả khoá giữa `shard_find` và `shard_insert` | Tra và chèn trong cùng một critical section |
-| Watchdog ở `sixteen_threads_one_load` | Người tải quên `broadcast` | `broadcast` sau khi đổi trạng thái, cả khi thành công lẫn khi lỗi |
+| Watchdog, `still running: sixteen_threads_one_load` | Người tải quên `broadcast` | `broadcast` sau khi đổi trạng thái, cả khi thành công lẫn khi lỗi |
 | `a_failed_load_is_retried`: 6 luồng đều nhận lỗi | Người chờ thấy mục bị xoá và trả lỗi, thay vì thử tải lại | Không có mục thì quay lại nhánh "chưa có": mình thành người tải |
 | `a_failed_load_is_retried`: loader được gọi 1 lần, rồi cứ trả lỗi | Lưu lỗi vào cache (mục READY với giá trị rác hoặc cờ lỗi) | Lỗi thì `shard_remove` |
 | TSan báo race trên `e->value` | Đọc hoặc ghi `value`/`state` khi không giữ khoá shard | Mọi truy cập mục đều dưới `s->m` |
@@ -210,11 +210,11 @@ lần `wait`: lỗi "con trỏ cũ" của bản C không viết được trong R
 <Quiz
   q="Test loads_of_one_shard_run_in_parallel dùng 4 key cùng shard thay vì 4 key ở 4 shard khác nhau. Vì sao?"
   options={[
-    'Cho nhanh',
-    'Vì với 4 shard khác nhau, loader chạy dưới khoá vẫn qua được (mỗi lần tải giữ một khoá khác); cùng shard thì chỉ qua nếu loader thật sự chạy ngoài khoá',
-    'Vì cache chỉ có một shard',
+    'Cho nhanh, vì cùng shard thì chỉ cần khởi tạo một mutex',
+    'Vì 4 shard khác nhau sẽ khoá 4 mutex, gây deadlock trong test',
+    'Vì với 4 shard khác nhau, loader chạy dưới khoá vẫn qua; cùng shard thì không',
   ]}
-  answer={1}
+  answer={2}
 >
 Một test tốt chọn đúng trường hợp làm lộ lỗi. Shard giúp các key khác shard, nhưng quy tắc "tải ngoài khoá" là để các key
 **cùng** shard cũng không chặn nhau.
@@ -223,9 +223,9 @@ Một test tốt chọn đúng trường hợp làm lộ lỗi. Shard giúp các
 <Quiz
   q="Sau khi lần tải đầu tiên của key 5 thất bại, chuyện gì xảy ra với 5 luồng đang chờ?"
   options={[
-    'Cả 5 nhận lỗi',
-    'Chúng được broadcast đánh thức, tra lại, thấy không còn mục; luồng đầu tiên lấy được khoá chèn LOADING và tải lại, 4 luồng kia lại chờ nó',
-    'Chúng chờ mãi',
+    'Cả 5 nhận lỗi, vì chúng chờ cùng một lần tải',
+    'Chúng thức dậy, tra lại, không thấy mục; một luồng tải lại, 4 luồng kia chờ nó',
+    'Chúng chờ mãi, vì không còn mục nào để báo READY',
   ]}
   answer={1}
 >

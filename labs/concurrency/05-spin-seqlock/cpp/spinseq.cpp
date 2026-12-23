@@ -5,6 +5,7 @@
 bool SpinLock::try_lock()
 {
 	// TODO: !locked_.exchange(true, std::memory_order_acquire)
+	(void)locked_; // only so that the starter compiles with clang; delete it
 	return true;
 }
 

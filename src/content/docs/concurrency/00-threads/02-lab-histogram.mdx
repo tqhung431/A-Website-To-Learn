@@ -243,11 +243,11 @@ Dùng `std::thread::scope`: luồng con được mượn `&data` mà không cầ
 <Quiz
   q="Vì sao bản sửa cộng local vào out sau pthread_join mà không cần khoá?"
   options={[
-    'Vì cộng uint64_t là atomic trên x86-64',
-    'Vì chỉ luồng chính ghi out, và join tạo quan hệ "xảy ra trước" từ mọi lần ghi local của luồng con tới lần đọc sau join',
-    'Vì các luồng con đã kết thúc nên bộ nhớ của chúng không còn được dùng',
+    'Vì phép cộng uint64_t là một lệnh, nên atomic trên x86-64',
+    'Vì các luồng con đã kết thúc, nên không ai còn chạm vào local của chúng',
+    'Vì chỉ luồng chính ghi out, và join làm mọi lần ghi local của luồng con xảy ra trước lần đọc sau join',
   ]}
-  answer={1}
+  answer={2}
 >
 Hai điều cùng lúc: `out` chỉ có một luồng ghi (không còn truy cập xung đột), và `local` chỉ được đọc sau `join`. Phép
 cộng `uint64_t` thường **không** atomic theo C11, dù CPU có thể làm trong một lệnh.
@@ -256,11 +256,11 @@ cộng `uint64_t` thường **không** atomic theo C11, dù CPU có thể làm t
 <Quiz
   q="One-hot test cho 8 luồng đếm cùng một byte. Vì sao đó là trường hợp xấu nhất cho bản sai?"
   options={[
-    'Vì byte A khó đếm hơn byte khác',
-    'Vì mọi luồng cùng ghi một ô nhớ liên tục, nên xác suất xen kẽ giữa đọc và ghi cao nhất',
-    'Vì dữ liệu dài nhất',
+    'Vì mọi luồng cùng đọc rồi ghi một ô liên tục, nên cơ hội xen giữa đọc và ghi là lớn nhất',
+    'Vì 8 luồng nhiều hơn số lõi, nên hệ điều hành chuyển luồng thường xuyên nhất',
+    'Vì dữ liệu chỉ có một byte, nên vòng lặp đếm ngắn và chạy nhanh hơn TSan theo dõi được',
   ]}
-  answer={1}
+  answer={0}
 >
 Với dữ liệu ngẫu nhiên, 8 luồng rải lần ghi trên 256 ô, ít khi trùng nhau đúng lúc. Dồn tất cả vào một ô làm mất hơn
 nửa số lần đếm: test mạnh nhất để lộ race.

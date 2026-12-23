@@ -203,7 +203,9 @@ giây với thông báo `did not finish in 30 s: a deadlock, or a thread waiting
    test đa luồng đầu tiên cho tới khi watchdog dừng nó:
 
    ```text
-   FAIL watchdog: the tests did not finish in time (a deadlock, or a thread waiting forever?)
+     ok   rules_in_one_thread
+       FAIL watchdog: the tests did not finish in time (a deadlock, or a thread waiting forever?)
+       still running: concurrent_transfers_keep_the_money
    ```
 
    Nhớ đổi lại.
@@ -242,9 +244,9 @@ giây với thông báo `did not finish in 30 s: a deadlock, or a thread waiting
 <Quiz
   q="std::scoped_lock(a.m, b.m) và cách 'khoá chỉ số nhỏ trước' đều tránh được deadlock trong transfer. Vì sao bank_total vẫn nên dùng thứ tự chỉ số?"
   options={[
-    'Vì scoped_lock chậm',
-    'Vì total cần giữ N khoá một lúc, và thứ tự toàn cục là thứ duy nhất bảo đảm nó không tạo vòng chờ với mọi transfer, dù transfer dùng cách nào',
-    'Vì scoped_lock không dùng được trong hàm const',
+    'Vì scoped_lock chậm hơn hẳn khi khoá nhiều hơn hai mutex',
+    'Vì total giữ N khoá một lúc, và chỉ thứ tự toàn cục bảo đảm không tạo vòng chờ với mọi transfer',
+    'Vì scoped_lock không dùng được trong một hàm thành viên const',
   ]}
   answer={1}
 >
@@ -255,11 +257,11 @@ chương trình: mọi chỗ cùng tuân theo thì không có vòng chờ nào g
 <Quiz
   q="Vì sao kiểm tra 'đủ tiền' phải nằm trong critical section, sau khi đã khoá cả hai tài khoản?"
   options={[
-    'Để TSan không báo lỗi',
-    'Vì nếu kiểm tra trước khi khoá, một luồng khác có thể rút tiền giữa lúc kiểm tra và lúc trừ, làm số dư âm',
-    'Vì đọc balance cần khoá nhưng so sánh thì không',
+    'Vì nếu kiểm tra trước khi khoá, luồng khác có thể rút tiền giữa lúc kiểm tra và lúc trừ',
+    'Vì đọc balance mà không khoá là data race, còn thứ tự kiểm tra rồi khoá thì không quan trọng',
+    'Vì khoá cả hai tài khoản trước làm transfer nhanh hơn, ít lần lock và unlock hơn',
   ]}
-  answer={1}
+  answer={0}
 >
 Kiểm tra và hành động phải là **một** đơn vị không thể bị chen ngang. Đây là mẫu check-then-act ở bài học.
 </Quiz>

@@ -16,15 +16,25 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "check.h" /* check_current_: the name of the test that is running */
+
 static void watchdog_fire_(int sig)
 {
 	static const char msg[] = "    FAIL watchdog: the tests did not finish in time "
 				  "(a deadlock, or a thread waiting forever?)\n";
+	static const char still[] = "    still running: ";
+	const char *name = __atomic_load_n(&check_current_, __ATOMIC_RELAXED);
+	ssize_t ignored;
+
 	(void)sig;
-	/* write() and _exit() are async-signal-safe; printf is not. */
-	if (write(STDOUT_FILENO, msg, sizeof msg - 1) < 0) {
-		/* nothing more we can do */
+	/* write(), strlen() and _exit() are async-signal-safe; printf is not. */
+	ignored = write(STDOUT_FILENO, msg, sizeof msg - 1);
+	if (name) {
+		ignored = write(STDOUT_FILENO, still, sizeof still - 1);
+		ignored = write(STDOUT_FILENO, name, strlen(name));
+		ignored = write(STDOUT_FILENO, "\n", 1);
 	}
+	(void)ignored;
 	_exit(2);
 }
 

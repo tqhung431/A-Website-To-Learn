@@ -160,11 +160,11 @@ và [semaphore](../../../rtos/03-synchronization/01-semaphores-mutexes/) của F
 <Quiz
   q="Vì sao pthread_cond_wait cần được truyền mutex?"
   options={[
-    'Để khoá mutex giúp bạn trước khi chờ',
-    'Để nhả mutex và bắt đầu ngủ trong một bước không thể chen ngang, tránh lost wakeup, rồi khoá lại trước khi trả về',
-    'Vì mỗi condition variable chỉ dùng được với một mutex cố định',
+    'Để khoá mutex giúp bạn trước khi bắt đầu chờ, nếu bạn quên khoá',
+    'Vì mỗi condition variable gắn cố định với một mutex khi khởi tạo',
+    'Để nhả mutex và bắt đầu ngủ trong một bước, tránh lost wakeup, rồi khoá lại trước khi trả về',
   ]}
-  answer={1}
+  answer={2}
 >
 Nếu nhả khoá rồi mới đi ngủ, một `signal` có thể rơi đúng vào khoảng hở và bị mất. Gộp hai việc làm một đóng khoảng hở
 đó. Khoá lại trước khi trả về để bạn kiểm tra điều kiện một cách an toàn.
@@ -173,9 +173,9 @@ Nếu nhả khoá rồi mới đi ngủ, một `signal` có thể rơi đúng v�
 <Quiz
   q="Một hàng đợi dùng if (count == 0) wait(...) thay vì while. Test với 1 producer, 1 consumer qua hết. Với 4 consumer thì thỉnh thoảng pop đọc rác. Vì sao?"
   options={[
-    'Vì 4 consumer làm hàng đợi đầy',
-    'Vì khi consumer A thức dậy, consumer B có thể đã lấy mất phần tử; A không kiểm tra lại và lấy từ hàng đợi rỗng',
-    'Vì signal chỉ hoạt động với một consumer',
+    'Vì 4 consumer làm hàng đợi đầy nhanh hơn producer kịp đẩy vào',
+    'Vì khi A thức dậy, B có thể đã lấy mất phần tử; A không kiểm tra lại và lấy từ hàng rỗng',
+    'Vì signal chỉ đánh thức được consumer đầu tiên đã gọi wait',
   ]}
   answer={1}
 >
@@ -186,11 +186,11 @@ cùng lỗi, dù hiếm hơn.
 <Quiz
   q="close() dùng pthread_cond_signal(&not_empty) thay vì broadcast. Ba consumer đang chờ trong pop. Chuyện gì xảy ra?"
   options={[
-    'Cả ba thoát vì closed đã là true',
-    'Một consumer được đánh thức và thoát; hai consumer kia ngủ mãi, và join chúng sẽ treo',
-    'Không consumer nào thức dậy',
+    'Một consumer thức dậy và thoát; hai consumer kia ngủ mãi, và join chúng sẽ treo',
+    'Cả ba thoát, vì closed đã là true và mỗi consumer tự kiểm tra lại sau một lúc',
+    'Không consumer nào thức dậy, vì signal chỉ có tác dụng khi hàng đợi có phần tử',
   ]}
-  answer={1}
+  answer={0}
 >
 Các luồng đang ngủ không tự thấy `closed` đổi: chúng chỉ kiểm tra lại khi được đánh thức. `close` liên quan tới mọi
 luồng đang chờ, nên phải `broadcast`. Lab 2.1 có test đúng tình huống này, và watchdog bắt nó.

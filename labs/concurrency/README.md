@@ -70,8 +70,8 @@ opposite orders by different threads, which can deadlock even if this run did no
 ### Deadlocks and the watchdog
 
 A deadlock does not crash, it hangs. The C and C++ tests start `watchdog(60)` (`common/watchdog.h`):
-if the tests are still running after 60 seconds, it prints a message and ends the run with exit
-code 2. The Rust tests wrap the threaded tests in `labtest::deadline(seconds, || ...)`, which fails
+if the tests are still running after 60 seconds, it prints the name of the test that hung and ends
+the run with exit code 2. The Rust tests wrap the threaded tests in `labtest::deadline(seconds, || ...)`, which fails
 the test instead of hanging.
 
 ### Rust

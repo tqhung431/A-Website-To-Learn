@@ -206,11 +206,11 @@ Quy tắc khởi đầu cho việc tính toán thuần: số luồng bằng số
 <Quiz
   q="Hai luồng cùng đọc một mảng toàn cục mà không ai ghi. Có data race không?"
   options={[
-    'Có, vì hai luồng cùng truy cập một vị trí nhớ',
-    'Không: data race cần ít nhất một lần ghi',
-    'Chỉ khi mảng lớn hơn một cache line',
+    'Có, vì hai luồng cùng truy cập một vị trí nhớ cùng lúc',
+    'Có, trừ khi mảng được khai báo const hoặc volatile',
+    'Không: data race cần ít nhất một trong hai lần truy cập là ghi',
   ]}
-  answer={1}
+  answer={2}
 >
 Đọc đồng thời luôn an toàn. Đó là cách 2 trong bảng "bốn cách chia sẻ": dữ liệu chỉ đọc được dùng chung thoải mái.
 </Quiz>
@@ -218,11 +218,11 @@ Quy tắc khởi đầu cho việc tính toán thuần: số luồng bằng số
 <Quiz
   q="Code có data race chạy 1000 lần đều cho kết quả đúng trên máy bạn. Kết luận nào đúng?"
   options={[
-    'Code đúng trên máy này, chỉ có thể sai trên máy khác',
-    'Code vẫn sai: data race là undefined behavior trong C/C++, và lần chạy thứ 1001, một CPU khác hay một mức tối ưu khác có thể ra kết quả sai',
-    'Code đúng nếu biến là int',
+    'Code vẫn sai: data race là undefined behavior; CPU khác, mức tối ưu khác hay lần chạy sau có thể ra sai',
+    'Code đúng trên máy này; chỉ cần kiểm tra lại khi đổi sang CPU hay hệ điều hành khác',
+    'Code đúng nếu biến chung là int, vì đọc ghi int vừa một thanh ghi nên không bị xé',
   ]}
-  answer={1}
+  answer={0}
 >
 Test chỉ cho thấy lỗi khi có, không chứng minh là không có. ThreadSanitizer kiểm tra theo **mô hình bộ nhớ của ngôn ngữ**,
 nên báo được race ngay cả ở lần chạy cho kết quả đúng.
@@ -231,9 +231,9 @@ nên báo được race ngay cả ở lần chạy cho kết quả đúng.
 <Quiz
   q="Luồng con ghi vào results[i] rồi kết thúc. Luồng cha đọc results[i] sau pthread_join. Cần thêm khoá không?"
   options={[
-    'Cần, mọi dữ liệu chung đều cần khoá',
-    'Không: join tạo quan hệ "xảy ra trước" từ mọi việc trong luồng con tới mọi việc sau join',
-    'Cần, trừ khi results là volatile',
+    'Cần: mọi dữ liệu dùng chung giữa hai luồng đều phải đọc ghi dưới cùng một khoá',
+    'Không: join tạo quan hệ xảy ra trước từ mọi việc trong luồng con tới mọi việc sau join',
+    'Cần, trừ khi results là volatile để luồng cha không đọc giá trị cũ trong thanh ghi',
   ]}
   answer={1}
 >
@@ -243,8 +243,12 @@ nên báo được race ngay cả ở lần chạy cho kết quả đúng.
 
 <Quiz
   q="Định luật Amdahl: 95% chương trình song song được. Tốc độ tối đa với vô số lõi là bao nhiêu?"
-  options={['95 lần', '20 lần', 'Vô hạn']}
-  answer={1}
+  options={[
+    '20 lần',
+    '95 lần',
+    'Vô hạn',
+  ]}
+  answer={0}
 >
 Khi n → ∞, `1 / ((1 - p) + p / n)` → `1 / (1 - p)` = `1 / 0,05` = 20. Phần tuần tự 5% đặt trần cho toàn bộ chương trình.
 </Quiz>

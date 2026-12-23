@@ -186,9 +186,9 @@ không bao giờ ném ra ngoài, vì `packaged_task` bắt ngoại lệ và cấ
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `destroy_runs_the_queued_tasks`: thiếu việc | Worker thoát ngay khi thấy `stopping`, không xét hàng đợi | Chỉ thoát khi `stopping` **và** hàng đợi rỗng |
-| Watchdog ở `destroy`: `join` treo | `destroy` dùng `signal` thay vì `broadcast`, chỉ một worker dậy | `broadcast(has_work)` |
-| Watchdog ở `tasks_can_submit_tasks` | Việc gọi `pool_submit` trong khi worker vẫn giữ `p->m` (chạy việc dưới khoá): tự khoá lại mutex của chính mình | Nhả khoá trước khi chạy việc |
-| `pool_wait` treo dù mọi việc đã xong | Quên `broadcast(all_done)` khi `pending` về 0 | Báo khi `--pending == 0` |
+| Watchdog, `still running: runs_every_task_and_wait_orders_results` (ở `pool_destroy` cuối test) | `destroy` dùng `signal` thay vì `broadcast`: một worker dậy và thoát, các worker khác ngủ mãi nên `join` treo | `broadcast(has_work)` |
+| Watchdog, `still running: tasks_run_in_parallel` | Worker chạy việc khi vẫn giữ `p->m`: chỉ một việc chạy được mỗi lúc, barrier của 4 không bao giờ mở | Nhả khoá trước `t->fn(t->arg)`, khoá lại sau |
+| Watchdog, `still running: runs_every_task_and_wait_orders_results` (trong `pool_wait`) | Quên `broadcast(all_done)` khi `pending` về 0 | Báo khi `--pending == 0` |
 | (C++) test future treo | `enqueue` quên `notify_one` | Báo `has_work_` sau khi `push_back` |
 | (Rust) `cannot borrow ... as mutable` khi gọi `job()` | Vẫn giữ guard `st` trong lúc chạy việc | `drop(st)` trước, rồi khoá lại sau |
 
@@ -205,9 +205,9 @@ không bao giờ ném ra ngoài, vì `packaged_task` bắt ngoại lệ và cấ
 <Quiz
   q="Vì sao pool_submit malloc struct task trước khi khoá mutex?"
   options={[
-    'Vì malloc không an toàn khi giữ khoá',
-    'Để critical section ngắn nhất có thể: malloc có thể chậm (thậm chí tự lấy khoá bên trong), và mọi worker đều đang chờ cùng mutex đó',
-    'Vì malloc sau khi khoá gây deadlock chắc chắn',
+    'Vì malloc không an toàn khi gọi trong lúc đang giữ một mutex',
+    'Để critical section ngắn nhất: malloc có thể chậm, và mọi worker chờ cùng mutex đó',
+    'Vì malloc sau khi khoá chắc chắn gây deadlock với worker',
   ]}
   answer={1}
 >
@@ -218,11 +218,11 @@ hiếm.
 <Quiz
   q="Test tasks_run_in_parallel dùng barrier của 4 thay vì đo thời gian. Ưu điểm là gì?"
   options={[
-    'Nhanh hơn',
-    'Kết quả không phụ thuộc tốc độ máy: barrier chỉ mở khi bốn việc thật sự chạy cùng lúc; nếu không thì treo và watchdog báo, không có kết quả "tuỳ máy"',
-    'Barrier đo được số lõi',
+    'Không phụ thuộc tốc độ máy: barrier chỉ mở khi bốn việc thật sự chạy cùng lúc',
+    'Barrier chạy nhanh hơn, nên cả bộ test kết thúc sớm hơn',
+    'Barrier biết máy có bao nhiêu lõi, nên tự bỏ qua test trên máy yếu',
   ]}
-  answer={1}
+  answer={0}
 >
 Test dựa trên thời gian dễ chập chờn trên máy CI đang bận. Barrier biến câu hỏi "có song song không?" thành câu hỏi có
 hoặc không.

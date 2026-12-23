@@ -170,7 +170,7 @@ Rust không có `alignas` trên một trường; `#[repr(align(64))]` đặt tr�
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `alignof` đúng nhưng `offsetof(shard[1])` sai | Căn cả `struct counter` thay vì từng shard | Căn trường `value` (hoặc struct `shard`), để mỗi phần tử mảng được đệm |
+| Đã thêm `_Alignas` mà `alignof(struct shard)` vẫn là 8 | Căn cả `struct counter` (hoặc mảng) thay vì từng shard: cả khối bắt đầu ở bội của 64, nhưng các shard bên trong vẫn sát nhau | Căn trường `value` (hoặc struct `shard`), để mỗi phần tử mảng được đệm |
 | `no_add_is_lost` thiếu lần cộng | Vẫn dùng `load` + `store` thay vì `fetch_add` | Một lệnh đọc-sửa-ghi atomic |
 | `one_thread`: shard 3 là 0 | Luôn cộng vào shard 0, bỏ qua `hint` | `shard[hint % SHARDS]` |
 | `make bench` báo `one CPU` | Máy ảo hoặc container chỉ có một lõi | Chạy trên máy có ít nhất 2 lõi để thấy khác biệt |
@@ -189,9 +189,9 @@ Rust không có `alignas` trên một trường; `#[repr(align(64))]` đặt tr�
 <Quiz
   q="Vì sao counter_read dùng relaxed load mà không cần acquire?"
   options={[
-    'Vì acquire không dùng được với load',
-    'Vì không có dữ liệu nào được công bố qua bộ đếm: đọc chỉ cần mỗi shard là một giá trị hợp lệ, không cần thấy thứ gì khác mà người cộng đã ghi',
-    'Vì relaxed luôn nhanh hơn trên mọi CPU',
+    'Vì acquire chỉ dùng được với store, không dùng được với load',
+    'Vì không dữ liệu nào được công bố qua bộ đếm: chỉ cần mỗi shard là một giá trị hợp lệ',
+    'Vì counter_add đã dùng seq_cst, nên phía đọc không cần gì thêm',
   ]}
   answer={1}
 >
@@ -202,11 +202,11 @@ bộ như `join`.
 <Quiz
   q="Một struct có hai mutex nằm cạnh nhau: lock_a (bảo vệ a) và lock_b (bảo vệ b), hai nhóm luồng dùng riêng. Vẫn chậm. Nghi ngờ đầu tiên là gì?"
   options={[
-    'Deadlock',
-    'False sharing: hai mutex (40 byte mỗi cái trên Linux) nằm chung một cache line, nên lấy lock_a làm line của lock_b bị huỷ ở lõi kia',
-    'Mutex quá nhỏ',
+    'False sharing: hai mutex 40 byte nằm chung một cache line 64 byte',
+    'Deadlock giữa hai nhóm luồng, vì hai mutex nằm cạnh nhau',
+    'Mutex chậm vì luôn gọi vào kernel, kể cả khi không ai tranh',
   ]}
-  answer={1}
+  answer={0}
 >
 Đệm mỗi mutex cùng dữ liệu của nó ra cache line riêng. Đây là lý do nhiều thư viện có kiểu `CachePadded<T>`.
 </Quiz>

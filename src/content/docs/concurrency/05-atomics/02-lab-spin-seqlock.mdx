@@ -187,8 +187,7 @@ lần `load` rồi một lần `store` riêng, nên chỉ có khoá mới giữ 
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `trylock` luôn trả `false` | Trả về giá trị cũ của `exchange` thay vì phủ định nó | Lấy được khoá khi giá trị **cũ** là `false` |
-| `lock_waits_while_held` treo | Vòng chờ bên trong đọc một biến thường, compiler giữ nó trong thanh ghi | Đọc `locked` bằng `atomic_load` |
+| `trylock_in_one_thread`: `trylock` trả ngược (`false` khi lấy được khoá, `true` khi khoá đang bị giữ) | Trả về giá trị cũ của `exchange` thay vì phủ định nó | Lấy được khoá khi giá trị **cũ** là `false`: `return !exchange(...)` |
 | TSan báo race trên `counter` | Thiếu `acquire` khi lấy hoặc `release` khi nhả | `exchange(..., acquire)` và `store(false, release)` |
 | `seqlock_in_one_thread`: `seq` là 1 | Quên lần ghi `s + 2` cuối | Writer luôn để lại `seq` chẵn |
 | Reader treo trong `seq_read` | Writer ghi `s + 1` hai lần (`seq` lẻ mãi) | Lần thứ hai là `s + 2`, tính từ `s` đọc lúc đầu |
@@ -208,11 +207,11 @@ lần `load` rồi một lần `store` riêng, nên chỉ có khoá mới giữ 
 <Quiz
   q="Vì sao vòng chờ bên trong spin_lock chỉ load (relaxed) mà không exchange liên tục?"
   options={[
-    'Vì exchange không dùng được trong vòng lặp',
-    'Vì mỗi exchange là một lần ghi, kéo cache line về lõi mình và huỷ bản sao ở các lõi khác; nhiều lõi exchange liên tục làm cache line nhảy qua lại, còn đọc thì nhiều lõi cùng giữ bản sao được',
-    'Vì load nhanh hơn trên mọi CPU nên tiết kiệm điện',
+    'Vì exchange không được phép dùng trong vòng lặp với memory_order_acquire',
+    'Vì load tiết kiệm điện hơn, còn tốc độ lấy khoá thì như nhau',
+    'Vì mỗi exchange là một lần ghi, kéo cache line qua lại; nhiều lõi đọc chung một line được',
   ]}
-  answer={1}
+  answer={2}
 >
 Chỉ khi thấy khoá vừa được nhả (load ra `false`) mới thử `exchange` lần nữa. Đó là test-and-test-and-set.
 </Quiz>
@@ -220,9 +219,9 @@ Chỉ khi thấy khoá vừa được nhả (load ra `false`) mới thử `excha
 <Quiz
   q="Trong seq_write, vì sao lần ghi x và y dùng release thay vì relaxed?"
   options={[
-    'Để x và y không bị xé',
-    'Để lần ghi seq lẻ ở trước không bị đẩy xuống sau chúng; nếu không, một reader có thể thấy x mới trong khi seq vẫn còn chẵn cũ, và lần so sánh không phát hiện được',
-    'Release là bắt buộc với mọi lần ghi atomic',
+    'Để x và y được ghi nguyên tử cùng nhau, không bị xé',
+    'Để lần ghi seq lẻ ở trước không bị đẩy xuống sau chúng',
+    'Vì mọi lần ghi atomic mà reader đọc bằng acquire đều phải là release',
   ]}
   answer={1}
 >

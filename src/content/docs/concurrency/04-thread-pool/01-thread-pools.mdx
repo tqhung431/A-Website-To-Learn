@@ -164,14 +164,26 @@ Thứ tự đúng giống hàng đợi ở Module 2: đặt `stopping = true` d�
 phải dậy xem), rồi `join` từng worker. Worker vẫn lấy việc cho tới khi hàng đợi rỗng, nên việc đã nộp không bị vứt.
 Trong C++ và Rust, việc này nằm trong destructor (`~ThreadPool`, `impl Drop`): pool ra khỏi phạm vi là tự tắt gọn.
 
+### Huỷ việc
+
+Tắt gọn là "làm nốt rồi về". Đôi khi bạn cần "bỏ đi": người dùng bấm huỷ, một yêu cầu đã quá hạn. Có hai mức:
+
+- **Việc chưa chạy**: worker kiểm tra một cờ `cancelled` (của việc đó, hoặc của cả nhóm việc) ngay khi lấy việc ra, và bỏ qua
+  nếu cờ đã bật. Vẫn phải giảm `pending` cho việc bị bỏ, nếu không `wait` treo.
+- **Việc đang chạy**: không có cách an toàn nào để dừng một luồng từ bên ngoài (`pthread_cancel` có thể cắt ngang khi luồng
+  đang giữ khoá). Việc phải **tự** hỏi cờ ở những điểm hợp lý, ví dụ đầu mỗi vòng lặp, rồi tự thoát. Đó là huỷ **hợp tác**:
+  `std::stop_token` của C++20 và `CancellationToken` của nhiều thư viện chỉ là một cờ atomic được đóng gói đẹp.
+
+Cờ huỷ chỉ là một tín hiệu "dừng đi", không công bố dữ liệu nào, nên một atomic `relaxed` là đủ (Module 5 giải thích vì sao).
+
 ## Tự kiểm tra
 
 <Quiz
   q="Một pool giảm pending ngay khi worker lấy việc ra khỏi hàng đợi. Test nào sẽ lộ lỗi?"
   options={[
-    'Không test nào, vì tổng số việc vẫn đúng',
-    'Test kiểm tra wait chờ cả việc đang chạy: wait trả về khi hàng đợi rỗng nhưng việc cuối chưa xong, và kết quả đọc ra chưa có',
-    'Chỉ test về tắt pool',
+    'Không test nào, vì tổng số việc chạy xong cuối cùng vẫn đúng',
+    'Test wait chờ cả việc đang chạy: wait trả về khi việc cuối chưa xong',
+    'Chỉ test destroy, vì destroy dựa vào pending để biết khi nào dừng',
   ]}
   answer={1}
 >
@@ -181,8 +193,12 @@ việc (`got 2, want 4`), và TSan báo data race trên mảng kết quả.
 
 <Quiz
   q="Pool cho việc nén ảnh (tốn CPU) trên máy 8 lõi nên có bao nhiêu worker?"
-  options={['1', 'Khoảng 8, bằng số lõi', '1000, càng nhiều càng nhanh']}
-  answer={1}
+  options={[
+    '1, để tránh tranh chấp',
+    'Khoảng 64, để che thời gian chờ',
+    'Khoảng 8, bằng số lõi',
+  ]}
+  answer={2}
 >
 Việc tốn CPU không chờ gì cả; nhiều worker hơn số lõi chỉ làm các luồng tranh nhau lõi. Việc chờ I/O thì khác: nhiều
 worker hơn giúp CPU không ngồi không.
@@ -191,11 +207,11 @@ worker hơn giúp CPU không ngồi không.
 <Quiz
   q="Pool 4 worker. Mỗi việc cha submit một việc con rồi gọi future.get() để chờ nó. Nộp 4 việc cha cùng lúc. Chuyện gì có thể xảy ra?"
   options={[
-    'Chạy bình thường, chỉ chậm hơn',
-    'Treo: cả 4 worker đều bận chờ trong việc cha, còn 4 việc con nằm trong hàng đợi mà không còn worker nào chạy',
-    'Việc con chạy trên luồng của người gọi',
+    'Treo: 4 worker đều chờ trong việc cha, còn 4 việc con nằm trong hàng không ai chạy',
+    'Chạy bình thường nhưng chậm hơn, vì việc con phải xếp hàng sau việc cha',
+    'Việc con tự chạy trên luồng của việc cha khi pool hết worker rảnh',
   ]}
-  answer={1}
+  answer={0}
 >
 Đây là deadlock do cạn tài nguyên: vòng chờ là "việc cha chờ việc con, việc con chờ một worker rảnh, worker chờ việc cha
 xong". Work stealing hoặc không chờ bên trong việc sẽ phá vòng đó.

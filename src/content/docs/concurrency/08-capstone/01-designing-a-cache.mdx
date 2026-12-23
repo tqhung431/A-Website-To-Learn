@@ -116,11 +116,11 @@ single flight, TTL, đuổi theo tần suất). Rust có `moka` và `OnceCell` t
 <Quiz
   q="Vì sao người tải phải chèn mục LOADING TRƯỚC khi nhả khoá để gọi loader?"
   options={[
-    'Để tiết kiệm bộ nhớ',
-    'Để người đến sau thấy có người đang tải và chờ; chèn sau khi tải xong thì trong suốt lúc tải ai cũng thấy "chưa có" và cùng gọi loader',
-    'Vì loader cần mục đó',
+    'Để loader đọc được key từ mục đó khi chạy ngoài khoá',
+    'Để tiết kiệm một lần cấp phát khi lần tải thành công',
+    'Để người đến sau thấy có người đang tải và chờ, thay vì cùng gọi loader',
   ]}
-  answer={1}
+  answer={2}
 >
 Mục `LOADING` chính là "lá cờ" single flight. Nó phải được cắm trong cùng critical section với lần tra "chưa có".
 </Quiz>
@@ -128,9 +128,9 @@ Mục `LOADING` chính là "lá cờ" single flight. Nó phải được cắm t
 <Quiz
   q="Một người chờ giữ con trỏ e từ trước khi gọi cond_wait, và sau khi thức dậy đọc e->value nếu e->state == READY. Khi nào lỗi lộ ra?"
   options={[
-    'Không bao giờ',
-    'Khi lần tải thất bại: người tải đã xoá và free mục, người chờ đọc bộ nhớ đã giải phóng (heap-use-after-free)',
-    'Khi có hai shard',
+    'Không bao giờ, vì mục chỉ đổi từ LOADING sang READY',
+    'Khi lần tải thất bại: người tải đã xoá và free mục (heap-use-after-free)',
+    'Khi hai key khác nhau rơi vào cùng một shard',
   ]}
   answer={1}
 >
@@ -141,11 +141,11 @@ chiếu vào bảng không thể sống qua lần nhả guard trong `wait`.
 <Quiz
   q="Database trả lỗi tạm thời cho key 5. Cache nên làm gì?"
   options={[
-    'Lưu lỗi lại để không gọi database nữa',
-    'Trả lỗi cho người tải, xoá mục LOADING, đánh thức người chờ để một người thử tải lại; không lưu lỗi vào cache',
-    'Treo cho tới khi database hết lỗi',
+    'Trả lỗi cho người tải, xoá mục LOADING, đánh thức người chờ để một người thử lại',
+    'Lưu lỗi vào cache, để không gọi database đang lỗi thêm lần nào',
+    'Cho người tải tự thử lại dưới khoá shard cho tới khi database hết lỗi',
   ]}
-  answer={1}
+  answer={0}
 >
 Lưu lỗi biến một trục trặc vài mili giây thành một lỗi kéo dài. Nếu muốn giảm tải khi database có vấn đề, dùng circuit
 breaker ([System design Module 3](../../../system-design/03-resilience/01-resilience/)).

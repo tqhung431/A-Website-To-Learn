@@ -190,9 +190,9 @@ hiểu cách viết này chính xác; với fence nó có thể báo sai, và GC
 <Quiz
   q="Bộ đếm số request (chỉ in ra trong log mỗi phút) cần memory order nào cho fetch_add?"
   options={[
-    'seq_cst, cho chắc',
-    'relaxed: chỉ cần mỗi lần cộng không bị mất; không có dữ liệu nào khác được công bố qua bộ đếm này',
-    'acquire',
+    'seq_cst, vì giá trị in ra phải đúng thứ tự với mọi thao tác khác',
+    'relaxed: chỉ cần không mất lần cộng nào; không dữ liệu nào được công bố qua nó',
+    'acq_rel, vì fetch_add vừa đọc vừa ghi',
   ]}
   answer={1}
 >
@@ -203,11 +203,11 @@ hiểu cách viết này chính xác; với fence nó có thể báo sai, và GC
 <Quiz
   q="Spinlock của bạn dùng relaxed cho cả exchange và store. Trên x86, bộ đếm thường được bảo vệ ra đúng 200 000. Có ổn không?"
   options={[
-    'Ổn, vì kết quả đúng',
-    'Không: không có happens-before giữa critical section này và critical section sau, nên đó là data race theo chuẩn ngôn ngữ; x86 tình cờ giữ thứ tự, ARM và compiler thì không bắt buộc',
-    'Ổn trên mọi kiến trúc vì exchange luôn là rào',
+    'Ổn, vì kết quả đúng nghĩa là không có lần cộng nào bị mất',
+    'Ổn trên mọi kiến trúc, vì exchange luôn là một rào bộ nhớ đầy đủ',
+    'Không: không có happens-before giữa các critical section; x86 tình cờ giữ thứ tự',
   ]}
-  answer={1}
+  answer={2}
 >
 Lab 5.1 cho thấy đúng điều này: bản relaxed vẫn ra 200 000 trên x86, nhưng ThreadSanitizer báo `data race ... in add_many`.
 TSan kiểm tra theo luật của ngôn ngữ, không theo một CPU cụ thể.
@@ -216,11 +216,11 @@ TSan kiểm tra theo luật của ngôn ngữ, không theo một CPU cụ thể.
 <Quiz
   q="Reader của seqlock bỏ bước đọc lại seq ở cuối (chỉ kiểm tra seq chẵn ở đầu). Chuyện gì xảy ra?"
   options={[
-    'Không sao, vì seq chẵn nghĩa là không ai đang ghi',
-    'Writer có thể bắt đầu ghi ngay sau lần đọc seq đầu tiên; reader đọc x mới và y cũ, ra một cặp lệch mà không biết',
-    'Reader bị treo',
+    'Writer có thể bắt đầu ghi ngay sau lần đọc đầu; reader ra cặp lệch mà không biết',
+    'Không sao, vì seq chẵn ở đầu đã bảo đảm không ai đang ghi',
+    'Reader bị treo nếu writer ghi liên tục, vì seq không bao giờ chẵn',
   ]}
-  answer={1}
+  answer={0}
 >
 Lần đọc đầu chỉ nói "lúc đó chưa ai ghi". Lần đọc cuối mới nói "trong suốt lúc mình đọc không ai ghi". Lab 5.1 đo được
 hàng nghìn cặp lệch với lỗi này.

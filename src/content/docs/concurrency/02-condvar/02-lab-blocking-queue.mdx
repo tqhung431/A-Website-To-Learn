@@ -237,11 +237,11 @@ nhất để trả nó lại).
 <Quiz
   q="Vì sao điều kiện chờ trong push là 'đầy VÀ chưa đóng', không chỉ 'đầy'?"
   options={[
-    'Để push nhanh hơn',
-    'Để một producer đang chờ chỗ trống thoát ra khi hàng đợi bị đóng, thay vì ngủ mãi trên một hàng đợi không ai còn lấy',
-    'Vì hàng đợi đã đóng thì không bao giờ đầy',
+    'Để push nhanh hơn, vì bớt được một lần kiểm tra trong vòng chờ',
+    'Vì hàng đợi đã đóng thì count bị đặt về 0, nên không bao giờ đầy',
+    'Để producer đang chờ chỗ trống thoát ra khi hàng bị đóng, thay vì ngủ mãi',
   ]}
-  answer={1}
+  answer={2}
 >
 `broadcast` trong `close` đánh thức producer, nhưng nếu điều kiện vẫn là "đầy" thì vòng `while` đưa nó đi ngủ lại.
 Điều kiện chờ phải bao gồm mọi lý do để dừng chờ.
@@ -250,9 +250,9 @@ nhất để trả nó lại).
 <Quiz
   q="Trong pop, sau vòng chờ, vì sao kiểm tra count == 0 thay vì kiểm tra closed?"
   options={[
-    'Vì closed có thể chưa được ghi',
-    'Vì hàng đợi đã đóng vẫn có thể còn phần tử, và hợp đồng nói pop phải rút hết chúng; chỉ khi rỗng (mà vòng chờ đã thoát) thì mới là đã đóng và rỗng',
-    'Hai cách như nhau',
+    'Vì closed có thể chưa kịp được ghi khi consumer vừa thức dậy',
+    'Vì hàng đã đóng vẫn còn phần tử phải rút hết; chỉ khi rỗng mới là đã đóng và rỗng',
+    'Hai cách như nhau, vì vòng chờ chỉ thoát khi có phần tử hoặc khi đã đóng',
   ]}
   answer={1}
 >
