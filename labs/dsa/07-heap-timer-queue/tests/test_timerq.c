@@ -97,7 +97,11 @@ TEST(error_cases)
 	CHECK_EQ(tq_cancel(&q, &tm[0]), -ENOENT); /* never queued */
 	CHECK_EQ(tq_add(&q, &tm[0], 5), 0);
 	CHECK_EQ(tq_add(&q, &tm[0], 6), -EBUSY);
-	CHECK_EQ(tq_cancel(&other, &tm[0]), -ENOENT); /* queued, but not in `other` */
+	/* Queued in q at index 0, and `other` also has a timer at index 0: only the
+	 * heap[idx] == t check can tell that tm[0] is not in `other`. */
+	CHECK_EQ(tq_add(&other, &tm[4], 9), 0);
+	CHECK_EQ(tq_cancel(&other, &tm[0]), -ENOENT);
+	CHECK(other.n == 1 && other.heap[0] == &tm[4] && tm[4].idx == 0 && tm[0].idx == 0);
 	CHECK_EQ(tq_add(&q, &tm[1], 5), 0);
 	CHECK_EQ(tq_add(&q, &tm[2], 5), 0);
 	CHECK_EQ(tq_add(&q, &tm[3], 5), -ENOSPC);

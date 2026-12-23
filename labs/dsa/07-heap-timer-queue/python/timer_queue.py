@@ -64,7 +64,8 @@ class TimerQueue:
     # add(t, expires): ALREADY_QUEUED if t.idx is not None, FULL if n == capacity. Set
     #                  expires and seq (self._next_seq, then advance it modulo 2**32), place it at the end,
     #                  sift up -> OK.
-    # cancel(t):       False if not queued. Otherwise take the LAST timer out, put it in t's
+    # cancel(t):       False if not queued in THIS queue (t.idx is None, or heap[t.idx] is
+    #                  not t: it may sit at that index in another queue). Otherwise take the LAST timer out, put it in t's
     #                  slot and sift it up OR down (it may belong either way); t.idx = None.
     # pop_expired(now): the earliest timer if it is due (not tick_before(now, expires)),
     #                  taken off the queue; else None.

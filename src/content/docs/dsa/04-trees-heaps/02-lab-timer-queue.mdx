@@ -204,7 +204,7 @@ Khác với bản C:
    ```text
        FAIL tests/test_timerq.c:26: tq_add(&q, &tm[i], exp[i]) == 0 (got -38, want 0)
        ...
-   0/8 tests passed, 52/61 checks failed
+   0/8 tests passed, 54/63 checks failed
    ```
 
 2. **Một hàm `place`.** Mọi lần ghi vào mảng đều phải cập nhật `idx`. Gom lại một chỗ để không thể quên:
@@ -279,7 +279,7 @@ Khác với bản C:
      ok   cancel_may_need_sift_up
      ok   matches_reference_model
      ok   periodic_timers_fire_on_time
-   8/8 tests passed, 0/94 checks failed
+   8/8 tests passed, 0/96 checks failed
    ```
 
    - `tick_counter_wraps_around` đặt deadline `UINT32_MAX - 5`, `UINT32_MAX`, `3`, `10`: hai cái sau là **sau** khi bộ đếm
@@ -329,8 +329,8 @@ Khác với bản C:
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `tq_check(&q)` sai ngay sau `tq_add` | Đổi chỗ trong mảng nhưng quên cập nhật `idx` | Mọi lần ghi `heap[i]` đều qua `place()` |
-| Mọi test vẫn qua, dù `sift_down` đọc con phải `2i + 2` mà không kiểm tra `< n` | Ô `heap[n]` nằm ngoài hàng đợi nhưng vẫn trong mảng `storage`, nên ASan không thấy; nó chứa một timer cũ có thể bị kéo ngược vào heap. Chỉ khi `n == cap` ASan mới báo `stack-buffer-overflow` | `if (c + 1 < q->n && ...)` |
-| Mọi test vẫn qua, nhưng `tq_cancel` trên một hàng đợi khác có đủ phần tử xoá nhầm một timer của nó | Chỉ kiểm tra `idx` nằm trong `[0, n)`, không kiểm tra timer có thật trong **hàng đợi này**. `error_cases` dùng `other` rỗng nên kiểm tra `idx < n` đã đủ chặn | Thêm `q->heap[t->idx] == t` |
+| Mọi test vẫn qua, dù `sift_down` đọc con phải `2i + 2` mà không kiểm tra `< n` | Ở lab này lỗi tình cờ vô hại: `sift_down` chỉ chạy từ `tq_cancel`, và lúc đó `heap[n]` vẫn trỏ tới chính timer đang được đẩy xuống, nên so sánh thừa không đổi kết quả. Cùng lỗi đó trong heapsort của Lab 6.1 thì ASan báo `stack-buffer-overflow` ngay | `if (c + 1 < q->n && ...)` |
+| `error_cases` báo `tq_cancel(&other, &tm[0]) == -ENOENT (got 0, want -2)` | Chỉ kiểm tra `idx` nằm trong `[0, n)`, không kiểm tra timer có thật trong **hàng đợi này**: `tm[0]` ở chỉ số 0 của `q`, và `other` cũng có một timer ở chỉ số 0 | Thêm `q->heap[t->idx] == t` |
 | `periodic_timers_fire_on_time` báo `late == 0 (got 76533, want 0)`, kèm `due_exactly_at_expires` | Điều kiện tới hạn lệch một tick, ví dụ `tick_before(t->expires, now)`: timer có `expires == now` bị để sang tick sau | Chưa tới hạn khi và chỉ khi `tick_before(now, t->expires)` |
 | `matches_reference_model` sai: `tq_add` thứ hai trên cùng timer trả `-EBUSY` nhưng đã đổi `expires`, nên heap mất thứ tự | Gán `expires` trước khi kiểm tra `-EBUSY` | Kiểm tra lỗi trước, sửa timer sau |
 

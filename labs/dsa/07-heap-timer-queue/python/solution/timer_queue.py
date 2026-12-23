@@ -99,8 +99,8 @@ class TimerQueue:
 
     def cancel(self, t):
         i = t.idx
-        if i is None:
-            return False
+        if i is None or i >= self.n or self.heap[i] is not t:
+            return False  # not queued, or queued in another queue
         self.n -= 1
         last = self.heap[self.n]
         self.heap[self.n] = None

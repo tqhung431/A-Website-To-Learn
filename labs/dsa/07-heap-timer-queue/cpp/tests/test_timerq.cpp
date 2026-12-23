@@ -92,7 +92,11 @@ TEST(error_cases)
 	CHECK(!q.cancel(tm[0])); // never queued
 	CHECK(q.add(tm[0], 5) == AddResult::ok);
 	CHECK(q.add(tm[0], 6) == AddResult::already_queued);
-	CHECK(!other.cancel(tm[0])); // queued, but not in `other`
+	// Queued in q at index 0, and `other` also has a timer at index 0: only the
+	// heap[idx] == &t check can tell that tm[0] is not in `other`.
+	CHECK(other.add(tm[4], 9) == AddResult::ok);
+	CHECK(!other.cancel(tm[0]));
+	CHECK(other.size() == 1 && other.peek() == &tm[4] && tm[4].idx == 0 && tm[0].idx == 0);
 	CHECK(q.add(tm[1], 5) == AddResult::ok);
 	CHECK(q.add(tm[2], 5) == AddResult::ok);
 	CHECK(q.add(tm[3], 5) == AddResult::full);

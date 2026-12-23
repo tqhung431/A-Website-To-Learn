@@ -53,6 +53,12 @@ class TestTimerQueue(unittest.TestCase):
         self.assertFalse(q.cancel(t[0]))  # never queued
         self.assertIs(q.add(t[0], 5), AddResult.OK)
         self.assertIs(q.add(t[0], 6), AddResult.ALREADY_QUEUED)
+        # t[0] is queued in q at index 0, and `other` also has a timer at index 0: only
+        # checking other.heap[idx] is t can tell that t[0] is not in `other`.
+        other, x = TimerQueue(4), Timer(9)
+        self.assertIs(other.add(x, 9), AddResult.OK)
+        self.assertFalse(other.cancel(t[0]))
+        self.assertTrue(len(other) == 1 and other.peek() is x and x.idx == 0 and t[0].idx == 0)
         self.assertIs(q.add(t[1], 5), AddResult.OK)
         self.assertIs(q.add(t[2], 5), AddResult.OK)
         self.assertIs(q.add(t[3], 5), AddResult.FULL)
