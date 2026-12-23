@@ -20,6 +20,9 @@ const PAGES = [
   'ai/06-transformers/01-attention/', // attention and transformer diagrams
   'rtos/04-interrupts/01-interrupts-and-rtos/', // quiz options with long identifiers
   'bsp/08-bsp-layer/02-lab-custom-machine/',
+  'concurrency/00-threads/02-lab-histogram/', // TSan report, long code lines
+  'concurrency/01-mutex/02-lab-bank/', // lock-order-inversion report
+  'concurrency/02-condvar/01-condition-variables/', // wait-loop diagram
   'english/today/', // daily phrase card, speech toolbar
   'chinese/00-pinyin/01-pinyin-tones/', // tone chart, pinyin tables
   'chinese/04-food/02-practice/', // role-play dialogue, word chips

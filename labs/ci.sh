@@ -12,6 +12,9 @@
 #   labs/ci.sh system-design  System design labs (Python 3.11 or later)
 #   labs/ci.sh business-analysis  Business analysis SQL lab (Python 3.11 or later)
 #   labs/ci.sh ai         AI fundamentals labs (Python 3.11 or later with numpy)
+#   labs/ci.sh concurrency-c     Concurrency labs, C (ThreadSanitizer, plus ASan+UBSan)
+#   labs/ci.sh concurrency-cpp   Concurrency labs, C++17 (the same)
+#   labs/ci.sh concurrency-rust  Concurrency labs, Rust (plus clippy on the solutions)
 #
 # Each lab's output goes to a log; it is printed only when the lab is wrong.
 set -u
@@ -50,6 +53,18 @@ tsan() {
 		fails=$((fails + 1))
 		cat "$LOG"
 		printf '%-38s solution FAIL (ThreadSanitizer)\n' "$1"
+	fi
+	make -s -C "$1" clean >/dev/null 2>&1
+}
+
+# sanitized DIR TARGET : the solution must also pass another sanitizer build (make TARGET).
+sanitized() {
+	if make -s -C "$1" "$2" SOL=1 >"$LOG" 2>&1; then
+		printf '%-38s solution ok  (make %s)\n' "$1" "$2"
+	else
+		fails=$((fails + 1))
+		cat "$LOG"
+		printf '%-38s solution FAIL (make %s)\n' "$1" "$2"
 	fi
 	make -s -C "$1" clean >/dev/null 2>&1
 }
@@ -95,8 +110,31 @@ business-analysis)
 ai)
 	for d in ai/[0-9][0-9]-*/; do check "${d%/}"; done
 	;;
+concurrency-c)
+	# make (the default) builds with ThreadSanitizer: a data race fails the lab.
+	for d in concurrency/[0-9][0-9]-*/; do
+		check "${d%/}"
+		sanitized "${d%/}" asan
+	done
+	;;
+concurrency-cpp)
+	for d in concurrency/[0-9][0-9]-*/cpp/; do
+		check "${d%/}"
+		sanitized "${d%/}" asan
+	done
+	;;
+concurrency-rust)
+	if (cd concurrency && cargo clippy --quiet --workspace --all-targets --features sol -- -D warnings) >"$LOG" 2>&1; then
+		printf '%-38s ok\n' "concurrency (cargo clippy -D warnings)"
+	else
+		fails=$((fails + 1))
+		cat "$LOG"
+		printf '%-38s FAIL\n' "concurrency (cargo clippy -D warnings)"
+	fi
+	for d in concurrency/[0-9][0-9]-*/rust/; do check "${d%/rust/}" rust; done
+	;;
 *)
-	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | dsa-python | rtos | zephyr | system-design | business-analysis | ai" >&2
+	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | dsa-python | rtos | zephyr | system-design | business-analysis | ai | concurrency-c | concurrency-cpp | concurrency-rust" >&2
 	exit 2
 	;;
 esac

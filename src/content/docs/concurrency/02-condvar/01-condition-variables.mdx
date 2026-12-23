@@ -1,0 +1,197 @@
+---
+title: Condition variable — chờ cho tới khi điều kiện đúng
+description: Vì sao không nên chờ bằng vòng lặp bận; condition variable đi cùng mutex và một điều kiện; wait nhả khoá và ngủ trong một bước; luôn chờ trong vòng while; signal và broadcast; hai điều kiện cho producer và consumer; đóng hàng đợi gọn gàng.
+sidebar:
+  order: 1
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import WaitLoop from '../../../../components/diagrams/concurrency/WaitLoop.astro';
+
+## Chờ thế nào cho đúng?
+
+Mutex trả lời câu hỏi "làm sao để mỗi lần một luồng?". Còn một câu hỏi khác, gặp ở mọi chương trình nhiều luồng: "làm
+sao để luồng này **chờ** cho tới khi luồng kia làm xong một việc?". Consumer chờ có dữ liệu. Producer chờ có chỗ trống.
+Luồng chính chờ mọi worker xong.
+
+Cách tệ nhất là vòng lặp bận:
+
+```c
+for (;;) {
+	pthread_mutex_lock(&q->lock);
+	if (q->count > 0)
+		break;                    /* có hàng: giữ khoá, ra ngoài lấy */
+	pthread_mutex_unlock(&q->lock);
+	/* không có gì: thử lại ngay. Đốt 100% một lõi trong lúc chờ */
+}
+```
+
+Đúng, nhưng tốn một lõi CPU (và pin) chỉ để hỏi "có chưa?" hàng triệu lần mỗi giây, và tranh khoá với chính producer
+đang cố đưa dữ liệu vào. Thêm `usleep(1000)` thì đỡ tốn, nhưng mỗi phần tử trễ tới 1 ms vô ích.
+
+## Condition variable
+
+**Condition variable** (biến điều kiện) là chỗ để luồng **ngủ** cho tới khi một luồng khác báo "có thể điều kiện đã đổi,
+dậy xem lại". Nó luôn đi cùng ba thứ:
+
+1. một **mutex**, bảo vệ
+2. một **trạng thái chung** (ở đây: `count`, `closed`), mà từ đó suy ra
+3. một **điều kiện** (predicate) mà luồng cần chờ: "`count > 0` hoặc `closed`".
+
+```c
+pthread_mutex_lock(&q->lock);
+while (q->count == 0 && !q->closed)               /* điều kiện CHƯA đúng ... */
+	pthread_cond_wait(&q->not_empty, &q->lock);     /* ... thì ngủ */
+/* đến đây: đang giữ khoá, và điều kiện đúng */
+```
+
+`pthread_cond_wait(cv, m)` làm ba việc:
+
+1. **Nhả** `m` và **bắt đầu ngủ** trên `cv`, gộp thành một bước không thể bị chen ngang.
+2. Ngủ cho tới khi có luồng gọi `signal`/`broadcast` trên `cv` (hoặc tự dậy, xem dưới).
+3. **Khoá lại** `m` rồi mới trả về.
+
+Bước 1 là lý do condition variable phải đi với mutex. Nếu "nhả khoá" và "đi ngủ" là hai bước rời nhau, producer có thể
+chen vào đúng giữa: đưa dữ liệu vào và gọi `signal` khi consumer chưa kịp ngủ. Không ai đang ngủ nên signal mất. Consumer
+ngủ sau đó và không bao giờ được đánh thức: **lost wakeup**.
+
+<WaitLoop />
+
+## Luôn chờ trong vòng `while`
+
+Thức dậy **không** có nghĩa là điều kiện đã đúng. Có hai lý do:
+
+- **Luồng khác lấy mất.** Producer đưa vào một phần tử và `signal`. Trước khi consumer A kịp khoá lại mutex, consumer B
+  (đang chạy, không ngủ) khoá trước và lấy luôn phần tử đó. A khoá được thì hàng đợi đã rỗng.
+- **Spurious wakeup.** POSIX và C++ cho phép `wait` trả về mà không ai `signal`. Hiếm, nhưng được phép, vì nó giúp cài
+  condition variable hiệu quả hơn trên nhiều hệ điều hành.
+
+Với `if` thay cho `while`, cả hai trường hợp đều dẫn tới lấy phần tử từ hàng đợi rỗng. Quy tắc không có ngoại lệ:
+**`wait` luôn nằm trong vòng `while` kiểm tra điều kiện**. C++ và Rust gói sẵn vòng đó:
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+pthread_mutex_lock(&q->lock);
+while (q->count == 0 && !q->closed)
+	pthread_cond_wait(&q->not_empty, &q->lock);
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+std::unique_lock<std::mutex> lk(m_);   // wait cần unique_lock: nó phải nhả và khoá lại được
+not_empty_.wait(lk, [&] { return !items_.empty() || closed_; });
+// tương đương: while (!(điều kiện)) not_empty_.wait(lk);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let guard = self.state.lock().unwrap();
+let mut st = self
+    .not_empty
+    .wait_while(guard, |s| s.items.is_empty() && !s.closed) // điều kiện để TIẾP TỤC chờ
+    .unwrap();
+// wait nhận guard (nhả khoá) và trả lại guard (đã khoá lại): không thể chờ mà không giữ khoá
+```
+
+Để ý chiều của điều kiện: C++ `wait(lk, pred)` chờ **tới khi** `pred` đúng; Rust `wait_while(guard, cond)` chờ **trong khi**
+`cond` đúng.
+
+</TabItem>
+</Tabs>
+
+## `signal` hay `broadcast`?
+
+| Gọi | Đánh thức | Dùng khi |
+| --- | --- | --- |
+| `pthread_cond_signal` / `notify_one` | **Ít nhất một** luồng đang chờ (nếu có) | Một thay đổi chỉ giúp được một luồng: thêm **một** phần tử thì chỉ một consumer lấy được |
+| `pthread_cond_broadcast` / `notify_all` | **Mọi** luồng đang chờ | Thay đổi liên quan tới tất cả: **đóng** hàng đợi, đổi cấu hình, tắt chương trình |
+
+Dùng `signal` cho việc cần `broadcast` là lỗi kinh điển: `close()` chỉ đánh thức một consumer, các consumer khác ngủ mãi.
+Dùng `broadcast` khi chỉ cần `signal` thì vẫn **đúng** (mọi luồng dậy, kiểm tra lại điều kiện trong `while`, phần lớn ngủ
+lại), chỉ tốn hơn. Khi không chắc, `broadcast` là lựa chọn an toàn.
+
+Gọi `signal` khi **đang giữ** khoá hay **sau khi** nhả đều đúng. Gọi sau khi nhả đỡ một lần chuyển ngữ cảnh: luồng được
+đánh thức không phải ngủ lại ngay để chờ mutex.
+
+## Một mutex, hai condition variable
+
+Hàng đợi có giới hạn có **hai** điều kiện chờ khác nhau, nên dùng hai condition variable trên cùng một mutex:
+
+| Ai chờ | Chờ điều kiện | Condition variable | Ai báo |
+| --- | --- | --- | --- |
+| Consumer (`pop`) | có phần tử, hoặc đã đóng | `not_empty` | `push` (sau khi thêm), `close` |
+| Producer (`push`) | có chỗ trống, hoặc đã đóng | `not_full` | `pop` (sau khi lấy), `close` |
+
+Dùng chung một condition variable cho cả hai cũng đúng (miễn dùng `broadcast` và `while`), nhưng mỗi lần báo sẽ đánh thức
+cả những luồng không liên quan.
+
+Giới hạn sức chứa không chỉ để tiết kiệm bộ nhớ. Khi consumer chậm hơn producer, hàng đợi vô hạn cứ phình ra cho tới khi
+hết RAM. Hàng đợi có giới hạn làm producer **chậm lại** theo consumer: đó là **backpressure**, ý tưởng mà
+[System design Module 5](../../../system-design/05-queues/01-queues/) dùng ở quy mô cả hệ thống.
+
+## Đóng hàng đợi: tắt gọn gàng
+
+Chương trình nào cũng cần dừng. Với producer–consumer, câu hỏi là: làm sao để consumer biết "không còn gì nữa, thoát đi"
+thay vì ngủ mãi trong `pop`? Cờ `closed`:
+
+- `close()`: dưới khoá đặt `closed = true`, rồi **broadcast** cả hai condition variable.
+- `push` sau khi đóng: thất bại, phần tử không được thêm (trong Rust, phần tử được trả lại qua `Err(item)`).
+- `pop` sau khi đóng: vẫn lấy được những gì **còn trong hàng đợi**; chỉ thất bại khi đã đóng **và** rỗng.
+
+Thứ tự tắt điển hình: các producer xong việc → luồng chính `close()` → consumer rút hết phần còn lại rồi thoát vòng
+`while (pop(...) == 0)` → luồng chính `join` các consumer. Không mất phần tử nào, không ai treo.
+
+<Aside type="note" title="Condition variable không có trí nhớ">
+`signal` khi không ai đang chờ là **không làm gì**: nó không được "lưu lại" cho luồng đến sau. Đó là khác biệt với
+semaphore (đếm số lần `post`). Vì vậy trạng thái thật (`count`, `closed`) phải nằm trong biến được mutex bảo vệ, và luồng
+chờ luôn kiểm tra trạng thái đó trước khi ngủ. Track RTOS dùng [queue](../../../rtos/02-communication/01-queues-and-buffers/)
+và [semaphore](../../../rtos/03-synchronization/01-semaphores-mutexes/) của FreeRTOS cho cùng bài toán.
+</Aside>
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao pthread_cond_wait cần được truyền mutex?"
+  options={[
+    'Để khoá mutex giúp bạn trước khi chờ',
+    'Để nhả mutex và bắt đầu ngủ trong một bước không thể chen ngang, tránh lost wakeup, rồi khoá lại trước khi trả về',
+    'Vì mỗi condition variable chỉ dùng được với một mutex cố định',
+  ]}
+  answer={1}
+>
+Nếu nhả khoá rồi mới đi ngủ, một `signal` có thể rơi đúng vào khoảng hở và bị mất. Gộp hai việc làm một đóng khoảng hở
+đó. Khoá lại trước khi trả về để bạn kiểm tra điều kiện một cách an toàn.
+</Quiz>
+
+<Quiz
+  q="Một hàng đợi dùng if (count == 0) wait(...) thay vì while. Test với 1 producer, 1 consumer qua hết. Với 4 consumer thì thỉnh thoảng pop đọc rác. Vì sao?"
+  options={[
+    'Vì 4 consumer làm hàng đợi đầy',
+    'Vì khi consumer A thức dậy, consumer B có thể đã lấy mất phần tử; A không kiểm tra lại và lấy từ hàng đợi rỗng',
+    'Vì signal chỉ hoạt động với một consumer',
+  ]}
+  answer={1}
+>
+Thức dậy chỉ có nghĩa là "thử xem lại". Với một consumer, không ai lấy mất, nên lỗi bị che. Spurious wakeup cũng gây
+cùng lỗi, dù hiếm hơn.
+</Quiz>
+
+<Quiz
+  q="close() dùng pthread_cond_signal(&not_empty) thay vì broadcast. Ba consumer đang chờ trong pop. Chuyện gì xảy ra?"
+  options={[
+    'Cả ba thoát vì closed đã là true',
+    'Một consumer được đánh thức và thoát; hai consumer kia ngủ mãi, và join chúng sẽ treo',
+    'Không consumer nào thức dậy',
+  ]}
+  answer={1}
+>
+Các luồng đang ngủ không tự thấy `closed` đổi: chúng chỉ kiểm tra lại khi được đánh thức. `close` liên quan tới mọi
+luồng đang chờ, nên phải `broadcast`. Lab 2.1 có test đúng tình huống này, và watchdog bắt nó.
+</Quiz>

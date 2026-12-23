@@ -1,0 +1,265 @@
+---
+title: "Lab 1.1: Ngân hàng chuyển tiền"
+description: Mỗi tài khoản một mutex; chuyển tiền giữ hai khoá theo thứ tự toàn cục; tính tổng bằng snapshot nhất quán; kiểm chứng bằng ThreadSanitizer (data race và lock-order-inversion) và watchdog.
+sidebar:
+  order: 2
+lab:
+  duration: 60–90 phút
+  level: Cơ bản
+  requires: [Lab 0.1, 'Bài "Mutex, critical section và bất biến"']
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Bảo vệ một **bất biến trải trên hai đối tượng** (hai tài khoản) bằng hai khoá.
+- Tránh deadlock bằng **thứ tự khoá toàn cục**.
+- Lấy một **snapshot nhất quán** của nhiều đối tượng đang bị sửa.
+
+## Hợp đồng
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+#define BANK_OK 0
+#define BANK_EINVAL (-1) /* from == to, chỉ số ngoài phạm vi, hoặc amount <= 0 */
+#define BANK_EFUNDS (-2) /* from không đủ tiền: không gì thay đổi */
+
+struct account {
+	pthread_mutex_t lock; /* bảo vệ balance */
+	int64_t balance;
+};
+struct bank { size_t n; struct account *acc; };
+
+int bank_init(struct bank *b, size_t n, int64_t initial); /* cho sẵn */
+void bank_destroy(struct bank *b);                         /* cho sẵn */
+int64_t bank_balance(struct bank *b, size_t i);            /* cho sẵn: một số dư, có khoá */
+
+int bank_transfer(struct bank *b, size_t from, size_t to, int64_t amount); /* bạn sửa */
+int64_t bank_total(struct bank *b);                                         /* bạn sửa */
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+enum class Transfer { Ok, Invalid, InsufficientFunds };
+
+class Bank {
+public:
+	Bank(std::size_t n, std::int64_t initial);   // cho sẵn
+	std::int64_t balance(std::size_t i) const;    // cho sẵn
+	Transfer transfer(std::size_t from, std::size_t to, std::int64_t amount); // bạn sửa
+	std::int64_t total() const;                                               // bạn sửa
+private:
+	struct Account { mutable std::mutex m; std::int64_t balance = 0; };
+	std::vector<Account> acc_; // tạo một lần với n phần tử: mutex không bao giờ bị di chuyển
+};
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+pub enum TransferError { Invalid, InsufficientFunds }
+
+pub struct Bank { accounts: Vec<Mutex<i64>> }
+
+impl Bank {
+    pub fn new(n: usize, initial: i64) -> Bank;   // cho sẵn
+    pub fn balance(&self, i: usize) -> i64;        // cho sẵn
+    // src/bank.rs: bạn viết
+    pub fn transfer(&self, from: usize, to: usize, amount: i64) -> Result<(), TransferError>;
+    pub fn total(&self) -> i64;
+}
+```
+
+</TabItem>
+</Tabs>
+
+Starter C và C++ chạy đúng **trong một luồng** nhưng không khoá gì. Test đầu tiên (`rules_in_one_thread`) qua ngay; ba
+test đa luồng thì không.
+
+Các test:
+
+| Test | Kiểm tra |
+| --- | --- |
+| `rules_in_one_thread` | Các trường hợp `EINVAL` / `EFUNDS`, chuyển hết số dư, tổng đúng |
+| `concurrent_transfers_keep_the_money` | 8 luồng × 40 000 lần chuyển ngẫu nhiên giữa 8 tài khoản: tổng không đổi, không ai âm |
+| `opposite_directions_do_not_deadlock` | Hai luồng chuyển 0→1 và 1→0 cùng lúc, 100 000 lần mỗi bên |
+| `audit_during_transfers_sees_exact_total` | Một luồng kiểm toán gọi `total` 3000 lần **trong khi** 4 luồng chuyển tiền: mọi lần phải đúng 8000 |
+
+### Làm lab bằng C++
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `bank.c` | `cpp/bank.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_bank.c` | `cpp/tests/test_bank.cpp` |
+
+Khác với bản C: dùng `std::lock_guard` (hoặc `std::scoped_lock(lo.m, hi.m)`, cũng được chấp nhận) để không phải nhớ nhả
+ở từng nhánh `return`. Với `total`, giữ các khoá trong một `std::vector<std::unique_lock<std::mutex>>`: khi vector bị huỷ,
+mọi khoá được nhả. `mutable std::mutex` cho phép `total() const` khoá.
+
+### Làm lab bằng Rust
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `bank.c` | `rust/src/bank.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_bank.c` | `rust/tests/test_bank.rs` |
+
+Starter bắt đầu bằng `todo!()`, vì bản "không khoá" không biên dịch được: `Mutex<i64>` không cho đụng số dư khi chưa
+`lock()`. Phần khó còn lại là thứ tự khoá và việc lấy hai `&mut` từ hai guard. Một test treo vì deadlock sẽ fail sau 30–60
+giây với thông báo `did not finish in 30 s: a deadlock, or a thread waiting forever?`.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy starter không sanitizer:**
+
+   ```bash
+   cd ~/elab/labs/concurrency/01-bank
+   make race
+   ```
+
+   ```text
+     ok   rules_in_one_thread
+       FAIL tests/test_bank.c:85: bank_total(&b) == ACCOUNTS * START (got 16870, want 8000)
+     FAIL concurrent_transfers_keep_the_money
+       FAIL tests/test_bank.c:117: bank_total(&b) == 2 * START (got 1, want 2000)
+     FAIL opposite_directions_do_not_deadlock
+       FAIL tests/test_bank.c:154: a.bad == 0 (got 2999, want 0)
+       FAIL tests/test_bank.c:155: bank_total(&b) == ACCOUNTS * START (got 6920, want 8000)
+     FAIL audit_during_transfers_sees_exact_total
+   1/4 tests passed, 4/28 checks failed
+   ```
+
+   Ngân hàng vừa **in ra tiền** (16 870 thay vì 8000), vừa làm mất gần hết tiền ở test hai tài khoản. Con số khác nhau mỗi
+   lần chạy.
+
+2. **Chạy dưới TSan** (`make`): báo `data race` tại `bank_transfer`, đúng dòng đọc `balance`.
+
+3. **Khoá hai tài khoản theo thứ tự.** Trong `bank_transfer`, sau phần kiểm tra tham số:
+
+   ```c
+   size_t lo = from < to ? from : to;
+   size_t hi = from < to ? to : from;
+
+   pthread_mutex_lock(&b->acc[lo].lock);
+   pthread_mutex_lock(&b->acc[hi].lock);
+   /* kiểm tra số dư, trừ, cộng: ghi kết quả vào rc thay vì return ngay */
+   pthread_mutex_unlock(&b->acc[hi].lock);
+   pthread_mutex_unlock(&b->acc[lo].lock);
+   return rc;
+   ```
+
+   Kiểm tra tham số (`from == to`, ngoài phạm vi) phải nằm **trước** khi khoá: với `from == to`, khoá cùng một mutex hai
+   lần là tự deadlock.
+
+4. **Snapshot trong `bank_total`.** Khoá mọi tài khoản theo chỉ số tăng dần, cộng, rồi nhả hết.
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   rules_in_one_thread
+     ok   concurrent_transfers_keep_the_money
+     ok   opposite_directions_do_not_deadlock
+     ok   audit_during_transfers_sees_exact_total
+   4/4 tests passed, 0/28 checks failed
+   ```
+
+6. **Thử thứ tự sai, xem TSan bắt.** Đổi tạm thành khoá `from` rồi `to`, rồi `make`:
+
+   ```text
+     ok   rules_in_one_thread
+   ==================
+   WARNING: ThreadSanitizer: lock-order-inversion (potential deadlock) (pid=12985)
+     Cycle in lock order graph: M0 (0x723000000090) => M1 (0x723000000060) => M0
+
+     Mutex M1 acquired here while holding mutex M0 in main thread:
+       #1 bank_transfer bank.c:51
+       #2 rules_in_one_thread tests/test_bank.c:38
+     ...
+     Mutex M0 acquired here while holding mutex M1 in main thread:
+       #1 bank_total bank.c:68
+       #2 rules_in_one_thread tests/test_bank.c:43
+   ```
+
+   Để ý: lỗi được báo trong **test một luồng**, nơi không thể có deadlock thật. Lần chuyển `3 → 2` khoá 3 rồi 2, còn
+   `bank_total` khoá 2 rồi 3. TSan ghi nhớ mọi cặp "giữ A, lấy B" thành một đồ thị và báo ngay khi đồ thị có vòng.
+   Nó tìm ra deadlock **có thể xảy ra** mà không cần đợi nó xảy ra. Không có TSan (`make race`), cùng code đó treo ngay ở
+   test đa luồng đầu tiên cho tới khi watchdog dừng nó:
+
+   ```text
+   FAIL watchdog: the tests did not finish in time (a deadlock, or a thread waiting forever?)
+   ```
+
+   Nhớ đổi lại.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make`, `make race` và `make asan` đều in `4/4 tests passed`, không có cảnh báo TSan.
+- Bạn đã thấy `lock-order-inversion` với thứ tự `from, to`, và giải thích được vì sao nó xuất hiện ngay ở test một luồng.
+- (C++ / Rust) `make cpp` hoặc `make rust` qua hết.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `rules_in_one_thread` treo rồi watchdog báo | Khoá trước khi kiểm tra `from == to`: cùng mutex khoá hai lần | Kiểm tra tham số trước, khoá sau |
+| Test kế tiếp treo sau một lần `EFUNDS` | `return BANK_EFUNDS` khi chưa nhả khoá | Một điểm thoát: đặt `rc`, nhả cả hai, `return rc` |
+| `audit_during_transfers...` báo `a.bad` khác 0 | `bank_total` khoá từng tài khoản rồi nhả ngay | Giữ **mọi** khoá cùng lúc khi cộng |
+| TSan báo `lock-order-inversion` giữa `bank_total` và `bank_transfer` | Hai hàm dùng hai thứ tự khác nhau | Cùng thứ tự chỉ số tăng dần ở mọi nơi |
+| (Rust) `cannot borrow ... as mutable more than once` | Lấy hai `&mut` trực tiếp từ `self.accounts` | Khoá hai `Mutex` riêng (`self.accounts[lo].lock()`, `self.accounts[hi].lock()`) rồi chọn guard nào là `from` |
+
+## Bài tập mở rộng
+
+1. **Một khoá toàn cục.** Viết lại với một mutex cho cả ngân hàng. Đo thời gian `concurrent_transfers_keep_the_money`
+   (`-O2`, không sanitizer) với 8 tài khoản và với 10 000 tài khoản. Khi nào khoá mịn thắng rõ?
+2. **`pthread_mutex_trylock`.** Một cách tránh deadlock khác: khoá `from`, *thử* khoá `to`; nếu không được, nhả `from`
+   và thử lại. Viết thử. Cách này đúng không? Nó có vấn đề gì khi tranh chấp cao (gợi ý: livelock, Module 3)?
+3. **Snapshot không chặn.** `bank_total` chặn mọi giao dịch trong lúc cộng. Nếu chỉ cần tổng "gần đúng" cho dashboard,
+   bạn có thể làm gì? Nếu cần tổng đúng mà không chặn lâu, Module 5 (seqlock) có một cách.
+
+## Tự kiểm tra
+
+<Quiz
+  q="std::scoped_lock(a.m, b.m) và cách 'khoá chỉ số nhỏ trước' đều tránh được deadlock trong transfer. Vì sao bank_total vẫn nên dùng thứ tự chỉ số?"
+  options={[
+    'Vì scoped_lock chậm',
+    'Vì total cần giữ N khoá một lúc, và thứ tự toàn cục là thứ duy nhất bảo đảm nó không tạo vòng chờ với mọi transfer, dù transfer dùng cách nào',
+    'Vì scoped_lock không dùng được trong hàm const',
+  ]}
+  answer={1}
+>
+`scoped_lock` tránh deadlock **giữa các khoá nó được giao trong một lần gọi**. Thứ tự toàn cục là một quy ước cho cả
+chương trình: mọi chỗ cùng tuân theo thì không có vòng chờ nào giữa bất kỳ hai chỗ nào.
+</Quiz>
+
+<Quiz
+  q="Vì sao kiểm tra 'đủ tiền' phải nằm trong critical section, sau khi đã khoá cả hai tài khoản?"
+  options={[
+    'Để TSan không báo lỗi',
+    'Vì nếu kiểm tra trước khi khoá, một luồng khác có thể rút tiền giữa lúc kiểm tra và lúc trừ, làm số dư âm',
+    'Vì đọc balance cần khoá nhưng so sánh thì không',
+  ]}
+  answer={1}
+>
+Kiểm tra và hành động phải là **một** đơn vị không thể bị chen ngang. Đây là mẫu check-then-act ở bài học.
+</Quiz>

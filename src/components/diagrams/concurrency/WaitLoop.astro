@@ -1,0 +1,34 @@
+---
+// Concurrency Module 2: what pthread_cond_wait does, and why the condition is re-checked in a loop.
+import Figure from '../Figure.astro';
+
+const steps = [
+  { x: 20, t: 'lock(m)', s: 'bx' },
+  { x: 160, t: 'đầy?', s: 'bx-acc' },
+  { x: 300, t: 'wait(not_full, m)', s: 'bx', w: 170 },
+  { x: 490, t: 'ghi item', s: 'bx-ok', w: 96 },
+  { x: 606, t: 'signal, unlock', s: 'bx', w: 114 },
+];
+---
+<Figure id="conc-wait" w={730} h={250}
+  title="Vòng chờ của push trong blocking queue"
+  desc="push khoá mutex, kiểm tra hàng đợi có đầy không. Nếu đầy, gọi wait: hàm này nhả mutex và ngủ trong một bước, khi được đánh thức thì khoá lại mutex rồi mới trả về. Sau khi thức dậy phải kiểm tra lại điều kiện, vì luồng khác có thể đã lấy chỗ trống, hoặc wait trả về mà không ai gọi signal. Khi còn chỗ, ghi phần tử, signal not_empty và nhả mutex."
+  caption="wait nhả khoá và ngủ trong một bước, nên không lỡ mất signal nào. Nhưng thức dậy chỉ có nghĩa là 'thử xem lại', không phải 'điều kiện đã đúng': luôn dùng while, không dùng if.">
+  {steps.map((s) => (
+    <>
+      <rect class={s.s} x={s.x} y="70" width={s.w ?? 110} height="38" rx="6" />
+      <text class="t-mono t-mid" x={s.x + (s.w ?? 110) / 2} y="94">{s.t}</text>
+    </>
+  ))}
+  <line class="ln" x1="130" y1="89" x2="156" y2="89" marker-end="url(#conc-wait-arr)" />
+  <line class="ln-bad" x1="270" y1="89" x2="296" y2="89" marker-end="url(#conc-wait-arr-bad)" />
+  <text class="t-sm t-bad t-mid" x="283" y="62">có</text>
+  <path class="ln-acc" d="M385 108 C 385 170, 215 170, 215 112" marker-end="url(#conc-wait-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x="300" y="180">thức dậy, đã khoá lại m: kiểm tra lại (while)</text>
+  <path class="ln-ok" d="M215 70 C 215 30, 538 30, 538 66" marker-end="url(#conc-wait-arr-ok)" />
+  <text class="t-sm t-ok t-mid" x="385" y="34">không đầy</text>
+  <line class="ln" x1="586" y1="89" x2="602" y2="89" marker-end="url(#conc-wait-arr)" />
+  <text class="t-sm t-muted" x="396" y="130">nhả m + ngủ (một bước)</text>
+  <text class="t-sm t-muted" x="20" y="222">Lý do thức dậy: một luồng gọi signal/broadcast, hoặc "spurious wakeup" mà POSIX cho phép.</text>
+  <text class="t-sm t-muted" x="20" y="240">Cả hai trường hợp, điều kiện có thể vẫn sai khi bạn lấy lại được khoá.</text>
+</Figure>

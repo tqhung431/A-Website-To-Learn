@@ -1,0 +1,35 @@
+---
+// Concurrency Module 0: two threads run h[v]++ at the same time and one increment is lost.
+import Figure from '../Figure.astro';
+
+const A = 40, B = 420, W = 260;
+const rows = [
+  { y: 70, a: 'đọc h[65] → 7', b: '' },
+  { y: 112, a: '', b: 'đọc h[65] → 7' },
+  { y: 154, a: 'cộng: 7 + 1 = 8', b: 'cộng: 7 + 1 = 8' },
+  { y: 196, a: 'ghi h[65] = 8', b: '' },
+  { y: 238, a: '', b: 'ghi h[65] = 8', bad: true },
+];
+---
+<Figure id="conc-lost" w={720} h={318}
+  title="Một lần cộng bị mất khi hai luồng cùng chạy h[v]++"
+  desc="h[v]++ là ba bước: đọc, cộng, ghi. Luồng 1 đọc h[65] bằng 7. Luồng 2 cũng đọc 7 trước khi luồng 1 kịp ghi. Cả hai tính ra 8 và cùng ghi 8. Hai byte 'A' được đếm, nhưng bộ đếm chỉ tăng một."
+  caption="Không có bước nào sai; chỉ là thứ tự xen kẽ giữa hai luồng. Vì vậy lỗi chỉ xuất hiện thỉnh thoảng, và càng nhiều luồng cùng đụng một ô, càng mất nhiều.">
+  <rect class="bx-acc" x={A} y="14" width={W} height="34" rx="6" />
+  <text class="t-b t-mid" x={A + W / 2} y="36">luồng 1</text>
+  <rect class="bx-acc" x={B} y="14" width={W} height="34" rx="6" />
+  <text class="t-b t-mid" x={B + W / 2} y="36">luồng 2</text>
+  <line class="grid" x1={A + W / 2} y1="48" x2={A + W / 2} y2="270" style="stroke-dasharray:3 4" />
+  <line class="grid" x1={B + W / 2} y1="48" x2={B + W / 2} y2="270" style="stroke-dasharray:3 4" />
+  <text class="t-sm t-muted t-mid" x="360" y="64">thời gian ↓</text>
+  {rows.map((r) => (
+    <>
+      {r.a && <rect class="bx" x={A + 20} y={r.y} width={W - 40} height="30" rx="4" />}
+      {r.a && <text class="t-mono t-mid" x={A + W / 2} y={r.y + 20}>{r.a}</text>}
+      {r.b && <rect class={r.bad ? 'bx-bad' : 'bx'} x={B + 20} y={r.y} width={W - 40} height="30" rx="4" />}
+      {r.b && <text class="t-mono t-mid" x={B + W / 2} y={r.y + 20}>{r.b}</text>}
+    </>
+  ))}
+  <text class="t-sm t-bad t-mid" x="360" y="258">ghi đè: mất một lần đếm</text>
+  <text class="t-sm t-muted" x={A} y="300">Đếm được 2 byte 'A', bộ đếm từ 7 lên 8 chứ không phải 9.</text>
+</Figure>

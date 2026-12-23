@@ -1,0 +1,70 @@
+---
+title: Concurrency — lập trình đồng thời — tổng quan & lộ trình
+description: Luồng, data race, mutex, condition variable, deadlock, thread pool, atomics và memory order, cấu trúc lock-free, hiệu năng đa lõi — viết bằng C, C++17 và Rust, mọi lab chạy dưới ThreadSanitizer.
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Máy nào bây giờ cũng có nhiều lõi: laptop, điện thoại, server, cả SoC trong xe hay router. Muốn dùng hết chúng, chương
+trình phải làm nhiều việc **cùng lúc**. Và ngay khi hai luồng đụng vào cùng một vùng nhớ, các lỗi khó nhất trong nghề
+xuất hiện: kết quả sai *thỉnh thoảng*, chương trình treo *đôi khi*, chỉ trên máy khách hàng, không bao giờ khi bạn gắn
+debugger.
+
+Track này dạy lập trình đồng thời cho **mọi kỹ sư phần mềm**: backend, ứng dụng desktop, game, công cụ, Linux nhúng hay
+firmware chạy RTOS. Mỗi lab có ba bản: **C** (C11 với POSIX threads), **C++** (C++17 với `std::thread`, `std::mutex`,
+`std::condition_variable`) và **Rust** (thư viện chuẩn, `std::thread::scope`, `Mutex`, `Condvar`). Cùng bài toán, cùng
+test; bạn chọn một, hoặc làm cả ba để thấy mỗi ngôn ngữ bảo vệ bạn tới đâu.
+
+## Khác gì cách học thường thấy?
+
+| Thường thấy | Ở đây |
+| --- | --- |
+| "Chạy vài lần thấy đúng là được" | Mọi lab C/C++ build với **ThreadSanitizer**: một data race làm lab **fail**, kể cả khi kết quả tình cờ đúng |
+| Deadlock thì treo máy, phải tự `Ctrl-C` | Test có **watchdog**: treo quá 60 giây là fail với thông báo rõ ràng; Rust dùng `deadline` |
+| Chỉ dạy API (`pthread_mutex_lock` làm gì) | Dạy **bất biến** (invariant) mà khoá phải giữ, và cách lý luận vì sao code đúng |
+| Một ngôn ngữ | C cho thấy mọi thứ trần trụi, C++ thêm RAII, Rust chặn data race ngay lúc biên dịch: so sánh trực tiếp |
+
+## Lộ trình
+
+| Module | Nội dung | Lab | Trạng thái |
+| --- | --- | --- | --- |
+| 0 | Luồng, bộ nhớ chung, data race là gì và vì sao là lỗi; ThreadSanitizer; `join` là đồng bộ | Lab 0.1: histogram song song | Có bài |
+| 1 | Mutex, critical section, bất biến; khoá theo từng phần tử; thứ tự khoá; snapshot nhất quán | Lab 1.1: ngân hàng chuyển tiền | Có bài |
+| 2 | Condition variable: chờ một điều kiện, vòng `while`, `signal` và `broadcast`, đóng hàng đợi | Lab 2.1: blocking queue có giới hạn | Có bài |
+| 3 | Deadlock (bốn điều kiện Coffman), livelock, starvation; reader-writer lock; `try_lock` và timeout | Lab 3.1: bảng cấu hình đọc nhiều ghi ít | Đang viết |
+| 4 | Thread pool, fork-join, future/promise; chia việc và gom kết quả; huỷ việc và tắt gọn gàng | Lab 4.1: thread pool có hàng đợi việc | Đang viết |
+| 5 | Atomics và memory order: relaxed, acquire/release, seq_cst; spinlock, seqlock | Lab 5.1: spinlock và seqlock | Đang viết |
+| 6 | Lock-free: compare-and-swap, vấn đề ABA, Treiber stack, hàng đợi MPMC có giới hạn | Lab 6.1: stack và queue không khoá | Đang viết |
+| 7 | Hiệu năng: cache line, false sharing, tranh chấp khoá, sharded counter, đo đạc đúng cách | Lab 7.1: bộ đếm chia shard | Đang viết |
+| 8 | Ghép lại: cache dùng chung nhiều shard với single-flight (một yêu cầu tải cho nhiều luồng chờ) | Lab 8.1: cache đồng thời | Đang viết |
+
+## Bạn cần gì?
+
+- **Một trong ba ngôn ngữ ở mức cơ bản**: C (con trỏ, `struct`, `malloc`), C++ (class, tham chiếu, lambda, `std::vector`)
+  hoặc Rust (ownership và borrow, closure, `Vec`). Chưa cần biết gì về luồng.
+- Một máy **Linux** (hoặc WSL2) có nhiều lõi, với `gcc`/`g++` 11 trở lên (hoặc `clang` kèm sanitizer runtime,
+  trên Ubuntu là gói `libclang-rt-18-dev`) và `make`. Với bản Rust thêm `cargo` (cài bằng [rustup](https://rustup.rs)).
+- Nên đã làm [DSA Module 0](../dsa/00-getting-started/01-why-dsa/) để quen test harness `check.h`; không bắt buộc.
+
+```bash
+git clone https://github.com/tqhung431/A-Website-To-Learn.git ~/elab
+cd ~/elab/labs/concurrency/00-histogram
+make SOL=1      # lời giải tham khảo, dưới ThreadSanitizer: phải in 5/5 tests passed
+```
+
+<Aside type="caution" title="ThreadSanitizer báo unexpected memory mapping?">
+Một số kernel mới dùng độ ngẫu nhiên địa chỉ (ASLR) cao hơn mức TSan hỗ trợ. Hạ xuống cho phiên làm việc:
+`sudo sysctl -w vm.mmap_rnd_bits=28`, hoặc chạy từng lệnh qua `setarch -R make`.
+</Aside>
+
+<Aside type="tip" title="Liên hệ với các track khác">
+Track [RTOS](../rtos/) dạy mutex, semaphore và deadlock giữa các **task** trên một vi điều khiển một lõi, nơi
+"cùng lúc" nghĩa là bị ngắt giữa chừng. Track này là cùng ý tưởng trên **nhiều lõi thật**, cộng thêm bộ nhớ đệm và memory
+order. Lab 2.2 của [DSA](../dsa/02-stack-queue/03-lab-ring-buffer/) (ring buffer không khoá) là bản xem trước của Module 5.
+Track [System design](../system-design/) dùng các ý tưởng này ở quy mô nhiều máy: hàng đợi, giới hạn tải, khoá phân tán.
+</Aside>
+
+<CardGrid>
+  <LinkCard title="Bắt đầu: Luồng và data race" href="00-threads/01-threads-and-races/" />
+  <LinkCard title="Vào thẳng Lab 0.1" href="00-threads/02-lab-histogram/" />
+</CardGrid>

@@ -5,7 +5,7 @@
 A lab-first website for learning **BSP / embedded Linux with Yocto**, **data structures &
 algorithms** (for any software engineer, with many embedded examples), **RTOS on
 microcontrollers** (FreeRTOS on Cortex-M), **system design** for web services that stay fast
-and available under load, **IT business analysis** for software projects, **AI fundamentals** from regression to LLMs and RAG, plus two language tracks: **English**, one collocation a day to shadow, and **Chinese** from scratch with role-play speaking practice. The lessons are written in **Vietnamese**; the repository
+and available under load, **IT business analysis** for software projects, **AI fundamentals** from regression to LLMs and RAG, **concurrency** in C, C++ and Rust under ThreadSanitizer, plus two language tracks: **English**, one collocation a day to shadow, and **Chinese** from scratch with role-play speaking practice. The lessons are written in **Vietnamese**; the repository
 (folder names, code, comments and docs) is in English.
 
 **Live site:** <https://tqhung431.github.io/A-Website-To-Learn/>
@@ -18,8 +18,9 @@ a *checkpoint* with the expected output, a troubleshooting table, and self-check
 No board is needed to start: the BSP labs run on QEMU (`qemuarm64`), the DSA labs run on any
 Linux host, the RTOS labs run on an emulated Cortex-M3 (QEMU `mps2-an385`), and the system design
 labs run on one machine with Python 3.11+, the business analysis labs need only a text editor
-(plus Python with sqlite3 for the SQL lab), and the AI labs need Python 3.11+ with numpy and run on a
-laptop CPU in seconds.
+(plus Python with sqlite3 for the SQL lab), the AI labs need Python 3.11+ with numpy and run on a
+laptop CPU in seconds, and the concurrency labs need GCC or Clang with ThreadSanitizer (and `cargo` for Rust)
+on any multi-core Linux host.
 
 ## Tracks
 
@@ -137,6 +138,20 @@ data from the same coffee chain as the BA track; no GPU, no paid API. See
 | 7 | `ai/07-llms` | 7.1 decoding: temperature, top-k, top-p (`13-sampling`) · 7.2 an eval harness (`14-eval-harness`) |
 | 8 | `ai/08-capstone` | 8.1 RAG with BM25, citations and refusals (`15-rag`) |
 
+### Concurrency — threads, locks and atomics (C, C++17, Rust)
+
+For any software engineer. Every lab comes in C11 with POSIX threads, C++17 with `std::thread`,
+and Rust; `make` builds the C and C++ versions with ThreadSanitizer, so a data race fails the lab
+even when the result happens to be right, and a watchdog turns a deadlock into a failure. See
+[`labs/concurrency/README.md`](labs/concurrency/README.md) for the lab workflow.
+
+| Module | Folder | Labs (`labs/concurrency/`) |
+| --- | --- | --- |
+| 0 | `concurrency/00-threads` | 0.1 a parallel histogram: a data race loses counts, per-thread results fix it (`00-histogram`) |
+| 1 | `concurrency/01-mutex` | 1.1 a bank: one mutex per account, lock ordering, a consistent snapshot (`01-bank`) |
+| 2 | `concurrency/02-condvar` | 2.1 a bounded blocking queue: two condition variables, close and drain (`02-blocking-queue`) |
+| 3–8 | | deadlock and RW locks, thread pools, atomics and memory order, lock-free structures, performance, a capstone (being written) |
+
 ### English — one phrase a day
 
 `english/today` shows one collocation or phrase per day (rotating from 2026-12-22, by the
@@ -173,6 +188,7 @@ src/
 │   ├── system-design/NN-topic/NN-lesson.mdx
 │   ├── business-analysis/NN-topic/NN-lesson.mdx
 │   ├── ai/NN-topic/NN-lesson.mdx
+│   ├── concurrency/NN-topic/NN-lesson.mdx
 │   ├── english/                 # index, today, library, shadowing
 │   └── chinese/NN-topic/NN-lesson.mdx
 ├── components/              # Quiz, Checkpoint, LabPageTitle (lab info strip), diagrams/ (themed SVG figures), lang/ (speech, daily phrase, dialogue, drills)
@@ -185,6 +201,7 @@ labs/rtos/                   # Cortex-M firmware, expected output and solutions 
 labs/system-design/          # Python starter code, tests and solutions for the system design labs
 labs/business-analysis/      # data, starter queries and a checker for the BA SQL lab
 labs/ai/                     # Python + numpy starter code, tests and solutions for the AI labs
+labs/concurrency/            # C, C++ and Rust starter code, tests and solutions for the concurrency labs
 scripts/english/             # source lists and the generator for the English phrases
 labs/ci.sh                   # CI check: every solution passes, every starter fails (see below)
 astro.config.mjs             # site config and sidebar
@@ -194,12 +211,13 @@ astro.config.mjs             # site config and sidebar
 
 `.github/workflows/labs.yml` runs on every change under `labs/`. For each lab it checks that the
 reference solution passes its tests **and** that the untouched starter code fails them (a starter
-that passes would mean the tests check nothing). Ten jobs: DSA in C, DSA in C++ (C++17, built
+that passes would mean the tests check nothing). Eleven jobs: DSA in C, DSA in C++ (C++17, built
 with g++ and again with clang++; both languages with ASan/UBSan, plus ThreadSanitizer for the ring buffer), DSA in Rust (plus clippy), DSA in Python, the FreeRTOS labs and the Zephyr labs under
-QEMU, the system design labs, the business analysis SQL lab, and the AI labs. The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
+QEMU, the system design labs, the business analysis SQL lab, the AI labs, and the concurrency labs (C, C++ and Rust; C and C++ under ThreadSanitizer and again under ASan/UBSan, with gcc and clang). The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
 
 ```bash
-labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr, system-design, business-analysis, ai
+labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr, system-design, business-analysis, ai,
+                      # concurrency-c, concurrency-cpp, concurrency-rust
 ```
 
 ## Development

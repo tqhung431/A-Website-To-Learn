@@ -20,6 +20,9 @@ const PAGES = [
   'ai/',
   'ai/04-neural-networks/01-neural-networks/', // AI diagrams and cards
   'ai/07-llms/03-lab-evals/', // eval tables
+  'concurrency/',
+  'concurrency/01-mutex/01-mutex-invariants/', // tabs, lock-order diagram
+  'concurrency/02-condvar/02-lab-blocking-queue/', // break-it table, troubleshooting
   'english/today/', // daily phrase, speech tools
   'english/library/',
   'chinese/',

@@ -62,7 +62,11 @@ const THEORY = [
   '06-transformers/01-attention/',
   '07-llms/01-llms-in-practice/',
   '08-capstone/01-rag/',
-].map((p) => `ai/${p}`), 'chinese/00-pinyin/01-pinyin-tones/', ...[
+].map((p) => `ai/${p}`), ...[
+  '00-threads/01-threads-and-races/',
+  '01-mutex/01-mutex-invariants/',
+  '02-condvar/01-condition-variables/',
+].map((p) => `concurrency/${p}`), 'chinese/00-pinyin/01-pinyin-tones/', ...[
   '00-getting-started/01-what-is-bsp/',
   '01-foundations/01-boot-process/',
   '02-yocto-basics/01-yocto-architecture/',
@@ -110,6 +114,7 @@ const THEORY = [
 ].map((p) => `bsp/${p}`));
 
 test('diagrams: named, described, unique ids, markers resolve, drawn inside the frame', async ({ page }) => {
+  test.setTimeout(120_000); // many pages
   const errors = collectErrors(page);
   for (const path of THEORY) {
     await page.goto(path);

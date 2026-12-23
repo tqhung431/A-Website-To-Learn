@@ -23,7 +23,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Lab Tự Học',
-      description: 'Học BSP, Yocto, firmware, DSA, RTOS, system design, IT business analysis và AI nền tảng theo dạng lab, cùng tiếng Anh mỗi ngày một cụm từ và tiếng Trung từ con số 0 — bằng tiếng Việt.',
+      description: 'Học BSP, Yocto, firmware, DSA, RTOS, system design, IT business analysis, AI nền tảng và lập trình đồng thời theo dạng lab, cùng tiếng Anh mỗi ngày một cụm từ và tiếng Trung từ con số 0 — bằng tiếng Việt.',
       // The site content is Vietnamese; the repository (folders, code, docs) is English.
       defaultLocale: 'root',
       locales: { root: { label: 'Tiếng Việt', lang: 'vi' } },
@@ -165,6 +165,15 @@ export default defineConfig({
             mod('Module 6 — Attention & transformer', 'ai/06-transformers'),
             mod('Module 7 — LLM trong thực tế', 'ai/07-llms'),
             mod('Module 8 — Ghép lại: RAG', 'ai/08-capstone'),
+          ],
+        },
+        {
+          label: 'Concurrency (C, C++, Rust)',
+          items: [
+            { label: 'Tổng quan & lộ trình', slug: 'concurrency' },
+            mod('Module 0 — Luồng & data race', 'concurrency/00-threads'),
+            mod('Module 1 — Mutex & bất biến', 'concurrency/01-mutex'),
+            mod('Module 2 — Condition variable', 'concurrency/02-condvar'),
           ],
         },
         {

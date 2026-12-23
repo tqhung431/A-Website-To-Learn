@@ -1,0 +1,44 @@
+---
+// Concurrency Module 1: two transfers in opposite directions deadlock; a global lock order breaks the cycle.
+import Figure from '../Figure.astro';
+---
+<Figure id="conc-lockorder" w={720} h={300}
+  title="Deadlock khi khoá theo thứ tự from rồi to, và cách sửa"
+  desc="Bên trái: chuyển tiền từ tài khoản 0 sang 1 khoá 0 rồi chờ 1; cùng lúc chuyển từ 1 sang 0 khoá 1 rồi chờ 0. Hai luồng chờ nhau thành một vòng và không bao giờ tiếp tục. Bên phải: cả hai luồng luôn khoá tài khoản có chỉ số nhỏ hơn trước. Luồng nào giành được khoá 0 thì cũng lấy được khoá 1; luồng kia chờ ở khoá 0 mà không giữ gì, nên không có vòng."
+  caption="Deadlock cần một vòng chờ. Nếu mọi luồng lấy khoá theo cùng một thứ tự toàn cục, vòng không thể hình thành.">
+  <text class="t-b t-bad" x="20" y="28">from rồi to: có thể treo</text>
+  <rect class="bx" x="20" y="50" width="130" height="34" rx="6" />
+  <text class="t-mid" x="85" y="72">T1: 0 → 1</text>
+  <rect class="bx" x="210" y="50" width="130" height="34" rx="6" />
+  <text class="t-mid" x="275" y="72">T2: 1 → 0</text>
+  <rect class="bx-acc" x="20" y="170" width="130" height="34" rx="6" />
+  <text class="t-mono t-mid" x="85" y="192">khoá 0</text>
+  <rect class="bx-acc" x="210" y="170" width="130" height="34" rx="6" />
+  <text class="t-mono t-mid" x="275" y="192">khoá 1</text>
+  <line class="ln-ok" x1="85" y1="168" x2="85" y2="88" marker-end="url(#conc-lockorder-arr-ok)" />
+  <text class="t-sm t-ok" x="92" y="132">giữ</text>
+  <line class="ln-ok" x1="275" y1="168" x2="275" y2="88" marker-end="url(#conc-lockorder-arr-ok)" />
+  <text class="t-sm t-ok" x="282" y="132">giữ</text>
+  <line class="ln-bad dash" x1="140" y1="86" x2="230" y2="168" marker-end="url(#conc-lockorder-arr-bad)" />
+  <line class="ln-bad dash" x1="220" y1="86" x2="130" y2="168" marker-end="url(#conc-lockorder-arr-bad)" />
+  <text class="t-sm t-bad t-mid" x="180" y="232">mỗi bên chờ khoá bên kia đang giữ</text>
+
+  <line class="grid" x1="370" y1="20" x2="370" y2="280" />
+
+  <text class="t-b t-ok" x="400" y="28">chỉ số nhỏ trước: không treo</text>
+  <rect class="bx" x="400" y="50" width="130" height="34" rx="6" />
+  <text class="t-mid" x="465" y="72">T1: 0 → 1</text>
+  <rect class="bx" x="570" y="50" width="130" height="34" rx="6" />
+  <text class="t-mid" x="635" y="72">T2: 1 → 0</text>
+  <rect class="bx-acc" x="400" y="170" width="130" height="34" rx="6" />
+  <text class="t-mono t-mid" x="465" y="192">khoá 0</text>
+  <rect class="bx-ghost" x="570" y="170" width="130" height="34" rx="6" />
+  <text class="t-mono t-mid t-muted" x="635" y="192">khoá 1</text>
+  <line class="ln-ok" x1="465" y1="168" x2="465" y2="88" marker-end="url(#conc-lockorder-arr-ok)" />
+  <text class="t-sm t-ok" x="472" y="132">giữ 0, rồi 1</text>
+  <path class="ln dash" d="M590 86 C 570 130, 540 150, 528 168" marker-end="url(#conc-lockorder-arr)" />
+  <text class="t-sm t-muted" x="590" y="132">chờ khoá 0,</text>
+  <text class="t-sm t-muted" x="590" y="147">không giữ gì</text>
+  <text class="t-sm t-muted" x="400" y="232">T1 làm xong, nhả cả hai; T2 lấy 0 rồi 1.</text>
+  <text class="t-sm t-muted" x="20" y="272">TSan báo "lock-order-inversion" ngay khi thấy hai thứ tự ngược nhau, kể cả ở lần chạy chưa treo.</text>
+</Figure>

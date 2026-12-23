@@ -48,6 +48,34 @@ jobs:
           python-version: '3.12'
       - run: labs/ci.sh dsa-${{ matrix.lang }}
 
+  concurrency:
+    name: Concurrency (${{ matrix.lang }}${{ matrix.compiler == 'clang' && ', clang' || '' }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [c, cpp, rust]
+        compiler: [gcc]
+        include:
+          - lang: c
+            compiler: clang
+          - lang: cpp
+            compiler: clang
+    env:
+      CC: ${{ matrix.compiler == 'clang' && 'clang' || 'gcc' }}
+      CXX: ${{ matrix.compiler == 'clang' && 'clang++' || 'g++' }}
+    steps:
+      - uses: actions/checkout@v4
+      # ThreadSanitizer cannot map its shadow memory with the runner's 32-bit mmap ASLR.
+      - run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - run: $CC --version | head -1 && $CXX --version | head -1 && nproc
+      - if: matrix.lang == 'rust'
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy --no-self-update
+          rustup default stable
+          cargo --version && cargo clippy --version
+      - run: labs/ci.sh concurrency-${{ matrix.lang }}
+
   rtos:
     name: RTOS (FreeRTOS on QEMU)
     runs-on: ubuntu-24.04

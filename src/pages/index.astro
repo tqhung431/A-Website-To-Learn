@@ -97,6 +97,12 @@ const ai: Mod[] = [
   { n: '07', dir: 'ai/07-llms', title: 'LLM trong thực tế', note: 'Nhiệt độ, top-p, bộ eval' },
   { n: '08', dir: 'ai/08-capstone', title: 'Ghép lại: RAG', note: 'Tìm, trích nguồn, biết từ chối' },
 ];
+const conc: Mod[] = [
+  { n: '00', dir: 'concurrency/00-threads', title: 'Luồng & data race', note: 'Histogram song song, ThreadSanitizer' },
+  { n: '01', dir: 'concurrency/01-mutex', title: 'Mutex & bất biến', note: 'Chuyển tiền, thứ tự khoá, snapshot' },
+  { n: '02', dir: 'concurrency/02-condvar', title: 'Condition variable', note: 'Blocking queue, đóng hàng đợi gọn' },
+];
+
 const zh: Mod[] = [
   { n: '00', dir: 'chinese/00-pinyin', title: 'Pinyin & thanh điệu', note: 'Bốn thanh, âm khó, chữ Hán' },
   { n: '01', dir: 'chinese/01-greetings', title: 'Chào hỏi', note: '是, 吗, 呢, 也' },
@@ -124,8 +130,15 @@ const tracks = [
   { key: 'sysd', mods: withLinks(sysd) },
   { key: 'ba', mods: withLinks(ba) },
   { key: 'ai', mods: withLinks(ai) },
+  { key: 'conc', mods: withLinks(conc) },
 ].map((t) => ({ ...t, labIds: t.mods.flatMap((m) => m.labIds), pages: t.mods.reduce((s, m) => s + m.count, 0) }));
-const [bspT, dsaT, rtosT, sysdT, baT, aiT] = tracks;
+const [bspT, dsaT, rtosT, sysdT, baT, aiT, concT] = tracks;
+/* Concurrency card: Lab 0.1, 8 threads counting 4 194 304 'A' bytes (make race on the starter, then the fix). */
+const raceRows = [
+  { k: 'một mảng chung', v: 1863837, bad: true },
+  { k: 'mỗi luồng một mảng', v: 4194304, bad: false },
+];
+const RACE_N = 4194304;
 /* Language tracks: no labs (nothing to mark done), so they stay out of the lab counts above. */
 const zhT = { mods: withLinks(zh), labIds: [] as string[] };
 const enPage = (slug: string, n: string, title: string, note: string) => ({ n, dir: slug, title, note, href: url(slug), count: 1, labIds: [] as string[] });
@@ -228,6 +241,20 @@ const sessions: { key: string; label: string; title: string; lines: Line[]; capt
       { t: '  largest change in tokens 0-6: 0.0e+00', cls: 'ok', tag: 'Python · numpy', href: 'ai' },
     ],
   },
+  {
+    key: 'conc',
+    label: 'Threads',
+    title: 'labs/concurrency/01-bank',
+    caption: 'Khoá "from rồi to" chưa treo lần nào, nhưng ThreadSanitizer đã thấy vòng chờ.',
+    lines: [
+      { t: '$ make', cls: 'cmd', tag: 'M1 · Mutex', href: 'concurrency/01-mutex' },
+      { t: '  ok   rules_in_one_thread', cls: 'ok' },
+      { t: 'WARNING: ThreadSanitizer: lock-order-inversion', cls: 'bad' },
+      { t: '  Cycle in lock order graph: M0 => M1 => M0', cls: 'dim' },
+      { t: '  M1 acquired while holding M0: bank_transfer', cls: 'dim' },
+      { t: '  M0 acquired while holding M1: bank_total', cls: 'dim', tag: 'C · C++ · Rust', href: 'concurrency' },
+    ],
+  },
 ];
 
 /* AI card: the next-word distribution of Lab 7.1 at two temperatures. */
@@ -301,8 +328,8 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Lab Tự Học — Học BSP, DSA, RTOS, system design, IT BA, AI, tiếng Anh và tiếng Trung</title>
-    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, system design cho hệ thống web, business analysis cho dự án phần mềm, AI nền tảng từ hồi quy tới LLM và RAG, cùng tiếng Anh mỗi ngày một cụm từ và tiếng Trung từ con số 0, viết bằng tiếng Việt. Mỗi bài là một lab chạy được hoặc một bài luyện nói có giọng đọc." />
+    <title>Lab Tự Học — Học BSP, DSA, RTOS, system design, IT BA, AI, concurrency, tiếng Anh và tiếng Trung</title>
+    <meta name="description" content="Lộ trình BSP với Yocto, DSA bằng C, C++, Rust và Python, RTOS trên vi điều khiển, system design cho hệ thống web, business analysis cho dự án phần mềm, AI nền tảng từ hồi quy tới LLM và RAG, lập trình đồng thời bằng C, C++ và Rust, cùng tiếng Anh mỗi ngày một cụm từ và tiếng Trung từ con số 0, viết bằng tiếng Việt. Mỗi bài là một lab chạy được hoặc một bài luyện nói có giọng đọc." />
     <link rel="icon" href={`${base}/favicon.svg`} type="image/svg+xml" />
     <script is:inline>
       (() => {
@@ -328,6 +355,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
           <a href={url('system-design')}>System design</a>
           <a href={url('business-analysis')}>BA</a>
           <a href={url('ai')}>AI</a>
+          <a href={url('concurrency')}>Concurrency</a>
           <a href={url('english/today')}>Anh</a>
           <a href={url('chinese')}>Trung</a>
           <a href="#lo-trinh">Lộ trình</a>
@@ -383,12 +411,12 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
 
         <div class="wrap hero__grid">
           <div class="hero__copy" data-reveal>
-            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design · BA · AI · Anh · Trung — viết bằng tiếng Việt</p>
+            <p class="eyebrow"><span class="pulse-dot" aria-hidden="true"></span>BSP · DSA · RTOS · System design · BA · AI · Concurrency · Anh · Trung — viết bằng tiếng Việt</p>
             <h1>Hiểu hệ thống bằng cách <em>tự tay dựng</em> nó.</h1>
             <p class="lead">
-              Tám lộ trình. Sáu lộ trình kỹ thuật có lab tự chấm: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn
-              ngôn ngữ, RTOS trên Cortex-M, system design cho hệ thống web, business analysis cho dự án phần mềm, và AI nền tảng
-              từ hồi quy tới RAG. Hai lộ trình ngoại ngữ: tiếng Anh mỗi ngày một cụm từ, tiếng Trung từ con số 0 có luyện nói nhập vai.
+              Chín lộ trình. Bảy lộ trình kỹ thuật có lab tự chấm: Linux nhúng với Yocto, cấu trúc dữ liệu & giải thuật bằng bốn
+              ngôn ngữ, RTOS trên Cortex-M, system design cho hệ thống web, business analysis cho dự án phần mềm, AI nền tảng
+              từ hồi quy tới RAG, và lập trình đồng thời bằng C, C++ và Rust. Hai lộ trình ngoại ngữ: tiếng Anh mỗi ngày một cụm từ, tiếng Trung từ con số 0 có luyện nói nhập vai.
             </p>
             <div class="cta">
               <a class="btn btn--primary" href={firstLab}>Bắt đầu Lab 0 <span aria-hidden="true">→</span></a>
@@ -436,9 +464,9 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
       <section class="tracks" id="ba-lo-trinh">
         <div class="wrap">
           <header class="sec-head" data-reveal>
-            <p class="eyebrow">Tám lộ trình</p>
-            <h2>Embedded Linux, nền tảng phần mềm, vi điều khiển, hệ thống web, phân tích nghiệp vụ, AI — và hai ngoại ngữ.</h2>
-            <p class="muted">Học riêng từng lộ trình, hoặc đi nhiều lộ trình: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA, system design dùng lại hàng đợi và bảng băm, IT BA viết đặc tả API và truy vấn SQL cho chính kiểu hệ thống đó, và track AI dùng lại công ty của track BA để dựng một trợ lý RAG có bộ eval. Hai lộ trình ngoại ngữ dùng giọng đọc có sẵn trên máy bạn để luyện nghe và nói theo.</p>
+            <p class="eyebrow">Chín lộ trình</p>
+            <h2>Embedded Linux, nền tảng phần mềm, vi điều khiển, hệ thống web, phân tích nghiệp vụ, AI, lập trình đồng thời — và hai ngoại ngữ.</h2>
+            <p class="muted">Học riêng từng lộ trình, hoặc đi nhiều lộ trình: DSA lấy ví dụ từ kernel và Yocto, RTOS dùng lại ring buffer và heap của DSA, system design dùng lại hàng đợi và bảng băm, IT BA viết đặc tả API và truy vấn SQL cho chính kiểu hệ thống đó, track AI dùng lại công ty của track BA để dựng một trợ lý RAG có bộ eval, và track Concurrency đưa mutex, hàng đợi của RTOS lên nhiều lõi thật. Hai lộ trình ngoại ngữ dùng giọng đọc có sẵn trên máy bạn để luyện nghe và nói theo.</p>
           </header>
 
           <div class="bento">
@@ -579,9 +607,33 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
                 <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
               </div>
             </a>
+            <a class="card card--conc" href={url('concurrency')} data-reveal data-labs={JSON.stringify(concT.labIds)}>
+              <div class="card__head">
+                <span class="card__k">Track 07 · {concT.mods.length}/9 module</span>
+                <h3>Concurrency: lập trình đồng thời</h3>
+                <p>
+                  Luồng, mutex, condition variable, rồi atomics và lock-free, bằng C, C++17 và Rust. Mọi lab chạy dưới ThreadSanitizer: một data race là lab fail, kể cả khi kết quả tình cờ đúng. Deadlock thì có watchdog.
+                </p>
+              </div>
+              <div class="rc" role="img" aria-label="Lab 0.1: 8 luồng đếm 4 194 304 byte A. Cộng vào một mảng chung chỉ đếm được 1 863 837, mất 56 phần trăm; mỗi luồng một mảng riêng đếm đủ 4 194 304">
+                <p class="rc__q">h['A']++ <span>× 4 194 304, 8 luồng</span></p>
+                {raceRows.map((r) => (
+                  <div class:list={['rc__row', { 'is-bad': r.bad }]}>
+                    <span class="rc__k">{r.k}</span>
+                    <span class="rc__bar"><b style={`--p:${(100 * r.v) / RACE_N}`}></b></span>
+                    <span class="rc__v">{r.v.toLocaleString('vi-VN')}</span>
+                  </div>
+                ))}
+                <p class="rc__tsan"><b>WARNING: ThreadSanitizer: data race</b> hist.c:39 in count_slice</p>
+              </div>
+              <div class="card__foot">
+                <span class="progress" aria-live="polite"><span class="progress__bar"><i></i></span><span class="progress__txt">{concT.labIds.length} lab</span></span>
+                <span class="card__more">Xem lộ trình <span aria-hidden="true">→</span></span>
+              </div>
+            </a>
             <a class="card card--en" href={url('english/today')} data-reveal>
               <div class="card__head">
-                <span class="card__k">Track 07 · mỗi ngày</span>
+                <span class="card__k">Track 08 · mỗi ngày</span>
                 <h3>Tiếng Anh: mỗi ngày một cụm từ</h3>
                 <p>
                   Một collocation hoặc cụm từ dùng được ngay mỗi ngày, hai câu ví dụ có giọng đọc, nút shadow để nói đè theo, ghi âm để so với giọng mẫu, và ôn lại cụm của 1, 3, 7, 14, 30 ngày trước.
@@ -602,7 +654,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
             </a>
             <a class="card card--zh" href={url('chinese')} data-reveal>
               <div class="card__head">
-                <span class="card__k">Track 08 · {zhT.mods.length} module</span>
+                <span class="card__k">Track 09 · {zhT.mods.length} module</span>
                 <h3>Tiếng Trung từ con số 0</h3>
                 <p>
                   Pinyin và bốn thanh, chữ Hán qua âm Hán Việt, rồi chín chủ đề đời sống. Mỗi module có hội thoại nhập vai: máy nói vai kia, bạn nói vai mình và được chấm phát âm.
@@ -664,6 +716,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
               { t: 'System design', track: sysdT },
               { t: 'Business analysis', track: baT },
               { t: 'AI nền tảng', track: aiT },
+              { t: 'Concurrency', track: concT },
               { t: 'Tiếng Anh', track: enT },
               { t: 'Tiếng Trung', track: zhT },
             ].map(({ t, track }) => (
@@ -987,6 +1040,7 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .term__body li.dim code { color: var(--el-text-muted); }
   .term__body li.cmd code { color: var(--el-accent-strong); }
   .term__body li.ok code { color: var(--el-ok); }
+  .term__body li.bad code { color: var(--el-bad); }
   .term__body li.g code { color: var(--el-text); letter-spacing: 0.02em; }
   .term__cursor code { color: var(--el-accent) !important; animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
@@ -1013,9 +1067,9 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--el-space-4); }
   .card--bsp { grid-column: span 3; grid-row: span 2; }
   .card--dsa, .card--rtos { grid-column: span 3; }
-  .card--sysd, .card--ba, .card--ai { grid-column: 1 / -1; }
+  .card--sysd, .card--ba, .card--ai, .card--conc { grid-column: 1 / -1; }
   .card--en, .card--zh { grid-column: span 3; }
-  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos, .card--sysd, .card--ba, .card--ai, .card--en, .card--zh { grid-column: auto; grid-row: auto; } }
+  @media (max-width: 900px) { .bento { grid-template-columns: 1fr; } .card--bsp, .card--dsa, .card--rtos, .card--sysd, .card--ba, .card--ai, .card--conc, .card--en, .card--zh { grid-column: auto; grid-row: auto; } }
   .card {
     --mx: 50%; --my: 0%;
     position: relative; isolation: isolate; overflow: hidden;
@@ -1157,6 +1211,25 @@ const firstLab = url('bsp/00-getting-started/02-lab-host-setup');
   .nx__cap i { display: inline-block; width: 0.7rem; height: 0.45rem; margin: 0 0.3rem 0 0.1rem; border-radius: 2px; background: var(--el-accent); }
   .nx__cap i.t2 { margin-left: 0.6rem; background: var(--el-bad); }
   @media (max-width: 520px) { .nx__row { grid-template-columns: 5.2rem minmax(0, 1fr) 5.4rem; gap: 0.5rem; } }
+  /* Concurrency: counts lost to a data race in Lab 0.1 */
+  @media (min-width: 901px) {
+    .card.card--conc { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+    .card--conc .card__foot { grid-column: 1 / -1; }
+  }
+  .rc { display: grid; gap: 0.6rem; padding: 1rem 1.1rem; border: 1px solid var(--el-border); border-radius: var(--el-radius-md); background: var(--el-code-bg); }
+  .rc__q { margin: 0 0 0.2rem; font: 600 var(--el-text-sm) / 1.3 var(--el-font-mono); color: var(--el-text); }
+  .rc__q span { color: var(--el-text-faint); font-weight: 500; }
+  .rc__row { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) 5.6rem; gap: 0.8rem; align-items: center; }
+  .rc__k, .rc__v { font: 500 var(--el-text-xs) / 1.25 var(--el-font-mono); color: var(--el-text-muted); }
+  .rc__v { text-align: right; white-space: nowrap; color: var(--el-ok); }
+  .rc__row.is-bad .rc__v { color: var(--el-bad); }
+  .rc__bar { display: block; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--el-border) 60%, transparent); overflow: hidden; }
+  .rc__bar b { display: block; height: 100%; width: calc(var(--p) * 1%); background: var(--el-accent); transform-origin: left; transition: transform var(--el-dur-slow) var(--el-ease-out); }
+  .rc__row.is-bad .rc__bar b { background: var(--el-bad); }
+  .card--conc:hover .rc__row.is-bad .rc__bar b { transform: scaleX(0.94); }
+  .rc__tsan { margin: 0.2rem 0 0; font: 500 var(--el-text-xs) / 1.4 var(--el-font-mono); color: var(--el-text-faint) !important; overflow-wrap: anywhere; }
+  .rc__tsan b { color: var(--el-bad); font-weight: 600; }
+  @media (max-width: 520px) { .rc__row { grid-template-columns: minmax(0, 1fr) 5.4rem; } .rc__bar { grid-column: 1 / -1; grid-row: 2; } }
   .lb__cap { margin: 0; font-size: var(--el-text-xs); color: var(--el-text-faint) !important; }
   /* English: today's phrase */
   .enday { padding: 1rem 1.1rem; border: 1px solid var(--el-border); border-left: 3px solid var(--el-accent); border-radius: var(--el-radius-md); background: var(--el-code-bg); }

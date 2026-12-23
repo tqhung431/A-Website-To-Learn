@@ -1,0 +1,267 @@
+---
+title: "Lab 0.1: Histogram song song"
+description: Chia việc đếm byte cho nhiều luồng, xem data race làm mất số đếm, để ThreadSanitizer chỉ đúng dòng lỗi, rồi sửa bằng kết quả riêng cho từng luồng gộp sau join.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Cơ bản
+  requires: ['Bài "Luồng, bộ nhớ chung và data race"']
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Tạo và `join` nhiều luồng, mỗi luồng làm một đoạn của mảng.
+- Thấy tận mắt data race làm mất số đếm, và đọc được báo cáo của ThreadSanitizer.
+- Sửa bằng cách **không chia sẻ**: mỗi luồng một histogram riêng, gộp sau `join`.
+
+## Hợp đồng
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+#define HIST_BINS 256
+#define HIST_MAX_THREADS 64
+
+/* Cho sẵn: một luồng. out[v] = số byte bằng v. */
+void hist_serial(const uint8_t *data, size_t n, uint64_t out[HIST_BINS]);
+
+/* Cho sẵn: đoạn [begin, end) thứ i trong k đoạn; độ dài các đoạn chênh nhau tối đa 1. */
+void hist_slice(size_t n, unsigned k, unsigned i, size_t *begin, size_t *end);
+
+/* Bạn sửa: cùng kết quả với `threads` luồng (1..64), mỗi luồng một đoạn.
+ * Trả 0, hoặc -1 nếu threads là 0 hay lớn hơn 64. */
+int hist_parallel(const uint8_t *data, size_t n, unsigned threads, uint64_t out[HIST_BINS]);
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+constexpr std::size_t kBins = 256;
+constexpr unsigned kMaxThreads = 64;
+using Histogram = std::array<std::uint64_t, kBins>;
+
+Histogram hist_serial(lab::span<const std::uint8_t> data);                         // cho sẵn
+std::pair<std::size_t, std::size_t> hist_slice(std::size_t n, unsigned k, unsigned i); // cho sẵn
+
+// Bạn sửa. Ném std::invalid_argument nếu threads là 0 hay lớn hơn 64.
+Histogram hist_parallel(lab::span<const std::uint8_t> data, unsigned threads);
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+pub const BINS: usize = 256;
+pub const MAX_THREADS: usize = 64;
+pub type Histogram = [u64; BINS];
+
+pub fn hist_serial(data: &[u8]) -> Histogram;                            // cho sẵn
+pub fn hist_slice(n: usize, k: usize, i: usize) -> std::ops::Range<usize>; // cho sẵn
+
+// src/hist.rs: bạn viết. Err(BadThreads) nếu threads là 0 hay lớn hơn 64.
+pub fn hist_parallel(data: &[u8], threads: usize) -> Result<Histogram, BadThreads>;
+```
+
+</TabItem>
+</Tabs>
+
+Starter C và C++ **đã chạy được** nhưng sai có chủ đích: mọi luồng cộng vào cùng một mảng. Bạn sửa nó.
+
+### Làm lab bằng C++
+
+Bản **C++17** nằm trong `cpp/`: `std::thread`, `std::array`, cùng các test, cũng chạy dưới ThreadSanitizer. Các bước bên
+dưới viết cho C; với C++ bạn làm y hệt, chỉ khác file và lệnh:
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `hist.c` | `cpp/hist.cpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_hist.c` | `cpp/tests/test_hist.cpp` |
+
+Khác với bản C: lambda của luồng bắt `&h` theo tham chiếu, nên lỗi y hệt. Sửa bằng `std::vector<Histogram> locals(threads)`
+và cho luồng `i` bắt `&locals[i]`. `std::thread` phải được `join()` trước khi bị huỷ, nếu không chương trình gọi
+`std::terminate`.
+
+### Làm lab bằng Rust
+
+Bản **Rust** nằm trong `rust/`. Bản sai không biên dịch được (lỗi `E0499` ở bài học), nên starter bắt đầu bằng `todo!()`:
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `hist.c` | `rust/src/hist.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_hist.c` | `rust/tests/test_hist.rs` |
+
+Dùng `std::thread::scope`: luồng con được mượn `&data` mà không cần `Arc`, và scope bảo đảm mọi luồng kết thúc trước khi
+`data` có thể bị giải phóng. Mỗi luồng **trả về** histogram của nó qua `join()`; không có gì được chia sẻ để ghi.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy starter ở tốc độ tối đa, không sanitizer:**
+
+   ```bash
+   cd ~/elab/labs/concurrency/00-histogram
+   make race
+   ```
+
+   ```text
+     ok   slices_cover_every_byte_once
+     ok   rejects_bad_thread_counts
+     ok   small_inputs
+       FAIL tests/test_hist.c:80: got['A'] == n (got 1863837, want 4194304)
+     FAIL one_hot_bin_many_threads
+       FAIL tests/test_hist.c:96: same(got, want)
+       ...
+     FAIL random_data_matches_serial
+   3/5 tests passed, 7/859 checks failed
+   ```
+
+   `small_inputs` (12 byte) qua: luồng xong việc trước khi luồng sau kịp bắt đầu, nên không xen kẽ. Với 4 triệu chữ `'A'`
+   vào cùng một ô, hơn nửa số lần cộng bị mất. Chạy lại vài lần: con số đổi mỗi lần.
+
+2. **Chạy dưới ThreadSanitizer:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   slices_cover_every_byte_once
+     ok   rejects_bad_thread_counts
+   ==================
+   WARNING: ThreadSanitizer: data race (pid=12034)
+     Read of size 8 at 0x7ffe9040c598 by thread T3:
+       #0 count_slice hist.c:39
+
+     Previous write of size 8 at 0x7ffe9040c598 by thread T2:
+       #0 count_slice hist.c:39
+
+     Location is stack of main thread.
+     ...
+   SUMMARY: ThreadSanitizer: data race hist.c:39 in count_slice
+   ==================
+   make: *** [../common/lab.mk:37: test] Error 66
+   ```
+
+   TSan dừng ngay ở `small_inputs`, chính test đã qua ở bước 1. Nó không cần lần chạy xui: nó thấy hai luồng đụng cùng ô
+   nhớ (trên stack của luồng chính, tức mảng `out` của test) mà không có đồng bộ nào ở giữa.
+
+3. **Sửa `hist_parallel`.** Thêm vào `struct job` một mảng riêng, và cho `count_slice` đếm vào đó:
+
+   ```c
+   struct job {
+   	const uint8_t *data;
+   	size_t begin, end;
+   	uint64_t local[HIST_BINS]; /* chỉ luồng của job này ghi */
+   };
+
+   static void *count_slice(void *arg)
+   {
+   	struct job *j = arg;
+
+   	memset(j->local, 0, sizeof j->local);
+   	for (size_t i = j->begin; i < j->end; i++)
+   		j->local[j->data[i]]++;
+   	return NULL;
+   }
+   ```
+
+   Rồi trong `hist_parallel`, **sau** khi `join` luồng `i`, cộng `jobs[i].local` vào `out`. `out` giờ chỉ có luồng chính
+   ghi, và nó chỉ đọc `local` của luồng đã `join`.
+
+   <Aside type="note" title="Mảng job nằm trên stack">
+   64 job × 2 KiB = 128 KiB trên stack của luồng gọi, ổn với stack mặc định 8 MiB của Linux. Trên hệ nhúng với stack
+   nhỏ, dùng `malloc` hoặc giới hạn số luồng thấp hơn.
+   </Aside>
+
+4. **Chạy lại tới khi qua hết:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   slices_cover_every_byte_once
+     ok   rejects_bad_thread_counts
+     ok   small_inputs
+     ok   one_hot_bin_many_threads
+     ok   random_data_matches_serial
+   5/5 tests passed, 0/859 checks failed
+   ```
+
+   Không có dòng `WARNING: ThreadSanitizer`. Chạy thêm `make race` (tốc độ thật) và `make asan` (lỗi bộ nhớ): cả hai
+   phải qua.
+
+5. **Thử sai một chút, xem TSan bắt.** Ba biến thể hay gặp, thử lần lượt rồi nhớ đổi lại:
+
+   - Gộp `local` vào `out` **bên trong** `count_slice` (trước khi `return`): race giữa các luồng trên `out`.
+   - Gộp trong `hist_parallel` nhưng **trước** `pthread_join`: race giữa luồng chính và luồng con trên `local`.
+   - Đánh dấu `out` là `volatile`: vẫn race. `volatile` không đồng bộ gì cả.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make`, `make race` và `make asan` đều in `5/5 tests passed`, và `make` không có cảnh báo của TSan.
+- Bạn giải thích được vì sao `small_inputs` qua trong `make race` nhưng TSan vẫn báo lỗi ở chính test đó.
+- (C++ / Rust) `make cpp` hoặc `make rust` qua hết.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `small_inputs` báo `got[0xff]` sai, giá trị rác | `out` không được xoá về 0 trước khi cộng; test cố ý đổ `0xff` vào trước | `memset(out, 0, ...)` trước khi gộp |
+| `random_data_matches_serial` sai với 64 luồng | `local` không được xoá về 0 (mảng `jobs` trên stack chứa rác) | `memset(j->local, 0, ...)` trong luồng, hoặc khởi tạo job bằng `(struct job){ ... }` |
+| `FAIL watchdog: the tests did not finish in time` | Starter chạy dưới TSan rất chậm khi race liên tục; hoặc quên `join` một luồng | Sửa race trước; kiểm tra mỗi `pthread_create` có một `pthread_join` |
+| `ThreadSanitizer: unexpected memory mapping` | Kernel dùng ASLR cao hơn mức TSan hỗ trợ | `sudo sysctl -w vm.mmap_rnd_bits=28` hoặc `setarch -R make` |
+| (Rust) `closure may outlive the current function` | Dùng `thread::spawn` thay vì `s.spawn` trong `thread::scope` | `thread::spawn` cần `'static`; luồng trong scope được mượn dữ liệu cục bộ |
+
+## Bài tập mở rộng
+
+1. **Đo tốc độ.** Viết một chương trình nhỏ đo `hist_parallel` với 1, 2, 4, 8 luồng trên 256 MiB (build `-O2`, không
+   sanitizer). Tốc độ có tăng tuyến tính không? Khi nào thì dừng tăng, và vì sao (gợi ý: băng thông bộ nhớ, và Amdahl)?
+2. **Atomic thay vì mảng riêng.** Đổi `out` thành `_Atomic uint64_t` và dùng `atomic_fetch_add_explicit(..., memory_order_relaxed)`.
+   TSan im lặng, kết quả đúng. Đo lại: chậm hơn bản mảng riêng bao nhiêu lần với 8 luồng trên dữ liệu toàn chữ `'A'`?
+   Module 7 giải thích vì sao.
+3. **Khoá thay vì mảng riêng.** Thêm một `pthread_mutex_t` quanh `out[v]++`. Đúng, nhưng chậm hơn cả bản tuần tự. Vì sao?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao bản sửa cộng local vào out sau pthread_join mà không cần khoá?"
+  options={[
+    'Vì cộng uint64_t là atomic trên x86-64',
+    'Vì chỉ luồng chính ghi out, và join tạo quan hệ "xảy ra trước" từ mọi lần ghi local của luồng con tới lần đọc sau join',
+    'Vì các luồng con đã kết thúc nên bộ nhớ của chúng không còn được dùng',
+  ]}
+  answer={1}
+>
+Hai điều cùng lúc: `out` chỉ có một luồng ghi (không còn truy cập xung đột), và `local` chỉ được đọc sau `join`. Phép
+cộng `uint64_t` thường **không** atomic theo C11, dù CPU có thể làm trong một lệnh.
+</Quiz>
+
+<Quiz
+  q="One-hot test cho 8 luồng đếm cùng một byte. Vì sao đó là trường hợp xấu nhất cho bản sai?"
+  options={[
+    'Vì byte A khó đếm hơn byte khác',
+    'Vì mọi luồng cùng ghi một ô nhớ liên tục, nên xác suất xen kẽ giữa đọc và ghi cao nhất',
+    'Vì dữ liệu dài nhất',
+  ]}
+  answer={1}
+>
+Với dữ liệu ngẫu nhiên, 8 luồng rải lần ghi trên 256 ô, ít khi trùng nhau đúng lúc. Dồn tất cả vào một ô làm mất hơn
+nửa số lần đếm: test mạnh nhất để lộ race.
+</Quiz>

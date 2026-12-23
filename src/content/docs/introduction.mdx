@@ -17,6 +17,7 @@ Mỗi track có điểm xuất phát riêng — chọn track theo việc bạn m
 | Thiết kế **hệ thống web chịu tải** | [System design](../system-design/) | Python cơ bản |
 | Làm **IT Business Analyst** trong dự án phần mềm | [Business analysis](../business-analysis/) | Không cần code |
 | Hiểu **AI** từ nền tảng tới LLM | [AI nền tảng](../ai/) | Python cơ bản, toán phổ thông |
+| Viết code **đa luồng** không race, không treo | [Concurrency](../concurrency/) | Một trong C, C++, Rust |
 | Giữ **tiếng Anh** mỗi ngày | [Tiếng Anh](../english/) | Tiếng Anh giao tiếp cơ bản |
 | Học **tiếng Trung** từ đầu | [Tiếng Trung](../chinese/) | Không cần gì |
 
@@ -93,6 +94,13 @@ token và embedding, attention và transformer, LLM trong thực tế, rồi RAG
 numpy — gradient descent, autograd, tokenizer BPE, attention, bộ giải mã, bộ eval, một trợ lý RAG — và chạy trên laptop
 trong vài giây, không cần GPU hay API trả tiền. Xem [tổng quan & lộ trình AI nền tảng](../ai/).
 
+## Track Concurrency
+
+Track thứ bảy dạy **lập trình đồng thời** bằng C, C++17 và Rust: luồng và data race, mutex và bất biến, condition
+variable, rồi deadlock, thread pool, atomics và memory order, cấu trúc lock-free và hiệu năng đa lõi. Mọi lab chạy dưới
+**ThreadSanitizer**, nên một data race làm lab fail kể cả khi kết quả tình cờ đúng; deadlock bị watchdog bắt. Module 0–2
+đã có bài, các module sau đang viết. Xem [tổng quan & lộ trình Concurrency](../concurrency/).
+
 ## Hai track ngoại ngữ
 
 **Tiếng Anh — mỗi ngày một cụm từ**: mỗi ngày trang [Cụm từ hôm nay](../english/today/) đưa ra một collocation hoặc
@@ -106,7 +114,7 @@ Xem [tổng quan & lộ trình tiếng Trung](../chinese/).
 
 Giọng đọc dùng giọng có sẵn trên máy bạn (Web Speech API), không gửi gì lên máy chủ.
 
-Tám track độc lập — bạn có thể học song song.
+Chín track độc lập — bạn có thể học song song.
 
 ## Lộ trình track BSP & Firmware
 

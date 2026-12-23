@@ -1,0 +1,250 @@
+---
+title: Luồng, bộ nhớ chung và data race
+description: Luồng là gì và khác tiến trình thế nào; vì sao h[v]++ không an toàn khi nhiều luồng cùng chạy; định nghĩa data race và quan hệ "xảy ra trước"; ThreadSanitizer; bốn cách chia sẻ dữ liệu an toàn.
+sidebar:
+  order: 1
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import LostUpdate from '../../../../components/diagrams/concurrency/LostUpdate.astro';
+
+## Vì sao cần nhiều luồng?
+
+Có hai lý do khác nhau, và nên tách bạch ngay từ đầu:
+
+| Lý do | Ví dụ | Mục tiêu |
+| --- | --- | --- |
+| **Song song** (parallelism): làm một việc nhanh hơn bằng nhiều lõi | Nén video, tính histogram của 1 GB dữ liệu, build code | Thời gian chạy giảm khi thêm lõi |
+| **Đồng thời** (concurrency): nhiều việc tiến triển xen kẽ, không ai phải chờ ai | Web server phục vụ 1000 kết nối, giao diện vẫn mượt khi đang tải file, firmware vừa đọc cảm biến vừa gửi mạng | Không việc nào chặn việc khác |
+
+Hai lý do dùng cùng công cụ (luồng, khoá, hàng đợi) và cùng gặp một loại lỗi. Lab 0.1 thuộc loại thứ nhất.
+
+## Tiến trình và luồng
+
+Một **tiến trình** (process) có không gian địa chỉ riêng: tiến trình A không đọc được biến của tiến trình B nếu không
+qua cơ chế đặc biệt (pipe, socket, shared memory). Một **luồng** (thread) là một dòng thực thi *bên trong* tiến trình.
+Mọi luồng của cùng tiến trình **dùng chung bộ nhớ**: biến toàn cục, heap, và cả stack của nhau nếu có con trỏ tới đó.
+Mỗi luồng chỉ có riêng thanh ghi và stack của nó.
+
+Dùng chung bộ nhớ là điều làm luồng rẻ và nhanh: truyền dữ liệu chỉ là truyền một con trỏ. Nó cũng là nguồn gốc của
+mọi rắc rối trong track này.
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+#include <pthread.h>
+
+static void *work(void *arg)            /* chạy trong luồng mới */
+{
+	int *x = arg;
+	*x += 1;
+	return NULL;
+}
+
+int main(void)
+{
+	int x = 0;
+	pthread_t t;
+	pthread_create(&t, NULL, work, &x);  /* bắt đầu luồng, truyền con trỏ tới x */
+	pthread_join(t, NULL);               /* chờ luồng kết thúc */
+	return x;                            /* 1: join bảo đảm thấy lần ghi của luồng kia */
+}
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+#include <thread>
+
+int main()
+{
+	int x = 0;
+	std::thread t([&x] { x += 1; });  // lambda chạy trong luồng mới, bắt x theo tham chiếu
+	t.join();                         // bắt buộc: huỷ một std::thread chưa join là std::terminate
+	return x;                         // 1
+}
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+use std::thread;
+
+fn main() {
+    let mut x = 0;
+    thread::scope(|s| {
+        s.spawn(|| x += 1); // mượn &mut x: chỉ một luồng được mượn như vậy
+    }); // scope chờ mọi luồng con kết thúc rồi mới trả về
+    println!("{x}"); // 1
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Một dòng code, ba bước máy
+
+Đếm số lần xuất hiện của mỗi byte (histogram) là bài toán chia việc lý tưởng: chia mảng thành k đoạn, mỗi luồng đếm
+một đoạn. Cách viết đầu tiên ai cũng nghĩ tới là cho mọi luồng cộng vào **cùng một mảng** `h`:
+
+```c
+for (size_t i = begin; i < end; i++)
+	h[data[i]]++;
+```
+
+`h[v]++` trông như một thao tác, nhưng CPU làm ba việc: **đọc** `h[v]` vào thanh ghi, **cộng** 1, **ghi** lại. Giữa
+các bước đó, luồng khác có thể đọc cùng ô nhớ:
+
+<LostUpdate />
+
+Lab 0.1 cho bạn tự thấy: 8 luồng đếm 4 194 304 chữ `'A'` vào cùng `h['A']`, và kết quả ra khoảng 1,8 triệu. Mất hơn
+một nửa. Chạy lại, ra một số khác.
+
+## Data race: định nghĩa chính xác
+
+C11, C++11 và Rust dùng cùng một định nghĩa. Hai lần truy cập bộ nhớ **xung đột** khi:
+
+1. cùng một vị trí nhớ,
+2. từ hai luồng khác nhau,
+3. ít nhất một lần là **ghi**.
+
+Một **data race** là hai lần truy cập xung đột, không phải atomic, mà **không có quan hệ "xảy ra trước"**
+(happens-before) giữa chúng. "Xảy ra trước" không phải là "sớm hơn theo đồng hồ"; nó được tạo ra bởi các thao tác đồng
+bộ:
+
+| Thao tác | Tạo ra "xảy ra trước" từ ... tới ... |
+| --- | --- |
+| `pthread_create` / `std::thread` / `spawn` | mọi việc luồng cha làm trước đó → mọi việc trong luồng con |
+| `pthread_join` / `join()` / kết thúc `thread::scope` | mọi việc trong luồng con → mọi việc luồng cha làm sau `join` |
+| `unlock` rồi `lock` cùng một mutex | việc làm trước `unlock` → việc làm sau `lock` kế tiếp (Module 1) |
+| atomic `release` rồi `acquire` đọc đúng giá trị đó | (Module 5, và Lab 2.2 của DSA) |
+
+Vì vậy đoạn code ở trên đúng: luồng con ghi `x`, luồng cha đọc `x` **sau `join`**. Còn hai luồng cùng ghi `h[v]` mà
+không có `join`, khoá hay atomic nào ở giữa thì là data race.
+
+<Aside type="danger" title="Trong C và C++, data race là undefined behavior">
+Không phải "kết quả có thể sai một chút". Trình biên dịch được giả định chương trình **không có** data race, và tối ưu
+dựa trên giả định đó: giữ biến trong thanh ghi, gộp hoặc bỏ các lần đọc, đổi thứ tự ghi. Một vòng `while (!done) {}`
+chờ biến `done` thường (không atomic) do luồng khác đặt có thể bị biên dịch thành vòng lặp vô hạn, vì trình biên dịch
+thấy trong vòng lặp không ai ghi `done`.
+</Aside>
+
+## ThreadSanitizer: bắt race thay vì chờ nó xảy ra
+
+Test thông thường chỉ bắt race nếu lần chạy đó tình cờ xen kẽ xấu. **ThreadSanitizer** (TSan, có trong GCC và Clang)
+làm khác: nó ghi lại mọi lần truy cập bộ nhớ và mọi thao tác đồng bộ, và báo lỗi khi thấy hai truy cập xung đột không
+có "xảy ra trước", **kể cả khi lần chạy này cho kết quả đúng**.
+
+```bash
+cc -fsanitize=thread -g -O1 hist.c tests/test_hist.c -pthread
+```
+
+```text
+WARNING: ThreadSanitizer: data race (pid=12034)
+  Read of size 8 at 0x7ffe9040c598 by thread T3:
+    #0 count_slice hist.c:39
+  Previous write of size 8 at 0x7ffe9040c598 by thread T2:
+    #0 count_slice hist.c:39
+  ...
+SUMMARY: ThreadSanitizer: data race hist.c:39 in count_slice
+```
+
+Báo cáo nói đủ để sửa: **ai** (T3 đọc, T2 ghi trước đó), **ở đâu** (`hist.c:39`, cả hai phía), và luồng nào được tạo
+ở đâu. Trong mọi lab của track này, `make` build với TSan và một báo cáo làm lab fail (mã thoát 66).
+
+Cái giá: chạy chậm hơn 5–15 lần và tốn thêm nhiều bộ nhớ. Không dùng chung được với AddressSanitizer, nên các lab có thêm
+`make asan`. TSan chỉ thấy những đường code **thực sự chạy**: test cần đủ nhiều luồng và đủ nhiều vòng.
+
+## Bốn cách chia sẻ an toàn
+
+Mọi thiết kế đúng đều rơi vào một (hoặc vài) trong bốn cách sau. Đặt câu hỏi theo thứ tự này, cách trên đơn giản và
+nhanh hơn cách dưới:
+
+| Cách | Ý tưởng | Ví dụ |
+| --- | --- | --- |
+| 1. **Không chia sẻ** | Mỗi luồng có dữ liệu riêng; gộp kết quả sau `join` | Histogram: mỗi luồng một mảng `local[256]` (Lab 0.1) |
+| 2. **Chỉ đọc** | Dữ liệu dùng chung không ai ghi trong lúc các luồng chạy | Mảng `data` trong Lab 0.1: tất cả cùng đọc, an toàn |
+| 3. **Khoá** | Mỗi lần chỉ một luồng được đụng vào dữ liệu | Tài khoản ngân hàng (Lab 1.1), hàng đợi (Lab 2.1) |
+| 4. **Atomics** | Thao tác phần cứng không thể bị chen giữa | Bộ đếm, cờ, ring buffer SPSC (Module 5, 6) |
+
+Cách 1 là cách mà người mới hay bỏ qua nhất. Với histogram, 8 luồng cộng vào 8 mảng riêng rồi gộp 8 × 256 số cộng là
+**nhanh nhất có thể**: không khoá, không atomic, không tranh chấp cache.
+
+## Rust: race không biên dịch được
+
+Viết lại bản sai bằng Rust và trình biên dịch từ chối:
+
+```rust
+let mut h = [0u64; 256];
+thread::scope(|s| {
+    for chunk in data.chunks(n / 8) {
+        s.spawn(|| for &b in chunk { h[b as usize] += 1 }); // error[E0499]: cannot borrow `h`
+    }                                                       // as mutable more than once at a time
+});
+```
+
+Quy tắc mượn của Rust ("một `&mut` hoặc nhiều `&`, không bao giờ cả hai") áp dụng xuyên luồng. Kiểu nào chia sẻ được
+giữa các luồng thì phải là `Sync`, và `[u64; 256]` chỉ cho đọc khi chia sẻ. Bạn buộc phải chọn một trong bốn cách trên
+**trước khi** chương trình chạy được. Cái Rust **không** chặn: deadlock, chờ mãi mãi, và kết quả sai do logic. Đó là
+điều các test Rust trong track này nhắm tới.
+
+## Bao nhiêu luồng là đủ?
+
+Thêm luồng không miễn phí: tạo luồng tốn vài chục micro giây, và nhiều luồng hơn số lõi chỉ làm chúng tranh nhau CPU.
+Định luật **Amdahl**: nếu phần p của chương trình song song được, tốc độ tối đa với n lõi là `1 / ((1 - p) + p / n)`.
+Với p = 0,9 và 8 lõi, tốc độ tối đa là 4,7 lần chứ không phải 8. Phần tuần tự (ở đây là gộp kết quả) đặt trần.
+
+Quy tắc khởi đầu cho việc tính toán thuần: số luồng bằng số lõi (`nproc`, `std::thread::hardware_concurrency()`,
+`std::thread::available_parallelism()`). Module 4 bàn tiếp với thread pool.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Hai luồng cùng đọc một mảng toàn cục mà không ai ghi. Có data race không?"
+  options={[
+    'Có, vì hai luồng cùng truy cập một vị trí nhớ',
+    'Không: data race cần ít nhất một lần ghi',
+    'Chỉ khi mảng lớn hơn một cache line',
+  ]}
+  answer={1}
+>
+Đọc đồng thời luôn an toàn. Đó là cách 2 trong bảng "bốn cách chia sẻ": dữ liệu chỉ đọc được dùng chung thoải mái.
+</Quiz>
+
+<Quiz
+  q="Code có data race chạy 1000 lần đều cho kết quả đúng trên máy bạn. Kết luận nào đúng?"
+  options={[
+    'Code đúng trên máy này, chỉ có thể sai trên máy khác',
+    'Code vẫn sai: data race là undefined behavior trong C/C++, và lần chạy thứ 1001, một CPU khác hay một mức tối ưu khác có thể ra kết quả sai',
+    'Code đúng nếu biến là int',
+  ]}
+  answer={1}
+>
+Test chỉ cho thấy lỗi khi có, không chứng minh là không có. ThreadSanitizer kiểm tra theo **mô hình bộ nhớ của ngôn ngữ**,
+nên báo được race ngay cả ở lần chạy cho kết quả đúng.
+</Quiz>
+
+<Quiz
+  q="Luồng con ghi vào results[i] rồi kết thúc. Luồng cha đọc results[i] sau pthread_join. Cần thêm khoá không?"
+  options={[
+    'Cần, mọi dữ liệu chung đều cần khoá',
+    'Không: join tạo quan hệ "xảy ra trước" từ mọi việc trong luồng con tới mọi việc sau join',
+    'Cần, trừ khi results là volatile',
+  ]}
+  answer={1}
+>
+Đây chính là lời giải của Lab 0.1. `volatile` không liên quan tới đồng bộ giữa các luồng trong C/C++: nó không tạo
+"xảy ra trước" và không làm thao tác thành atomic.
+</Quiz>
+
+<Quiz
+  q="Định luật Amdahl: 95% chương trình song song được. Tốc độ tối đa với vô số lõi là bao nhiêu?"
+  options={['95 lần', '20 lần', 'Vô hạn']}
+  answer={1}
+>
+Khi n → ∞, `1 / ((1 - p) + p / n)` → `1 / (1 - p)` = `1 / 0,05` = 20. Phần tuần tự 5% đặt trần cho toàn bộ chương trình.
+</Quiz>

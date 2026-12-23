@@ -1,0 +1,261 @@
+---
+title: "Lab 2.1: Blocking queue có giới hạn"
+description: Viết hàng đợi producer–consumer với một mutex và hai condition variable; push chờ khi đầy, pop chờ khi rỗng; close đánh thức mọi luồng và cho rút hết phần còn lại; kiểm chứng bằng ThreadSanitizer và watchdog.
+sidebar:
+  order: 2
+lab:
+  duration: 60–90 phút
+  level: Trung bình
+  requires: [Lab 1.1, 'Bài "Condition variable — chờ cho tới khi điều kiện đúng"']
+---
+
+import { Aside, Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Viết `push`, `pop`, `close` của một hàng đợi có giới hạn, an toàn cho nhiều producer và nhiều consumer.
+- Dùng condition variable đúng cách: chờ trong `while`, `signal` khi thêm/lấy, `broadcast` khi đóng.
+- Tắt producer–consumer gọn gàng: không mất phần tử, không luồng nào ngủ mãi.
+
+Hàng đợi này là xương sống của rất nhiều chương trình: thread pool (Module 4), logger ghi file ở luồng riêng, pipeline
+xử lý ảnh, hàng đợi gói tin giữa luồng mạng và luồng xử lý.
+
+## Hợp đồng
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+struct bq {
+	pthread_mutex_t lock;
+	pthread_cond_t not_empty; /* chờ ở đây: "có phần tử, hoặc đã đóng" */
+	pthread_cond_t not_full;  /* chờ ở đây: "có chỗ trống, hoặc đã đóng" */
+	int *buf;
+	size_t cap, head, count;  /* phần tử: buf[(head + i) % cap], i < count */
+	bool closed;
+};
+
+int bq_init(struct bq *q, size_t cap); /* cho sẵn */
+void bq_destroy(struct bq *q);          /* cho sẵn */
+size_t bq_size(struct bq *q);           /* cho sẵn */
+
+int bq_push(struct bq *q, int item);    /* bạn viết: 0, hoặc -1 nếu đã (hoặc vừa) đóng */
+int bq_pop(struct bq *q, int *item);    /* bạn viết: 0, hoặc -1 khi đã đóng VÀ rỗng */
+void bq_close(struct bq *q);            /* bạn viết */
+```
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+template <typename T>
+class BlockingQueue {         // bq.hpp: cả lớp nằm trong header
+public:
+	explicit BlockingQueue(std::size_t capacity); // ném std::invalid_argument nếu 0
+	std::size_t size() const;
+	bool push(T item);         // bạn viết: false nếu đã (hoặc vừa) đóng
+	std::optional<T> pop();    // bạn viết: std::nullopt khi đã đóng VÀ rỗng
+	void close();              // bạn viết
+private:
+	mutable std::mutex m_;
+	std::condition_variable not_empty_, not_full_;
+	std::deque<T> items_;
+	std::size_t cap_;
+	bool closed_ = false;
+};
+```
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+struct State<T> { items: VecDeque<T>, closed: bool }
+
+pub struct BlockingQueue<T> {
+    state: Mutex<State<T>>,
+    not_empty: Condvar,
+    not_full: Condvar,
+    cap: usize,
+}
+
+impl<T> BlockingQueue<T> {
+    pub fn new(cap: usize) -> Self;               // cho sẵn: panic nếu cap là 0
+    pub fn len(&self) -> usize;                    // cho sẵn
+    // src/bq.rs: bạn viết
+    pub fn push(&self, item: T) -> Result<(), T>; // Err(item) nếu đã (hoặc vừa) đóng: trả lại phần tử
+    pub fn pop(&self) -> Option<T>;               // None khi đã đóng VÀ rỗng
+    pub fn close(&self);
+}
+```
+
+</TabItem>
+</Tabs>
+
+Các test:
+
+| Test | Kiểm tra |
+| --- | --- |
+| `fifo_in_one_thread` | Thứ tự FIFO, vòng qua cuối mảng (`head` quay về 0) |
+| `push_waits_while_full` | Một luồng `push` vào hàng đợi đầy: sau 100 ms vẫn phải đang chờ; `pop` một phần tử thì nó xong |
+| `pop_waits_while_empty` | Tương tự cho `pop` trên hàng đợi rỗng |
+| `close_wakes_every_waiter` | 3 consumer chờ trên hàng đợi rỗng, 1 producer chờ trên hàng đợi đầy: `close` phải đánh thức **cả bốn** |
+| `close_then_drain` | Sau `close`: `push` thất bại, `pop` vẫn lấy được phần còn lại, rồi mới thất bại |
+| `producers_and_consumers_lose_nothing` | 4 producer × 20 000 phần tử qua hàng đợi chỉ 8 chỗ tới 4 consumer: đủ số lượng, đúng tổng, và phần tử của mỗi producer ra đúng thứ tự |
+
+### Làm lab bằng C++
+
+| | C | C++ |
+| --- | --- | --- |
+| Bạn sửa | `bq.c` | `cpp/bq.hpp` |
+| Chạy test | `make` | `make cpp` |
+| Chạy lời giải | `make SOL=1` | `make cpp SOL=1` |
+| Test | `tests/test_bq.c` | `cpp/tests/test_bq.cpp` |
+
+Khác với bản C: lớp là template nên cả code nằm trong header. `condition_variable::wait` cần `std::unique_lock` (không
+phải `lock_guard`) vì nó phải nhả và khoá lại. Dùng dạng có điều kiện `wait(lk, pred)`: nó tự lặp. Một test dùng
+`std::unique_ptr<int>`, nên `push` phải `std::move` phần tử vào và `pop` phải move nó ra.
+
+### Làm lab bằng Rust
+
+| | C | Rust |
+| --- | --- | --- |
+| Bạn sửa | `bq.c` | `rust/src/bq.rs` |
+| Chạy test | `make` | `make rust` (hoặc `cargo test` trong `rust/`) |
+| Chạy lời giải | `make SOL=1` | `make rust SOL=1` (`cargo test --features sol`) |
+| Test | `tests/test_bq.c` | `rust/tests/test_bq.rs` |
+
+`Condvar::wait_while(guard, cond)` nhận guard và trả lại guard: kiểu dữ liệu bảo đảm bạn luôn giữ khoá khi kiểm tra điều
+kiện. `push` trả `Err(item)` khi hàng đợi đóng để người gọi không mất phần tử (với `T` không copy được, đây là cách duy
+nhất để trả nó lại).
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy starter:**
+
+   ```bash
+   cd ~/elab/labs/concurrency/02-blocking-queue
+   make
+   ```
+
+   ```text
+       FAIL tests/test_bq.c:26: bq_push(&q, 1) == 0 (got -1, want 0)
+       FAIL tests/test_bq.c:27: bq_push(&q, 2) == 0 (got -1, want 0)
+       ...
+     FAIL producers_and_consumers_lose_nothing
+   0/6 tests passed, 57/69 checks failed
+   ```
+
+2. **`bq_push`.** Theo ghi chú `TODO`:
+
+   ```c
+   pthread_mutex_lock(&q->lock);
+   while (q->count == q->cap && !q->closed)
+   	pthread_cond_wait(&q->not_full, &q->lock);
+   if (q->closed) {
+   	pthread_mutex_unlock(&q->lock);
+   	return -1;
+   }
+   q->buf[(q->head + q->count) % q->cap] = item;
+   q->count++;
+   pthread_cond_signal(&q->not_empty);
+   pthread_mutex_unlock(&q->lock);
+   return 0;
+   ```
+
+   Điều kiện chờ có `&& !q->closed`: nếu thiếu, một producer đang chờ chỗ trống sẽ không bao giờ thấy lệnh đóng.
+
+3. **`bq_pop`.** Ảnh gương: chờ `not_empty` trong khi `count == 0 && !closed`. Sau vòng chờ, nếu `count` vẫn là 0 thì
+   hàng đợi đã đóng và rỗng: trả `-1`. Nếu không, lấy `buf[head]`, `head = (head + 1) % cap`, `count--`, `signal`
+   `not_full`. Để ý: `pop` kiểm tra `count`, **không** kiểm tra `closed`, để vẫn rút được phần còn lại sau khi đóng.
+
+4. **`bq_close`.** Dưới khoá: `closed = true`. Rồi `broadcast` **cả hai** condition variable.
+
+5. **Chạy lại:**
+
+   ```bash
+   make
+   ```
+
+   ```text
+     ok   fifo_in_one_thread
+     ok   push_waits_while_full
+     ok   pop_waits_while_empty
+     ok   close_wakes_every_waiter
+     ok   close_then_drain
+     ok   producers_and_consumers_lose_nothing
+   6/6 tests passed, 0/69 checks failed
+   ```
+
+6. **Phá có chủ đích, từng chỗ một** (nhớ đổi lại sau mỗi lần):
+
+   - **`broadcast` trong `bq_close` thành `signal`**: `close_wakes_every_waiter` treo, watchdog dừng sau 60 giây. Hai
+     consumer ngủ mãi.
+   - **Xoá `pthread_cond_signal(&q->not_empty)` trong `push`**: `pop_waits_while_empty` treo. Consumer không bao giờ được báo.
+   - **`while` thành `if` ở cả hai hàm**: `producers_and_consumers_lose_nothing` báo sai tổng và `out_of_order` hàng chục
+     nghìn. Một producer thức dậy khi hàng đợi đã đầy trở lại và ghi đè phần tử cũ nhất.
+
+   Lỗi thứ ba không làm gì treo, và với 1 producer, 1 consumer nó gần như không bao giờ lộ. Chính vì thế test dùng 4 × 4
+   luồng qua một hàng đợi chỉ 8 chỗ.
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make`, `make race` và `make asan` đều in `6/6 tests passed`, không có cảnh báo TSan.
+- Bạn đã thấy ít nhất một trong ba cách phá ở bước 6 làm test fail, và giải thích được vì sao.
+- (C++ / Rust) `make cpp` hoặc `make rust` qua hết.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `close_then_drain`: `pop` thứ nhất trả `-1` dù còn phần tử | `pop` trả `-1` ngay khi `closed`, không xét `count` | Chỉ thất bại khi `count == 0` (sau vòng chờ) |
+| `close_wakes_every_waiter`: producer không thất bại, `push` trả 0 | Sau vòng chờ chỉ kiểm tra "còn chỗ", không kiểm tra `closed` | `if (q->closed) return -1` trước khi ghi |
+| Watchdog dừng ở `push_waits_while_full` | `pop` không `signal(not_full)` | Mỗi lần lấy ra, báo cho một producer |
+| TSan báo data race trên `count` | `bq_size` hoặc một nhánh đọc `count` khi chưa khoá | Mọi lần đọc/ghi trạng thái hàng đợi đều dưới `q->lock` |
+| (C++) `wait` báo `no matching function` với `lock_guard` | `condition_variable::wait` cần `std::unique_lock`, vì nó phải nhả và khoá lại | Đổi `lock_guard` thành `unique_lock` trong `push` và `pop` |
+| (C++) `use of deleted function` ở test `unique_ptr` | `push_back(item)` chép phần tử, mà `unique_ptr` không chép được | `std::move` khi thêm vào và khi lấy ra |
+
+## Bài tập mở rộng
+
+1. **Pop có timeout.** Thêm `bq_pop_timeout(q, &item, ms)` dùng `pthread_cond_timedwait` (C), `wait_for` (C++) hoặc
+   `wait_timeout_while` (Rust). Cẩn thận: với `timedwait`, thời hạn là **thời điểm tuyệt đối**, nên tính một lần trước
+   vòng `while`, không tính lại sau mỗi lần thức dậy.
+2. **Đo `signal` so với `broadcast`.** Đổi mọi `signal` thành `broadcast`, chạy bản `-O2` với 16 producer và 16 consumer.
+   Đúng, nhưng chậm hơn bao nhiêu? (Đây là "thundering herd".)
+3. **Pipeline ba tầng.** Nối hai hàng đợi: luồng đọc file → hàng đợi A → 4 luồng nén → hàng đợi B → luồng ghi. Thứ tự
+   gọi `close` khi tắt phải là gì để không mất dữ liệu?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao điều kiện chờ trong push là 'đầy VÀ chưa đóng', không chỉ 'đầy'?"
+  options={[
+    'Để push nhanh hơn',
+    'Để một producer đang chờ chỗ trống thoát ra khi hàng đợi bị đóng, thay vì ngủ mãi trên một hàng đợi không ai còn lấy',
+    'Vì hàng đợi đã đóng thì không bao giờ đầy',
+  ]}
+  answer={1}
+>
+`broadcast` trong `close` đánh thức producer, nhưng nếu điều kiện vẫn là "đầy" thì vòng `while` đưa nó đi ngủ lại.
+Điều kiện chờ phải bao gồm mọi lý do để dừng chờ.
+</Quiz>
+
+<Quiz
+  q="Trong pop, sau vòng chờ, vì sao kiểm tra count == 0 thay vì kiểm tra closed?"
+  options={[
+    'Vì closed có thể chưa được ghi',
+    'Vì hàng đợi đã đóng vẫn có thể còn phần tử, và hợp đồng nói pop phải rút hết chúng; chỉ khi rỗng (mà vòng chờ đã thoát) thì mới là đã đóng và rỗng',
+    'Hai cách như nhau',
+  ]}
+  answer={1}
+>
+Vòng chờ thoát khi có phần tử **hoặc** đã đóng. Nếu có phần tử, lấy nó, đóng hay chưa không quan trọng. Nếu không có,
+lý do duy nhất để thoát vòng là đã đóng.
+</Quiz>

@@ -1,0 +1,206 @@
+---
+title: Mutex, critical section và bất biến
+description: Mutex làm gì và không làm gì; nghĩ theo bất biến thay vì theo biến; độ mịn của khoá; giữ hai khoá cùng lúc và thứ tự khoá toàn cục; RAII trong C++, Mutex<T> sở hữu dữ liệu trong Rust; snapshot nhất quán.
+sidebar:
+  order: 1
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import LockOrder from '../../../../components/diagrams/concurrency/LockOrder.astro';
+
+## Mutex: mỗi lần một luồng
+
+Ở Module 0, cách đầu tiên để an toàn là không chia sẻ. Nhưng nhiều dữ liệu **bắt buộc** phải dùng chung và phải sửa:
+số dư tài khoản, bảng session của web server, danh sách thiết bị đang kết nối. Công cụ cơ bản nhất là **mutex**
+(mutual exclusion, loại trừ lẫn nhau):
+
+- `lock(m)`: nếu không ai giữ `m`, lấy nó và chạy tiếp; nếu có, **ngủ** cho tới khi người giữ nhả ra.
+- `unlock(m)`: nhả `m`; một luồng đang chờ (nếu có) được đánh thức.
+
+Đoạn code giữa `lock` và `unlock` gọi là **critical section**. Mutex bảo đảm tại mỗi thời điểm chỉ một luồng ở trong
+critical section của `m`. Và nó tạo quan hệ "xảy ra trước": mọi việc luồng A làm trước `unlock(m)` được luồng B nhìn thấy
+sau `lock(m)` kế tiếp. Đó là lý do không cần `volatile` hay atomic cho dữ liệu được bảo vệ bởi mutex.
+
+<Aside type="caution" title="Mutex bảo vệ dữ liệu chỉ khi MỌI truy cập đều khoá">
+Mutex không gắn với biến nào: nó chỉ là một cái khoá. Nếu một chỗ trong code đọc `balance` mà quên khoá, chỗ đó vẫn race,
+dù mọi chỗ khác đều khoá đúng. Quy ước "biến X được bảo vệ bởi khoá M" phải được ghi rõ (comment cạnh khai báo) và được
+mọi người tuân theo. C++ và C không kiểm tra giúp bạn; Rust thì có (xem dưới).
+</Aside>
+
+## Nghĩ theo bất biến, không theo biến
+
+Câu hỏi đúng không phải "biến nào cần khoá?" mà là "**điều gì luôn phải đúng?**". Điều đó gọi là **bất biến**
+(invariant). Với một ngân hàng:
+
+> Tổng số dư của mọi tài khoản không đổi: tiền chỉ được chuyển, không sinh ra, không mất đi. Và không tài khoản nào âm.
+
+Chuyển tiền phá bất biến **tạm thời**: sau `from -= amount` và trước `to += amount`, tiền đang "biến mất". Critical section
+phải bao trọn mọi khoảnh khắc bất biến bị phá, để không luồng nào khác nhìn thấy trạng thái dở dang đó:
+
+```c
+lock(both);
+if (acc[from].balance < amount)      /* kiểm tra ... */
+	{ unlock(both); return EFUNDS; }
+acc[from].balance -= amount;         /* ... và hành động: cùng một critical section */
+acc[to].balance += amount;
+unlock(both);
+```
+
+Một lỗi kinh điển là khoá đúng **từng bước** nhưng không khoá **cả chuỗi**:
+
+```c
+if (bank_balance(b, from) >= amount)   /* khoá, đọc, nhả */
+	withdraw(b, from, amount);           /* khoá, trừ, nhả */
+```
+
+Mỗi hàm tự nó an toàn, nhưng giữa hai lần gọi luồng khác có thể rút hết tiền: kiểm tra xong rồi mới hành động
+(check-then-act). Không có data race nào để TSan báo, vậy mà tài khoản vẫn âm. **Không có data race không có nghĩa là
+đúng.**
+
+## Độ mịn của khoá
+
+| Thiết kế | Ưu | Nhược |
+| --- | --- | --- |
+| **Một khoá cho cả ngân hàng** | Đơn giản, không thể deadlock giữa các khoá của nó | Mọi giao dịch xếp hàng: 8 lõi chạy như 1 |
+| **Một khoá mỗi tài khoản** | Chuyển 0→1 và 2→3 chạy song song | Một giao dịch cần **hai** khoá: phải lo thứ tự khoá |
+| **Một khoá mỗi nhóm (shard)** | Cân bằng giữa hai cách trên | Cần hàm chọn shard; Module 7 |
+
+Luôn bắt đầu với khoá thô, đo, rồi mới làm mịn ở chỗ thật sự tranh chấp. Lab 1.1 dùng khoá mỗi tài khoản để bạn gặp
+vấn đề quan trọng nhất của khoá mịn.
+
+## Hai khoá: thứ tự quyết định tất cả
+
+Chuyển 0→1 khoá tài khoản 0 rồi 1. Cùng lúc chuyển 1→0 khoá 1 rồi 0. Nếu mỗi bên kịp lấy khoá đầu tiên, cả hai chờ nhau
+mãi mãi: **deadlock**.
+
+<LockOrder />
+
+Cách sửa chuẩn: định nghĩa một **thứ tự toàn cục** cho mọi khoá (ở đây: chỉ số tài khoản; nói chung có thể là địa chỉ
+của mutex hay một "cấp" gán cho từng loại khoá) và **luôn** lấy theo thứ tự đó. Không có vòng chờ thì không có deadlock.
+Thứ tự **nhả** thì không quan trọng.
+
+C++17 có `std::scoped_lock(m1, m2)` dùng thuật toán tránh deadlock (thử khoá, nhả, thử lại theo thứ tự khác) để lấy
+nhiều khoá cùng lúc, nên bạn không cần tự sắp xếp. Nhưng thứ tự toàn cục vẫn là công cụ chung nhất: nó còn đúng khi
+khoá được lấy ở những hàm khác nhau, hay khi cần lấy N khoá một lúc như `bank_total`. Module 3 bàn kỹ về deadlock.
+
+## Snapshot nhất quán
+
+"Tổng số dư" nghe đơn giản: khoá từng tài khoản, đọc, nhả, cộng lại. Nhưng trong lúc bạn đang cộng, một giao dịch có thể
+chuyển tiền từ tài khoản **chưa** đếm sang tài khoản **đã** đếm: tổng của bạn thiếu đúng số đó. Mỗi lần đọc đều đúng,
+tổng lại sai.
+
+Muốn một **snapshot** (một khoảnh khắc mà mọi tài khoản cùng ở trạng thái hợp lệ), giữ **tất cả** khoá cùng lúc rồi mới
+cộng. Lấy chúng theo cùng thứ tự toàn cục như `transfer`, nếu không bạn vừa tạo ra một deadlock mới giữa `total` và
+`transfer`.
+
+## Ba ngôn ngữ, ba mức bảo vệ
+
+<Tabs syncKey="lang">
+<TabItem label="C">
+
+```c
+pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
+int64_t balance;              /* được bảo vệ bởi m: chỉ là một comment */
+
+pthread_mutex_lock(&m);
+if (balance < amount) {
+	pthread_mutex_unlock(&m);   /* mọi đường return đều phải nhớ nhả */
+	return -1;
+}
+balance -= amount;
+pthread_mutex_unlock(&m);
+```
+
+Quên `unlock` ở một nhánh `return` là lỗi rất hay gặp: luồng kế tiếp chờ mãi. Cách phòng: một điểm thoát duy nhất
+(`goto out;` hay biến `rc`), như lời giải Lab 1.1.
+
+</TabItem>
+<TabItem label="C++">
+
+```cpp
+std::mutex m;
+std::int64_t balance; // được bảo vệ bởi m
+
+{
+	std::lock_guard<std::mutex> g(m); // khoá ngay khi tạo
+	if (balance < amount)
+		return false;                   // g bị huỷ: tự nhả, kể cả khi ném exception
+	balance -= amount;
+}                                     // g bị huỷ ở đây
+```
+
+**RAII**: đối tượng guard khoá khi được tạo và nhả khi bị huỷ, nên không thể quên. `std::unique_lock` linh hoạt hơn
+(nhả sớm, dùng với condition variable ở Module 2); `std::scoped_lock` khoá nhiều mutex một lúc mà không deadlock.
+
+</TabItem>
+<TabItem label="Rust">
+
+```rust
+let balance = Mutex::new(0i64); // Mutex SỞ HỮU dữ liệu
+
+{
+    let mut b = balance.lock().unwrap(); // MutexGuard<i64>, deref ra &mut i64
+    if *b < amount {
+        return Err(InsufficientFunds);   // guard bị drop: tự nhả
+    }
+    *b -= amount;
+} // guard bị drop ở đây
+```
+
+Không có cách nào đụng tới số `i64` bên trong mà không `lock()`: "quên khoá" không biên dịch được. `unwrap()` là vì
+**poisoning**: nếu một luồng panic khi đang giữ khoá, dữ liệu có thể đang dở dang, và các lần `lock()` sau trả `Err`.
+Thứ tự khoá thì Rust **không** kiểm tra: deadlock vẫn viết được.
+
+</TabItem>
+</Tabs>
+
+## Vài quy tắc thực tế
+
+- **Critical section càng ngắn càng tốt.** Không đọc file, gửi mạng, `printf` hay `sleep` khi đang giữ khoá. Chuẩn bị dữ
+  liệu bên ngoài, chỉ khoá đúng phần đọc/ghi trạng thái chung.
+- **Không gọi code lạ khi đang giữ khoá** (callback của người dùng, hàm ảo): nó có thể lấy khoá khác theo thứ tự ngược,
+  hoặc lấy lại chính khoá này. Mutex mặc định **không đệ quy**: khoá hai lần trong cùng luồng là tự deadlock.
+- **Chỉ luồng đang giữ được nhả.** `unlock` từ luồng khác là undefined behavior với `pthread_mutex_t`.
+- **Trên RTOS**, mutex còn có kế thừa ưu tiên để chống đảo ưu tiên: xem [RTOS Module 3](../../../rtos/03-synchronization/01-semaphores-mutexes/).
+
+## Tự kiểm tra
+
+<Quiz
+  q="Mọi truy cập tới balance đều khoá đúng, TSan không báo gì, nhưng số dư vẫn có lúc âm. Nguyên nhân khả dĩ nhất?"
+  options={[
+    'TSan bỏ sót race',
+    'Kiểm tra số dư và trừ tiền nằm trong hai critical section khác nhau: luồng khác chen vào giữa (check-then-act)',
+    'Mutex không bảo đảm "xảy ra trước"',
+  ]}
+  answer={1}
+>
+Không có data race không có nghĩa là đúng. Critical section phải bao trọn mọi khoảnh khắc bất biến có thể bị phá, gồm cả
+lần kiểm tra mà quyết định dựa vào.
+</Quiz>
+
+<Quiz
+  q="transfer khoá theo chỉ số tăng dần. bank_total khoá mọi tài khoản theo chỉ số GIẢM dần. Điều gì có thể xảy ra?"
+  options={[
+    'Không sao, total chỉ đọc',
+    'Deadlock: total giữ khoá 7 và chờ khoá 2, trong khi một transfer 2→7 giữ khoá 2 và chờ khoá 7',
+    'total trả kết quả sai nhưng không treo',
+  ]}
+  answer={1}
+>
+Thứ tự toàn cục phải được **mọi** chỗ lấy nhiều khoá tuân theo, kể cả chỗ chỉ đọc. Đọc hay ghi không quan trọng: lấy khoá
+là lấy khoá.
+</Quiz>
+
+<Quiz
+  q="Vì sao Rust bắt buộc lock() trước khi đọc số dư, còn C thì không?"
+  options={[
+    'Vì Mutex<T> của Rust sở hữu giá trị T: cách duy nhất lấy tham chiếu tới T là qua MutexGuard mà lock() trả về',
+    'Vì Rust kiểm tra lúc chạy',
+    'Vì pthread_mutex_t chậm hơn',
+  ]}
+  answer={0}
+>
+Trong C, quan hệ "khoá này bảo vệ biến kia" chỉ nằm trong comment. Rust biến nó thành kiểu dữ liệu, nên trình biên dịch
+kiểm tra được. Thứ tự lấy nhiều khoá thì vẫn là việc của bạn.
+</Quiz>
