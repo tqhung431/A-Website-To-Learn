@@ -197,10 +197,10 @@ Bên gửi tạo **3 đợt**, mỗi đợt **8 mẫu** liền một lúc, mỗi
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `FAIL: no exit after 10s` | Bên nhận không bao giờ thấy dấu kết thúc: gửi nó với timeout 0 khi queue đầy, hoặc quên gửi | Gửi dấu kết thúc với `portMAX_DELAY` |
+| `FAIL: no exit after 10s` | Bên nhận không bao giờ thấy dấu kết thúc: quên gửi, hoặc gửi với timeout 0 ngay sau một đợt, lúc queue còn đầy (thiết lập C) | Gửi dấu kết thúc với `portMAX_DELAY` |
 | C: `dropped` 12 nhưng `lost` 0 | Chỉ tăng `seq` khi gửi thành công: các mẫu còn lại vẫn liền số, bên nhận không thấy lỗ hổng | Tăng `seq` cho **mọi** mẫu được tạo |
 | `(received != sent)` cuối dòng | Đếm `received` cả dấu kết thúc, hoặc đếm `sent` cả khi gửi thất bại | Chỉ đếm khi `pdPASS`; `return` trước khi đếm dấu kết thúc |
-| Mọi giá trị nhận được giống nhau | Gửi **địa chỉ** của `s` qua queue con trỏ, và `s` bị ghi đè trước khi bên nhận đọc | Queue phần tử là `struct sample`, gửi `&s` để nó **sao chép** |
+| Khi tự tạo queue con trỏ (ngoài lab này): bên nhận đọc `7 7 7 …` thay vì `0 1 2 …` | Gửi **địa chỉ** của một biến dùng chung, biến đó bị ghi đè trước khi bên nhận đọc. Cột `lost` không bắt được: `s.seq - expect` cộng 7 rồi bảy lần −1, kiểu không dấu quay vòng về đúng 0 | Queue phần tử là `struct sample`, gửi `&s` để kernel **sao chép** (như `main.c` của lab) |
 
 ## Bài tập mở rộng
 

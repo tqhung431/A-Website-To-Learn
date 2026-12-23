@@ -238,8 +238,8 @@ Hàm cần `configUSE_TRACE_FACILITY 1` — đã bật trong `../common/freertos
 | --- | --- | --- |
 | Chỉ in header, không có task nào | Mảng nhỏ hơn số task: `uxTaskGetSystemState` trả về 0 | `REPORT_MAX_TASKS` ≥ số task (`uxTaskGetNumberOfTasks()`) |
 | Lỗi biên dịch `implicit declaration of function 'uxTaskGetSystemState'` | `configUSE_TRACE_FACILITY` là 0 (khai báo trong `task.h` bị `#if` bỏ qua) | Bật trong `FreeRTOSConfig.h` (lab đã bật sẵn) |
-| `parser` và `worker` đổi chỗ giữa các lần in | Chỉ sắp theo ưu tiên, không có khoá phụ | So thêm tên khi ưu tiên bằng nhau |
-| `HardFault` (mã thoát 3) ở lần gọi `task_report` đầu tiên | Mảng `TaskStatus_t` 576 byte trên stack của task gọi | Đặt `static` |
+| `parser` và `worker` (hoặc `Tmr Svc` và `director`) đổi chỗ giữa các lần in | Chỉ sắp theo ưu tiên, không có khoá phụ | So thêm tên khi ưu tiên bằng nhau |
+| `HardFault` (mã thoát 3) ở lần gọi `task_report` đầu tiên | Mảng `TaskStatus_t` 576 byte trên stack của task gọi. Với 256 word của `director` vẫn chạy (stack còn 62 word); với 128 word thì fault | Đặt `static` |
 | Tên bị cắt | `configMAX_TASK_NAME_LEN` là 12: tên giữ tối đa 11 ký tự cộng `\0` | Đặt tên ngắn, hoặc tăng `configMAX_TASK_NAME_LEN` (tốn RAM trong mỗi TCB) |
 
 ## Bài tập mở rộng

@@ -217,8 +217,8 @@ ghi vào bộ nhớ bên dưới. Vùng bảo vệ phải lớn hơn frame lớn
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `configASSERT failed: …tasks.c:1265` | `vApplicationGet…TaskMemory` trả `NULL` | Trả buffer `static` (bước 2) |
-| `undefined reference to xTaskCreate` | Gọi API động khi `configSUPPORT_DYNAMIC_ALLOCATION 0` | Dùng bản `…Static` |
+| `configASSERT failed: …tasks.c:1265` (hoặc `:1266`) | `vApplicationGet…TaskMemory` trả stack `NULL` (dòng 1266: TCB `NULL`) | Trả buffer `static` (bước 2) |
+| Lỗi biên dịch `implicit declaration of function 'xTaskCreate'` | Gọi API động khi `configSUPPORT_DYNAMIC_ALLOCATION 0`: `task.h` bỏ luôn khai báo của nó | Dùng bản `…Static` |
 | HardFault ngay sau `mpu_init` | Thiếu `PRIVDEFENA` | `MPU_CTRL = ENABLE \| PRIVDEFENA` |
 | HardFault ở `recurse(20)` thay vì MemManage | Thiếu `MEMFAULTENA`, hoặc vùng không bật (slot thread-local trống) | Bước 3 và 4 |
 | `not in its guard` | `RBAR` không chia hết cho 32, MPU làm tròn xuống địa chỉ khác | Giữ `aligned(GUARD_BYTES)` |

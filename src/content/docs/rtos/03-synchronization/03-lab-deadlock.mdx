@@ -179,9 +179,10 @@ in ra ai giữ gì, chờ gì.
 | --- | --- | --- |
 | `DEADLOCK` với `teller_a` và `teller_b` | Khoá theo `from` rồi `to` | Khoá theo số tài khoản nhỏ trước |
 | `DEADLOCK` có `auditor` trong chu trình | `audit` lấy khoá theo thứ tự khác `transfer` | Một thứ tự duy nhất cho mọi chỗ trong chương trình |
-| `final audit` khác 400 | Sửa `balance` ngoài vùng găng, hoặc chỉ khoá một trong hai tài khoản | Giữ **cả hai** khoá trong lúc đọc và sửa |
+| Số lần `refused`, số `audits` hoặc số dư cuối khác mẫu, dù tổng vẫn 400 | Sửa `balance` ngoài vùng găng, hoặc chỉ khoá một trong hai tài khoản. Mỗi `acct_lock` tốn 1 ms nên lịch chạy đổi ngay; còn lỗi thật (mất một lần cập nhật, tổng khác 400) cần xen kẽ đúng lúc nên hiếm khi lộ | Giữ **cả hai** khoá trong lúc đọc và sửa |
 | Số dư âm, hoặc chuyển khoản bị từ chối sai | Kiểm tra `balance >= amount` trước khi khoá: số dư đã cũ khi dùng | Kiểm tra bên trong vùng găng |
-| `configASSERT failed` khi nhả | Nhả một tài khoản chưa khoá, hoặc nhả hai lần | Mỗi `acct_lock` đúng một `acct_unlock` |
+| `DEADLOCK` có dòng kiểu `holds acct1, waits for acct1` | Nhả nhầm tài khoản (hoặc nhả hai lần): `xSemaphoreGive` lên mutex đang rảnh chỉ trả `pdFAIL`, không báo gì, còn khoá thật vẫn bị giữ | Mỗi `acct_lock` đúng một `acct_unlock`, cùng tài khoản |
+| `configASSERT failed: …tasks.c` khi nhả | Nhả tài khoản mà **task khác** đang giữ | Chỉ task đã khoá mới được nhả |
 
 ## Bài tập mở rộng
 

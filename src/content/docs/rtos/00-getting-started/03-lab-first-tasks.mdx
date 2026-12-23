@@ -121,7 +121,7 @@ File của lab:
 
    ```text
       text	   data	    bss	    dec	    hex	filename
-     14972	      4	  33108	  48084	   bbd4	build/first-tasks.elf
+     16348	      4	  33128	  49480	   c148	build/first-tasks.elf
    PASS: output matches tests/expected.txt
    ```
 
@@ -173,7 +173,7 @@ File của lab:
 | `fatal: unable to access 'https://github.com/...'` khi build lần đầu | Máy không ra được GitHub | Clone FreeRTOS-Kernel ở chỗ khác rồi `make FREERTOS_DIR=/đường/dẫn` |
 | `out of FreeRTOS heap` | Stack quá lớn hoặc quá nhiều task cho heap 32 KiB | Giảm stack, hoặc tăng `configTOTAL_HEAP_SIZE` |
 | `stack overflow in task blink` | Stack quá nhỏ cho những gì task gọi | Tăng tham số stack của `xTaskCreate` (đơn vị word) |
-| Output đúng nhưng chậm 10 giây rồi `FAIL` | Không gọi `finish()` nên QEMU chạy tới khi bị dừng | Gọi `finish()` ở lần report thứ ba |
+| `FAIL: no exit after 10s`, diff toàn dòng `+` thừa sau lần report thứ ba | Không gọi `finish()` nên QEMU chạy tiếp tới khi bị dừng | Gọi `finish()` ở lần report thứ ba |
 
 ## Bài tập mở rộng
 

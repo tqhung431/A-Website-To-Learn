@@ -210,7 +210,7 @@ Dưới `-icount` của QEMU, `WFI` đôi khi bỏ lỡ lần hết hạn đầu
 | `configASSERT failed: …tasks.c` trong `vTaskStepTick` | Cộng nhiều tick hơn `idle` (tới quá lúc task đến hạn) | Tick tối đa là `idle`; kiểm tra `fired` trước khi đọc `remaining` |
 | Thời gian thật trôi dần | Phần tick dở dang bị mất khi ngủ hoặc khi thức | Bước 3 và 4 |
 | Nút bấm được xử lý muộn | Ngắt chỉ chạy sau `cpsie i`; nếu bạn ngủ lại trước đó, nó chờ | `cpsie i` ngay sau khi chạy lại tick |
-| Không ngủ lần nào (`sleeps: 0`) | Luôn rơi vào nhánh huỷ, ví dụ so `eTaskConfirmSleepModeStatus()` sai | `== eAbortSleep` mới huỷ |
+| Mọi thời điểm trễ 1 ms (`101 201 …`), `SysTick interrupts` khoảng 120 thay vì 0 | So `eTaskConfirmSleepModeStatus()` sai: `!= eAbortSleep`, hoặc dùng nó như giá trị đúng/sai (`eAbortSleep` bằng 0). Lúc nên ngủ thì huỷ, nên tick chạy lại và việc bị đẩy sang tick sau | Chỉ `== eAbortSleep` mới huỷ |
 
 ## Bài tập mở rộng
 

@@ -181,8 +181,8 @@ void  *trace_task_at(TickType_t t);   /* task của sự kiện CUỐI có tick 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `HardFault` (mã thoát 3) ngay khi chạy | Gọi API có thể chờ trong `trace_switch_in` — ví dụ `vTaskDelay(1)` | Chỉ ghi vào mảng |
-| Biểu đồ đúng tới một tick rồi một hàng kéo dài tới cuối | Bộ đệm đầy và không đếm `dropped`, hoặc ghi đè sự kiện cũ | Kiểm tra `count == TRACE_MAX` trước khi ghi |
-| Biểu đồ đúng nhưng `dropped` khác 0 | `TRACE_MAX` quá nhỏ cho số lần đổi task | Tăng `TRACE_MAX`, hoặc vẽ khoảng thời gian ngắn hơn |
+| Biểu đồ đúng tới một tick rồi một hàng kéo dài tới cuối, `dropped` khác 0 | `TRACE_MAX` quá nhỏ cho số lần đổi task: các sự kiện sau bị bỏ, nên task ghi cuối cùng như giữ CPU mãi. Lab này chỉ có 31 lần đổi; thử `TRACE_MAX 20` để thấy | Tăng `TRACE_MAX`, hoặc vẽ khoảng thời gian ngắn hơn |
+| Như trên nhưng `dropped: 0` | Bộ đệm đầy mà không đếm: ghi đè phần tử cuối, hoặc ghi tràn ra ngoài mảng | Kiểm tra `count == TRACE_MAX` trước khi ghi; đầy thì tăng `dropped` và bỏ sự kiện |
 | Mọi cột trống dù `switches recorded` khác 0 | Hai nhánh của tìm kiếm nhị phân bị đảo, nên `lo` luôn về 0 và hàm trả `NULL` | `events[mid].tick <= t` thì `lo = mid + 1` (đi sang phải) |
 
 ## Bài tập mở rộng

@@ -189,9 +189,9 @@ phát hành, một sai lệch nhỏ của mô hình (overhead, WCET đo thiếu)
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | RTA nhỏ hơn đo đạc | Làm tròn xuống, hoặc dừng lặp quá sớm | `⌈⌉`; lặp tới khi `r == prev` |
-| Treo (không in bảng) | Vòng lặp không dừng: thiếu kiểm tra vượt hạn | `if (r > deadline) return 0` trong vòng lặp |
-| `U` sai vài phần nghìn | Chia trước khi nhân (`wcet / period * 1000` = 0) | Nhân trước: `wcet * 1000 / period` |
-| Task ưu tiên cao nhất cũng "miss" | Vòng `j < i` tính cả task 0 cho chính nó, hoặc `j <= i` trong vòng chen | Chỉ `j < i` chen task `i` |
+| Cột RTA in số lớn hơn hạn (ví dụ `25` cho t3 ở tập C) thay vì `miss` | Thiếu kiểm tra vượt hạn: phép lặp vẫn hội tụ, nhưng ở một giá trị quá hạn. Với tập khác nó có thể không bao giờ hội tụ, và chương trình treo | `if (r > deadline) return 0` trong vòng lặp |
+| `U = 0 per mille` ở mọi tập | Chia trước khi nhân: `wcet / period` là phép chia nguyên, bằng 0 khi `wcet < period` | Nhân trước: `wcet * 1000 / period` |
+| RTA lớn hơn đo đạc ở mọi task, kể cả t1 (`2` thay vì `1`) | Vòng chen chạy `j <= i`: task tự chen chính nó | Chỉ `j < i` chen task `i` |
 
 ## Bài tập mở rộng
 

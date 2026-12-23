@@ -178,7 +178,7 @@ import Quiz from '../../../../components/Quiz.astro';
 | --- | --- | --- |
 | Không có sự kiện nút nào | Gọi `xTimerStart` cho debounce trong `timers_start` rồi không reset trong ISR, hoặc tạo debounce sau khi IRQ đã bật | Tạo timer trong `timers_start()`; reset trong ISR |
 | `button pressed` ở tick 30 | Dùng `xTimerStartFromISR` chỉ ở cạnh đầu (không dời hạn chót) | `xTimerResetFromISR` ở **mọi** cạnh |
-| Mọi thời điểm trong nhật ký trễ đều nhau | Callback làm việc dài hoặc chặn | Callback chỉ ghi nhận; việc dài gửi cho task khác |
+| Sự kiện nút trễ (mỗi cái trễ một khác), và `watchdog` báo dù `worker` vẫn đá đều | Callback làm việc dài hoặc chặn. Mọi callback chạy trong **một** task dịch vụ timer, ưu tiên cao nhất ở lab này: callback này chưa xong thì callback khác phải chờ, và `worker` không được chạy để đá | Callback chỉ ghi nhận; việc dài gửi cho task khác |
 | `configASSERT` trong `timers.c` | Gọi API timer với handle `NULL` (timer chưa tạo) | `xTimerCreate` trả `NULL` khi hết heap: kiểm tra |
 | Watchdog báo liên tục từ đầu | Chu kỳ đá dài hơn hạn của watchdog | Hạn watchdog > chu kỳ đá + độ trễ xấu nhất của task |
 

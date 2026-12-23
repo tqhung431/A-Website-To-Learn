@@ -196,7 +196,7 @@ trong một RTOS lớn cũng là code — khi một tính năng không chạy, �
 | `devicetree error: …app.overlay:8 (column 2): parse error: expected ';' or ','` | Thiếu `;` sau thuộc tính hoặc sau `}` | Mỗi thuộc tính và mỗi node kết thúc bằng `;` |
 | `devicetree error: /zephyr,user: undefined node label 'timer'` | Sai nhãn trong phandle | Nhãn là `timer0`, `timer1`, `sysclk` (phần trước dấu `:` trong `.dtsi`) |
 | `error: '__device_dts_ord_8' undeclared` | Node được tham chiếu bị `disabled`, hoặc lớp driver tắt | Bật node, `CONFIG_COUNTER=y` |
-| `APP_SAMPLES` không được nhận | `config APP_SAMPLES` đặt **sau** `source "Kconfig.zephyr"`, hoặc file không tên đúng `Kconfig` | Đặt trước, trong `Kconfig` ở thư mục ứng dụng |
+| `warning: attempt to assign the value '8' to the undefined symbol APP_SAMPLES`, rồi `Aborting due to Kconfig warnings` | Zephyr không đọc được file Kconfig của ứng dụng: file không tên đúng `Kconfig`, hoặc không nằm cạnh `CMakeLists.txt`. (Thứ tự so với `source "Kconfig.zephyr"` không quan trọng: Kconfig đọc hết cây trước khi áp `prj.conf`) | Đặt `config APP_SAMPLES` trong `Kconfig` ở thư mục ứng dụng |
 
 ## Bài tập mở rộng
 

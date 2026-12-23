@@ -206,7 +206,8 @@ xuất hiện hai lần trong danh sách và hai task nhận cùng một khối.
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| HardFault ngay ở lần `pool_alloc` đầu | `free_list` chưa khởi tạo hoặc khối cuối không trỏ `NULL` | Kiểm tra vòng lặp trong `pool_init` |
+| `peak 0 in use, 8 free now, refused 1000` | `free_list` chưa trỏ vào khối đầu: `struct pool` là biến tĩnh nên nó là `NULL`, mọi yêu cầu bị từ chối. Với biến trên stack, giá trị rác sẽ gây HardFault | `p->free_list = b` (khi `count > 0`) |
+| `all 8 taken, one more -> a block (wrong!)` | Khối cuối không trỏ `NULL`: free list chạy tiếp ra ngoài mảng | `NULL` cho khối `count - 1` |
 | `peak` nhỏ, `refused` lớn | Nối các khối sai bước | Khối `i` ở `b + i * block_size` |
 | `free_count` lệch sau phần cuối | Tăng/giảm đếm ngoài critical section, hoặc trả con trỏ sai mà không từ chối | Đếm bên trong critical section; kiểm tra biên trước |
 

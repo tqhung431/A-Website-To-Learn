@@ -154,8 +154,8 @@ void barrier(EventBits_t my_bit);               /* worker chờ đủ ba */
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| Boot báo thành công ở 12 ms | Chờ **bất kỳ** thay vì **tất cả** | Tham số `xWaitForAllBits = pdTRUE` |
-| Boot báo hết hạn dù mọi subsystem đã xong | So `bits & READY_ALL` với khác 0 thay vì bằng `READY_ALL` | So bằng: `(bits & READY_ALL) == READY_ALL` |
+| Boot kết thúc ở 12 ms: `boot timeout, missing: sensor network` | Chờ **bất kỳ** thay vì **tất cả**: hàm trả về ngay khi flash xong | Tham số `xWaitForAllBits = pdTRUE` |
+| Boot báo hết hạn ở 45 ms, `missing: flash sensor network`, dù mọi subsystem đã xong | `wait_for_boot` không trả về các bit mà trả về đúng/sai (ví dụ so với `pdTRUE`): `main.c` so kết quả với `READY_ALL` | Trả thẳng giá trị của `xEventGroupWaitBits` |
 | Barrier kẹt ở vòng 1 hoặc 2 | Đặt bit và chờ bằng hai lời gọi | `xEventGroupSync` |
 | Lần boot thứ hai thành công ngay lập tức | Bit của lần trước chưa xoá | `xEventGroupClearBits` trước khi bắt đầu (main.c đã làm) |
 

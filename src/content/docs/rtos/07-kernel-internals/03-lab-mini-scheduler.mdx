@@ -251,7 +251,7 @@ mỗi lần chạy test.
 | --- | --- | --- |
 | Chỉ idle chạy | `ready_highest` trả `NULL`, dùng `ctz`, hoặc `ready_add` không bật bit | Bước 2 và 3 |
 | Một task biến mất hoặc chạy khi đang ngủ | `ready_remove` không sửa `ready_tail`: lần `ready_add` sau nối vào một task đã rời danh sách | Cập nhật tail khi gỡ phần tử cuối |
-| H thức sai giờ sau tick 16 | So tick không an toàn khi quay vòng | `tick_reached()` ở cả hai chỗ |
+| M1 và M2 không ngủ: chạy liền từ tick 11 thay vì nghỉ tới tick 20, L gần như không được chạy | So tick bằng `<` / `>=` thường: hạn thức `0xfffffffa + 10` quay vòng thành số nhỏ, nên "đã tới hạn" ngay | `tick_reached()` ở cả hai chỗ |
 
 ## Bài tập mở rộng
 
