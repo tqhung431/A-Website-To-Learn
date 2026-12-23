@@ -3,7 +3,7 @@ import { collectErrors, LAB } from './helpers';
 
 test('no script errors on the main pages', async ({ page }) => {
   const errors = collectErrors(page);
-  for (const path of ['', 'introduction/', 'dsa/', 'rtos/', 'system-design/', 'business-analysis/', 'ai/', 'concurrency/', 'english/', 'english/today/', 'chinese/', LAB]) await page.goto(path);
+  for (const path of ['', 'introduction/', 'bsp/', 'dsa/', 'rtos/', 'system-design/', 'business-analysis/', 'ai/', 'concurrency/', 'english/', 'english/today/', 'chinese/', LAB]) await page.goto(path);
   expect(errors).toEqual([]);
 });
 

@@ -344,7 +344,7 @@ $ cd ~/yocto/meta-mylab && git status --short && git log --oneline | head -3
 | `Could not locate BSP definition for mylab-qemu/standard` | `KMACHINE` mặc định là tên máy | Bước 6 |
 | `mylab-dt was skipped` sau khi chuyển layer | `COMPATIBLE_MACHINE` sai, hoặc BSP layer chưa được add | `bitbake-layers show-layers`; kiểm tra regex `^mylab-qemu$` |
 | `Couldn't get bitbake variable from ...` khi chạy `runqemu mylab-qemu` | Chạy `runqemu` ngoài môi trường build | `source oe-init-build-env ../build-qemu` trước |
-| Image không có `/boot/boot.scr` | `MACHINE_ESSENTIAL_EXTRA_RDEPENDS` không vào image | Image phải có `packagegroup-core-boot` trong `IMAGE_INSTALL` (Lab 4.2 đã có) |
+| Image không có `/boot/boot.scr` | `MACHINE_ESSENTIAL_EXTRA_RDEPENDS` không vào image | Image phải có `packagegroup-core-boot` trong `IMAGE_INSTALL` (Lab 4.1 đã có) |
 | `Unable to find file file://mylab-uboot.cfg` | Quên chuyển thư mục `files/` cùng bbappend | Thư mục `files/` phải nằm cạnh `u-boot_%.bbappend` (vì `${THISDIR}/files`) |
 
 ## Bài tập mở rộng

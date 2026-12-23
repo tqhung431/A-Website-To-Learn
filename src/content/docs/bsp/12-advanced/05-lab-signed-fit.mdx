@@ -264,6 +264,7 @@ cấu hình Yocto cho board thật nằm ở cuối bài.
    mylab=> tftpboot 0x50000000 fitImage.evil
    mylab=> bootm 0x50000000
       Verifying Hash Integrity ... sha256,rsa2048:dev-  error!
+   Verification failed for '<NULL>' hash node in 'conf-1' config node
    Failed to verify required signature 'key-dev'
    Bad Data Hash
    ERROR: can't get kernel image!
@@ -271,6 +272,7 @@ cấu hình Yocto cho board thật nằm ở cuối bài.
    mylab=> tftpboot 0x50000000 fitImage.nosig
    mylab=> bootm 0x50000000
       Verifying Hash Integrity ...  error!
+   No 'signature' subnode found for '<NULL>' hash node in 'conf-1' config node
    Failed to verify required signature 'key-dev'
    Bad Data Hash
    ERROR: can't get kernel image!
@@ -343,7 +345,7 @@ PREFERRED_PROVIDER_virtual/dtb = "mylab-dt"
 ```
 
 - `FIT_HASH_ALG` (mặc định `sha256`) và `FIT_SIGN_ALG` (mặc định `rsa2048`) chọn thuật toán.
-- `FIT_SIGN_INDIVIDUAL = "1"` ký thêm từng image, bên cạnh chữ ký configuration.
+- `FIT_SIGN_INDIVIDUAL = "1"` ký thêm từng image, bên cạnh chữ ký configuration. Chính `uboot-sign.bbclass` khuyên để `"0"`: chữ ký configuration đã đủ, chữ ký từng image không chặn được việc ghép image hợp lệ vào configuration khác.
 - Boot script khi đó dùng `bootm` với FIT thay cho `booti` với `Image` thô.
 
 ## Checkpoint

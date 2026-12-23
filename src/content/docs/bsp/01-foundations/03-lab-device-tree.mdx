@@ -202,7 +202,7 @@ khi biên dịch, `dtc` thay tham chiếu này bằng một số nguyên gọi l
    - `reg` có **4 ô** vì ở máy `virt`, `#address-cells = <2>` và `#size-cells = <2>` (địa chỉ 64-bit).
      Vậy UART nằm ở địa chỉ `0x0_0900_0000`, dài `0x1000` byte.
    - `compatible` là **danh sách** chuỗi (ngăn bởi `\0`), từ cụ thể nhất đến chung nhất.
-   - Driver `amba-pl011` của Linux tạo ra thiết bị **`/dev/ttyAMA0`** — vì thế ở Lab 2.2 console
+   - Driver `amba-pl011` của Linux tạo ra thiết bị **`/dev/ttyAMA0`** — vì thế ở Lab 2.1 console
      của QEMU sẽ là `ttyAMA0`.
 
 </Steps>

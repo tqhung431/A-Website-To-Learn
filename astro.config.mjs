@@ -75,6 +75,7 @@ export default defineConfig({
         {
           label: 'BSP & Firmware (Yocto)',
           items: [
+            { label: 'Tổng quan & lộ trình', slug: 'bsp' },
             mod('Module 0 — Chuẩn bị', 'bsp/00-getting-started'),
             mod('Module 1 — Nền tảng Embedded Linux', 'bsp/01-foundations'),
             mod('Module 2 — Yocto cơ bản', 'bsp/02-yocto-basics'),

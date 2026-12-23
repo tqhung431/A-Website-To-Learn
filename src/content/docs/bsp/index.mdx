@@ -1,0 +1,71 @@
+---
+title: BSP & Firmware (Yocto) — tổng quan & lộ trình
+description: Làm BSP cho Embedded Linux với Yocto Scarthgap — quá trình boot, layer và recipe, kernel, device tree, U-Boot, MACHINE riêng, driver, SDK và debug, Buildroot, OTA A/B, verified boot và thời gian boot.
+---
+
+import { Aside, LinkCard, CardGrid } from '@astrojs/starlight/components';
+
+Một con chip có thể nằm trên hàng chục board khác nhau: khác RAM, khác chân GPIO, board có Ethernet, board có Wi-Fi.
+**BSP (Board Support Package)** là phần phần mềm làm cho Linux chạy được trên **đúng** board đó: bootloader, kernel
+đã cấu hình, device tree, driver riêng, và cách đóng gói tất cả thành một image ghi được vào thẻ nhớ.
+
+Track này dạy làm BSP bằng **Yocto**, công cụ mà phần lớn các hãng chip và công ty sản phẩm dùng. Bạn dựng một layer
+`meta-mylab` và một máy ảo `mylab-qemu` ngay từ đầu, rồi mỗi module thêm một tầng: image riêng, kernel đã vá, DTB riêng,
+U-Boot tự build, driver đọc device tree, cập nhật A/B, FIT có chữ ký. Cuối track, cùng `mylab-image` đó chạy được trên
+một Raspberry Pi 4 thật.
+
+## Khác gì cách học thường thấy?
+
+| Thường thấy | Ở đây |
+| --- | --- |
+| Chạy `bitbake core-image-minimal` theo hướng dẫn, thấy boot là xong | Mỗi lab mổ xẻ cái vừa build: thư mục `tmp/work`, sysroot, gói sinh ra, DTB dịch ngược, log U-Boot |
+| Sửa thẳng vào poky hay layer của hãng | Mọi thay đổi nằm trong layer của bạn (`.bbappend`, fragment, patch), có commit git sau mỗi lab |
+| Học U-Boot, kernel, device tree như ba chủ đề rời nhau | Một chuỗi boot xuyên suốt: DTB của Module 6 là DTB U-Boot nạp ở Module 7 và driver đọc ở Module 9 |
+| Cần board thật mới học được | QEMU giả lập phần cứng tới tận Module 12; board thật (Raspberry Pi 4) chỉ ở Lab 8.2 và không bắt buộc |
+| "Board không lên" thì đoán mò | Bảng *lỗi ở đâu thì nhìn gì* theo từng giai đoạn boot, và nhiều lab cố tình làm hỏng một thứ để bạn đọc lỗi |
+
+## Lộ trình
+
+| Module | Nội dung | Lab |
+| --- | --- | --- |
+| 0 | BSP là gì, BSP engineer làm gì; chuẩn bị máy host | Lab 0: chuẩn bị máy host |
+| 1 | Nền tảng: quá trình boot, cross-compile, device tree | Lab 1.1: cross-compile cho ARM64 · Lab 1.2: device tree nhập môn |
+| 2 | Yocto cơ bản: Poky, BitBake, layer, recipe, task, sstate | Lab 2.1: image đầu tiên trên QEMU · Lab 2.2: mổ xẻ một recipe |
+| 3 | Viết layer, recipe, `.bbappend` | Lab 3.1: layer riêng · Lab 3.2: recipe đầu tiên · Lab 3.3: bbappend |
+| 4 | Tuỳ biến image: cú pháp BitBake, packagegroup, systemd, user và image production | Lab 4.1: image và packagegroup · Lab 4.2: systemd service · Lab 4.3: image production |
+| 5 | Linux kernel trong Yocto: menuconfig, config fragment, patch kernel | Lab 5.1: config fragment · Lab 5.2: vá kernel |
+| 6 | Device tree: DTS của board thật, DTB riêng với `devicetree.bbclass`, LED trên GPIO | Lab 6.1: DTS của Raspberry Pi 4 · Lab 6.2: DTB riêng cho QEMU |
+| 7 | U-Boot: build và tuỳ biến, boot Linux bằng tay, DTB sai phần cứng, `boot.scr` và ảnh wic | Lab 7.1: build U-Boot · Lab 7.2: tuỳ biến bằng bbappend · Lab 7.3: boot Linux qua U-Boot |
+| 8 | BSP layer và MACHINE riêng; board thật (thẻ SD, UART) | Lab 8.1: `mylab-qemu` · Lab 8.2: Raspberry Pi 4 |
+| 9 | Driver: kernel module với `inherit module`, platform driver ghép device tree, `/dev/mylab` | Lab 9.1: module đầu tiên · Lab 9.2: platform driver |
+| 10 | SDK, devtool, debug trên target (gdb, strace, perf) | Lab 10.1: SDK · Lab 10.2: devtool · Lab 10.3: debug |
+| 11 | So sánh nhanh: Buildroot | Lab 11.1: Buildroot cho QEMU · Lab 11.2: `BR2_EXTERNAL` |
+| 12 | Nâng cao: OTA A/B, RAUC, secure boot và verified boot, thời gian boot | Lab 12.1: A/B bằng U-Boot · Lab 12.2: RAUC · Lab 12.3: FIT có chữ ký · Lab 12.4: thời gian boot |
+
+Các module đi theo thứ tự: mỗi lab ghi ở đầu trang những lab cần làm trước. Lab 11.1 (Buildroot) chỉ cần Lab 2.1, nên
+có thể làm sớm nếu bạn muốn so sánh hai hệ thống build ngay từ đầu.
+
+## Bạn cần gì?
+
+- **C cơ bản** (con trỏ, `struct`, biên dịch bằng `gcc`) và **dòng lệnh Linux** (`cd`, `grep`, sửa file, `git`).
+  Chưa cần biết gì về kernel hay bootloader.
+- Một máy **Ubuntu 22.04 hoặc 24.04** 64-bit (máy thật, máy ảo hoặc WSL2) với ít nhất **4 nhân, 8 GB RAM và 90 GB ổ
+  trống**; 8 nhân, 16 GB RAM và SSD thì dễ thở hơn nhiều. Lần build Yocto đầu tiên mất 1–4 giờ;
+  [Lab 0](00-getting-started/02-lab-host-setup/) chuẩn bị mọi thứ.
+- Không cần board. Muốn làm Lab 8.2 thì cần Raspberry Pi 4, thẻ microSD và cáp USB-TTL 3.3V.
+
+<Aside>
+Các lab dùng **Yocto Scarthgap (5.0, LTS)** với `linux-yocto` 6.6 và U-Boot 2024.01; phần Buildroot dùng bản LTS
+2024.02. Khi đã thạo, chuyển sang bản LTS mới hơn chỉ cần đọc *migration guide* của Yocto.
+</Aside>
+
+<Aside type="tip" title="Liên hệ với các track khác">
+Track [RTOS](../rtos/) là phía bên kia của firmware: vi điều khiển không có MMU, không có Linux, chạy FreeRTOS. Lab 9.2
+(driver có mutex) và Module 10 (gdb, perf) dùng chung tư duy với track [Concurrency](../concurrency/). Cấu trúc dữ liệu
+mà kernel dùng ở khắp nơi, như danh sách liên kết vòng, ring buffer, cây đỏ đen, có trong track [DSA](../dsa/).
+</Aside>
+
+<CardGrid>
+  <LinkCard title="Bắt đầu: BSP là gì?" href="00-getting-started/01-what-is-bsp/" />
+  <LinkCard title="Vào thẳng Lab 0: chuẩn bị máy host" href="00-getting-started/02-lab-host-setup/" />
+</CardGrid>

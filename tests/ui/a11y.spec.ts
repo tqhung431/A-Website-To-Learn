@@ -6,6 +6,7 @@ import { LAB, THEMES, useTheme } from './helpers';
 const PAGES = [
   '',
   'introduction/',
+  'bsp/',
   'dsa/',
   'rtos/',
   'system-design/',

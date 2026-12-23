@@ -35,7 +35,7 @@ import LabSdkUse from '../../../../components/diagrams/bsp/LabSdkUse.astro';
    IMAGE_INSTALL:append = " perf openssh-sftp-server"
    ```
 
-   - `tools-debug` (Lab 4.4) đã có sẵn `gdb`, `gdbserver` và `strace`.
+   - `tools-debug` (Lab 4.3) đã có sẵn `gdb`, `gdbserver` và `strace`.
    - `perf` cho Lab 10.3. Ta không dùng `tools-profile`, vì feature đó kéo theo cả lttng, systemtap...
    - `openssh-sftp-server`: `scp` của OpenSSH từ 9.0 trở đi mặc định dùng giao thức **SFTP**. Dropbear (SSH server của
      image) không có SFTP, nên `scp` từ host Ubuntu mới sẽ thất bại. Cài `sftp-server` vào `/usr/libexec/`, chỗ mà
