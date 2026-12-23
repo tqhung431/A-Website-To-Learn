@@ -304,8 +304,8 @@ Khác với bản C:
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | UBSan `index 4096 out of bounds` trong `mesh_bfs` | Đánh dấu node khi lấy ra, hoặc không kiểm tra đã thăm | `if (dist[w] >= 0) continue;` rồi đặt `dist[w]` trước khi đẩy |
-| Khoảng cách đúng nhưng `valid_path` sai | Quên đảo route, hoặc ghi `parent[w] = w` | `parent[w] = v` (node đang xét), đảo mảng ở cuối |
-| `mesh_path(parent, 0, 0, path)` trả 0 | Coi `parent[src] == -1` là "không tới được" | Xử lý riêng `dst == src` |
+| Khoảng cách đúng nhưng `valid_path` sai, hoặc ASan `global-buffer-overflow` trong `mesh_path` | Quên đảo route, hoặc ghi `parent[w] = w`: đi ngược theo `parent` không bao giờ về tới `src`, và `path[]` bị ghi tràn | `parent[w] = v` (node đang xét), đảo mảng ở cuối |
+| `chain_distances` báo `mesh_path(parent, 0, 0, path) == 1 (got 0, want 1)` | Coi `parent[src] == -1` là "không tới được" | Xử lý riêng `dst == src` |
 | `components_match_bfs` sai, `dsu_union_find` đúng | `mesh_components` gọi `union` nhưng đếm sai, hoặc không `dsu_init` | Đếm ngược từ `n`, trừ đúng giá trị `dsu_union` trả về |
 
 ## Bài tập mở rộng

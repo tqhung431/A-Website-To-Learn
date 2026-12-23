@@ -329,10 +329,10 @@ Khác với bản C:
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `tq_check(&q)` sai ngay sau `tq_add` | Đổi chỗ trong mảng nhưng quên cập nhật `idx` | Mọi lần ghi `heap[i]` đều qua `place()` |
-| ASan `heap-buffer-overflow` hoặc `global-buffer-overflow` trong `sift_down` | Đọc con phải `2i + 2` mà không kiểm tra `< n` | `if (c + 1 < q->n && ...)` |
-| `error_cases` báo `tq_cancel(&other, &tm[0]) == -ENOENT` sai | Chỉ kiểm tra `idx >= 0`, không kiểm tra timer có thật trong **hàng đợi này** | Thêm `q->heap[t->idx] == t` |
-| `periodic_timers...` báo `late == 0` sai | Điều kiện tới hạn lệch một tick, ví dụ `tick_before(t->expires, now)`: timer có `expires == now` bị để sang tick sau | Chưa tới hạn khi và chỉ khi `tick_before(now, t->expires)` |
-| `tq_add` thứ hai trên cùng timer làm hỏng heap | Gán `expires` trước khi kiểm tra `-EBUSY` | Kiểm tra lỗi trước, sửa timer sau |
+| Mọi test vẫn qua, dù `sift_down` đọc con phải `2i + 2` mà không kiểm tra `< n` | Ô `heap[n]` nằm ngoài hàng đợi nhưng vẫn trong mảng `storage`, nên ASan không thấy; nó chứa một timer cũ có thể bị kéo ngược vào heap. Chỉ khi `n == cap` ASan mới báo `stack-buffer-overflow` | `if (c + 1 < q->n && ...)` |
+| Mọi test vẫn qua, nhưng `tq_cancel` trên một hàng đợi khác có đủ phần tử xoá nhầm một timer của nó | Chỉ kiểm tra `idx` nằm trong `[0, n)`, không kiểm tra timer có thật trong **hàng đợi này**. `error_cases` dùng `other` rỗng nên kiểm tra `idx < n` đã đủ chặn | Thêm `q->heap[t->idx] == t` |
+| `periodic_timers_fire_on_time` báo `late == 0 (got 76533, want 0)`, kèm `due_exactly_at_expires` | Điều kiện tới hạn lệch một tick, ví dụ `tick_before(t->expires, now)`: timer có `expires == now` bị để sang tick sau | Chưa tới hạn khi và chỉ khi `tick_before(now, t->expires)` |
+| `matches_reference_model` sai: `tq_add` thứ hai trên cùng timer trả `-EBUSY` nhưng đã đổi `expires`, nên heap mất thứ tự | Gán `expires` trước khi kiểm tra `-EBUSY` | Kiểm tra lỗi trước, sửa timer sau |
 
 ## Bài tập mở rộng
 

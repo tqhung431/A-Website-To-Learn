@@ -262,8 +262,8 @@ Khác với bản C:
 | --- | --- | --- |
 | `each_feature_at_most_once` trả 100 thay vì 10 | Duyệt `c` tăng dần | Duyệt giảm từ `budget` xuống `kib` |
 | Giá trị đúng nhưng `consistent` sai | Lỗi dựng lại: thứ tự, hoặc quên trừ `w` | Đi từ `n - 1` về 0, `w -= kib` khi chọn |
-| ASan `heap-buffer-overflow` ở `keep` | Hàng dài `budget / 8` byte (thiếu bit cuối) | `(budget + 1 + 7) / 8` |
-| Test treo ở `edge_cases` | `c` không dấu tràn khi `kib == 0` | Thoát vòng khi `c == 0` |
+| ASan `SEGV on unknown address` ở `knapsack.c:30`, lúc dựng lại từ `keep` | Hàng dài `budget / 8` byte (thiếu bit cuối): các hàng chồng lên nhau, và chỉ số `i * row + w / 8` của hàng cuối vượt khỏi mảng | `(budget + 1 + 7) / 8` |
+| ASan `SEGV on unknown address` ở `knapsack.c:18`, trong `edge_cases` | `c` không dấu tràn khi `kib == 0`: `c--` từ 0 thành 4 294 967 295, rồi `dp[c - kib]` đọc rất xa ngoài mảng | Thoát vòng khi `c == 0` |
 
 ## Bài tập mở rộng
 

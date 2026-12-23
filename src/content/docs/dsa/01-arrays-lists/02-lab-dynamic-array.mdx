@@ -259,9 +259,9 @@ Khác với bản C:
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `growth_is_geometric` báo `v.reallocs <= 20` sai | Tăng dung lượng cộng thêm thay vì nhân | `want = cap ? 2 * cap : 4` |
-| ASan `heap-buffer-overflow` trong `vec_push` | Ghi `data[len]` trước khi tăng dung lượng, hoặc so sánh `len > cap` thay vì `len == cap` | Kiểm tra đầy **trước** khi ghi |
-| `insert_and_remove_shift` sai thứ tự | Dùng `memcpy` cho vùng chồng nhau, hoặc dời sai số phần tử | `memmove`, `len - i` khi chèn, `len - i - 1` khi xoá |
-| `reserve_rejects_overflow` báo `v.data != NULL` sai | Gán thẳng `v->data = realloc(...)` | Dùng biến tạm `p` |
+| UBSan `store to null pointer of type 'int32_t'` (hoặc ASan `heap-buffer-overflow`) trong `vec_push` | Ghi `data[len]` trước khi tăng dung lượng, hoặc so sánh `len > cap` thay vì `len == cap` | Kiểm tra đầy **trước** khi ghi |
+| ASan `memcpy-param-overlap`, hoặc `negative-size-param` trong `memmove` | Dùng `memcpy` cho vùng chồng nhau, hoặc dời sai số phần tử (`len - i - 1` khi chèn ở cuối thành −1) | `memmove`, `len - i` khi chèn, `len - i - 1` khi xoá |
+| Mọi test qua, nhưng có `v->data = realloc(...)` | Khi `realloc` thất bại nó trả `NULL`: vùng cũ bị mất (rò rỉ) và `vec` hỏng. Test không giả lập được `realloc` thất bại, nên chỉ đọc code mới thấy | Dùng biến tạm `p` |
 | `undefined reference to 'vec_...'` | Đổi tên hàm hoặc khai báo `static` | Giữ đúng chữ ký trong `vec.h` |
 
 ## Bài tập mở rộng

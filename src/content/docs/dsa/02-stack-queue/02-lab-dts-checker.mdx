@@ -268,10 +268,10 @@ Khác với bản C:
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `unclosed_points_at_innermost_opener` báo `e.line == 2 (got 1, ...)` | Báo ngoặc ở **đáy** stack (`items[0]`) | Dùng `items[top - 1]` |
-| `depth_limit` báo ASan `stack-buffer-overflow` | `stack_push` ghi trước rồi mới kiểm tra đầy | Kiểm tra `top == DTS_MAX_DEPTH` trước khi ghi |
-| `depth_limit` báo `DTS_OK` với 64 cặp nhưng lỗi ở đúng 64 mở | Điều kiện đầy là `top >= DTS_MAX_DEPTH - 1` | Đầy khi `top == DTS_MAX_DEPTH`: dùng hết 64 ô |
+| `depth_limit` báo UBSan `index 64 out of bounds for type 'opener [64]'` | `stack_push` ghi trước rồi mới kiểm tra đầy | Kiểm tra `top == DTS_MAX_DEPTH` trước khi ghi |
+| `depth_limit` báo `run(src).status == DTS_OK (got 4, want 0)` và `e.col == DTS_MAX_DEPTH + 1 (got 64, want 65)` | Điều kiện đầy là `top >= DTS_MAX_DEPTH - 1`: 64 mức lồng bị coi là quá sâu | Đầy khi `top == DTS_MAX_DEPTH`: dùng hết 64 ô |
 | Cột lệch 1 | `col` tăng sau khi xử lý ký tự | Code có sẵn tăng `col` **trước**: cột là 1-based |
-| `mismatch...` báo `e.expected == '>' (got 0, ...)` | Truyền `'\0'` thay vì `closer_for(o.ch)` | Dùng ký tự đóng của ngoặc vừa `pop` |
+| `mismatch_reports_expected_closer` báo `e.expected == '>' (got 0, want 62)` | Truyền `'\0'` thay vì `closer_for(o.ch)` | Dùng ký tự đóng của ngoặc vừa `pop` |
 
 ## Bài tập mở rộng
 

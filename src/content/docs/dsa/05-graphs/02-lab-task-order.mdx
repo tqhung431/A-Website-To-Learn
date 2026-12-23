@@ -266,7 +266,7 @@ Khác với bản C:
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `ties_come_out_in_index_order` sai, các test khác đúng | Dùng stack (LIFO) thay vì hàng đợi, hoặc duyệt đỉnh bậc 0 từ cuối | FIFO với `head`/`tail`, khởi tạo theo chỉ số tăng |
+| `ties_come_out_in_index_order`, `sample_image_tasks` và `random_graphs` sai, nhưng `chain_and_diamond` (chỉ kiểm tra thứ tự hợp lệ) vẫn đúng | Dùng stack (LIFO) thay vì hàng đợi, hoặc duyệt đỉnh bậc 0 từ cuối. Thứ tự vẫn hợp lệ, chỉ khác cách phá hoà mà ba test kia so từng phần tử | FIFO với `head`/`tail`, khởi tạo theo chỉ số tăng |
 | `valid_cycle` sai dù độ dài đúng | Trả về chu trình ngược chiều cạnh | Đảo mảng sau khi đi ngược `parent` |
 | `cycle_is_reported` trả số lớn hơn 3 | Dựng chu trình từ gốc DFS (gồm cả `x`, `a`) thay vì từ `w` | Chỉ đi ngược từ `parent[w]` tới `w` |
 | ASan `stack-overflow` | Đệ quy không dừng: quên tô xám trước khi đi tiếp | `color[v] = GRAY` ngay khi vào `dfs` |

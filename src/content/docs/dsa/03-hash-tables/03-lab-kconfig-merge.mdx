@@ -353,7 +353,7 @@ gộp văn bản — nhưng đó chính là phần cần hash table.
 | --- | --- | --- |
 | `fnv1a("\xff")` sai, ba vector còn lại đúng | XOR với `*s` kiểu `char` có dấu | `h ^= (uint8_t)*s;` |
 | `hlist_add_and_del` báo `a.node.pprev == &c.node.next` sai | `hlist_del` quên sửa `pprev` của node đứng sau | `if (next) next->pprev = n->pprev;` |
-| ASan `SEGV on unknown address 0x000000000000` trong `hlist_del`, gọi từ `symtab_free` | `hlist_add_head` quên đặt `n->pprev`, nên `*n->pprev` ghi vào `NULL` | Đủ bốn phép gán ở bước 2 |
+| UBSan `hlist.c:18:12: runtime error: store to null pointer of type 'struct hlist_node *'` trong `hlist_del` | `hlist_add_head` quên đặt `n->pprev`, nên `*n->pprev` ghi vào `NULL` | Đủ bốn phép gán ở bước 2 |
 | `ERROR: LeakSanitizer: detected memory leaks`, mọi test đều `ok` | Nhánh "giá trị khác" quên `free` giá trị cũ, hoặc nhánh lỗi quên `free` | Đọc stack trace của LSan: dòng `strdup` nào tạo ra khối bị rò |
 | `first_seen_order_is_kept` sai | Thay giá trị bằng cách thêm symbol mới, hoặc gọi `list_add_tail` lại | Thay giá trị tại chỗ, không đụng tới `order` |
 | `ten_thousand_symbols` báo `longest < 40` sai | `fnv1a` sai hoặc `bucket()` bị sửa, mọi tên dồn vào ít bucket | Kiểm tra `fnv1a_vectors` trước |

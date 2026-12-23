@@ -303,7 +303,7 @@ Khác với bản C:
 | --- | --- | --- |
 | `make` treo, không in gì sau `./build/test_hmap` | Vòng probe không có cận, bảng không còn slot EMPTY | `for (n = 0; n < m->cap; ...)`; dừng bằng `Ctrl-C` |
 | `any_key_value_is_allowed` báo `hmap_get(&m, 0, &v) == -ENOENT` sai | So `s->key == key` mà không xem `state`, nên slot trống "chứa" khoá 0 | Kiểm tra `state` trước, chỉ so khoá với slot `SLOT_USED` |
-| `m.used == 3` sai sau khi cập nhật khoá 35 | Chèn vào tombstone trước khi tìm hết chuỗi: khoá có hai bản | Gọi `find` đầy đủ trước, chỉ dùng tombstone khi khoá chắc chắn chưa có |
+| `matches_reference_model` báo `e == model_has[k] ? 0 : -ENOENT (got 0, want -2)`: khoá vừa xoá vẫn tìm thấy | Chèn vào tombstone trước khi tìm hết chuỗi: khoá có hai bản, `del` chỉ xoá bản đầu | Gọi `find` đầy đủ trước, chỉ dùng tombstone khi khoá chắc chắn chưa có |
 | `probe_wraps_around_the_end` lỗi ASan `stack-buffer-overflow` | Dùng `i + 1` mà không `& (cap - 1)` | Luôn quay vòng bằng mặt nạ |
 | `load_limit` báo `hmap_put(&m, 0, 77) == 0` sai | Kiểm tra `used == max_used` trước khi tìm khoá cũ | Cập nhật khoá có sẵn trước, giới hạn chỉ áp dụng cho khoá **mới** |
 

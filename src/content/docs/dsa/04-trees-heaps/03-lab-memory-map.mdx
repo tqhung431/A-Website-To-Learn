@@ -325,7 +325,7 @@ Khác với bản C:
    | `bst_next` leo lên khi `node == p->left` | `in_order_iteration`, `erase_all_cases`, `matches_reference_model` |
    | `transplant` quên cập nhật `v->parent` | `erase_all_cases`, `matches_reference_model` |
    | So sánh bằng `base + size` (biên mở) | `rejects_overlaps_and_bad_sizes`: vùng tận cùng 2⁶⁴ |
-   | `region_last(r) <= cur->base` thay cho `<` | `rejects_overlaps_and_bad_sizes`: vùng chung đúng một byte |
+   | `region_last(r) <= cur->base` thay cho `<` | `rejects_overlaps_and_bad_sizes`: vùng chung đúng một byte; cả `matches_reference_model` |
 
 </Steps>
 
@@ -347,10 +347,10 @@ cây để chiều cao luôn dưới 2·log₂(n + 1).
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `make` treo ở `erase_all_cases` hoặc `matches_reference_model` | `bst_next` đi vào vòng lặp vì con trỏ `parent` sai sau khi xoá | Xem `bst_check_links` báo sai ở bước xoá nào; kiểm tra `transplant` cập nhật `v->parent` |
+| `erase_all_cases` báo `bst_check_links(&root) == 6 (got -1, want 6)`, `matches_reference_model` báo `bad == 0 (got 1, …)` | Con trỏ `parent` sai sau khi xoá. Nếu lỗi nặng hơn, `bst_next` có thể đi vào vòng lặp và `make` treo | Xem `bst_check_links` báo sai ở bước xoá nào; kiểm tra `transplant` cập nhật `v->parent` |
 | `bst_check_links(&root) == 7` sai (got -1) ngay sau khi xoá lá | Xoá lá nhưng không xoá con trỏ của cha tới nó | `transplant(root, z, NULL)` sửa con trỏ trong **cha** |
 | `root.node == &r[7].node` sai, nhưng duyệt vẫn đúng thứ tự | Chép `base`/`size` của node kế tiếp vào node bị xoá | Di chuyển node: đổi `left`/`right`/`parent`, không đụng dữ liệu |
-| ASan `SEGV on unknown address 0x000000000010` trong `bst_erase` | Trường hợp hai con: truy cập `y->right->parent` khi `y->right` là `NULL` | Chỉ `y->right = z->right` (luôn khác `NULL`) mới cần sửa `parent`; `transplant` tự kiểm tra `v` |
+| UBSan `bst.c:59:20: runtime error: member access within null pointer of type 'struct bst_node'` trong `bst_erase` | Trường hợp hai con: truy cập `y->right->parent` khi `y->right` là `NULL` | Chỉ `y->right = z->right` (luôn khác `NULL`) mới cần sửa `parent`; `transplant` tự kiểm tra `v` |
 | Vùng ở đỉnh không gian địa chỉ bị `-EINVAL` | Kiểm tra tràn bằng `base + size < base` (sai khi `base + size` đúng bằng 2⁶⁴) | Kiểm tra `base + (size - 1) < base` |
 
 ## Bài tập mở rộng

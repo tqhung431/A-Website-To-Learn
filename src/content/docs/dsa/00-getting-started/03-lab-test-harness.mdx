@@ -325,8 +325,8 @@ Khác với bản C:
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `make` treo, không in gì thêm | Vòng lặp vô hạn: `lo` hoặc `hi` không đổi khi `a[mid] != key` | Mỗi vòng phải thu hẹp khoảng: `lo = mid + 1` hoặc `hi = mid` |
-| ASan báo `heap-buffer-overflow` trong `binary_search` | Dùng khoảng đóng `[lo, hi]` với `hi = n` | Hoặc dùng `hi = n` với `lo < hi`, hoặc `hi = n - 1` với `lo <= hi` (cẩn thận `n = 0`) |
-| UBSan báo `runtime error: ... overflow` hoặc test với `n = 0` crash | `hi = n - 1` với `size_t n = 0` thành số rất lớn | Dùng khoảng nửa mở như trong bài |
+| ASan báo `global-buffer-overflow … search.c:18 in binary_search` (mảng trên heap thì là `heap-buffer-overflow`) | Dùng khoảng đóng (`lo <= hi`, `hi = mid - 1`) nhưng vẫn khởi tạo `hi = n`: đọc `a[n]` | Hoặc dùng `hi = n` với `lo < hi`, hoặc `hi = n - 1` với `lo <= hi` (cẩn thận `n = 0`) |
+| Cũng ASan `global-buffer-overflow`, khi `key` nhỏ hơn mọi phần tử hoặc `n = 0` | `hi = n - 1` hoặc `hi = mid - 1` với `size_t`: `0 - 1` quay vòng thành `SIZE_MAX`, nên `lo <= hi` vẫn đúng. Phép trừ không dấu không phải UB, nên UBSan im lặng | Dùng khoảng nửa mở như trong bài |
 | `error: unused parameter` | `-Werror` biến cảnh báo thành lỗi | Xoá các dòng `(void)a;` chỉ khi đã dùng tham số đó |
 | `make bench` báo `CLOCK_MONOTONIC undeclared` | Bạn tự viết lại `bench.c` và mất dòng `_POSIX_C_SOURCE` | Giữ `#define _POSIX_C_SOURCE 199309L` trước mọi `#include` |
 

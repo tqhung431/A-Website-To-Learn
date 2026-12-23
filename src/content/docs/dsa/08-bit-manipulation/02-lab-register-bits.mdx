@@ -304,7 +304,7 @@ Khác với bản C:
 | `runtime error: left shift of 1 by 31 places cannot be represented in type 'int'` | Viết `1 << n` | `UINT32_C(1) << n` |
 | `field_get(0x60, 0x70)` trả 1 thay vì 3; UBSan báo `shift exponent 32` với mask `0x80000000` | Dịch `ffs32(mask)` thay vì `ffs32(mask) - 1` | `ffs` đếm từ 1 |
 | `roundup_pow2(1)` trả về 2 | Quên `x--`, hoặc làm `x--` sau khi "tràn" bit | `x--` trước tiên |
-| `gpio_uart_pins` sai ở chân 19 | Mask `genmask32(shift + 3, shift)` (4 bit) | Trường rộng 3 bit: `shift + 2` |
+| `gpio_uart_pins` báo `gpfsel[1] == … (got 1073688575, want 1073721343)` ở bước đổi chân 14 khi các chân bên cạnh đang bận | Mask `genmask32(shift + 3, shift)` (4 bit): ghi chân 14 xoá luôn bit 15, bit thấp nhất của chân 15 | Trường rộng 3 bit: `shift + 2` |
 
 ## Bài tập mở rộng
 

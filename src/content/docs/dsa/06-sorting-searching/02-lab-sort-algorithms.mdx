@@ -250,7 +250,7 @@ Khác với bản C:
    | `isort` đổi chỗ cả khi bằng (`>= 0`) | `stable(isort)` |
    | `merge` lấy từ bên phải khi bằng (`< 0`) | `stable(msort_wrap)` |
    | `msort` quên chép từ `buf` về `base` | `check_patterns`, `stable`, `odd_size` của merge sort |
-   | Dựng heap bỏ qua gốc (`i-- > 1`) | Mọi kiểm tra của `heap_sort` |
+   | Dựng heap bỏ qua gốc (`i-- > 1`) | `check_patterns`, `odd_size` và `is_sorted_u32` của `heap_sort` |
 
 </Steps>
 
@@ -271,7 +271,7 @@ Khác với bản C:
 | `make` báo `comparison of unsigned expression in '>= 0' is always true` | Vòng `for (size_t i = n/2 - 1; i >= 0; i--)` | `for (size_t i = n / 2; i-- > 0;)` |
 | ASan `heap-buffer-overflow` trong `merge` | Không kẹp `mid`/`hi` về `n` ở đoạn cuối | `mid = min(lo + w, n)`, `hi = min(lo + 2w, n)` |
 | Merge sort đúng với n là lũy thừa 2, sai với 4097 | Đoạn lẻ cuối cùng không được chép sang `dst` | Trộn cả khi `mid == hi` (đoạn phải rỗng), để phần còn lại được chép |
-| `hsort` với n = 0 ghi bộ nhớ lung tung | `end = n - 1` tràn về `SIZE_MAX` | Trả về ngay khi `n < 2` |
+| ASan `heap-buffer-overflow … in swap_bytes` khi `hsort` gặp n = 0 | `end = n - 1` tràn về `SIZE_MAX` | Trả về ngay khi `n < 2` |
 
 ## Bài tập mở rộng
 

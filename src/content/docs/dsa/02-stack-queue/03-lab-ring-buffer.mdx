@@ -319,9 +319,9 @@ Khác với bản C:
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `fifo_full_and_empty` báo `!ring_put(&r, 5)` sai | Kiểm tra đầy bằng `head - tail == size - 1` (kiểu bỏ trống một ô) | Với chỉ số chạy tự do, đầy là `head - tail == size` |
+| `fifo_full_and_empty` báo `ring_put(&r, i)` sai và `ring_count(&r) == 4 (got 3, want 4)` | Kiểm tra đầy bằng `head - tail == size - 1` (kiểu bỏ trống một ô) | Với chỉ số chạy tự do, đầy là `head - tail == size` |
 | `counters_wrap_around_2_pow_32` sai sau vài byte | Dùng `head % size` với `head` kiểu `int`, hoặc so sánh `head < tail` | `uint32_t`, `& mask`, chỉ dùng phép trừ |
-| `bulk_write_read...` báo ASan `heap-buffer-overflow` hoặc `global-buffer-overflow` | Một `memcpy` duy nhất `n` byte từ `buf + off` | Tách hai lần, `first = min(n, size - off)` |
+| `bulk_write_read...` báo ASan `stack-buffer-overflow` trong `memcpy` | Một `memcpy` duy nhất `n` byte từ `buf + off` | Tách hai lần, `first = min(n, size - off)` |
 | Test hai thread chạy rất lâu rồi báo `got == TOTAL` sai | Consumer bỏ cuộc sau 50 triệu vòng vì producer không ghi được gì | Kiểm tra `ring_write` trả về số byte thật sự đã ghi |
 | `make tsan` báo `unexpected memory mapping` | Kernel host dùng ASLR entropy cao, TSan không hỗ trợ | Chạy `setarch -R make tsan` |
 
