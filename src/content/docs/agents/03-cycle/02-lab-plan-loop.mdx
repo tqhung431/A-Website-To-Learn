@@ -130,6 +130,10 @@ run_plan(brief, steps, agent, *, max_fixes=2, fresh_per_step=False) -> Report
 Lab này đếm token vào, chưa tính cache. Với cache, phần lặp lại của một phiên dài rẻ hơn nhiều, nên khoảng cách 18 %
 về tiền sẽ nhỏ hơn. Nhưng hai thứ không đổi: ngữ cảnh dài làm model kém tập trung hơn, và lỗi cũ vẫn nằm đó để model
 đọc lại. Lab 5.1 tính tiền có cache.
+
+Lab so hai cách làm **cùng một plan nhiều bước**. Nó không nói rằng mọi việc nên chia bước: khi ghi lại
+[phiên thật](../../recorded-session/) trên một tính năng nhỏ, làm gọn cả việc trong một phiên rẻ hơn khoảng sáu lần so
+với đủ chu trình, vì mỗi phiên mới của agent thật phải đọc lại plan và code.
 </Aside>
 
 ## Checkpoint

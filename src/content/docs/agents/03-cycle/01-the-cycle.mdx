@@ -1,6 +1,6 @@
 ---
 title: Chu trình cho một task — khám phá, kế hoạch, làm, kiểm chứng, commit
-description: Năm pha của một task với agent và ai làm gì ở mỗi pha; chế độ plan; chia thành bước nhỏ có phép kiểm tra; một bước một commit; lái phiên — Esc, /rewind, sửa tối đa hai lần rồi /clear; TDD với agent; file tiến độ cho việc dài nhiều phiên; một ví dụ đầy đủ với các model Claude.
+description: Năm pha của một task với agent và ai làm gì ở mỗi pha; khi nào cần đủ chu trình, khi nào một phiên là vừa; chế độ plan; chia thành bước nhỏ có phép kiểm tra; một bước một commit; lái phiên — Esc, /rewind, sửa tối đa hai lần rồi /clear; TDD với agent; file tiến độ cho việc dài nhiều phiên; một ví dụ đầy đủ với các model Claude.
 sidebar:
   order: 1
 ---
@@ -30,6 +30,29 @@ Kent Beck, trong [Augmented coding: beyond the vibes](https://tidyfirst.substack
 làm đúng nhịp này với agent theo kiểu TDD: viết một test đỏ, để agent làm cho nó xanh, refactor, commit; và tách
 **thay đổi cấu trúc** (đổi tên, tách hàm, không đổi hành vi) khỏi **thay đổi hành vi** thành các commit riêng. Diff
 nhỏ và một loại thì đọc nhanh; vòng *sinh — kiểm* nhanh là thứ Karpathy nói tới ở Module 0.
+
+## Bao nhiêu quy trình là vừa?
+
+Không phải việc nào cũng cần đủ năm pha, mỗi bước một phiên. Mỗi phiên mới phải đọc lại plan và code, nên quy trình có
+giá của nó. Chọn mức **nhẹ nhất** còn giữ được hai điều: bạn đọc kỹ được diff, và có phép kiểm tra.
+
+| Việc | Cách làm |
+| --- | --- |
+| Đã rõ yêu cầu, bạn đọc được cả diff trong một lần | **Một phiên, một brief tốt** (Module 2). Đọc diff, dùng thử, commit |
+| Cũng nhỏ, nhưng còn điều chỉ người khác biết | **Phỏng vấn trước**, chép câu trả lời vào brief, rồi một phiên |
+| Diff quá to để đọc một lần, hoặc bước sau dựa vào bước trước | `PLAN.md`, từng bước một, commit sau mỗi bước |
+| Kéo dài nhiều phiên, hoặc sai thì đắt (tiền, dữ liệu, bảo mật) | Đủ chu trình, mỗi bước một phiên, review ở ngữ cảnh mới |
+
+Đây là quy tắc của track này, không phải của tài liệu Claude Code. Nó dựa trên một phép đo nhỏ:
+[Phiên thật](../../recorded-session/) giao cùng một tính năng (xuất CSV, diff vài chục dòng) theo hai cách.
+
+- **Đủ chu trình**, chín lần chạy: **$0,62**. Riêng sáu bước làm tốn $0,32, review $0,13.
+- **Một phiên Sonnet với brief tốt**: khoảng **$0,10**, qua cùng bảy phép kiểm, cả ba lần.
+- **Prompt mơ hồ**: rẻ hơn brief khoảng 2 xu trên cùng model, nhưng cả sáu lần đều sai hai yêu cầu mà code không nói tới.
+
+Vậy thứ không nên bỏ là **brief**, còn plan nhiều bước thì tuỳ cỡ việc. Đó mới là một tính năng dễ trong một repo rất
+nhỏ; với việc của bạn, hãy đo lại (Lab 8.1). Và khi một phiên bắt đầu trật, bạn luôn có thể **lên một mức**: dừng, viết
+`PLAN.md`, chia bước.
 
 ## Khi vòng nhỏ không hội tụ
 
@@ -85,7 +108,8 @@ add notes for the next session, and commit."*
 
 ## Một ví dụ đầy đủ, với các model Claude
 
-Task: thêm xuất CSV cho trang đơn hàng. Bạn dùng Claude Code.
+Task: thêm xuất CSV cho trang đơn hàng. Bạn dùng Claude Code. Giả sử repo đủ lớn để việc này cần nhiều bước (migration,
+writer, endpoint, nút, docs); trong một repo nhỏ, một phiên với brief tốt là vừa.
 
 1. **Phiên 1, chế độ plan, Opus 5.6 effort `high`.** *"I want CSV export on the orders page. Read src/orders/ and the
    orders tests. Interview me about what's unclear, then write PLAN.md as small steps, each with its own test."* Agent
@@ -100,17 +124,31 @@ Task: thêm xuất CSV cho trang đơn hàng. Bạn dùng Claude Code.
    correctness, skip style."* (Module 4.)
 
 Đây là bản tóm tắt. [Ví dụ trọn vẹn](../../worked-example/) đi qua một tính năng tương tự với từng
-diff, kết quả test và chi phí từng phiên.
+diff, kết quả test và chi phí từng phiên; [Phiên thật](../../recorded-session/) là số đo khi model thật làm.
 
 Lab 3.1 viết đúng các luật của bước 2–3 thành code, và đếm token của hai cách: một phiên dài, hay một phiên mỗi bước.
 
 ## Áp dụng tuần này
 
-1. Cho task kế tiếp lớn hơn một bug nhỏ: bắt đầu ở chế độ plan, đọc plan trước khi cho làm.
+1. Trước task kế tiếp, tự hỏi: *tôi có đọc được cả diff này trong một lần không?* Có thì một phiên với brief tốt. Không
+   thì bắt đầu ở chế độ plan, và đọc plan trước khi cho làm.
 2. Đặt cho mình luật "hai lần": lần sửa thứ hai không được thì `/clear` và viết lại prompt, kèm điều vừa học.
-3. Một tính năng nhiều bước: thử `PLAN.md` với mục "Notes for the next session", mỗi bước một phiên.
+3. Một tính năng quá lớn cho một lần review: thử `PLAN.md` với mục "Notes for the next session", mỗi bước một phiên.
 
 ## Tự kiểm tra
+
+<Quiz
+  q="Thêm một cột đã có sẵn dữ liệu vào trang danh sách, diff khoảng 20 dòng, yêu cầu đã rõ. Cách nào hợp nhất?"
+  options={[
+    'Viết PLAN.md ba bước, mỗi bước chạy trong một phiên mới',
+    'Một câu prompt ngắn, rồi merge khi agent báo test xanh',
+    'Một phiên với brief tốt, rồi đọc diff và dùng thử',
+  ]}
+  answer={2}
+>
+Diff đọc được trong một lần thì chia phiên chỉ thêm chi phí đọc lại. Nhưng brief và việc đọc diff thì không bỏ: test xanh
+không cho biết agent đã đoán sai điều gì.
+</Quiz>
 
 <Quiz
   q="Agent đã hai lần sửa mà test vẫn đỏ. Theo tài liệu Claude Code, bạn nên làm gì?"

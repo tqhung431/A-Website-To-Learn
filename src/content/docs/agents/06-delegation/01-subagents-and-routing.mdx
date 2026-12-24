@@ -48,6 +48,10 @@ lần lượt tốn **$2,71** và 60 phút; một lead Opus chia cho 40 worker H
 tốn $1,79, và với chỉ 3 trang thì đắt **gấp đôi** một agent ($0,26 so với $0,13), vì chi phí khởi động mỗi worker không
 được bù. Phép tính cũng giả định Haiku làm đúng việc này như Opus; hãy đo điều đó trước.
 
+Điều tương tự xảy ra khi chia một việc nhỏ thành nhiều **phiên**. Trong [phiên thật](../../recorded-session/) của track,
+sáu phiên làm từng bước gửi khoảng 540 nghìn token đầu vào; một phiên làm gọn cả việc gửi 54–77 nghìn, và kết quả qua
+cùng các phép kiểm. Chia để đọc được diff, để chạy song song, hay để có mắt nhìn mới; đừng chia chỉ vì có thể chia.
+
 <AlgoCard name="Giao một phần việc cho subagent" gist="Subagent không thấy cuộc hội thoại của bạn. Lệnh giao việc là brief duy nhất nó có."
   facts={[
     ['Mục tiêu', 'Một câu: nó phải tìm ra hay làm ra cái gì.'],
@@ -126,6 +130,9 @@ Lời khuyên đi kèm trong tài liệu: **chạy thử trên ba file trước*
 | Sửa theo mẫu có sẵn, đổi tên nhiều file, test cho hàm có sẵn | Sonnet 5.6 | Việc thường ngày có spec rõ |
 | Bug trong code lạ, refactor nhiều file, lên plan | Opus 5.6, effort `high` | Đúng phụ thuộc vào trường hợp dễ bỏ sót |
 | Thiết kế lớn, việc dài tự chạy, bài khó nhất | Fable 5.2 | Đo trước khi dùng làm mặc định: giá gấp đôi Opus |
+
+Trước khi đổi sang model mạnh hơn, xem lại brief. Cũng trong phiên thật đó, với prompt mơ hồ, Opus và Sonnet sai **cùng**
+hai chỗ; với brief tốt, cả hai đều đúng, và Sonnet rẻ hơn. Model mạnh hơn không biết thêm điều bạn chưa nói.
 
 Rồi **đo**. Lab 6.1 làm đúng việc đó: với mỗi loại việc, chọn setup có chi phí trên một kết quả được nhận thấp nhất
 trong số những setup đạt ngưỡng chất lượng, tính cả thời gian bạn đọc. Trên bộ số liệu của lab, kết quả không phải
