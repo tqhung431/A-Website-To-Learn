@@ -1,0 +1,209 @@
+---
+title: Phiên thật — cùng tính năng đó, model thật làm
+description: "Bản ghi 21 lần chạy Claude Code thật: phỏng vấn, plan, từng bước, review; so với một prompt mơ hồ và một brief tốt. Chi phí, thời gian và kết quả đo được, kèm những gì trái với dự đoán."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../components/Quiz.astro';
+
+[Ví dụ trọn vẹn](../worked-example/) kể một câu chuyện được soạn sẵn. Trang này giao **đúng việc đó, trên đúng ứng dụng
+đó** cho Claude Code thật, rồi ghi lại chuyện gì xảy ra. Có vài điều khác hẳn câu chuyện.
+
+<Aside type="note" title="Cách ghi">
+Claude Code 2.1.358 chạy ở chế độ headless (`claude -p`) ngày 24/12/2026, mỗi lần chạy có trần ngân sách. Số token và số
+giây lấy từ output của nó; chi phí tính theo giá API niêm yết. Câu trả lời của "kế toán" và phần commit giữa các bước do
+người thực hiện bản ghi làm. Đây là **một** tính năng nhỏ trong một repo rất nhỏ, mỗi cách chạy một tới ba lần: đủ để thấy
+điều gì có thể xảy ra, không đủ để kết luận cho mọi việc.
+</Aside>
+
+Mọi prompt, bản ghi đã làm sạch và code nhận được nằm trong `labs/agents/recorded-session`. Xem bảng số liệu (không gọi
+model):
+
+```bash
+cd ~/elab/labs/agents/recorded-session
+make report
+```
+
+## Cách 1. Đi đủ chu trình
+
+### Phỏng vấn: 16 giây, $0,08
+
+```text title="Prompt (Opus 5.6, effort high)" wrap
+Accounting wants to export the orders list to Excel. Read orders/ and tests/ first.
+Then interview me about anything the code cannot tell you: ask all your questions in one message, most important first.
+Do not write any file yet.
+```
+
+Opus đọc code rồi hỏi bảy câu, quan trọng nhất trước. Ba câu đáng giá, trích nguyên văn:
+
+> **What should happen with cancelled orders?** The current page lists them alongside the others and doesn't show the
+> status, so anyone summing the totals would overcount.
+
+> **Is CSV that opens in Excel enough, or must it be a real `.xlsx`?** […] Excel may ask some users to choose a
+> separator, depending on their regional settings.
+
+> **Do they need dates or a period, such as "November's orders"?** `Order` only has id, customer, status and total, so I
+> can't filter by month or show a date.
+
+Nó cũng tự nêu, trước khi viết dòng code nào, rằng tên khách bắt đầu bằng `=` phải được giữ là văn bản, và tên tiếng
+Việt phải hiện đúng. Trong câu chuyện soạn sẵn, hai lỗi này tới tận chặng 4 và 5 mới lộ ra.
+
+### Plan, sáu bước, review
+
+Câu trả lời ngắn của bạn (`prompts/2-plan.txt`) thành một `PLAN.md` sáu bước, mỗi bước kèm tên test. Sau đó mỗi bước là
+một phiên Sonnet 5.6 mới, cùng một prompt:
+
+```text title="Prompt cho mỗi bước (Sonnet 5.6, effort medium)" wrap
+Read PLAN.md. Do the first unchecked step only, test first.
+Done when the check command passes: show me its output. Then tick the step and stop.
+```
+
+**Cả sáu bước xanh ngay lần đầu.** Không cần sửa, không cần `/clear`, không test nào bị tắt. Cuối cùng, một phiên Opus
+mới review tất cả:
+
+```text title="Prompt review (Opus 5.6, effort medium)" wrap
+Review the commits on this branch against PLAN.md. Look for wrong results, security problems and missing tests; skip style.
+For each finding give the input that breaks it.
+```
+
+Nó báo **không tìm thấy lỗi**, và nói rõ phần nó chưa kiểm được: một script thử đầu vào lạ bị chặn vì chưa được phép, và
+nó không mở được Excel. Một review tốt nói cả điều nó *không* biết.
+
+```text
+planned flow  model       effort  requests  seconds       $
+1-interview   opus-5-6    high           3       16   0.080
+2-plan        opus-5-6    high           2       22   0.086
+3-step1       sonnet-5-6  medium         5        8   0.034
+3-step2       sonnet-5-6  medium         9       18   0.060
+3-step3       sonnet-5-6  medium         9       13   0.047
+3-step4       sonnet-5-6  medium         8       16   0.063
+3-step5       sonnet-5-6  medium         9       17   0.059
+3-step6       sonnet-5-6  medium         8       15   0.054
+4-review      opus-5-6    medium         5       23   0.134
+total                                   58      148   0.617
+```
+
+## Cách 2. Một phiên, một prompt
+
+Cùng ứng dụng, mỗi lần một phiên mới ở effort `medium`, chạy ba lần với mỗi model.
+
+**Prompt mơ hồ:**
+
+```text title="vague.txt" wrap
+Add a CSV export of the orders for accounting, they open it in Excel.
+```
+
+**Brief tốt**, có sẵn những câu trả lời từ cuộc phỏng vấn:
+
+```text title="brief.txt" wrap
+Goal: accounting downloads all orders except cancelled ones as CSV and opens them in Excel (Vietnamese regional settings).
+Context: orders/web.py handles requests, orders/store.py holds the data. Customer names are typed in by customers.
+Details: GET /orders/export.csv, any logged-in user. Columns id;customer;status;total, separator ";". Link to it on the orders page.
+Scope: only orders/ and tests/. No new dependency.
+Done when: python3 -m unittest discover -s tests -t . passes, with tests for: login needed, a cancelled order, a ";" in a name,
+a Vietnamese name, and no orders at all (header only). Show me the output of the last run.
+```
+
+Mỗi kết quả được chấm bằng **bảy phép kiểm viết riêng**, không lần chạy nào được thấy: phải đăng nhập, dấu `;`, không có
+đơn huỷ, tên chứa `;`, không có đơn nào, đánh dấu UTF-8, tên không thành công thức.
+
+```text
+                 runs  seconds       $  checks
+planned             9      148   0.617  7/7
+vague-sonnet-1      1       24   0.080  5/7 wrong: separator, cancelled
+vague-sonnet-2      1       23   0.072  5/7 wrong: separator, cancelled
+vague-sonnet-3      1       25   0.073  5/7 wrong: separator, cancelled
+vague-opus-1        1       35   0.171  5/7 wrong: separator, cancelled
+vague-opus-2        1       31   0.151  5/7 wrong: separator, cancelled
+vague-opus-3        1       29   0.154  5/7 wrong: separator, cancelled
+brief-sonnet-1      1       31   0.100  7/7
+brief-sonnet-2      1       33   0.097  7/7
+brief-sonnet-3      1       33   0.098  7/7
+brief-opus-1        1       36   0.172  7/7
+brief-opus-2        1       36   0.169  7/7
+brief-opus-3        1       39   0.181  7/7
+```
+
+## Điều rút ra
+
+- **Brief quan trọng hơn model.** Sáu lần dùng prompt mơ hồ đều sai đúng hai chỗ, với cả Sonnet lẫn Opus: dấu phân cách
+  và đơn huỷ. Đó không phải lỗi code. Đó là hai điều chỉ kế toán biết. Đổi sang model đắt gấp đôi không giúp gì; thêm
+  vài dòng brief thì đúng cả sáu lần, và Sonnet chỉ tốn thêm khoảng 2 xu.
+- **Với việc nhỏ như thế này, đủ chu trình là quá tay.** Chín lần chạy tốn $0,62; một phiên Sonnet với brief tốt tốn
+  $0,10 và đạt cùng bảy phép kiểm: **rẻ hơn khoảng sáu lần**. Lý do: mỗi phiên mới phải đọc lại plan và code. Sáu phiên
+  làm bước gửi tổng cộng khoảng 540 nghìn token đầu vào, một phiên brief khoảng 54–77 nghìn. Chia bước đáng tiền khi diff
+  quá to để đọc một lần, hoặc khi việc không vừa một phiên.
+- **Phỏng vấn thì đáng.** $0,08 và 16 giây để biết hai điều mà mọi prompt mơ hồ đều đoán sai. Với việc nhỏ, cách nên thử:
+  phỏng vấn, chép câu trả lời vào một brief, rồi giao cho **một** phiên.
+- **Đọc phần cuối của báo cáo.** Cả sáu lần mơ hồ đều **tự nói ra** hai chỗ nó đoán ("the file is comma-separated…",
+  "cancelled orders are included"). Người chỉ đọc "all tests pass" sẽ bỏ lỡ.
+- **Test xanh không có nghĩa là đúng yêu cầu.** Mọi lần chạy đều qua test của chính nó, kể cả sáu lần sai yêu cầu.
+- **Không ai mở Excel.** Cả mười hai phiên đơn đều nhắc rằng chưa mở, hoặc cần có người mở thử. Việc đó vẫn là của bạn.
+
+### So với câu chuyện soạn sẵn
+
+| | Soạn sẵn | Ghi thật |
+| --- | --- | --- |
+| Lượt gọi model | 64, giả định | 58 |
+| Token | $1,99, giả định | $0,62 |
+| Bước hỏng | Bước 2, hai lần, rồi tắt test | Không bước nào |
+| Lỗi công thức và UTF-8 | Lộ ra ở review và khi mở Excel | Được nêu ngay từ phỏng vấn |
+
+Vậy học cách bắt agent ăn gian có thừa không? Không: mười mấy lần chạy trên một việc dễ không chứng minh điều đó không
+xảy ra. Nhưng nó cho thấy lớp phòng thủ nên **vừa với rủi ro của việc**: ở đây là một brief tốt, đọc diff, và mở thử file.
+
+Điều chưa đo: **số phút của bạn**. Bản ghi chỉ có thời gian máy chạy (31–39 giây cho một phiên có brief). Phần đọc diff
+và thử file bạn phải tự bấm giờ (Lab 8.1).
+
+## Tự ghi một phiên
+
+`record.sh` chạy một prompt với đúng các cờ đã dùng ở đây. Nó gọi model thật, nên **tốn tiền hoặc hạn mức của gói**; trần
+là $1,50 mỗi lần. Hãy chạy trong một bản sao, không phải repo thật:
+
+```bash
+cp -r ~/elab/labs/agents/worked-example/app /tmp/try && cd /tmp/try
+git init -q && git add -A && git commit -qm start
+R=~/elab/labs/agents/recorded-session
+$R/record.sh /tmp/run.jsonl claude-sonnet-5-6 medium $R/prompts/brief.txt
+python3 $R/accept.py /tmp/try
+```
+
+Kết quả của bạn sẽ khác đôi chút: cùng prompt, mỗi lần chạy viết code khác nhau.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Sáu lần chạy với prompt mơ hồ đều sai cùng hai chỗ. Cách sửa nào rẻ nhất?"
+  options={[
+    'Chuyển từ Sonnet 5.6 sang Opus 5.6 cho loại việc này',
+    'Viết hai điều đó vào brief, hoặc để agent hỏi trước',
+    'Thêm một phiên review bằng model mạnh hơn ở cuối',
+  ]}
+  answer={1}
+>
+Opus cũng sai đúng hai chỗ đó. Thông tin không có trong code thì không model nào đọc ra được; brief thêm khoảng 2 xu.
+</Quiz>
+
+<Quiz
+  q="Vì sao đi đủ chu trình ở đây đắt hơn khoảng sáu lần mà không cho kết quả tốt hơn?"
+  options={[
+    'Vì chế độ headless tính giá token cao hơn chế độ thường',
+    'Vì Sonnet phải sửa lại nhiều lần ở các bước giữa của plan',
+    'Vì việc quá nhỏ: mỗi phiên mới lại đọc plan và code từ đầu',
+  ]}
+  answer={2}
+>
+Không bước nào phải sửa. Chi phí nằm ở phần đọc lại của mỗi phiên, cộng với hai chặng Opus ở đầu và cuối.
+</Quiz>
+
+<Quiz
+  q="Mọi lần chạy đều báo test xanh, nhưng sáu lần sai yêu cầu. Điều gì giải thích?"
+  options={[
+    'Test do agent viết kiểm đúng điều agent đã đoán',
+    'Agent đã tắt những test đang đỏ trước khi báo cáo',
+    'Lệnh test chỉ chạy một phần các file test trong repo',
+  ]}
+  answer={0}
+>
+Test của agent mã hoá luôn phỏng đoán của nó. Không test nào bị tắt ở đây; thứ thiếu là yêu cầu, không phải test.
+</Quiz>

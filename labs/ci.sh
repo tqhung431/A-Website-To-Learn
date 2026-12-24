@@ -131,12 +131,15 @@ ai)
 agents)
 	for d in agents/[0-9][0-9]-*/; do check "${d%/}"; done
 	# The worked example has no starter: only check that its story still plays out as told.
-	if make -s -C agents/worked-example test >"$LOG" 2>&1; then
-		echo "agents/worked-example                  story ok"
-	else
-		fails=$((fails + 1))
-		cat "$LOG"
-	fi
+	# Same for the recorded runs: the code they wrote must still score as the lesson says.
+	for d in agents/worked-example agents/recorded-session; do
+		if make -s -C "$d" test >"$LOG" 2>&1; then
+			printf '%-38s ok\n' "$d"
+		else
+			fails=$((fails + 1))
+			cat "$LOG"
+		fi
+	done
 	;;
 concurrency-c)
 	# make (the default) builds with ThreadSanitizer: a data race fails the lab.

@@ -7,7 +7,7 @@ task, a task brief that gives the agent a check to run, the plan / check / corre
 guard that reads the diff before you trust the summary, what a session costs with the prompt cache,
 routing tasks to models, permission rules, and measuring your own work.
 
-Nothing calls a model. Scripted fakes stand in for the LLM, so the labs run offline, cost nothing
+Nothing calls a model (except `recorded-session/record.sh`, if you choose to run it). Scripted fakes stand in for the LLM, so the labs run offline, cost nothing
 and print the same thing every time. Prices are the Claude API list prices of December 2026
 (`prices.py`); check https://platform.claude.com/docs/en/about-claude/pricing before you rely on them.
 The lessons themselves are on the website (in Vietnamese):
@@ -25,6 +25,7 @@ The lessons themselves are on the website (in Vietnamese):
 | `07-permissions/` | 7.1 | Allow / ask / deny rules, compound shell commands, actions suggested by untrusted content |
 | `08-worklog/` | 8.1 | Measure two weeks of agent tasks: minutes saved, dollars per merged change, perception gap |
 | `worked-example/` | – | Not an exercise: one feature from request to merge, replayed with real diffs and tests (`make replay`) |
+| `recorded-session/` | – | The same feature done by real Claude Code runs: prompts, cleaned transcripts, resulting code (`make report`) |
 
 ## Workflow
 

@@ -1,0 +1,10 @@
+1. They check payments by hand in Excel. No import, no template.
+2. No dates for now: all orders, once a week.
+3. Leave cancelled orders out.
+4. Any logged-in user.
+5. CSV, no new dependency. Their Excel uses Vietnamese regional settings, so the separator is ";".
+6. id;customer;status;total, in English, as in the code. VAT: ignore.
+7. A few thousand.
+Your defaults are fine.
+Now write PLAN.md: goal, scope (touch only orders/ and tests/), the check command (python3 -m unittest discover -s tests -t .),
+then small unchecked steps, each with the test that proves it. Only PLAN.md, no code yet.

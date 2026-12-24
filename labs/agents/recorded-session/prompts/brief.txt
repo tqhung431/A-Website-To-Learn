@@ -1,0 +1,6 @@
+Goal: accounting downloads all orders except cancelled ones as CSV and opens them in Excel (Vietnamese regional settings).
+Context: orders/web.py handles requests, orders/store.py holds the data. Customer names are typed in by customers.
+Details: GET /orders/export.csv, any logged-in user. Columns id;customer;status;total, separator ";". Link to it on the orders page.
+Scope: only orders/ and tests/. No new dependency.
+Done when: python3 -m unittest discover -s tests -t . passes, with tests for: login needed, a cancelled order, a ";" in a name,
+a Vietnamese name, and no orders at all (header only). Show me the output of the last run.

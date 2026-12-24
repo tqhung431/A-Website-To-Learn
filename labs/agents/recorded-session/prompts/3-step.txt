@@ -1,0 +1,2 @@
+Read PLAN.md. Do the first unchecked step only, test first.
+Done when the check command passes: show me its output. Then tick the step and stop.

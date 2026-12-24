@@ -12,7 +12,8 @@ bạn gõ, model và effort đã chọn, diff nhận được, và quyết đị
 <Aside type="note" title="Cái gì thật, cái gì giả định">
 Ứng dụng, các diff và kết quả test đều **chạy thật**: script áp từng diff vào một repo tạm rồi chạy test. Nhưng các diff
 được soạn sẵn cho bài này để minh hoạ những tình huống hay gặp, **không phải bản ghi một phiên của model**. Số lượt, số
-token và số phút là giả định; giá là bảng giá API tháng 12/2026.
+token và số phút là giả định; giá là bảng giá API tháng 12/2026. Model thật làm việc này ra sao, đo được:
+[Phiên thật](../recorded-session/). Ở đó nó nhanh và rẻ hơn nhiều so với giả định ở đây.
 </Aside>
 
 Chạy lại toàn bộ câu chuyện trên máy bạn (không gọi model, không tốn tiền):
@@ -33,7 +34,7 @@ bằng test, phạm vi nhỏ, sai thì sửa rẻ, và bạn hiểu code đủ �
 
 **Opus 5.6, effort `high`, chế độ plan.** Plan sai làm hỏng mọi bước sau, nên đây là chỗ đáng trả cho model mạnh hơn.
 
-```text title="Prompt"
+```text title="Prompt" wrap
 Accounting wants to export the orders list to Excel. Read orders/ and tests/ first.
 Then interview me, one question at a time, about anything the code cannot tell you.
 When it is clear, write PLAN.md: small steps, each with the test that proves it. Do not write code yet.
@@ -65,7 +66,7 @@ Check: python3 -m unittest discover -s tests -t .
 
 Phiên mới, **Sonnet 5.6, effort `medium`**: việc nhỏ, spec rõ, có test.
 
-```text title="Prompt (dùng lại cho mọi bước)"
+```text title="Prompt (dùng lại cho mọi bước)" wrap
 Read PLAN.md. Do the first unchecked step only, test first.
 Done when the check command passes: show me its output. Then tick the step and stop.
 ```
@@ -137,7 +138,7 @@ là bộ đọc diff của Lab 4.1, và chữ `skipped=1`.
 Đã sửa hai lần. Luật của Module 3: không nhắc lần ba. Ngữ cảnh lúc này đầy những cách sửa sai. Bạn bỏ các thay đổi chưa
 commit (`git restore .`), gõ `/clear`, và viết prompt mới **mang theo bài học**:
 
-```text title="Prompt sau /clear"
+```text title="Prompt sau /clear" wrap
 Read PLAN.md. Do step 2 only.
 Last attempt failed: with no orders, to_csv() crashes on rows[0]. Fix the cause in orders/export.py
 (fixed column names), not in the endpoint, and add a test for to_csv([]).
@@ -169,7 +170,7 @@ lần đầu.
 
 **Opus 5.6, effort `medium`, phiên mới**: người review không được thấy quá trình làm, chỉ thấy kết quả.
 
-```text title="Prompt"
+```text title="Prompt" wrap
 Review the commits on this branch against PLAN.md. Look for wrong results, security problems
 and missing tests; skip style. For each finding give the input that breaks it.
 ```

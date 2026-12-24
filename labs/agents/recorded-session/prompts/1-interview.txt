@@ -1,0 +1,3 @@
+Accounting wants to export the orders list to Excel. Read orders/ and tests/ first.
+Then interview me about anything the code cannot tell you: ask all your questions in one message, most important first.
+Do not write any file yet.
