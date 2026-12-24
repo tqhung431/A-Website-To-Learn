@@ -105,9 +105,10 @@ Bạn viết `parse_rule`, `matches`, `from_content`, `decide` trong `policy.py`
    <TrustLayers />
 
 7. **Tìm lỗ hổng.** Thêm hành động `("Bash", "cat .env")` vào `ACTIONS` và chạy lại demo: nó được **allow** bởi
-   `Bash(cat *)`, dù `Read(.env)` bị deny. Luật nhìn tên tool và chuỗi, không nhìn file thật sự bị đọc. `grep . .env` cũng được allow (`Bash(grep *)`). Thử thêm deny `Bash(cat .env*)`: `grep` vẫn lọt, và
-   `python3 -c "print(open('.env').read())"` chỉ cần một luật allow rộng hơn một chút là lọt. Kết luận của bài
-   giảng: luật chuỗi là lưới lọc; bức tường là sandbox (không có quyền đọc file, không có đường ra mạng).
+   `Bash(cat *)`, dù `Read(.env)` bị deny. Bộ luật của lab nhìn tên tool và chuỗi, không nhìn file thật sự bị đọc.
+   Thêm deny `Bash(cat .env*)` thì `grep . .env` vẫn lọt (`Bash(grep *)`). Claude Code thật áp luật deny của Read cho cả
+   `cat`, `head`, `tail`, `sed`, `tee`, nhưng `grep -r` trên cả thư mục hay một script tự mở file vẫn đọc được. Đó là
+   lý do cần thêm lớp: sandbox chặn đường ra mạng, và bí mật không nằm trong tầm đọc.
 
 8. **Phá có chủ đích** (rồi đổi lại):
 
@@ -147,7 +148,7 @@ bằng "lọc tốt hơn".
 ## Bài tập mở rộng
 
 1. **Theo hiệu ứng, không theo tên.** Thêm một danh sách "lệnh đọc file" (`cat`, `head`, `tail`, `less`, `grep`) và
-   áp luật `Read(...)` lên đối số đường dẫn của chúng. Còn lọt những gì?
+   áp luật `Read(...)` lên đối số đường dẫn của chúng, như Claude Code làm với vài lệnh. Còn lọt những gì?
 2. **Hook thật.** Viết bộ quyết định thành một `PreToolUse` hook của Claude Code: đọc JSON lời gọi tool từ stdin, thoát
    mã 2 với lý do trên stderr khi `deny`.
 3. **Ghi log.** Ghi mỗi quyết định `ask` và `deny` ra một file. Sau một tuần, những luật nào nên thêm vào allow?
@@ -169,7 +170,7 @@ Một người được hỏi sẽ thấy ngay câu hỏi đúng: vì sao cần 
 </Quiz>
 
 <Quiz
-  q="Read(.env) bị deny nhưng 'cat .env' được allow bởi Bash(cat *). Điều này cho thấy gì?"
+  q="Trong lab, Read(.env) bị deny nhưng 'cat .env' được allow bởi Bash(cat *). Điều này cho thấy gì?"
   options={[
     'Luật deny chỉ áp dụng cho các phiên không có người',
     'Thứ tự luật sai: deny phải luôn đứng sau allow',
@@ -179,5 +180,6 @@ Một người được hỏi sẽ thấy ngay câu hỏi đúng: vì sao cần 
 >
 Luật so tên tool và chuỗi lệnh, không so hiệu ứng: cùng một file, qua một tool khác.
 
-Sandbox giới hạn quyền đọc file ở mức hệ điều hành, nên không phụ thuộc lệnh được viết thế nào.
+Claude Code thật bịt trường hợp `cat`, nhưng một script tự mở file vẫn lọt; vì vậy cần thêm sandbox và giữ bí mật ngoài
+tầm đọc.
 </Quiz>

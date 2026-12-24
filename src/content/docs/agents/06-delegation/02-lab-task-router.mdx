@@ -90,12 +90,12 @@ mọi kết quả trong một request không cache.
      one Opus agent, one long context   $  2.71      60 min
      Opus lead + 40 Opus workers        $  1.79      10 min
      Opus lead + 40 Haiku workers       $  0.21      10 min
-   3 pages: one agent $0.131, lead + 3 Opus workers $0.262
+   3 pages: one agent $0.131, lead + 3 Opus workers $0.262, lead + 3 Haiku workers $0.109
    ```
 
    Đọc từng dòng:
 
-   - **Tìm chỗ dùng: Haiku.** Mọi model đều đạt trên 95 %, nên giá quyết định.
+   - **Tìm chỗ dùng: Haiku.** Mọi model đều đạt từ 95 % trở lên, nên giá quyết định.
    - **Đổi tên nhiều file: Sonnet**, không phải Haiku dù Haiku rẻ hơn 20 lần: Haiku chỉ đạt 60 %, dưới ngưỡng.
    - **Bug trong code lạ: Fable 5.2**, model *đắt nhất*, vì mỗi lần thử hỏng tốn thêm 15 phút người đọc ($15) — nhiều hơn
      hẳn tiền token của bất kỳ setup nào.
@@ -105,7 +105,8 @@ mọi kết quả trong một request không cache.
    <ModelLadder />
 
    Phần fan-out: 40 trang độc lập, Haiku làm worker rẻ hơn một agent Opus **13 lần** và nhanh hơn 6 lần. Với 3 trang,
-   lead + worker đắt **gấp đôi**: chi phí cố định của mỗi worker (ghi prompt, đọc kết quả ở lead) không được bù.
+   worker **Opus** đắt **gấp đôi** một agent: chi phí cố định (ghi prompt cho worker, lead đọc kết quả) không được bù.
+   Worker Haiku thì vừa đủ rẻ hơn, vì token của nó rẻ hơn 40 lần, với điều kiện nó làm việc này đúng như Opus.
 
    <Fanout />
 

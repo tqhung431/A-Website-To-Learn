@@ -51,7 +51,9 @@ Stop hook cho typecheck, trong `.claude/settings.json`:
 }
 ```
 
-Output lỗi được đẩy sang stderr vì đó là thứ được gửi lại cho agent làm lý do nó chưa được dừng.
+Output lỗi được đẩy sang stderr vì đó là thứ được gửi lại cho agent làm lý do nó chưa được dừng. Có một giới hạn để
+không kẹt mãi: sau tám lần chặn liên tiếp mà agent không gọi tool nào, Claude Code vẫn cho lượt kết thúc. Vì vậy CI vẫn
+là chốt cuối.
 
 <TrustLayers />
 
@@ -114,7 +116,7 @@ bỏ sót (một nút không hiện, một trang trắng). Dùng nó cho thay đ
 1. Mọi task tuần này kết thúc bằng: *"show me the command you ran and its output"*.
 2. Đọc phần test của diff **trước** phần code, mỗi lần.
 3. Nếu repo có typecheck hay lint nhanh, thêm một Stop hook như trên. Thử bằng cách cố ý tạo một lỗi kiểu rồi hỏi agent
-   một câu bất kỳ: nó không được dừng cho tới khi sửa xong.
+   một câu bất kỳ: nó sẽ bị đưa trở lại để sửa.
 
 ## Tự kiểm tra
 

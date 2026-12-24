@@ -21,4 +21,5 @@ print(f"  Opus lead + {N} Opus workers        ${fan_o:6.2f}   {wall_minutes(N, m
 print(f"  Opus lead + {N} Haiku workers       ${fan_h:6.2f}   {wall_minutes(N, minutes_per_item=1.5, parallel=8, lead_minutes=3):5.0f} min")
 few = single_agent_cost("claude-opus-5-6", 3, base=15_000, **job)
 few_f = fanout_cost("claude-opus-5-6", "claude-opus-5-6", 3, lead_base=15_000, worker_base=8_000, lead_out=2_000, **job)
-print(f"3 pages: one agent ${few:.3f}, lead + 3 Opus workers ${few_f:.3f}")
+few_h = fanout_cost("claude-opus-5-6", "claude-haiku-5-5", 3, lead_base=15_000, worker_base=8_000, lead_out=2_000, **job)
+print(f"3 pages: one agent ${few:.3f}, lead + 3 Opus workers ${few_f:.3f}, lead + 3 Haiku workers ${few_h:.3f}")

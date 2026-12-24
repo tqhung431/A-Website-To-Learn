@@ -26,12 +26,19 @@ không chứng minh AI làm chậm mọi người trong mọi bối cảnh, và 
 phải con số −19 %, mà là **khoảng cách 39 điểm giữa cảm giác và thực tế**. Những thứ METR nêu là có góp phần: repo
 lớn, chất lượng yêu cầu cao, người làm đã rất quen code, và thời gian chờ, nhắc, đọc, sửa output của model.
 
+**Cập nhật 2/2026.** METR lặp lại thí nghiệm từ tháng 8/2025 với công cụ mới hơn, và
+[công bố](https://metr.org/blog/2026-02-24-uplift-update/) rằng dữ liệu mới **không còn đáng tin để ra một con số**: ngày càng nhiều lập
+trình viên từ chối làm việc không có AI, hoặc không nộp những task họ không muốn làm tay, nên mẫu bị lệch. Với nhóm người
+cũ, ước lượng thô nghiêng về phía **nhanh hơn khoảng 18 %**, nhưng khoảng tin cậy rất rộng (từ nhanh hơn 38 % tới chậm
+hơn 9 %), và METR cho rằng mức lợi thật có thể cao hơn. Vậy đừng dùng con số −19 % của đầu 2025 để kết luận về công cụ
+hôm nay, theo cả hai chiều. Thứ còn nguyên giá trị là: phải đo.
+
 ## AI khuếch đại hệ thống sẵn có
 
 Báo cáo [DORA 2025](https://dora.dev/dora-report-2025/) (khoảng 5 000 người làm phần mềm, khoảng 90 % đã dùng AI trong
 công việc) đưa ra một kết luận gọn: AI là **bộ khuếch đại**. Đội có nền tảng tốt (test tự động, thay đổi nhỏ, review
-nhanh, nền tảng nội bộ tốt) được lợi; đội có quy trình yếu thì thấy những điểm yếu đó lớn hơn: nhiều thay đổi hơn,
-không ổn định hơn. Đó cũng là lý do các module trước nói nhiều về test, diff nhỏ và review hơn là về prompt.
+nhanh, nền tảng nội bộ tốt) được lợi; đội có quy trình yếu thì thấy những điểm yếu đó lớn hơn. Tính chung, dùng
+nhiều AI đi cùng với **giao được nhiều hơn** nhưng cũng **kém ổn định hơn**. Đó cũng là lý do các module trước nói nhiều về test, diff nhỏ và review hơn là về prompt.
 
 ## Đo bằng một nhật ký đơn giản
 

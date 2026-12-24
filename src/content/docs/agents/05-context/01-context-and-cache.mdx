@@ -45,7 +45,7 @@ trước, phần đó được đọc từ cache với khoảng 1/10 giá (1/20 
 <AlgoCard name="Prompt cache: điều cần nhớ" gist="Cache khớp theo tiền tố, gắn với từng model, và hết hạn nếu bạn để quá lâu giữa hai request."
   facts={[
     ['Khớp tiền tố', 'Đổi một byte ở đầu (một tool mới, sửa system prompt) thì mọi thứ phía sau thành không cache.'],
-    ['Thời gian sống', 'API key: 5 phút từ request cuối (đọc cũng làm mới). Gói thuê bao Claude Code: khoảng 1 giờ.'],
+    ['Thời gian sống', 'API key: 5 phút từ request cuối (đọc cũng làm mới). Gói thuê bao Claude Code: khoảng 1 giờ, riêng subagent 5 phút.'],
     ['Gắn với model', 'Đổi model giữa phiên thì cache của model cũ không dùng được.'],
     ['Hoà vốn', 'Cache 5 phút: hai request là hoà vốn (1,25 + 0,1 so với 2). Cache 1 giờ: cần ít nhất ba.'],
   ]} />

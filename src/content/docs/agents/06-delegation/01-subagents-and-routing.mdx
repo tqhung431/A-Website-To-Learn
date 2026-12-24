@@ -44,7 +44,9 @@ nghiên cứu, và những việc mà các agent cần chung ngữ cảnh hay ph
 
 Lab 6.1 tính đúng hình trên: kiểm 40 trang tài liệu (mỗi trang đọc 6 000 token, trả về 400 token), một agent Opus làm
 lần lượt tốn **$2,71** và 60 phút; một lead Opus chia cho 40 worker Haiku 5.5, 8 cái song song, tốn **$0,21** và khoảng
-10 phút. Nhưng với chỉ 3 trang, chính cách đó đắt gấp đôi một agent: chi phí khởi động mỗi worker không được bù.
+10 phút. Nhưng phần lớn khoản lợi đó đến từ **giá của Haiku**: với worker cũng là Opus, 40 trang
+tốn $1,79, và với chỉ 3 trang thì đắt **gấp đôi** một agent ($0,26 so với $0,13), vì chi phí khởi động mỗi worker không
+được bù. Phép tính cũng giả định Haiku làm đúng việc này như Opus; hãy đo điều đó trước.
 
 <AlgoCard name="Giao một phần việc cho subagent" gist="Subagent không thấy cuộc hội thoại của bạn. Lệnh giao việc là brief duy nhất nó có."
   facts={[
@@ -106,6 +108,9 @@ for file in $(cat files.txt); do
     --max-turns 20
 done
 ```
+
+`--bare` bỏ qua CLAUDE.md, hook, skill và MCP để mỗi lần chạy nhẹ và giống nhau, nên mọi điều agent cần phải nằm trong
+prompt; chế độ này cần API key, không dùng đăng nhập của gói thuê bao.
 
 Lời khuyên đi kèm trong tài liệu: **chạy thử trên ba file trước**, xem cái gì hỏng, sửa prompt, rồi mới chạy phần còn lại.
 
