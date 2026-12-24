@@ -4,6 +4,7 @@
  * a data race even when the count comes out right. Only the main thread calls CHECK.
  */
 #include <pthread.h>
+#include <sched.h>
 #include <stdint.h>
 #include <time.h>
 
@@ -111,6 +112,7 @@ TEST(seqlock_in_one_thread)
 struct seq_test {
 	struct seqpair p;
 	atomic_int writer_done;
+	atomic_int reading; /* readers that have done their first read */
 	pthread_barrier_t start; /* 3 readers + the writer start together */
 };
 
@@ -124,6 +126,8 @@ static void *seq_writer(void *arg)
 {
 	struct seq_test *st = arg;
 	pthread_barrier_wait(&st->start);
+	while (atomic_load(&st->reading) < 3) /* a slow machine may not have run them yet */
+		sched_yield();
 	for (long i = 1; i <= 200000; i++)
 		seq_write(&st->p, i, -i);
 	atomic_store(&st->writer_done, 1);
@@ -138,7 +142,8 @@ static void *seq_reader(void *arg)
 	while (!atomic_load(&r->st->writer_done)) {
 		long x, y;
 		r->retries += seq_read(&r->st->p, &x, &y);
-		r->reads++;
+		if (r->reads++ == 0)
+			atomic_fetch_add(&r->st->reading, 1);
 		if (x + y != 0)
 			r->torn++;
 		if (x < last)
@@ -157,6 +162,7 @@ TEST(seqlock_readers_never_see_a_torn_pair)
 
 	seq_init(&st.p);
 	atomic_store(&st.writer_done, 0);
+	atomic_store(&st.reading, 0);
 	pthread_barrier_init(&st.start, NULL, 4);
 	for (int i = 0; i < 3; i++) {
 		r[i].st = &st;

@@ -80,6 +80,7 @@ fn seqlock_readers_never_see_a_torn_pair() {
     deadline(60, || {
         let p = SeqPair::new();
         let writer_done = AtomicBool::new(false);
+        let reading = AtomicU64::new(0); // readers that have done their first read
         let start = Barrier::new(4); // 3 readers + the writer start together
         let seen = thread::scope(|sc| {
             let readers: Vec<_> = (0..3)
@@ -89,6 +90,9 @@ fn seqlock_readers_never_see_a_torn_pair() {
                         let (mut reads, mut torn, mut backwards, mut last) = (0u64, 0u64, 0u64, 0);
                         while !writer_done.load(SeqCst) {
                             let ((x, y), _) = p.read();
+                            if reads == 0 {
+                                reading.fetch_add(1, SeqCst);
+                            }
                             reads += 1;
                             torn += u64::from(x + y != 0);
                             backwards += u64::from(x < last);
@@ -99,6 +103,11 @@ fn seqlock_readers_never_see_a_torn_pair() {
                 })
                 .collect();
             start.wait();
+            // A slow machine may not have run the readers yet. Bounded, in case one panicked.
+            let t0 = std::time::Instant::now();
+            while reading.load(SeqCst) < 3 && t0.elapsed() < Duration::from_secs(5) {
+                thread::yield_now();
+            }
             for i in 1..=200_000 {
                 p.write(i, -i);
             }

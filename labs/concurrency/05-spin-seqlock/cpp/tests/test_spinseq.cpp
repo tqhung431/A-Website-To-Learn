@@ -77,6 +77,7 @@ TEST(seqlock_readers_never_see_a_torn_pair)
 {
 	SeqPair p;
 	std::atomic<bool> writer_done{ false };
+	std::atomic<int> reading{ 0 }; // readers that have done their first read
 	pthread_barrier_t start; // 3 readers + the writer start together
 	pthread_barrier_init(&start, nullptr, 4);
 	struct Seen {
@@ -90,7 +91,8 @@ TEST(seqlock_readers_never_see_a_torn_pair)
 			pthread_barrier_wait(&start);
 			while (!writer_done) {
 				auto [x, y] = p.read();
-				seen[i].reads++;
+				if (seen[i].reads++ == 0)
+					reading++;
 				seen[i].torn += x + y != 0;
 				seen[i].backwards += x < last;
 				last = x;
@@ -98,6 +100,8 @@ TEST(seqlock_readers_never_see_a_torn_pair)
 		});
 	std::thread writer([&] {
 		pthread_barrier_wait(&start);
+		while (reading < 3) // a slow machine may not have run them yet
+			std::this_thread::yield();
 		for (long i = 1; i <= 200000; i++)
 			p.write(i, -i);
 		writer_done = true;
