@@ -26,6 +26,10 @@ const PAGES = [
   'concurrency/02-condvar/02-lab-blocking-queue/', // break-it table, troubleshooting
   'concurrency/06-lock-free/01-cas-and-aba/', // ABA diagram, MPMC code
   'concurrency/08-capstone/02-lab-cache/', // troubleshooting table
+  'agents/',
+  'agents/01-models-cost/01-tokens-models-effort/', // price table, model ladder diagram
+  'agents/04-verification/02-lab-diff-guard/', // diff block, break-it table
+  'agents/07-safety/02-lab-permissions/', // permission replay output
   'english/today/', // daily phrase, speech tools
   'english/library/',
   'chinese/',

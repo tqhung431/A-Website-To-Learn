@@ -1,0 +1,180 @@
+---
+title: "Lab 0.1: Tự viết vòng lặp agent"
+description: Viết vòng lặp model → tool → kết quả → model với một model giả phát lại kịch bản; trả lỗi của tool về cho model dưới dạng văn bản, cắt kết quả quá dài, tính tiền theo token, và bốn cách dừng — xong, hết lượt, hết tiền, kẹt trong vòng lặp.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Cơ bản
+  requires: ['Bài "Agent là gì, và khi nào nên dùng"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import AgentLoop from '../../../../components/diagrams/agents/AgentLoop.astro';
+
+## Mục tiêu
+
+- Thấy một agent chỉ là một vòng lặp ngắn: không có phép màu nào giữa model và tool.
+- Viết bốn điều kiện dừng mà mọi harness cần, và hiểu mỗi cái chặn kiểu thất bại nào.
+- Tính tiền một phiên từ số token, như hoá đơn API thật.
+
+## Lý thuyết cần biết
+
+Đọc bài "Agent là gì". Các file cho sẵn:
+
+- `fake.py`: `Reply` (một câu trả lời của model: văn bản, có thể kèm một lời gọi tool, và số token vào / ra) và
+  `ScriptedModel`, phát lại một danh sách `Reply` theo thứ tự. `repo_tools(files)` cho ba tool trên một repo nằm trong
+  dict: `read_file`, `edit_file`, `run_tests`.
+- `scripts.py`: ba kịch bản. `fix_the_bug` là một phiên tốt (đọc, chạy test để thấy lỗi, sửa, chạy lại, báo cáo).
+  `stuck` chạy mãi một lệnh test hỏng. `wanders` đọc file mãi không dừng.
+
+Giao diện bạn viết (`agent.py`):
+
+```python
+call_tool(tools, name, args) -> str      # kết quả, hoặc "error: ..." — không bao giờ ném lỗi ra ngoài
+run_agent(task, model, tools, *, price, max_turns=10, budget=None) -> Result
+# Result: status ("done" | "max_turns" | "budget" | "stuck"), answer, turns, cost, messages
+```
+
+`request_cost` đã viết sẵn: `(input_tokens × giá vào + output_tokens × giá ra) / 1 000 000`.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/agents/00-agent-loop
+   make
+   ```
+
+   ```text
+   NotImplementedError: run_agent
+   ...
+   FAILED (errors=8)
+   ```
+
+2. **Chạy một tool.** `call_tool` trả về chuỗi trong mọi trường hợp. Tool không tồn tại: `"error: unknown tool NAME"`.
+   Tool ném lỗi: `"error: KeyError: 'x.py'"` (tên kiểu lỗi, hai chấm, thông điệp). Kết quả dài hơn
+   `MAX_RESULT_CHARS`: giữ phần đầu, thêm `"\n[... cut N characters]"`. Lỗi là **thông tin cho model**: nhìn thấy
+   "file không tồn tại", nó sẽ thử đường khác; một exception làm sập cả phiên.
+
+3. **Vòng lặp.** Theo đúng thứ tự trong docstring: kiểm tra số lượt *trước* khi gọi model, cộng tiền *ngay sau* khi gọi,
+   kiểm tra ngân sách, rồi mới xem model muốn dừng hay gọi tool. Mỗi lượt thêm một tin nhắn `assistant`; mỗi lời gọi
+   tool thêm một tin nhắn `tool`.
+
+4. **Phát hiện kẹt.** Đếm số lần liên tiếp cùng một lời gọi: cùng tên tool **và** cùng đối số. Tới `REPEAT_LIMIT`
+   (3) thì dừng với `"stuck"`, không chạy lời gọi đó. Đọc ba file khác nhau không phải kẹt.
+
+5. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   == fix the bug: done after 5 turns, $0.0179
+     model: Đọc code trước.  -> read_file(path='calc.py')
+     tool:  def add(a, b):
+     model: Chạy test để thấy lỗi.  -> run_tests()
+     tool:  FAILED test_add: assert add(2, 3) == 5 (got -1)
+     model: add trừ thay vì cộng. Sửa.  -> edit_file(path='calc.py', old='a - b', new='a + b')
+     tool:  edited calc.py
+     model: Chạy lại test.  -> run_tests()
+     tool:  1 passed
+     model: Xong: add dùng phép trừ; đã đổi thành phép cộng, test_add qua (1 passed).
+
+   == stuck: stuck after 3 turns, $0.0081
+     ...
+   == wanders: max_turns after 6 turns, $0.0660
+     ...
+     model: Đọc thêm.  -> read_file(path='nope.py')
+     tool:  error: KeyError: 'nope.py'
+   ```
+
+   Phiên tốt có đúng hình dạng bạn sẽ thấy ở một agent thật: **khám phá** (đọc), **tái hiện** lỗi (chạy test và thấy
+   đỏ), **sửa**, **kiểm chứng** (chạy lại và thấy xanh), **báo cáo kèm bằng chứng** ("1 passed"). Phiên `wanders` đắt
+   gấp gần bốn lần phiên tốt mà không làm được gì: mỗi lượt gửi lại ngữ cảnh dài hơn lượt trước (3 000 rồi 3 900 rồi
+   4 800 token…). Không có `max_turns` thì nó chạy tới khi kịch bản hết.
+
+   <AgentLoop />
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ `try/except` trong `call_tool` | `test_result_and_errors` và `test_max_turns` lỗi `KeyError`: một file không tồn tại làm sập cả phiên, thay vì để model thấy lỗi và thử đường khác |
+   | Không cắt kết quả dài | `test_long_result_is_cut` hỏng. Ở agent thật, một lệnh in 5 MB log sẽ đi vào ngữ cảnh và được gửi lại ở *mọi* lượt sau |
+   | So lời gọi chỉ bằng tên tool, bỏ đối số | `test_different_args_are_not_a_repeat` và `test_max_turns` hỏng: đọc ba file khác nhau bị coi là "kẹt" |
+   | Bỏ kiểm tra lặp | `test_stuck` hỏng: phiên kẹt chạy đủ 10 lượt thay vì dừng ở lượt 3 |
+   | Kiểm tra ngân sách bằng tiền *trước* lượt này | `test_budget` hỏng: dừng ở lượt 4 thay vì 3, tức là luôn vượt ngân sách thêm một lượt |
+
+</Steps>
+
+<Aside type="note" title="Harness thật làm thêm những gì">
+Claude Code và các agent khác có cùng vòng lặp, cộng thêm: quyền hạn trước mỗi tool (Module 7), nén ngữ cảnh khi gần
+đầy (Module 5), subagent (Module 6), và chế độ chạy không người trông với `--max-turns` và `--max-budget-usd`, đúng hai
+giới hạn bạn vừa viết. Khi tự viết agent bằng API, Anthropic khuyên bắt đầu bằng lời gọi API trực tiếp thay vì một
+framework, vì "những giả định sai về thứ nằm bên dưới là nguồn lỗi thường gặp".
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 9 test.
+- Bạn giải thích được vì sao lượt thứ sáu của `wanders` đắt hơn lượt đầu, dù model làm cùng một việc.
+- Bạn chỉ ra được dòng nào trong `run_agent` ngăn một agent "kẹt" đốt hết ngân sách.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `RuntimeError: the script ran out of replies` | Vòng lặp gọi model thêm một lần sau khi model đã trả lời không kèm tool | Dừng với `"done"` ngay khi `reply.tool is None` |
+| `test_max_turns`: `('max_turns', 7, 7)` thay vì `6` | Kiểm tra `turns > max_turns` thay vì `>=` | So sánh trước khi gọi model: `if res.turns >= max_turns` |
+| `test_fix_the_bug`: danh sách vai trò sai | Quên thêm tin nhắn `tool`, hoặc thêm cả khi model đã xong | Mỗi lời gọi tool: một tin nhắn `assistant` rồi một tin nhắn `tool` |
+| `test_model_sees_the_tool_results` hỏng | Model không thấy kết quả tool ở lượt sau | Thêm kết quả vào `messages` *trước* lần gọi `model.step` tiếp theo |
+
+## Bài tập mở rộng
+
+1. **Cảnh báo sớm.** Khi chi phí vượt 80 % ngân sách, thêm một tin nhắn vào ngữ cảnh: "còn ít ngân sách, hãy kết
+   thúc gọn". Viết một kịch bản cho thấy model "nghe" lời nhắc đó.
+2. **Kẹt kiểu A–B–A–B.** Model xen kẽ hai lời gọi giống nhau (`run_tests`, `read_file`, `run_tests`, `read_file`…).
+   Phát hiện của bạn có bắt được không? Sửa để bắt chu kỳ độ dài 2.
+3. **Gọi model thật.** Nếu có API key, thay `ScriptedModel` bằng một lời gọi Messages API với tool use, giữ nguyên
+   `run_agent`. Phần nào trong code của bạn cần đổi?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Tool read_file ném KeyError vì file không tồn tại. Harness nên làm gì?"
+  options={[
+    'Dừng phiên và báo lỗi cho người dùng ngay lập tức',
+    'Thử lại cùng lời gọi đó vài lần trước khi bỏ cuộc',
+    'Trả lỗi về cho model như kết quả tool',
+  ]}
+  answer={2}
+>
+Trả lỗi về cho model như kết quả tool (`"error: KeyError: 'x.py'"`): model thấy file không có và có thể tìm đúng tên.
+
+Thử lại cùng lời gọi chỉ cho cùng lỗi. Dừng phiên thì phí mọi việc đã làm.
+</Quiz>
+
+<Quiz
+  q="Vì sao phiên 'wanders' tốn $0,066 cho 6 lượt, còn phiên 'fix the bug' chỉ $0,018 cho 5 lượt?"
+  options={[
+    'Vì mỗi lượt gửi lại ngữ cảnh dài hơn',
+    'Vì đọc file là tool đắt nhất trong ba tool',
+    'Vì model in ra nhiều token hơn ở mỗi lượt đọc',
+  ]}
+  answer={0}
+>
+Vì mỗi lượt gửi lại ngữ cảnh dài hơn: kịch bản `wanders` có số token vào tăng từ 3 000 lên 7 500, và tiền vào chiếm
+gần hết hoá đơn.
+
+Tool không tốn tiền model; thứ tốn tiền là token vào, và token vào là cả lịch sử.
+</Quiz>

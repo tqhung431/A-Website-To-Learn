@@ -1,0 +1,183 @@
+---
+title: "Lab 6.1: Bộ định tuyến — model nào cho việc nào, và khi nào chia cho nhiều agent"
+description: Từ bảng tỉ lệ đạt và token đo được theo loại việc, chọn model + effort có chi phí trên một kết quả được nhận thấp nhất, tính cả phút người đọc; từ chối giao khi không setup nào đạt ngưỡng; tính tiền và thời gian của một agent làm lần lượt so với một lead chia cho nhiều worker.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: ['Bài "Chia việc cho nhiều agent"', 'Lab 1.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import ModelLadder from '../../../../components/diagrams/agents/ModelLadder.astro';
+import Fanout from '../../../../components/diagrams/agents/Fanout.astro';
+
+## Mục tiêu
+
+- Biến câu hỏi "dùng model nào?" thành một phép tính có dữ liệu, cho **từng loại việc**.
+- Thấy thời gian đọc của người thường quyết định lựa chọn nhiều hơn giá token.
+- Biết khi nào một lead + nhiều worker rẻ hơn một agent, và khi nào đắt hơn.
+
+## Lý thuyết cần biết
+
+Đọc bài "Chia việc cho nhiều agent". `table.py` (cho sẵn, số liệu giả lập nhưng có hình dạng của eval thật) cho mỗi
+loại việc: số phút một người đọc một lần thử, và với mỗi setup `(model, effort)`: tỉ lệ lần thử được nhận và token
+của một lần thử.
+
+```python
+"bug in unfamiliar code": {"review": 15, "runs": {
+    ("claude-opus-5-6", "low"):   (0.70, 200_000, 12_000),
+    ("claude-fable-5-2", "high"): (0.95, 250_000, 25_000),
+    ...
+}},
+```
+
+Công thức của Lab 1.1, áp dụng cho từng setup:
+
+```text
+chi phí trên một kết quả được nhận = (tiền token một lần thử + phút đọc / 60 × lương giờ) / tỉ lệ đạt
+```
+
+Với fan-out (Lab dùng cache như Lab 5.1): worker đầu ghi `worker_base` vào cache, các worker sau đọc nó; lead đọc
+mọi kết quả trong một request không cache.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/agents/06-task-router
+   make
+   ```
+
+   ```text
+   NotImplementedError: fanout_cost
+   ...
+   FAILED (errors=8)
+   ```
+
+2. **`expected_cost` và `route`.** Bỏ các setup dưới `min_success`, chọn cái rẻ nhất; hoà thì giữ cái liệt kê trước
+   (trong bảng, setup rẻ hơn được liệt kê trước). Không cái nào đạt: `(None, math.inf)`.
+
+3. **`single_agent_cost`.** Một agent làm n mục trong một hội thoại: request i có prompt
+   `base + i × (per_item + out_per_item) + per_item`, đọc prompt trước từ cache, ghi phần mới.
+
+4. **`fanout_cost` và `wall_minutes`.** Theo docstring. Số vòng là `ceil(n / parallel)`: 40 mục, 8 song song là 5 vòng;
+   41 mục là 6.
+
+5. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   category                  setup (success >= 70%)          $ per accepted
+   find usages               haiku-5-5 low                             1.06
+   rename across files       sonnet-5-6 medium                         5.53
+   bug in unfamiliar code    fable-5-2 high                           18.95
+   feature from a spec       opus-5-6 medium                          25.00
+   design a migration plan   fable-5-2 high                           37.41
+   design plan at 90% bar      no setup qualifies: plan it yourself, or split the task
+   
+   40 pages to check:
+     one Opus agent, one long context   $  2.71      60 min
+     Opus lead + 40 Opus workers        $  1.79      10 min
+     Opus lead + 40 Haiku workers       $  0.21      10 min
+   3 pages: one agent $0.131, lead + 3 Opus workers $0.262
+   ```
+
+   Đọc từng dòng:
+
+   - **Tìm chỗ dùng: Haiku.** Mọi model đều đạt trên 95 %, nên giá quyết định.
+   - **Đổi tên nhiều file: Sonnet**, không phải Haiku dù Haiku rẻ hơn 20 lần: Haiku chỉ đạt 60 %, dưới ngưỡng.
+   - **Bug trong code lạ: Fable 5.2**, model *đắt nhất*, vì mỗi lần thử hỏng tốn thêm 15 phút người đọc ($15) — nhiều hơn
+     hẳn tiền token của bất kỳ setup nào.
+   - **Tính năng từ spec: Opus 5.6** thắng Fable 5.2: tỉ lệ đạt gần bằng (0,90 so với 0,92), giá token bằng một nửa.
+   - **Ngưỡng 90 % cho lên plan migration: không setup nào đạt**, và bộ định tuyến nói đúng điều đó.
+
+   <ModelLadder />
+
+   Phần fan-out: 40 trang độc lập, Haiku làm worker rẻ hơn một agent Opus **13 lần** và nhanh hơn 6 lần. Với 3 trang,
+   lead + worker đắt **gấp đôi**: chi phí cố định của mỗi worker (ghi prompt, đọc kết quả ở lead) không được bù.
+
+   <Fanout />
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bỏ thời gian đọc của người khỏi `expected_cost` | `test_expected_cost`, `test_routes` và `test_bar` hỏng: đổi tên đi Haiku, bug đi Opus effort thấp, tính năng đi Sonnet — chọn theo giá token mà bỏ qua người phải đọc lại mỗi lần hỏng |
+   | Bỏ ngưỡng `min_success` | `test_bar` hỏng: plan migration ở ngưỡng 90 % được giao cho Fable 5.2 với 85 %, thay vì "không giao" |
+   | Hoà thì lấy setup sau (`<=` thay vì `<`) | `test_tie_goes_to_the_first_setup` hỏng: hoà giữa effort thấp và cao thì chọn cao |
+   | Worker không đọc cache (`read = 0`) | `test_fanout` hỏng; demo: 40 worker Opus thành $3,28, đắt hơn một agent |
+   | Agent đơn không dùng cache | `test_single` hỏng; demo: một agent thành $23,65 và fan-out có vẻ thắng 13 lần — một so sánh không công bằng |
+   | `n // parallel` thay vì làm tròn lên | `test_wall` hỏng: 41 mục được báo 5 vòng thay vì 6 |
+
+</Steps>
+
+<Aside type="caution" title="Bảng của bạn, không phải bảng này">
+Số liệu trong `table.py` là giả lập. Cách làm thì thật: chạy 10–20 task thật cho mỗi loại việc với hai ba setup, ghi
+lại được nhận hay không và bạn đọc mất bao lâu. Lab 8.1 cho một nhật ký làm việc để bắt đầu.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 8 test.
+- Bạn giải thích được vì sao model đắt nhất thắng ở loại "bug trong code lạ".
+- Bạn tìm được, bằng cách đổi tham số trong `demo.py`, số trang nhỏ nhất mà lead + worker Haiku rẻ hơn một agent Opus.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ZeroDivisionError` trong `test_expected_cost` | Chia cho tỉ lệ đạt bằng 0 | `if p <= 0: return math.inf` |
+| `test_fanout`: `4.8e-05 != 0.0082` | Quên request của lead: nó đọc mọi kết quả | Cộng `request_cost(lead, lead_base + n * out_per_item, lead_out)` |
+| `test_bar`, `test_review_time_changes_the_answer`: Sonnet thay vì Haiku | Bỏ cả setup đạt *đúng* ngưỡng (`p <= min_success`): Haiku 60 % ở ngưỡng 0,6 bị loại | `if p < min_success: continue` (ngưỡng là "ít nhất") |
+
+## Bài tập mở rộng
+
+1. **Lương giờ khác.** Với `hourly_rate=0` (thời gian của bạn không tính), bảng định tuyến đổi thế nào? Với 200 $/giờ?
+2. **Batch.** Thêm lựa chọn chạy worker qua Batch API (giảm 50 %, nhưng có thể mất tới 24 giờ). Với việc nào trong
+   demo thì đáng?
+3. **Chuỗi model.** Thử "Haiku trước, hỏng thì Opus" cho loại "rename": chi phí kỳ vọng là
+   `c_haiku + (1 − p_haiku) × c_opus`, cộng thêm cache ghi lại ở bậc hai. So với Sonnet một mình.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Vì sao bộ định tuyến chọn Fable 5.2 cho 'bug trong code lạ' dù nó đắt nhất?"
+  options={[
+    'Mỗi lần thử hỏng tốn 15 phút đọc, nhiều hơn tiền token',
+    'Vì Fable 5.2 dùng ít token hơn Opus cho mọi loại việc',
+    'Vì ngưỡng 70 % loại hết mọi model khác khỏi danh sách',
+  ]}
+  answer={0}
+>
+Mỗi lần thử hỏng tốn 15 phút người đọc ($15 ở 60 $/giờ), nhiều hơn tiền token; tỉ lệ đạt 95 % so với 85 % của Opus
+high nên số lần đọc ít hơn hẳn.
+
+Opus effort thấp (70 %) vẫn đạt ngưỡng; nó chỉ không rẻ nhất.
+</Quiz>
+
+<Quiz
+  q="Kiểm 3 trang docs, lead + 3 worker Opus tốn $0,262, một agent tốn $0,131. Vì sao?"
+  options={[
+    'Vì worker Opus đắt hơn một agent Opus cho mỗi token',
+    'Vì 3 worker phải chạy lần lượt chứ không song song',
+    'Chi phí cố định của worker và lead không được bù',
+  ]}
+  answer={2}
+>
+Chi phí cố định (ghi prompt cho worker đầu, request đọc kết quả của lead) không được bù khi chỉ có 3 mục.
+
+Giá mỗi token như nhau; fan-out chỉ lời khi có nhiều phần độc lập.
+</Quiz>

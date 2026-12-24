@@ -1,0 +1,30 @@
+---
+// Module 6: the four current Claude models, their list prices (Dec 2026) and typical jobs in development.
+import Figure from '../Figure.astro';
+const M = [
+  { name: 'Fable 5.2', inp: 8, out: 40, use: 'việc khó nhất, chạy dài không cần bạn; đo trước khi dùng mặc định' },
+  { name: 'Opus 5.6', inp: 4, out: 20, use: 'mặc định cho code: bug khó, refactor nhiều file, lên plan' },
+  { name: 'Sonnet 5.6', inp: 2, out: 10, use: 'việc thường ngày có spec rõ, sửa theo mẫu có sẵn' },
+  { name: 'Haiku 5.5', inp: 0.1, out: 0.5, use: 'subagent việc đơn giản: tìm file, kiểm link, phân loại' },
+];
+const X0 = 110, SC = 140 / 40;
+---
+<Figure id="ag-models" w={720} h={236} minWidth={640}
+  title="Bốn model Claude hiện tại: giá và việc thường giao"
+  desc="Bốn hàng. Fable 5.2: 8 đô vào, 40 đô ra mỗi triệu token; cho việc khó nhất, chạy dài không cần bạn, nên đo trước khi dùng làm mặc định. Opus 5.6: 4 và 20 đô; mặc định cho code, bug khó, refactor nhiều file, lên plan. Sonnet 5.6: 2 và 10 đô; việc thường ngày có spec rõ, sửa theo mẫu có sẵn. Haiku 5.5: 0,10 và 0,50 đô; subagent làm việc đơn giản như tìm file, kiểm link, phân loại. Thanh ngang cho thấy giá token ra."
+  caption="Giá niêm yết của Claude API tháng 12/2026 ($ cho một triệu token, vào / ra); Haiku 5.5 có bậc giá cao hơn khi prompt trên 100 nghìn token. Việc giao chỉ là điểm xuất phát: con số đáng tin là chi phí trên một kết quả được nhận, đo trên task của chính bạn (Lab 6.1).">
+  <text class="t-sm t-muted" x="4" y="14">model</text>
+  <text class="t-sm t-muted" x={X0} y="14">$ ra / 1M token</text>
+  <text class="t-sm t-muted" x="330" y="14">thường giao cho</text>
+  {M.map((m, i) => {
+    const y = 30 + i * 48;
+    return (
+      <>
+        <text class="t-b" x="4" y={y + 18}>{m.name}</text>
+        <rect class={i === 1 ? 'bx-acc' : 'bx'} x={X0} y={y + 4} width={Math.max(3, m.out * SC)} height="20" rx="3" />
+        <text class="t-sm" x={X0 + Math.max(3, m.out * SC) + 6} y={y + 18}>${m.inp} / ${m.out}</text>
+        <text class="t-sm" x="330" y={y + 18}>{m.use}</text>
+      </>
+    );
+  })}
+</Figure>

@@ -1,0 +1,33 @@
+---
+// Module 3 / Lab 3.1: the cycle for one task.
+import Figure from '../Figure.astro';
+const S = [
+  { t: 'Khám phá', a: 'đọc code, hỏi', who: 'agent, chế độ plan' },
+  { t: 'Lên kế hoạch', a: 'các bước nhỏ', who: 'bạn duyệt plan' },
+  { t: 'Làm một bước', a: 'sửa code', who: 'agent' },
+  { t: 'Kiểm chứng', a: 'test, build, lint', who: 'máy chấm, không phải lời kể' },
+  { t: 'Commit', a: 'một bước = một commit', who: 'bạn đọc diff' },
+];
+const W = 130, G = 15;
+const x = (i: number) => 4 + i * (W + G);
+---
+<Figure id="ag-cycle" w={720} h={270} minWidth={640}
+  title="Chu trình cho một task: khám phá, lên kế hoạch, làm, kiểm chứng, commit"
+  desc="Năm hộp từ trái sang phải. Khám phá: agent đọc code và hỏi, ở chế độ plan. Lên kế hoạch: chia thành các bước nhỏ, bạn duyệt plan. Làm một bước: agent sửa code. Kiểm chứng: test, build, lint; máy chấm, không phải lời kể của agent. Commit: mỗi bước một commit, bạn đọc diff. Từ kiểm chứng có mũi tên đỏ quay về làm một bước: đỏ thì sửa, tối đa hai lần. Nếu vẫn đỏ, mũi tên đứt quay về lên kế hoạch: xoá ngữ cảnh và viết prompt tốt hơn, kèm bài học. Nếu vẫn đỏ nữa: dừng và hỏi người. Từ commit, mũi tên quay về làm một bước cho bước tiếp theo."
+  caption="Vòng nhỏ (làm → kiểm chứng) chạy nhiều lần trong một task; vòng lớn (xoá ngữ cảnh, lên kế hoạch lại) là cách thoát khi vòng nhỏ không hội tụ. Lab 3.1 viết đúng các luật này.">
+  {S.map((s, i) => (
+    <>
+      <rect class={i === 3 ? 'bx-acc' : i === 4 ? 'bx-ok' : 'bx'} x={x(i)} y="70" width={W} height="76" rx="10" />
+      <text class="t-b t-mid" x={x(i) + W / 2} y="98">{s.t}</text>
+      <text class="t-sm t-mid" x={x(i) + W / 2} y="120">{s.a}</text>
+      <text class="t-sm t-muted t-mid" x={x(i) + W / 2} y="166">{s.who}</text>
+      {i < 4 && <line class="ln" x1={x(i) + W} y1="108" x2={x(i + 1) - 2} y2="108" marker-end="url(#ag-cycle-arr)" />}
+    </>
+  ))}
+  <path class="ln-bad" d={`M ${x(3) + 40} 70 C ${x(3) + 30} 36, ${x(2) + 90} 36, ${x(2) + 80} 68`} marker-end="url(#ag-cycle-arr-bad)" />
+  <text class="t-sm t-bad t-mid" x={x(3) - 8} y="30">đỏ: sửa (tối đa 2 lần)</text>
+  <path class="ln-ok" d={`M ${x(4) + 65} 146 L ${x(4) + 65} 190 L ${x(2) + 65} 190 L ${x(2) + 65} 148`} marker-end="url(#ag-cycle-arr-ok)" />
+  <text class="t-sm t-ok t-mid" x={x(3) + 65} y="206">xanh: bước tiếp theo</text>
+  <path class="ln-bad dash" d={`M ${x(3) + 30} 146 L ${x(3) + 30} 236 L ${x(1) + 65} 236 L ${x(1) + 65} 148`} marker-end="url(#ag-cycle-arr-bad)" />
+  <text class="t-sm t-bad" x={x(1) + 75} y="256">vẫn đỏ: /clear, viết prompt tốt hơn kèm bài học; đỏ nữa: dừng, hỏi người</text>
+</Figure>

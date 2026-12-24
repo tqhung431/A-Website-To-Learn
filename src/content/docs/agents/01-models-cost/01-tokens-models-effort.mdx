@@ -1,0 +1,162 @@
+---
+title: Token, model, effort — và chi phí trên một kết quả
+description: Hoá đơn của một request có năm dòng (vào, ghi cache, đọc cache, ra, batch); các model Claude hiện tại và giá; effort là núm vặn độ kỹ; chọn model trong Claude Code; vì sao phải tính chi phí trên một kết quả được nhận, kể cả thời gian bạn đọc.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import ModelLadder from '../../../../components/diagrams/agents/ModelLadder.astro';
+import CostPerTask from '../../../../components/diagrams/agents/CostPerTask.astro';
+
+## Token: đơn vị bạn trả tiền
+
+Model không đọc chữ mà đọc **token**, những mảnh vài ký tự ([AI nền tảng, Module 5](../../../ai/05-text/01-text-as-numbers/)
+giải thích vì sao). Với code và tiếng Anh, một token trung bình cỡ ba phần tư một từ; tiếng Việt có dấu thường tốn
+nhiều token hơn cho cùng một ý. Mọi thứ đi vào model đều là token: lời bạn gõ, CLAUDE.md, định nghĩa tool, nội dung
+file agent đọc, log test nó chạy. Mọi thứ model viết ra cũng vậy.
+
+Bạn không cần đếm chính xác. Bạn cần biết **ở đâu ra nhiều token**: một file 2 000 dòng là vài chục nghìn token; một
+lệnh test in hết log có thể là hàng trăm nghìn.
+
+## Hoá đơn của một request có năm dòng
+
+<AlgoCard name="Một request được tính tiền thế nào (Claude API)" gist="Token ra đắt gấp 5 lần token vào. Token đọc từ cache rẻ hơn 10–40 lần token vào thường."
+  facts={[
+    ['Vào, không cache', 'Giá vào × số token. Phần mới của prompt.'],
+    ['Ghi cache', '1,25 × giá vào (cache sống 5 phút) hoặc 2 × (1 giờ). Lần đầu một tiền tố được lưu.'],
+    ['Đọc cache', '≈ 0,1 × giá vào; 0,05 × trên Opus 5.6 và Sonnet 5.6; 0,025 × trên Fable 5.2. Phần lặp lại của prompt.'],
+    ['Ra', 'Giá ra × số token model viết, kể cả phần suy nghĩ.'],
+    ['Batch', 'Gửi qua Batch API, không cần trả lời ngay: giảm 50 % cả request.'],
+  ]} />
+
+Agent gửi lại cả lịch sử ở mỗi lượt, nên **cache là thứ làm agent đi được**: lượt thứ 20 đọc 19 lượt trước từ cache
+với giá chỉ bằng một phần nhỏ. Module 5 đo con số này trên một ngày làm việc.
+
+## Các model Claude hiện tại
+
+<ModelLadder />
+
+| Model | ID | Vào / ra ($ / 1M token) | Đọc cache |
+| --- | --- | --- | --- |
+| Claude Fable 5.2 | `claude-fable-5-2` | 8 / 40 | 0,20 |
+| Claude Opus 5.6 | `claude-opus-5-6` | 4 / 20 | 0,20 |
+| Claude Sonnet 5.6 | `claude-sonnet-5-6` | 2 / 10 | 0,10 |
+| Claude Haiku 5.5 | `claude-haiku-5-5` | 0,10 / 0,50 (prompt ≤ 100K token); 0,50 / 2,50 khi dài hơn | 0,01 |
+
+Cả bốn có cửa sổ ngữ cảnh 1 triệu token. Giá là bảng niêm yết tháng 12/2026; xem
+[trang giá](https://platform.claude.com/docs/en/about-claude/pricing) trước khi tính cho thật.
+
+Một ví dụ để có cảm giác: một request 20 000 token vào và 2 000 token ra, không cache, tốn **$0,24** trên Fable 5.2,
+**$0,12** trên Opus 5.6, **$0,06** trên Sonnet 5.6 và **$0,003** trên Haiku 5.5. Lab 1.1 in đúng bảng này.
+
+## Effort: núm vặn độ kỹ, trên cùng một model
+
+Các model hiện tại có mức **effort**: `low`, `medium`, `high`, `xhigh`, `max`. Effort cao hơn thì model nghĩ lâu hơn,
+kiểm tra nhiều trường hợp biên hơn, gọi nhiều tool hơn, và tốn nhiều token hơn. Trang
+[Best practices của Claude Code](https://code.claude.com/docs/en/best-practices) cho lời khuyên rất cụ thể:
+
+- **Tăng** (`/effort high` hoặc `xhigh`) khi làm đúng phụ thuộc vào các trường hợp dễ bỏ sót: bug trong code bạn không
+  viết, test chập chờn, đổi schema mà phải tìm mọi chỗ đọc dạng cũ.
+- **Giảm** (`/effort low`) khi bạn đang qua lại nhanh và tự xem từng kết quả: brainstorm, bản phác đầu tiên, đổi tên
+  qua vài file.
+- **`max`** để dành cho bài khó bạn muốn agent tự làm, ví dụ săn lỗ hổng bảo mật. Với việc thường, nó hay "nghĩ quá",
+  tốn hơn mà không chắc tốt hơn `high`.
+- Chỉ một câu hỏi khó giữa một phiên việc thường: viết `ultrathink` trong đúng prompt đó thay vì đổi mức effort.
+
+<Aside type="caution" title="&quot;Think hard&quot; không phải là núm vặn">
+Những câu như *think step by step*, *be thorough* chỉ là văn bản bình thường trong prompt. Chúng có thể nhích model
+một chút **trong** mức effort đang đặt, nhưng không nâng mức đó lên. Muốn model nghĩ kỹ hơn thì đổi effort.
+</Aside>
+
+### Chọn model trong Claude Code
+
+- `/model` đổi model của phiên; `/model fable` để dùng Fable 5.2. Theo tài liệu, Opus mặc định làm tốt phần lớn việc
+  code, còn Sonnet rẻ hơn cho việc thường ngày.
+- Một subagent làm việc đơn giản (gom các file import một module, kiểm link trong docs) nên đặt `model: haiku` trong
+  định nghĩa của nó. Module 6 viết một subagent như vậy.
+- Trước khi dựng một "thang" nhiều model (thử Haiku, hỏng thì Sonnet, hỏng nữa thì Opus), hướng dẫn tối ưu chi phí
+  của Anthropic khuyên **đo phương án đơn giản trước**: model mạnh nhất ở effort thấp. Model mới ở effort thấp thường
+  bằng hoặc hơn model cũ ở effort cao, và một model thì chỉ có một bộ cache (cache gắn với từng model).
+
+## Đơn vị đúng: chi phí trên một kết quả được nhận
+
+Câu hỏi kinh tế không phải "request này bao nhiêu tiền" mà là **"có được một thay đổi mình chấp nhận merge thì tốn bao
+nhiêu"**. Ba thứ vào phép tính:
+
+1. **Token của mỗi lần thử**, kể cả lần hỏng.
+2. **Số lần thử** trung bình để có một lần đạt: 1 / tỉ lệ đạt.
+3. **Thời gian của bạn** ở mỗi lần thử: viết yêu cầu, theo dõi, đọc diff. Lần hỏng cũng phải đọc mới biết là hỏng.
+
+```text
+                   token một lần thử  +  phút đọc × giá giờ của bạn / 60
+chi phí / kết quả = ─────────────────────────────────────────────────────
+                                       tỉ lệ đạt
+```
+
+<CostPerTask />
+
+Hình trên là kết quả của Lab 1.1 trên cùng một việc (sửa một test chập chờn), mười lần thử mỗi cách. Chỉ nhìn token,
+Haiku rẻ nhất: $0,28 cho một kết quả. Thêm 10 phút đọc mỗi lần thử (một kỹ sư ở mức $60 / giờ), Haiku đắt nhất,
+**$50**, vì 8 trên 10 lần phải bỏ; Fable 5.2 đắt nhất theo token lại rẻ nhất tính cả người. Con số ở đây là giả lập,
+nhưng hình dạng thì không: **token thường là phần nhỏ, thời gian của bạn là phần lớn**, nên tỉ lệ đạt quan trọng hơn
+giá token.
+
+<Aside type="note" title="Gói thuê bao và API key">
+Dùng Claude Code bằng gói thuê bao, bạn không trả theo token mà có hạn mức sử dụng; `/usage` cho biết phần nào tốn
+nhiều. Cách nghĩ vẫn y hệt: lần thử hỏng, ngữ cảnh phình to và cache hết hạn ăn vào hạn mức như ăn vào tiền. Một khác
+biệt cần nhớ: theo tài liệu, cache sống khoảng một giờ với gói thuê bao và năm phút với API key.
+</Aside>
+
+## Áp dụng tuần này
+
+1. Mở `/usage` (hoặc trang usage của Console nếu dùng API) sau một ngày làm việc. Ghi lại ba thứ tốn nhiều nhất.
+2. Chọn một loại việc lặp lại (viết test cho hàm có sẵn, đổi tên…). Làm hai lần với hai cấu hình khác nhau (ví dụ Opus
+   `low` và Sonnet `medium`), ghi tỉ lệ đạt và số phút bạn đọc. Đó là hàng đầu tiên của bảng định tuyến ở Module 6.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một request trên Opus 5.6: 5 000 token vào không cache, 100 000 token đọc từ cache, 3 000 token ra. Dòng nào tốn nhiều tiền nhất?"
+  options={[
+    'Đọc cache, vì 100 000 token là nhiều nhất',
+    'Token ra, dù chỉ có 3 000 token',
+    'Token vào không cache, vì không được giảm giá',
+  ]}
+  answer={1}
+>
+Token ra: 3 000 × $20 / 1M = $0,06, gấp ba mỗi dòng còn lại (vào không cache $0,02, đọc cache $0,02).
+
+Token ra đắt gấp 5 lần token vào, và trên Opus đọc cache rẻ hơn token vào 20 lần: số token nhiều nhất không phải dòng
+đắt nhất.
+</Quiz>
+
+<Quiz
+  q="Setup A: $0,05 token mỗi lần thử, đạt 2/10. Setup B: $0,50, đạt 9/10. Mỗi lần thử bạn đọc 10 phút ($60/giờ). Setup nào rẻ hơn cho một kết quả?"
+  options={[
+    'A, vì token rẻ hơn gấp mười lần so với B',
+    'B, khoảng $11,7 so với khoảng $50,3 của A',
+    'Bằng nhau, vì thời gian đọc là như nhau ở cả hai',
+  ]}
+  answer={1}
+>
+B: (0,50 + 10) / 0,9 ≈ $11,7 cho một kết quả; A: (0,05 + 10) / 0,2 ≈ $50,3.
+
+Thời gian đọc giống nhau *mỗi lần thử*, nhưng A cần trung bình 5 lần thử, B chỉ 1,1 lần.
+</Quiz>
+
+<Quiz
+  q="Bạn đang brainstorm tên cho một module, đọc từng gợi ý và trả lời ngay. Nên đặt effort thế nào?"
+  options={[
+    'max, để có những cái tên hay nhất có thể ngay từ đầu',
+    'high, vì đặt tên là việc khó và khó sửa về sau',
+    'low, vì bạn tự xem từng kết quả',
+  ]}
+  answer={2}
+>
+`low`: bạn đang lái từng bước, nên phần suy nghĩ thêm của model gần như không đổi được gì ngoài thời gian chờ.
+
+Effort cao đáng tiền khi model phải tự tìm những trường hợp bạn không kịp xem.
+</Quiz>

@@ -1,0 +1,189 @@
+---
+title: "Lab 3.1: Vòng lặp theo plan — thử, kiểm, sửa, xoá ngữ cảnh, leo thang"
+description: Đi qua một plan nhiều bước với một agent giả; mỗi bước thử rồi kiểm; đỏ thì sửa tối đa hai lần, rồi xoá ngữ cảnh và thử lại với bài học; vẫn đỏ thì dừng và giao cho người; không bao giờ commit hay đi tiếp khi bước còn đỏ; so token của một phiên dài với một phiên mỗi bước.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Trung bình
+  requires: ['Bài "Chu trình cho một task"', 'Lab 0.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import TaskCycle from '../../../../components/diagrams/agents/TaskCycle.astro';
+
+## Mục tiêu
+
+- Viết các luật lái phiên ở bài giảng thành code: hai lần sửa, một lần làm lại sạch, rồi leo thang.
+- Thấy hai bảo đảm quan trọng nhất của chu trình: **không commit bước đỏ**, **không đi tiếp khi bước còn đỏ**.
+- Đo bằng token cái giá của việc mang theo lịch sử.
+
+## Lý thuyết cần biết
+
+Đọc bài "Chu trình cho một task". Agent giả (`fake.py`, cho sẵn): `ScriptedAgent(script)` với `script` là
+`{tên bước: [True, False, ...]}`, các kết quả lần lượt của các lần thử. `attempt(step, context)` trả về
+`(ok, error, tokens)`; mỗi lần thử gửi lại cả ngữ cảnh nên tốn `BASE_TOKENS + PER_MESSAGE × len(context)` token.
+
+Ngữ cảnh là một danh sách chuỗi, bắt đầu bằng `[brief]`. Khi đi qua các bước nó nhận thêm `"STEP: done"`, lỗi của các
+lần thử hỏng, và sau một lần xoá: `[brief, "done: a, b", "lesson: ..."]`, đúng hình dạng của một prompt mới có tiến độ
+và bài học.
+
+```python
+run_plan(brief, steps, agent, *, max_fixes=2, fresh_per_step=False) -> Report
+# Report: status ("done" | "escalate"), stuck_on, commits, log, tokens, attempts
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/agents/03-plan-loop
+   make
+   ```
+
+   ```text
+   NotImplementedError: run_plan
+   ...
+   FAILED (errors=7)
+   ```
+
+2. **Một bước xanh.** Thử, cộng token, ghi `"STEP: ok -> commit"`, thêm `"STEP: done"` vào ngữ cảnh.
+
+3. **Đỏ: sửa.** Chưa đủ `max_fixes` lần sửa cho bước này thì ghi `"STEP: FAIL -> correction N"`, thêm lỗi vào ngữ
+   cảnh, thử lại. Đây là "nhắc agent": ngữ cảnh dài thêm, lần thử sau đắt hơn.
+
+4. **Vẫn đỏ: xoá ngữ cảnh, một lần.** Thay ngữ cảnh bằng `[brief, tiến độ, "lesson: " + lỗi]` và thử thêm đúng một
+   lần. Hỏng nữa thì ghi `"STEP: FAIL -> escalate"` và **dừng cả plan**: bước sau thường phụ thuộc bước này, và một
+   người cần nhìn vào.
+
+5. **Một phiên mỗi bước.** Với `fresh_per_step=True`, mỗi bước bắt đầu từ `[brief, "done: ..."]` thay vì ngữ cảnh dài:
+   chính là `PLAN.md` cộng "Notes for the next session" ở bài giảng.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   == one long session
+     schema: ok -> commit
+     writer: FAIL -> correction 1
+     writer: ok -> commit
+     endpoint: FAIL -> correction 1
+     endpoint: FAIL -> correction 2
+     endpoint: FAIL -> clear
+     endpoint: ok -> commit
+     button: ok -> commit
+     docs: ok -> commit
+     done: 5 commits, 9 attempts, 171,000 input tokens
+   
+   == fresh session per step
+     schema: ok -> commit
+     writer: FAIL -> correction 1
+     writer: ok -> commit
+     endpoint: FAIL -> correction 1
+     endpoint: FAIL -> correction 2
+     endpoint: FAIL -> clear
+     endpoint: ok -> commit
+     button: ok -> commit
+     docs: ok -> commit
+     done: 5 commits, 9 attempts, 141,000 input tokens
+   
+   == the endpoint step never passes
+     schema: ok -> commit
+     writer: FAIL -> correction 1
+     writer: ok -> commit
+     endpoint: FAIL -> correction 1
+     endpoint: FAIL -> correction 2
+     endpoint: FAIL -> clear
+     endpoint: FAIL -> escalate
+     escalate on 'endpoint' after 2 commits: schema, writer
+   ```
+
+   Cùng một agent, cùng các kết quả thử, cùng 5 commit; một phiên mỗi bước tốn **141 000** token vào thay vì
+   **171 000**, ít hơn khoảng 18 %, chỉ vì không mang lịch sử của các bước đã xong. Kịch bản cuối cho thấy điều quan
+   trọng hơn tiền: bước `endpoint` không bao giờ xanh, và vòng lặp **dừng lại với hai commit tốt**, thay vì commit một
+   bước đỏ hay làm tiếp `button` trên một endpoint hỏng.
+
+   <TaskCycle />
+
+7. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Khi "xoá", chỉ thêm bài học vào cuối ngữ cảnh cũ | `test_clear_after_max_fixes` và `test_context_contents` hỏng: lần thử sau "xoá" vẫn mang theo hai lỗi cũ (5 tin nhắn thay vì 3) |
+   | `fixes <= max_fixes` | 4 test hỏng: sửa tới lần thứ ba trước khi xoá, đúng điều tài liệu Claude Code khuyên không làm |
+   | Khi leo thang, `break` thay vì `return` | `test_escalate_stops_the_plan` hỏng: bước `b` vẫn được làm và commit sau một bước `a` đỏ |
+   | Không thêm lỗi vào ngữ cảnh khi sửa | `test_corrections_then_ok` hỏng: agent được "nhắc" mà không được biết vì sao hỏng |
+   | Bỏ qua `fresh_per_step` | `test_fresh_per_step` và `test_context_contents` hỏng |
+
+</Steps>
+
+<Aside type="note" title="Còn cache thì sao?">
+Lab này đếm token vào, chưa tính cache. Với cache, phần lặp lại của một phiên dài rẻ hơn nhiều, nên khoảng cách 18 %
+về tiền sẽ nhỏ hơn. Nhưng hai thứ không đổi: ngữ cảnh dài làm model kém tập trung hơn, và lỗi cũ vẫn nằm đó để model
+đọc lại. Lab 5.1 tính tiền có cache.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 7 test.
+- Bạn chỉ ra được dòng nào trong code bảo đảm không bao giờ có commit cho một bước đỏ.
+- Bạn giải thích được vì sao "escalate" dừng cả plan thay vì bỏ qua bước đó.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `RuntimeError: no scripted outcome left for step 'a'` | Thử nhiều hơn kịch bản cho phép, thường do sửa quá `max_fixes` lần | So `fixes < max_fixes` trước khi sửa tiếp |
+| `test_context_contents`: `['brief', "lesson: ..."]`, thiếu `'done: a'` | Khi xoá, quên dòng tiến độ: prompt mới không biết bước nào đã xong | `[brief, "done: " + ", ".join(commits), "lesson: " + error]`, `"done: -"` khi chưa có |
+| `test_max_fixes_zero` hỏng | Với `max_fixes=0` vẫn ghi một lần `correction` | Kiểm `fixes < max_fixes` *trước* khi tăng `fixes` |
+| `test_escalate_stops_the_plan`: `RuntimeError: no scripted outcome left` | Không nhớ là đã xoá ở bước này, nên xoá và thử lại mãi | Một cờ `cleared` cho mỗi bước; lần hỏng sau khi xoá là leo thang |
+
+## Bài tập mở rộng
+
+1. **Chia nhỏ thay vì leo thang.** Khi một bước leo thang, tách nó thành hai bước con (`endpoint-empty`,
+   `endpoint-auth`) rồi thử lại. Viết kịch bản để cách này cứu được kịch bản "the endpoint step never passes".
+2. **Ngân sách cho cả plan.** Thêm `budget_tokens`: vượt thì dừng với `"budget"` sau bước đang làm, không bao giờ giữa
+   chừng một bước.
+3. **Nối với Lab 0.1.** Thay `ScriptedAgent.attempt` bằng một lần chạy `run_agent` của Lab 0.1 với `max_turns` nhỏ, và
+   `ok` là kết quả của `run_tests`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Sau khi xoá ngữ cảnh, prompt mới chứa ba thứ. Đó là gì?"
+  options={[
+    'Brief, toàn bộ lỗi của các lần trước, và cả code đã sửa',
+    'Brief, tiến độ (các bước đã xong), và bài học từ lỗi',
+    'Chỉ brief, để agent bắt đầu lại hoàn toàn từ đầu',
+  ]}
+  answer={1}
+>
+Brief, tiến độ và một bài học ngắn: đủ để không lặp lại sai lầm, không mang theo những lần thử hỏng.
+
+Chỉ brief thì agent có thể đi lại đúng đường cũ; toàn bộ lỗi cũ thì không còn là "xoá".
+</Quiz>
+
+<Quiz
+  q="Bước 3 trong 5 bước leo thang. Vì sao vòng lặp không làm tiếp bước 4?"
+  options={[
+    'Vì bước 4 thường dựa trên bước 3, mà bước 3 đang đỏ',
+    'Vì agent đã hết token cho cả plan sau ba lần thử',
+    'Vì quy ước là mỗi plan chỉ được leo thang một lần',
+  ]}
+  answer={0}
+>
+Vì bước sau thường dựa trên bước trước: làm nút bấm cho một endpoint hỏng tạo ra thêm việc phải gỡ.
+
+Dừng với hai commit tốt và một câu hỏi rõ ràng cho người là kết quả tốt, không phải thất bại.
+</Quiz>

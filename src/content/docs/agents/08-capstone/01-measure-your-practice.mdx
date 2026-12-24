@@ -1,0 +1,147 @@
+---
+title: Đo cách bạn dùng agent — và viết playbook của chính bạn
+description: "Cảm giác nhanh hơn không phải là nhanh hơn — nghiên cứu METR 2025; DORA 2025 — AI khuếch đại hệ thống sẵn có; đo bằng nhật ký: ước lượng trước, phút của bạn, tiền, có merge không; nhìn dữ liệu trước khi tin số trung bình (Hamel Husain); từ số liệu tới một playbook một trang cho đội."
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import CostPerTask from '../../../../components/diagrams/agents/CostPerTask.astro';
+
+## Cảm giác nhanh hơn không phải là nhanh hơn
+
+Tháng 7/2025, METR công bố một thử nghiệm ngẫu nhiên có đối chứng
+([Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/)):
+16 lập trình viên có kinh nghiệm, 246 issue thật trên chính các repo lớn họ đã đóng góp nhiều năm; mỗi issue được
+chia ngẫu nhiên vào nhóm được dùng AI hay không. Kết quả:
+
+- Trước khi làm, họ dự đoán AI giúp họ **nhanh hơn 24 %**.
+- Sau khi làm, họ tin AI đã giúp họ **nhanh hơn 20 %**.
+- Đo thực tế: với AI họ **chậm hơn 19 %**.
+
+Công cụ chủ yếu là Cursor với Claude 3.5/3.7 Sonnet, tức là những model của đầu năm 2025; METR cũng nói rõ kết quả
+không chứng minh AI làm chậm mọi người trong mọi bối cảnh, và model đã tiến bộ nhiều kể từ đó. Bài học bền vững không
+phải con số −19 %, mà là **khoảng cách 39 điểm giữa cảm giác và thực tế**. Những thứ METR nêu là có góp phần: repo
+lớn, chất lượng yêu cầu cao, người làm đã rất quen code, và thời gian chờ, nhắc, đọc, sửa output của model.
+
+## AI khuếch đại hệ thống sẵn có
+
+Báo cáo [DORA 2025](https://dora.dev/dora-report-2025/) (khoảng 5 000 người làm phần mềm, khoảng 90 % đã dùng AI trong
+công việc) đưa ra một kết luận gọn: AI là **bộ khuếch đại**. Đội có nền tảng tốt (test tự động, thay đổi nhỏ, review
+nhanh, nền tảng nội bộ tốt) được lợi; đội có quy trình yếu thì thấy những điểm yếu đó lớn hơn: nhiều thay đổi hơn,
+không ổn định hơn. Đó cũng là lý do các module trước nói nhiều về test, diff nhỏ và review hơn là về prompt.
+
+## Đo bằng một nhật ký đơn giản
+
+Bạn không cần một nghiên cứu ngẫu nhiên để biết agent giúp **bạn** ở đâu. Một nhật ký với sáu cột, ghi trong hai tuần:
+
+<AlgoCard name="Nhật ký task với agent" gist="Ghi ước lượng TRƯỚC khi bắt đầu. Ghi sau thì nó sẽ tự khớp với cảm giác."
+  facts={[
+    ['Loại việc', 'Test, boilerplate, bug trong code lạ, refactor code của mình, chỉnh UI...'],
+    ['Setup', 'Model và effort.'],
+    ['Ước lượng', 'Bạn tự làm thì mất bao lâu, ghi trước khi bắt đầu.'],
+    ['Phút của bạn', 'Viết brief, theo dõi, nhắc, đọc diff, sửa lại: mọi phút bạn bỏ ra.'],
+    ['Tiền', 'Từ /usage hay hoá đơn API.'],
+    ['Merge?', 'Có hay bỏ. Bỏ thì toàn bộ phút của bạn là mất.'],
+  ]} />
+
+Thêm một cột **"cảm giác nhanh hơn?"** để thấy khoảng cách METR ở chính mình. Lab 8.1 phân tích một nhật ký như vậy:
+trên 22 task, 82 % *cảm giác* nhanh hơn, 64 % *thật sự* nhanh hơn. Ở loại "bug trong code lạ", cả 5 task đều cảm giác
+nhanh hơn, chỉ 2 thật sự nhanh hơn; cả loại mất 105 phút so với tự làm. Trong khi đó "refactor code của mình" tiết
+kiệm 175 phút: agent giỏi nhất ở chỗ **bạn** hiểu rõ nhất, vì bạn viết được brief tốt và đọc diff nhanh.
+
+<CostPerTask />
+
+## Nhìn dữ liệu trước khi tin số trung bình
+
+Hamel Husain, người viết nhiều nhất về eval cho sản phẩm dùng LLM
+([Your AI Product Needs Evals](https://hamel.dev/blog/posts/evals/)), nhắc đi nhắc lại một việc: **đọc từng trường hợp**
+trước khi tính chỉ số. Cùng điều đó áp dụng cho nhật ký của bạn:
+
+- Một loại việc "chậm hơn" thường là vài task rất tệ. Đọc lại chúng: brief thiếu gì, agent đi sai ở bước nào, bạn mất
+  thời gian ở khâu nào?
+- Gom các lỗi thành vài nhóm (brief mơ hồ, không có phép kiểm tra, code lạ, việc quá to). Mỗi nhóm có một cách sửa ở
+  các module trước.
+- Đổi một thứ (setup, cách viết brief, chia nhỏ), đo lại hai tuần.
+
+## Từ số liệu tới playbook
+
+Kết quả của cả track là một trang, cho bạn và cho đội:
+
+```markdown
+# Agent playbook — <team>
+
+## Route
+| Task type | Setup | Check | Notes |
+| find usages, link checks | haiku-5-5 subagent, low | — | read-only tools |
+| tests for existing code | sonnet-5-6 | pytest -q | review the asserts first |
+| bug in code we know | opus-5-6 high | failing test first | max 2 corrections, then /clear |
+| bug in unfamiliar code | by hand + agent for search | — | merged 4/5 but 105 min slower |
+| design / migration plan | fable-5-2, plan mode | human review | never auto-run |
+
+## Always
+- Brief: goal, context, constraints, done-when (Module 2). One task per session; /clear between.
+- Show the command and its output. Read the test diff first.
+- deny: .env, secrets/, git push, .github/. Sandbox on.
+
+## Measure
+- Log every task for two weeks per quarter. Revisit this page after.
+```
+
+Karpathy gọi điều này là **thanh trượt tự chủ**: không phải "dùng AI hay không", mà là cho từng loại việc, giao bao
+nhiêu tự chủ và giữ bao nhiêu kiểm soát. Playbook là vị trí của thanh trượt cho đội bạn **hôm nay**. Model thay đổi
+mỗi vài tháng; khi đó, đo lại và dời thanh trượt.
+
+<Aside type="tip" title="Track này trong một câu">
+Chọn việc hợp với agent, giao bằng một brief có phép kiểm tra, chọn model rẻ nhất đạt chất lượng cho việc đó, giữ ngữ
+cảnh gọn, đọc diff, chặn bằng luật chứ không bằng lời dặn, và đo xem nó có thật sự giúp không.
+</Aside>
+
+## Áp dụng tuần này
+
+1. Bắt đầu nhật ký hôm nay, kể cả cột ước lượng trước và cột cảm giác.
+2. Sau hai tuần, chạy Lab 8.1 trên nhật ký thật của bạn (đổi `log.py`).
+3. Viết bản đầu của playbook một trang và đưa cho một đồng nghiệp đọc.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bài học bền vững nhất của nghiên cứu METR 2025 là gì?"
+  options={[
+    'AI luôn làm lập trình viên có kinh nghiệm chậm hơn',
+    'Cảm giác nhanh hơn có thể khác xa đo thực tế',
+    'Chỉ nên dùng AI cho repo nhỏ và code mình chưa quen',
+  ]}
+  answer={1}
+>
+Khoảng cách giữa cảm giác (nhanh hơn 20 %) và đo thực tế (chậm hơn 19 %).
+
+METR nói rõ kết quả không khái quát cho mọi bối cảnh, và model đã đổi nhiều; vì vậy cần đo chính mình.
+</Quiz>
+
+<Quiz
+  q="Vì sao phải ghi ước lượng thời gian tự làm TRƯỚC khi bắt đầu task?"
+  options={[
+    'Vì agent cần biết ước lượng đó để tự chia nhỏ việc',
+    'Vì /usage chỉ ghi nhận các task đã có ước lượng',
+    'Ghi sau thì ước lượng sẽ tự khớp với cảm giác',
+  ]}
+  answer={2}
+>
+Ghi sau, ước lượng bị kéo về phía cảm giác ("chắc tự làm phải mất cả buổi"), và khoảng cách METR biến mất khỏi số
+liệu của bạn.
+</Quiz>
+
+<Quiz
+  q="Theo DORA 2025, đội nào được lợi nhiều nhất từ AI?"
+  options={[
+    'Đội đã có test tự động, thay đổi nhỏ, review nhanh',
+    'Đội dùng model mạnh nhất và nhiều agent song song nhất',
+    'Đội ít người, cần AI để bù số người còn thiếu',
+  ]}
+  answer={0}
+>
+Đội có nền tảng kỹ thuật tốt: AI khuếch đại hệ thống sẵn có, cả điểm mạnh lẫn điểm yếu.
+</Quiz>

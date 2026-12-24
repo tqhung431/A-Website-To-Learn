@@ -1,0 +1,27 @@
+---
+// Module 0 and the overview: single call, workflow, agent, multi-agent; each rung buys autonomy with tokens.
+import Figure from '../Figure.astro';
+const R = [
+  { t: 'Một lần gọi', a: 'phân loại, tóm tắt,', b: 'trích dữ liệu', c: 'rẻ, dễ đo', y: 150 },
+  { t: 'Workflow', a: 'code quyết định các bước:', b: 'chuỗi prompt, định tuyến', c: 'đoán trước được', y: 110 },
+  { t: 'Agent', a: 'model chọn bước tiếp', b: 'trong vòng lặp có tool', c: '≈ 4× token so với chat', y: 70 },
+  { t: 'Nhiều agent', a: 'lead + worker song song,', b: 'mỗi worker ngữ cảnh riêng', c: '≈ 15× token so với chat', y: 30 },
+];
+const W = 170;
+---
+<Figure id="ag-ladder" w={720} h={262} minWidth={620}
+  title="Bốn bậc dùng LLM, từ một lần gọi tới nhiều agent"
+  desc="Bốn bậc thang đi lên từ trái sang phải. Bậc một: một lần gọi LLM, cho phân loại, tóm tắt, trích dữ liệu; rẻ và dễ đo. Bậc hai: workflow, code quyết định các bước, như chuỗi prompt hay định tuyến; đoán trước được. Bậc ba: agent, model tự chọn bước tiếp theo trong vòng lặp có tool; tốn khoảng 4 lần token so với chat. Bậc bốn: nhiều agent, một lead và nhiều worker song song, mỗi worker có ngữ cảnh riêng; khoảng 15 lần token so với chat. Mũi tên dưới cùng: càng lên cao càng tự chủ, càng tốn token và càng khó kiểm soát."
+  caption="Chọn bậc thấp nhất làm được việc, và chỉ leo lên khi đo thấy cần (Anthropic, “Building effective agents”). Hai con số 4× và 15× là đo trên hệ thống nghiên cứu của Anthropic năm 2025, không phải hằng số: dùng để thấy bậc độ lớn.">
+  {R.map((r, i) => (
+    <>
+      <rect class={i === 2 ? 'bx-acc' : 'bx'} x={4 + i * 178} y={r.y} width={W} height={200 - r.y} rx="10" />
+      <text class="t-b t-mid" x={4 + i * 178 + W / 2} y={r.y + 24}>{r.t}</text>
+      <text class="t-sm t-mid" x={4 + i * 178 + W / 2} y={r.y + 46}>{r.a}</text>
+      <text class="t-sm t-mid" x={4 + i * 178 + W / 2} y={r.y + 63}>{r.b}</text>
+      <text class="t-sm t-muted t-mid" x={4 + i * 178 + W / 2} y={r.y + 84}>{r.c}</text>
+    </>
+  ))}
+  <line class="ln-acc" x1="4" y1="226" x2="714" y2="226" marker-end="url(#ag-ladder-arr-acc)" />
+  <text class="t-sm t-acc" x="4" y="250">tự chủ cao hơn · tốn token hơn · khó kiểm soát và khó đo hơn</text>
+</Figure>

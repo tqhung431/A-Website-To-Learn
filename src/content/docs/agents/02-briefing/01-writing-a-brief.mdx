@@ -1,0 +1,203 @@
+---
+title: Giao việc cho agent — brief, spec và CLAUDE.md
+description: Agent thấy gì và không thấy gì; một brief gồm mục tiêu, ngữ cảnh, phép kiểm tra và phạm vi; đưa thẳng file, ảnh, log thay vì mô tả; để agent phỏng vấn bạn thành SPEC.md; một task cỡ một lần review; CLAUDE.md ngắn, luật theo thư mục, skill cho quy trình.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+
+## Agent đọc code rất giỏi. Nó không đọc được đầu bạn
+
+Agent bắt đầu mọi task bằng cách đọc repo, và các model hiện tại làm việc này rất tốt: cấu trúc thư mục, quy ước đặt
+tên, framework test, cách các component được viết. Thứ nó **không** tìm được là thứ chưa bao giờ nằm trong repo:
+
+- quyết định của đội trong cuộc họp hôm qua;
+- quy trình deploy chỉ một người biết;
+- biến môi trường mà test tích hợp cần;
+- **"xong" nghĩa là gì** với bạn trong task này.
+
+Trang [Best practices của Claude Code](https://code.claude.com/docs/en/best-practices) đưa một phép thử trước khi viết
+gì cho agent: *(1) nó có tìm được điều này bằng cách đọc code không? (2) nó có thật sự đi tìm không?* Nếu cả hai là
+"có", đừng viết. Mọi thứ còn lại, viết ra.
+
+## Brief: năm mục, bốn mục bắt buộc
+
+<AlgoCard name="Một brief tốt cho một task" gist="Viết như giao việc cho một đồng nghiệp giỏi vừa vào đội: thông minh, đọc code nhanh, chưa biết gì về bối cảnh."
+  facts={[
+    ['Goal', 'Điều gì phải đúng khi xong, trong vài câu. Hành vi, không phải cách làm.'],
+    ['Context', 'Thứ agent không tự thấy: file để bắt đầu, triệu chứng, quyết định đã có, mẫu nên theo.'],
+    ['Done when', 'Một phép kiểm tra chạy được: `pnpm vitest run src/auth` xanh, kèm test mới tái hiện lỗi.'],
+    ['Out of scope', 'Thứ không được đụng: giao diện, dependency mới, migration.'],
+    ['Constraints (tuỳ chọn)', 'Thư viện, phong cách, giới hạn thời gian hay tiền.'],
+  ]} />
+
+So sánh, lấy từ chính tài liệu Claude Code:
+
+| Thay vì | Viết |
+| --- | --- |
+| *"fix the login bug"* | *"users report login fails after the session times out. look at token refresh in src/auth/, write a failing test that reproduces it, then fix it"* |
+| *"add a calendar widget"* | *"follow the pattern in HotDogWidget.php and build a calendar widget that lets you pick a month and page between years. no new libraries"* |
+
+Câu thứ hai ngắn mà có đủ: **triệu chứng**, **chỗ bắt đầu**, **phép kiểm tra** (một test đỏ trước, xanh sau), **mẫu
+để theo**, **giới hạn** (không thêm thư viện). Mỗi thứ bạn nói trước là một vòng sửa bạn không phải làm sau.
+
+Viết đầy đủ năm mục thì trông thế này (cùng task đăng nhập):
+
+```markdown
+## Goal
+Users who come back after the session times out must be able to log in again without clearing cookies.
+
+## Context
+Reported in issue 412. Token refresh lives in src/auth/refresh.ts; the expiry check compares seconds
+with milliseconds, I think. Follow the pattern of the existing tests in src/auth/__tests__/.
+
+## Done when
+A new test reproduces the timeout case and fails before the fix; `pnpm vitest run src/auth` passes.
+
+## Out of scope
+The login page UI. Do not add dependencies.
+```
+
+Brief viết bằng tiếng Anh hay tiếng Việt đều được; điều quan trọng là nó **cụ thể**. Lab 2.1 viết một bộ kiểm tra tự
+động cho đúng cấu trúc này.
+
+### Đưa thẳng, đừng mô tả
+
+Nếu bạn đã có thứ agent cần, đưa nó thay vì kể lại:
+
+- **File**: trong Claude Code, gõ `@` và đường dẫn để đưa nội dung file vào tin nhắn.
+- **Ảnh**: dán ảnh chụp thiết kế hay ảnh lỗi vào prompt.
+- **Output lệnh**: `cat error.log | claude -p "what's going on here"`.
+
+### Nói về phạm vi, đừng nói về độ chăm chỉ
+
+Agent có xu hướng đọc yêu cầu **hẹp**: làm thứ nhỏ nhất thoả mãn câu chữ, vì nó không thấy bạn mong bao nhiêu. Khi bạn
+muốn bản đầy đủ, nói rõ phạm vi, ví dụ: *"build the settings page from the mockup. be ambitious: empty and error states,
+the save flow wired up, keyboard navigation, not just the layout"*. Đó là thông tin về **phạm vi**, thứ chỉ bạn biết;
+khác với "hãy cố gắng", thứ không thêm thông tin nào.
+
+## Khi chưa biết mình muốn gì: để agent phỏng vấn bạn
+
+Với việc lớn hơn một bug, bạn thường chưa nghĩ hết. Đừng ngồi viết spec một mình; giao cho agent việc hỏi:
+
+```text
+I want to add rate limiting to the public API but haven't thought it through yet.
+Interview me until you could write the spec, then write it to SPEC.md.
+```
+
+Agent sẽ hỏi lần lượt những chỗ bạn chưa quyết: giới hạn theo người dùng hay theo key, request vượt giới hạn thì trả
+gì, cái gì nằm ngoài phạm vi. Harper Reed mô tả đúng quy trình này trong
+[My LLM codegen workflow atm](https://harper.blog/2025/02/16/my-llm-codegen-workflow-atm/): hỏi **từng câu một** cho
+tới khi có `spec.md`, rồi dùng một model suy luận mạnh viết kế hoạch thành các bước nhỏ (`prompt_plan.md`, `todo.md`),
+rồi mới làm.
+
+Khi `SPEC.md` đã có, **mở phiên mới** để làm: phiên làm bắt đầu với ngữ cảnh sạch và một định nghĩa "xong" bằng văn bản,
+không mang theo hai mươi lượt hỏi đáp. Phiên review sau này cũng đối chiếu với đúng file đó (Module 4).
+
+<Aside type="tip" title="Chọn model cho từng pha (ví dụ với các model Claude)">
+- **Phỏng vấn và viết spec**: model mạnh, effort vừa (Opus 5.6 `medium`): cần hỏi đúng câu, không cần nhiều tool.
+- **Lên kế hoạch các bước**: model mạnh nhất bạn có cho việc khó (Opus 5.6 `high`, hoặc Fable 5.2 cho thiết kế lớn), vì
+  một kế hoạch sai làm hỏng mọi bước sau.
+- **Làm từng bước theo kế hoạch rõ**: thường Sonnet 5.6 hoặc Opus 5.6 `low` là đủ; đo bằng tỉ lệ đạt của chính bạn.
+</Aside>
+
+## Một task, một lần review
+
+Kích thước đúng của một task là cái **bạn đọc được diff của nó trong một lần ngồi**. Một yêu cầu "làm cả tính năng
+thanh toán" sinh ra một diff 3 000 dòng mà không ai review thật; nó hoặc bị merge mù, hoặc bị bỏ. Chia nhỏ theo
+hành vi có thể kiểm tra: "thêm cột", "thêm endpoint trả CSV với test", "thêm nút", mỗi cái một phép kiểm tra. Module 3
+biến danh sách đó thành một vòng lặp.
+
+## CLAUDE.md: ngắn, và chỉ thứ agent không tự biết
+
+Claude Code nạp `CLAUDE.md` vào **mọi** phiên. Mỗi dòng trong đó lấy một chút chú ý của model ở mọi task, có liên quan
+hay không, và tốn token ở mọi request. Vì vậy file tốt chỉ chứa:
+
+- cách kiểm tra việc trong repo này: lệnh test, typecheck, lint, cách chạy một file test;
+- chỗ code gây hiểu lầm: một mẫu cũ có ở khắp nơi nhưng code mới không được chép; một thư mục trông như bỏ đi mà vẫn dùng;
+- quyết định không nằm trong repo: dùng helper lỗi nào, deploy thế nào, cái gì cần review migration;
+- điều bạn đã phải sửa agent hai lần.
+
+```markdown
+# Commands
+- Install: `pnpm install`
+- One test file: `pnpm vitest run path/to/file.test.ts`
+- Typecheck: `pnpm tsc --noEmit`
+
+# Conventions
+- Use the error helpers in src/lib/errors.ts, never throw raw strings
+- src/legacy/ is still live but don't copy its patterns into new code
+
+# Gotchas
+- Integration tests need DATABASE_URL set, see .env.example
+```
+
+Những thứ **không** nên có:
+
+- **Mô tả kiến trúc, cấu trúc thư mục**: agent đọc repo nhanh hơn bạn viết.
+- **IMPORTANT, ALWAYS, NEVER viết hoa**: model hiện tại làm theo một dòng viết bình thường; thêm nhấn mạnh làm nó áp
+  dụng quá tay. Nếu một luật *không được có ngoại lệ* (không bao giờ sửa `src/gen/`), chuyển nó thành hook hay luật
+  deny (Module 7).
+- **Quá 200 dòng**: `/init` sinh bản đầu từ repo; phần việc sau đó chủ yếu là **xoá bớt**.
+
+Thêm hai chỗ cho kiến thức dài mà không làm nặng mọi phiên:
+
+- **`.claude/rules/*.md` với `paths:`**: luật chỉ nạp khi agent làm việc trong thư mục đó (ví dụ luật cho `src/api/`).
+- **Skill** (`.claude/skills/<tên>/SKILL.md`): một quy trình (release, runbook sự cố). Agent chỉ thấy tên và mô tả ở
+  mọi phiên, và chỉ đọc cả file khi task cần. Skill có tác dụng phụ (thật sự cắt release) nên đặt
+  `disable-model-invocation: true` để chỉ chạy khi chính bạn gõ `/release`.
+
+## Áp dụng tuần này
+
+1. Mở CLAUDE.md của dự án (hoặc chạy `/init` nếu chưa có). Xoá mọi dòng agent tự đọc được từ repo. Thêm lệnh test một
+   file nếu chưa có.
+2. Với task tiếp theo, viết brief đủ bốn mục bắt buộc trước khi gõ cho agent. Đếm số vòng sửa so với lần trước.
+3. Với một tính năng chưa rõ, thử câu "interview me until you could write the spec". Mở phiên mới để làm từ `SPEC.md`.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Dòng nào đáng nằm trong CLAUDE.md nhất?"
+  options={[
+    'The project is a web shop written in TypeScript with React',
+    'IMPORTANT: ALWAYS write clean, well-tested, readable code',
+    'Integration tests need DATABASE_URL set, see .env.example',
+  ]}
+  answer={2}
+>
+Dòng về `DATABASE_URL`: đó là thứ agent không tự biết và sẽ mất thời gian tìm lại ở mọi phiên.
+
+Mô tả dự án thì agent đọc repo là thấy; "viết code sạch" không thêm thông tin, và viết hoa không biến nó thành luật.
+</Quiz>
+
+<Quiz
+  q="Bạn muốn agent làm một trang cài đặt đầy đủ (trạng thái rỗng, lỗi, lưu, bàn phím), không chỉ bố cục. Câu nào giúp nhất?"
+  options={[
+    'Hãy suy nghĩ thật kỹ và làm thật cẩn thận từng phần nhé',
+    'be ambitious, kèm danh sách: rỗng, lỗi, lưu, bàn phím',
+    'Đặt effort lên max cho chắc chắn là không thiếu thứ gì',
+  ]}
+  answer={1}
+>
+Nói rõ phạm vi ("be ambitious" kèm danh sách): agent đọc yêu cầu hẹp vì không thấy bạn mong bao nhiêu.
+
+Effort cao làm agent kỹ hơn *trong* phạm vi nó hiểu; nó không cho agent biết phạm vi của bạn rộng hơn.
+</Quiz>
+
+<Quiz
+  q="Agent vừa phỏng vấn bạn 20 lượt và viết xong SPEC.md. Bước tiếp theo nên là gì?"
+  options={[
+    'Làm tiếp ngay trong phiên này, vì agent đã nắm hết bối cảnh',
+    'Mở một phiên mới và bảo nó làm theo SPEC.md',
+    'Dán SPEC.md vào CLAUDE.md để mọi phiên sau đều thấy',
+  ]}
+  answer={1}
+>
+Phiên mới làm theo `SPEC.md`: ngữ cảnh sạch, định nghĩa "xong" bằng văn bản, không gửi lại 20 lượt hỏi đáp ở mọi
+request.
+
+CLAUDE.md nạp vào *mọi* phiên, kể cả phiên không liên quan tới tính năng này.
+</Quiz>

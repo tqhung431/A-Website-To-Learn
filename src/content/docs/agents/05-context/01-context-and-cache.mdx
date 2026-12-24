@@ -1,0 +1,143 @@
+---
+title: Ngữ cảnh là tài nguyên — cache, /clear, /compact
+description: Thứ gì nằm trong ngữ cảnh của agent và tốn bao nhiêu; mỗi request gửi lại tất cả; prompt cache khớp theo tiền tố, sống 5 phút hay 1 giờ, và những thứ làm nó mất; /clear giữa các task, /compact có trọng tâm; giữ output ồn ào ngoài ngữ cảnh; kỹ thuật ngữ cảnh của Anthropic — lấy đúng lúc, ghi chú, subagent.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import ContextGrowth from '../../../../components/diagrams/agents/ContextGrowth.astro';
+
+## Trong ngữ cảnh có gì
+
+Ở mỗi request, model nhận **toàn bộ** những thứ sau, theo thứ tự:
+
+1. **System prompt và định nghĩa tool** của harness. Mỗi MCP server bạn kết nối thêm tên và mô tả các tool của nó.
+2. **CLAUDE.md** (và rule, tên + mô tả của các skill).
+3. **Cuộc hội thoại**: mọi tin nhắn của bạn, mọi lời gọi tool, và **mọi kết quả tool**: nội dung file đã đọc, output
+   lệnh đã chạy, trang web đã tải.
+
+Phần 3 là phần lớn lên. Một lệnh `pytest` in đủ traceback của 40 test hỏng, một lần đọc một file sinh tự động 5 000
+dòng: chúng vào ngữ cảnh một lần, và **được gửi lại ở mọi lượt sau** cho tới khi bạn xoá hay nén.
+
+Hai cái giá:
+
+- **Tiền.** Lượt thứ n trả cho cả n − 1 lượt trước (có cache thì rẻ hơn nhiều, nhưng không miễn phí).
+- **Chất lượng.** Anthropic, trong
+  [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents),
+  gọi ngữ cảnh là một **tài nguyên hữu hạn với lợi ích giảm dần**: càng nhiều token, khả năng model nhớ và dùng đúng
+  từng mẩu thông tin càng giảm. Mục tiêu là *tập token nhỏ nhất có tín hiệu cao nhất*.
+
+Các model hiện tại có cửa sổ 1 triệu token và Claude Code tự nén khi gần đầy, nên bạn hiếm khi *hết* ngữ cảnh. Nhưng
+như tài liệu Claude Code viết: `/clear` giữa các task vẫn đáng làm, **vì ngữ cảnh gọn cho câu trả lời tốt hơn và tốn ít
+hơn**.
+
+<ContextGrowth />
+
+## Prompt cache: vì sao agent đi được
+
+Cache của Claude API khớp theo **tiền tố**: nếu đầu prompt (tool, system, CLAUDE.md, các lượt cũ) giống hệt request
+trước, phần đó được đọc từ cache với khoảng 1/10 giá (1/20 trên Opus 5.6 và Sonnet 5.6, 1/40 trên Fable 5.2). Phần mới
+được ghi vào cache, đắt hơn giá thường 25 % (cache 5 phút) hay 100 % (cache 1 giờ).
+
+<AlgoCard name="Prompt cache: điều cần nhớ" gist="Cache khớp theo tiền tố, gắn với từng model, và hết hạn nếu bạn để quá lâu giữa hai request."
+  facts={[
+    ['Khớp tiền tố', 'Đổi một byte ở đầu (một tool mới, sửa system prompt) thì mọi thứ phía sau thành không cache.'],
+    ['Thời gian sống', 'API key: 5 phút từ request cuối (đọc cũng làm mới). Gói thuê bao Claude Code: khoảng 1 giờ.'],
+    ['Gắn với model', 'Đổi model giữa phiên thì cache của model cũ không dùng được.'],
+    ['Hoà vốn', 'Cache 5 phút: hai request là hoà vốn (1,25 + 0,1 so với 2). Cache 1 giờ: cần ít nhất ba.'],
+  ]} />
+
+Lab 5.1 phát lại một ngày làm việc (50 lượt, ba task, nghỉ trưa 45 phút) trên Opus 5.6:
+
+| Cách chạy | Tổng | Ghi chú |
+| --- | --- | --- |
+| Một phiên dài | $3,05 | task docs nhỏ nhất vẫn tốn $0,55 vì mang theo hai task trước |
+| `/clear` giữa các task | $2,26 | rẻ hơn 26 %; task docs còn $0,25 |
+| Cache 1 giờ | $3,26 | **đắt hơn**: lượt cách nhau 90 giây đã giữ cache 5 phút sống; chỉ lợi một lần sau bữa trưa, nhưng trả gấp đôi cho mọi lần ghi |
+| Tự nén ở 150K token | $2,82 | lợi cho task cuối; bản thân lần nén là một request lớn |
+| Cùng các lượt nhưng cách nhau 400 giây | $27,53 | mọi request trượt cache 5 phút: **gấp 9 lần** |
+
+Con số cuối là bài học lớn nhất: với API key, một agent bạn để đó rồi quay lại sau sáu bảy phút trả lại toàn bộ ngữ
+cảnh với giá ghi cache. Đó cũng là lý do một phiên dài để qua đêm rồi tiếp tục sáng hôm sau đắt hơn một phiên mới với
+một bản tóm tắt.
+
+## Thói quen giữ ngữ cảnh gọn
+
+1. **`/clear` giữa các task không liên quan.** Trong terminal, `/clear oauth-migration` còn đặt tên cho phiên bạn rời,
+   để tìm lại bằng `/resume`.
+2. **`/compact` có trọng tâm** khi một task dài cần tiếp tục: `/compact keep the API changes and the test commands`.
+   Nhớ rằng nén là một request đọc *cả* cuộc hội thoại.
+3. **Giữ output ồn ào ngoài ngữ cảnh.** Chạy `pytest -q`, `| tail -50`, hay giao "chạy cả bộ test rồi chỉ báo test nào
+   hỏng" cho một subagent: kết quả dài nằm trong ngữ cảnh của subagent, chỉ bản tóm tắt quay về (Module 6).
+4. **Tắt MCP server không dùng** (trong `/mcp`): mỗi server thêm định nghĩa tool vào *mọi* request.
+5. **CLAUDE.md ngắn** (Module 2). Nó nằm trong mọi request của mọi phiên.
+6. **Coi chừng việc chạy nền**: một `/loop`, một `/goal` kiểm sau mỗi lượt, các subagent vẫn gửi request khi bạn không
+   gõ gì.
+7. **Xem `/usage`**: nó chỉ ra phần nào tốn nhiều (theo skill, subagent, MCP server) và cảnh báo khi ngữ cảnh dài hay
+   cache trượt nhiều.
+
+## Ba kỹ thuật của "context engineering"
+
+Bài của Anthropic về kỹ thuật ngữ cảnh mô tả ba cách để agent làm việc dài mà ngữ cảnh vẫn gọn, cả ba bạn đã gặp:
+
+- **Lấy đúng lúc** (*just-in-time*): giữ những tham chiếu nhẹ (đường dẫn, câu truy vấn) và để agent tự `grep`, `head`,
+  đọc file khi cần, thay vì nhồi mọi thứ vào prompt từ đầu. Claude Code làm đúng như vậy với repo của bạn.
+- **Ghi chú có cấu trúc**: agent ghi tiến độ ra file (`PLAN.md`, `NOTES.md`) ngoài ngữ cảnh, đọc lại khi cần. Module 3.
+- **Kiến trúc subagent**: mỗi subagent làm một phần với ngữ cảnh sạch, có thể đọc hàng chục nghìn token, nhưng chỉ trả
+  về một bản tóm tắt ngắn cho agent chính. Module 6.
+
+## Áp dụng tuần này
+
+1. Đặt thói quen `/clear` mỗi khi đổi sang việc không liên quan. Sau một tuần, so `/usage` với tuần trước.
+2. Tìm lệnh ồn ào nhất agent hay chạy trong dự án của bạn (test, build, log). Thêm vào CLAUDE.md cách chạy nó gọn:
+   `- Tests: pytest -q (use -x to stop at the first failure)`.
+3. Nếu dùng API key: để ý những lúc bạn rời bàn phím quá 5 phút giữa phiên. Lúc quay lại, cân nhắc `/compact` hay một
+   phiên mới với bản tóm tắt.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Bạn thêm một MCP server mới giữa một phiên dài. Điều gì xảy ra với cache?"
+  options={[
+    'Không ảnh hưởng gì, vì cache chỉ lưu cuộc hội thoại',
+    'Định nghĩa tool đổi ở đầu prompt, nên phần sau phải ghi lại',
+    'Chỉ các tool của server mới là không được cache',
+  ]}
+  answer={1}
+>
+Định nghĩa tool nằm ở đầu prompt; đổi chúng làm tiền tố khác đi, nên mọi thứ sau đó (cả cuộc hội thoại) phải ghi lại.
+
+Cache khớp theo tiền tố, theo đúng thứ tự tool → system → hội thoại.
+</Quiz>
+
+<Quiz
+  q="Trong Lab 5.1, vì sao cache 1 giờ đắt hơn cache 5 phút cho cùng một ngày làm việc?"
+  options={[
+    'Vì cache 1 giờ không dùng được cho model Opus 5.6',
+    'Vì cache 1 giờ đọc đắt hơn cache 5 phút ở mọi model',
+    'Vì lượt cách nhau 90 giây đã giữ cache 5 phút sống',
+  ]}
+  answer={2}
+>
+Lượt cách nhau 90 giây đã giữ cache 5 phút sống (mỗi lần đọc làm mới hạn); cache 1 giờ chỉ cứu một lần sau bữa
+trưa, nhưng mọi lần ghi đắt gấp 2 thay vì 1,25.
+
+Giá đọc cache như nhau ở hai loại.
+</Quiz>
+
+<Quiz
+  q="Agent cần chạy cả bộ test (output 80 000 token) rồi sửa test hỏng. Cách nào giữ ngữ cảnh gọn nhất?"
+  options={[
+    'Một subagent chạy test và chỉ báo lại test nào hỏng, vì sao',
+    'Chạy thẳng trong phiên chính để agent thấy đầy đủ output',
+    'Chạy trong phiên chính rồi /compact ngay sau khi chạy xong',
+  ]}
+  answer={0}
+>
+Subagent chạy và tóm tắt: 80 000 token nằm trong ngữ cảnh của nó, phiên chính chỉ nhận vài trăm token.
+
+`/compact` sau đó cũng giúp, nhưng chính lần nén phải đọc cả 80 000 token, và mọi lượt trước khi nén đã gửi lại chúng.
+</Quiz>

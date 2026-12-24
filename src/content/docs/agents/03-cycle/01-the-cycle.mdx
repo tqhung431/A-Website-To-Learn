@@ -1,0 +1,153 @@
+---
+title: Chu trình cho một task — khám phá, kế hoạch, làm, kiểm chứng, commit
+description: Năm pha của một task với agent và ai làm gì ở mỗi pha; chế độ plan; chia thành bước nhỏ có phép kiểm tra; một bước một commit; lái phiên — Esc, /rewind, sửa tối đa hai lần rồi /clear; TDD với agent; file tiến độ cho việc dài nhiều phiên; một ví dụ đầy đủ với các model Claude.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import TaskCycle from '../../../../components/diagrams/agents/TaskCycle.astro';
+
+## Năm pha
+
+<TaskCycle />
+
+1. **Khám phá.** Agent đọc code liên quan và hỏi bạn những gì nó chưa rõ. Chưa sửa gì. Trong Claude Code, đây là
+   lúc dùng **chế độ plan** (`Shift+Tab` để chuyển giữa các chế độ): agent được đọc, tìm, chạy lệnh chỉ đọc, nhưng
+   không sửa file.
+2. **Lên kế hoạch.** Agent đề xuất các bước, mỗi bước một thay đổi nhỏ có phép kiểm tra riêng. **Bạn đọc plan**: đây
+   là chỗ rẻ nhất để bắt một hiểu lầm. Sửa một dòng trong plan rẻ hơn sửa 300 dòng code.
+3. **Làm một bước.** Chỉ bước đó.
+4. **Kiểm chứng.** Chạy phép kiểm tra của bước: test, build, lint, một lệnh so output. Người chấm là máy, không phải
+   câu "đã xong" của agent (Module 4).
+5. **Commit.** Xanh thì commit, một bước một commit. Commit là điểm lưu: bước sau hỏng thì quay về đây, không mất gì.
+
+Rồi quay lại pha 3 cho bước tiếp theo.
+
+Kent Beck, trong [Augmented coding: beyond the vibes](https://tidyfirst.substack.com/p/augmented-coding-beyond-the-vibes),
+làm đúng nhịp này với agent theo kiểu TDD: viết một test đỏ, để agent làm cho nó xanh, refactor, commit; và tách
+**thay đổi cấu trúc** (đổi tên, tách hàm, không đổi hành vi) khỏi **thay đổi hành vi** thành các commit riêng. Diff
+nhỏ và một loại thì đọc nhanh; vòng *sinh — kiểm* nhanh là thứ Karpathy nói tới ở Module 0.
+
+## Khi vòng nhỏ không hội tụ
+
+Agent sửa, test vẫn đỏ, bạn nhắc, vẫn đỏ. Tài liệu Claude Code có một luật rất cụ thể: **sau hai lần sửa không được,
+`/clear` và viết một prompt tốt hơn, thay vì lần sửa thứ ba.** Lý do: lần sửa thứ ba được thêm vào một cuộc hội thoại
+đã chứa hai lần thử hỏng, và agent tiếp tục đọc lại cả hai ở mọi lượt. Một prompt mới, gói bài học từ hai lần hỏng
+("đừng sửa ở refresh.ts, lỗi nằm ở chỗ đổi đơn vị giây / mili giây trong session.ts"), gần như luôn tốt hơn.
+
+<AlgoCard name="Lái một phiên" gist="Xem phút đầu tiên. Lệch hướng thì dừng ngay. Hai lần sửa không được thì làm lại từ đầu với prompt tốt hơn."
+  facts={[
+    ['Esc', 'Dừng lượt hiện tại, giữ mọi thứ tới đó, để bạn chỉnh hướng.'],
+    ['/rewind (hoặc Esc hai lần)', 'Quay code, hội thoại, hoặc cả hai về một prompt trước. Thử cách táo bạo trước, hỏng thì quay lại.'],
+    ['/clear', 'Bắt đầu lại với ngữ cảnh trống. Dùng giữa hai task không liên quan, và sau hai lần sửa thất bại.'],
+    ['/compact <trọng tâm>', 'Tóm tắt phiên dài, giữ đúng phần bạn nói, ví dụ "giữ thay đổi API và lệnh test".'],
+    ['Leo thang', 'Prompt mới cũng hỏng: dừng, tự đọc code, chia nhỏ bước hơn, hoặc tự làm bước đó.'],
+  ]} />
+
+Dấu hiệu nên bấm Esc sớm, theo kinh nghiệm của Kent Beck: agent **lặp lại** cùng một việc; làm **tính năng bạn không
+yêu cầu**; hoặc có bất kỳ dấu hiệu **ăn gian** nào, như tắt hay xoá test để "qua". Module 4 viết một bộ dò cho kiểu
+cuối.
+
+<Aside type="caution" title="Checkpoint không thay git">
+`/rewind` chỉ quay lại những file agent sửa bằng tool sửa file của nó trong phiên chính. File bị thay đổi bởi một
+lệnh shell (một script format, `sed`) **không** được khôi phục. Commit vẫn là điểm lưu thật.
+</Aside>
+
+## Việc dài: một phiên cho mỗi bước, và một file tiến độ
+
+Với việc kéo dài nhiều giờ hay nhiều ngày, một phiên duy nhất phình to và đắt dần (Module 5), và sau mỗi lần nén ngữ
+cảnh, chi tiết bị mất. Anthropic mô tả một cách làm trong
+[Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents):
+phiên đầu tiên dựng môi trường (script khởi động, danh sách tính năng, một file ghi tiến độ, commit đầu); **mỗi phiên
+sau làm đúng một phần**, kiểm tra, commit, ghi tiến độ cho phiên kế tiếp, và để repo ở trạng thái sạch. Phiên mới đọc
+file tiến độ và `git log` thay vì đọc lại cả lịch sử hội thoại.
+
+Bạn làm được điều này bằng tay mà không cần harness đặc biệt:
+
+```markdown
+# PLAN.md
+- [x] 1. schema: add `exported_at` column, migration + test
+- [x] 2. writer: orders -> CSV rows, test with 3 fixtures
+- [ ] 3. endpoint: GET /orders/export.csv, auth required, test
+- [ ] 4. button on the orders page
+- [ ] 5. docs: one paragraph in docs/orders.md
+
+## Notes for the next session
+- CSV uses `;` as separator (accounting's Excel is set to Vietnamese locale).
+- Do not touch src/legacy/export.py, it is still used by the nightly job.
+```
+
+Mỗi phiên: *"Read PLAN.md and `git log -5`. Do the first unchecked step only. Done when its test passes. Then tick it,
+add notes for the next session, and commit."*
+
+## Một ví dụ đầy đủ, với các model Claude
+
+Task: thêm xuất CSV cho trang đơn hàng. Bạn dùng Claude Code.
+
+1. **Phiên 1, chế độ plan, Opus 5.6 effort `high`.** *"I want CSV export on the orders page. Read src/orders/ and the
+   orders tests. Interview me about what's unclear, then write PLAN.md as small steps, each with its own test."* Agent
+   hỏi về dấu phân cách, quyền truy cập, đơn đã huỷ có xuất không. Bạn trả lời, đọc `PLAN.md`, sửa một bước (gộp nút và
+   endpoint thì diff quá to: tách ra). Effort cao ở đây đáng tiền: plan sai làm hỏng mọi bước sau.
+2. **Phiên 2–6, mỗi phiên một bước, Sonnet 5.6 hoặc Opus 5.6 `medium`.** Prompt như trên. Bạn xem phút đầu tiên của
+   mỗi phiên, đọc diff (vài chục dòng), commit.
+3. **Bước 3 hỏng hai lần** (endpoint trả 500 khi không có đơn). Thay vì nhắc lần ba: `/clear`, prompt mới *"Step 3 of
+   PLAN.md. Last attempt failed because an empty result set raises in `to_rows()`; handle the empty case in the writer,
+   not in the endpoint. Done when `pytest tests/orders -q` passes."* Lần này xanh.
+4. **Phiên review, ngữ cảnh mới.** *"Review the diff of the last 5 commits against PLAN.md. Report gaps that affect
+   correctness, skip style."* (Module 4.)
+
+Lab 3.1 viết đúng các luật của bước 2–3 thành code, và đếm token của hai cách: một phiên dài, hay một phiên mỗi bước.
+
+## Áp dụng tuần này
+
+1. Cho task kế tiếp lớn hơn một bug nhỏ: bắt đầu ở chế độ plan, đọc plan trước khi cho làm.
+2. Đặt cho mình luật "hai lần": lần sửa thứ hai không được thì `/clear` và viết lại prompt, kèm điều vừa học.
+3. Một tính năng nhiều bước: thử `PLAN.md` với mục "Notes for the next session", mỗi bước một phiên.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Agent đã hai lần sửa mà test vẫn đỏ. Theo tài liệu Claude Code, bạn nên làm gì?"
+  options={[
+    'Nhắc lần thứ ba, chi tiết hơn và rõ ràng hơn lần trước',
+    '/clear, rồi viết một prompt mới gói bài học từ hai lần hỏng',
+    'Tăng effort lên max rồi bảo agent thử lại lần nữa',
+  ]}
+  answer={1}
+>
+`/clear` và một prompt mới gói bài học: lần nhắc thứ ba nằm trong một hội thoại đã có hai lần thử hỏng, và agent đọc
+lại chúng ở mọi lượt.
+
+Effort cao không xoá hai lần thử hỏng khỏi ngữ cảnh.
+</Quiz>
+
+<Quiz
+  q="Vì sao nên đọc plan của agent trước khi cho nó viết code?"
+  options={[
+    'Vì sửa một dòng trong plan rẻ hơn sửa một diff',
+    'Vì ở chế độ plan agent không thể đọc được file nào',
+    'Vì plan sẽ được nạp vào CLAUDE.md cho các phiên sau',
+  ]}
+  answer={0}
+>
+Vì sửa một dòng trong plan rẻ hơn rất nhiều so với sửa 300 dòng code viết theo một hiểu lầm.
+
+Ở chế độ plan agent vẫn đọc được file; nó chỉ không sửa.
+</Quiz>
+
+<Quiz
+  q="Một tính năng 5 bước, mỗi bước một phiên mới. Phiên mới biết những gì đã xong bằng cách nào?"
+  options={[
+    'Nó tự nhớ được các phiên trước của cùng một người dùng',
+    'Nó đọc lại toàn bộ lịch sử hội thoại của các phiên trước',
+    'Đọc file tiến độ (PLAN.md) và git log',
+  ]}
+  answer={2}
+>
+Đọc file tiến độ và `git log`: ngắn, chính xác, và là thứ bạn kiểm soát.
+
+Model không nhớ gì giữa các phiên; đọc lại cả lịch sử hội thoại chính là thứ mà cách làm này tránh.
+</Quiz>

@@ -169,6 +169,21 @@ export default defineConfig({
           ],
         },
         {
+          label: 'AI agent trong phát triển',
+          items: [
+            { label: 'Tổng quan & lộ trình', slug: 'agents' },
+            mod('Module 0 — Agent là gì, khi nào dùng', 'agents/00-foundations'),
+            mod('Module 1 — Token, model, effort', 'agents/01-models-cost'),
+            mod('Module 2 — Viết brief', 'agents/02-briefing'),
+            mod('Module 3 — Chu trình một task', 'agents/03-cycle'),
+            mod('Module 4 — Kiểm chứng', 'agents/04-verification'),
+            mod('Module 5 — Ngữ cảnh & cache', 'agents/05-context'),
+            mod('Module 6 — Chia việc & chọn model', 'agents/06-delegation'),
+            mod('Module 7 — An toàn', 'agents/07-safety'),
+            mod('Module 8 — Đo & playbook', 'agents/08-capstone'),
+          ],
+        },
+        {
           label: 'Concurrency (C, C++, Rust)',
           items: [
             { label: 'Tổng quan & lộ trình', slug: 'concurrency' },

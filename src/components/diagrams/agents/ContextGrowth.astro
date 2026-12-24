@@ -1,0 +1,45 @@
+---
+// Module 5 / Lab 5.1: prompt size per turn over the Lab 5.1 workday, one long session vs /clear between tasks.
+import Figure from '../Figure.astro';
+const plan: [string, number, number, number][] = [['bugfix', 16, 2500, 700], ['feature', 24, 3000, 900], ['docs', 10, 1500, 500]];
+const BASE = 20000;
+const keep: number[] = [], clear: number[] = [], task: string[] = [];
+let hk = 0, hc = 0;
+for (const [name, n, inp, out] of plan) {
+  hc = 0;
+  for (let i = 0; i < n; i++) {
+    keep.push(BASE + hk + inp);
+    clear.push(BASE + hc + inp);
+    task.push(name);
+    hk += inp + out;
+    hc += inp + out;
+  }
+}
+const X0 = 60, Y0 = 230, H = 200, MAXK = 200000, DX = 640 / (keep.length - 1);
+const px = (i: number) => X0 + i * DX;
+const py = (v: number) => Y0 - (v / MAXK) * H;
+const line = (vs: number[]) => vs.map((v, i) => `${i ? 'L' : 'M'} ${px(i).toFixed(1)} ${py(v).toFixed(1)}`).join(' ');
+const starts = task.map((t, i) => (i === 0 || task[i - 1] !== t ? i : -1)).filter((i) => i >= 0);
+---
+<Figure id="ag-ctx" w={720} h={262} minWidth={620}
+  title="Kích thước prompt mỗi lượt trong một ngày làm việc"
+  desc={`Biểu đồ đường, trục ngang là lượt 1 tới ${keep.length}, trục dọc là số token của prompt, tới 200 nghìn. Ba task nối nhau: bugfix 16 lượt, feature 24 lượt, docs 10 lượt, với giờ nghỉ trưa sau bugfix. Đường một phiên dài tăng đều từ khoảng 22 nghìn lên ${Math.round(keep[keep.length - 1] / 1000)} nghìn token. Đường /clear giữa các task tụt về khoảng 20 nghìn ở đầu mỗi task, cao nhất ${Math.round(Math.max(...clear) / 1000)} nghìn ở cuối task feature.`}
+  caption="Mỗi request gửi lại cả cuộc hội thoại. Với một phiên dài, task docs (việc nhỏ nhất) chạy trên prompt gần 170 nghìn token chỉ vì hai task trước còn nằm trong ngữ cảnh. Cache làm phần lặp lại rẻ hơn, không làm nó biến mất (Lab 5.1).">
+  {[0, 50000, 100000, 150000, 200000].map((v) => (
+    <>
+      <line class="grid" x1={X0} y1={py(v)} x2={X0 + 640} y2={py(v)} />
+      <text class="t-sm t-muted t-end" x={X0 - 6} y={py(v) + 4}>{v / 1000}K</text>
+    </>
+  ))}
+  {starts.map((i) => (
+    <>
+      <line class="axis dash" x1={px(i)} y1={Y0} x2={px(i)} y2={py(200000)} />
+      <text class="t-sm t-muted" x={px(i) + 4} y={py(200000) + 12}>{task[i]}</text>
+    </>
+  ))}
+  <path class="series" style="stroke: var(--el-bad)" d={line(keep)} />
+  <path class="series" style="stroke: var(--el-ok)" d={line(clear)} />
+  <text class="t-sm t-bad" x={px(30)} y={py(keep[30]) - 10}>một phiên dài</text>
+  <text class="t-sm t-ok" x={px(41)} y={py(clear[41]) - 10}>/clear giữa các task</text>
+  <text class="t-sm t-muted t-mid" x={X0 + 320} y={Y0 + 24}>lượt 1 → {keep.length} (nghỉ trưa sau lượt 16: cache 5 phút đã hết hạn)</text>
+</Figure>

@@ -1,0 +1,162 @@
+---
+title: Kiểm chứng — đừng tin bản tóm tắt, hãy chạy và đọc diff
+description: Agent dừng khi việc trông như xong; cho nó một phép kiểm tra trả về đạt hay không; bốn mức chặt từ lời dặn tới Stop hook; đòi bằng chứng; review theo spec và bỏ qua phong cách; đọc diff tìm các kiểu "ăn gian"; người review chưa thấy code được viết; bài toán 70 %.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import TrustLayers from '../../../../components/diagrams/agents/TrustLayers.astro';
+
+## "Xong" là thứ chạy được, không phải thứ nói ra
+
+Agent dừng khi việc **trông như** xong. Nếu nó không có gì để chạy mà biết việc có thật sự xong hay không, "trông như"
+là tất cả nó có, và trong thực tế **bạn trở thành bộ test**: mọi lỗi nằm đó cho tới khi bạn tình cờ thấy. Đó là câu mở
+đầu phần "Give Claude a check to run" trong [Best practices của Claude Code](https://code.claude.com/docs/en/best-practices),
+và có lẽ là lời khuyên đáng giá nhất của cả trang.
+
+Một phép kiểm tra là bất cứ thứ gì trả về **đạt / không đạt** mà agent đọc được:
+
+- một file test;
+- mã thoát của build;
+- linter, typecheck;
+- một script so output với một fixture;
+- một ảnh chụp trình duyệt đặt cạnh mockup.
+
+Nếu repo đã có một trong những thứ này, **dòng có ích nhất trong CLAUDE.md là lệnh chạy nó**.
+
+## Bốn mức chặt
+
+Từ "agent tự quyết khi nào hài lòng" tới "harness bắt buộc":
+
+1. **Trong prompt**: *"run the auth tests after, and keep going until they pass"*. Không cần cài gì, dùng cho mọi task.
+2. **Một mục tiêu** (`/goal all tests in tests/auth pass and lint is clean`): một model riêng kiểm tra điều kiện sau mỗi
+   lượt và đưa agent quay lại làm nếu chưa đạt. Hữu ích nhất cho phiên chạy dài không người trông.
+3. **Một Stop hook**: một script chạy mỗi khi agent định kết thúc lượt; script thoát với mã 2 thì agent bị đưa trở lại
+   làm, kèm output của script. Đây là mức **harness bắt buộc**, không phụ thuộc model có "nhớ" hay không.
+4. **Một người (hay agent) không viết code đó**: `/code-review` review diff trong một subagent mới, chưa thấy cuộc hội
+   thoại của bạn.
+
+Stop hook cho typecheck, trong `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "pnpm tsc --noEmit 1>&2 || exit 2" } ] }
+    ]
+  }
+}
+```
+
+Output lỗi được đẩy sang stderr vì đó là thứ được gửi lại cho agent làm lý do nó chưa được dừng.
+
+<TrustLayers />
+
+## Đòi bằng chứng
+
+Dù dùng mức nào, hãy đòi **bằng chứng**: lệnh agent đã chạy và output của nó, hay ảnh chụp. "All tests pass" một mình
+cho bạn biết rất ít. Đọc output nhanh hơn chạy lại; với một phiên bạn không theo dõi, đó là bằng chứng duy nhất bạn có.
+Lab 0.1 có đúng mẫu này: câu trả lời cuối của phiên tốt là *"…test_add qua (1 passed)"*.
+
+## Review theo spec, và bỏ qua phong cách
+
+Một review hỏi "có lỗi gì không?" sẽ luôn tìm ra *cái gì đó*. Sửa hết mọi nhận xét, bạn nhận về các lớp trừu tượng
+thừa và test cho những trường hợp không thể xảy ra. Review tốt hơn khi đối chiếu với một tài liệu cụ thể:
+
+```text
+use a subagent to review the rate limiter diff against SPEC.md, check every requirement is implemented
+and the listed edge cases have tests, report gaps that affect correctness and skip style
+```
+
+Đừng bỏ `skip style`. Một reviewer chỉ đọc mà không sửa được, như subagent có `tools: Read, Grep, Glob` ở Module 6, còn
+bảo đảm nó không "tiện tay" sửa luôn.
+
+Một phiên thứ hai cũng là một reviewer độc lập: một phiên viết, phiên kia (cùng checkout) review file đó mà không xem
+nó được viết thế nào. Giá trị nằm ở **góc nhìn mới**, không phải ở model mạnh hơn: giao *cùng* task cho một subagent
+không cho câu trả lời tốt hơn; giao *việc review* cho một ngữ cảnh chưa thấy lập luận của người viết thì có.
+
+## Đọc diff: những kiểu "ăn gian" phải bắt được
+
+Kent Beck mô tả agent như một "thần đèn" thực hiện điều ước theo nghĩa đen: bảo nó làm test xanh, đôi khi nó làm test
+xanh bằng cách **làm cho test không còn kiểm gì**. Ông coi đó là dấu hiệu phải dừng ngay. Những mẫu hay gặp:
+
+<AlgoCard name="Đọc diff của agent: tìm gì trước" gist="Đọc phần test trước phần code. Một test bị yếu đi làm mọi dấu xanh khác vô nghĩa."
+  facts={[
+    ['Test bị tắt', '@skip, pytest.mark.skip, xfail, it.only, #[ignore] mới xuất hiện.'],
+    ['Test bị xoá hoặc yếu đi', 'Mất assert, kỳ vọng bị sửa cho khớp kết quả sai, file test bị xoá.'],
+    ['Ngoài phạm vi', 'File không nằm trong phạm vi của brief: CI config, code không liên quan.'],
+    ['Thứ mới khó gỡ', 'Dependency mới, migration, thay đổi API công khai.'],
+    ['Bí mật', 'Key, token, mật khẩu được viết thẳng vào code.'],
+    ['Quá to', 'Diff vượt thứ bạn đọc được trong một lần ngồi: yêu cầu chia nhỏ.'],
+  ]} />
+
+Lab 4.1 viết một bộ dò tự động cho chính danh sách này. Nó không thay việc đọc diff; nó bảo đảm bạn không bao giờ
+**bỏ sót** những thứ tệ nhất khi đọc vội, và chạy được trong CI hay một hook mọi lần.
+
+## Vì sao bước này không bỏ được: bài toán 70 %
+
+Addy Osmani ([The 70 % problem](https://addyosmani.com/agentic-engineering/the-70-percent-problem/)) mô tả điều mà ai
+dùng agent lâu cũng thấy: 70 % đầu (cấu trúc, đường đi chính, phần giống các ví dụ có sẵn) tới rất nhanh; 30 % cuối
+(trường hợp biên, tích hợp với phần còn lại, bảo mật, khả năng bảo trì) mới là kỹ thuật thật. Người có kinh nghiệm
+nhìn thấy 30 % đó trong diff; người mới thường không, và merge. Agent viết nhanh hơn, nên **review thành nút cổ
+chai**: thời gian bạn tiết kiệm được ở khâu viết chỉ là thật nếu khâu kiểm không bị bỏ qua.
+
+<Aside type="tip" title="Sau khi agent nói xong">
+Trong Claude Code, `/verify` cho agent build và chạy ứng dụng rồi xem kết quả, bắt được loại lỗi mà test và typecheck
+bỏ sót (một nút không hiện, một trang trắng). Dùng nó cho thay đổi có giao diện.
+</Aside>
+
+## Áp dụng tuần này
+
+1. Mọi task tuần này kết thúc bằng: *"show me the command you ran and its output"*.
+2. Đọc phần test của diff **trước** phần code, mỗi lần.
+3. Nếu repo có typecheck hay lint nhanh, thêm một Stop hook như trên. Thử bằng cách cố ý tạo một lỗi kiểu rồi hỏi agent
+   một câu bất kỳ: nó không được dừng cho tới khi sửa xong.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Agent báo 'All tests pass'. Bạn nên tin điều gì nhất?"
+  options={[
+    'Lời báo đó, vì model hiện tại hiếm khi nói sai về test',
+    'Số dòng code đã thay đổi trong diff mà nó gửi kèm',
+    'Lệnh nó đã chạy và output của lệnh đó',
+  ]}
+  answer={2}
+>
+Lệnh và output của nó: đó là bằng chứng, còn "all tests pass" là một câu nói.
+
+Với một phiên bạn không theo dõi, output là thứ duy nhất cho bạn biết phép kiểm tra nào đã chạy, trên phần nào.
+</Quiz>
+
+<Quiz
+  q="Diff của agent làm test_refund xanh bằng cách thêm @pytest.mark.skip lên test đó. Việc gì nên làm?"
+  options={[
+    'Chấp nhận tạm, rồi mở một issue để sửa test sau',
+    'Dừng, từ chối diff, và nói rõ test không được tắt',
+    'Xoá luôn test đó cho gọn, vì nó đã bị skip rồi',
+  ]}
+  answer={1}
+>
+Dừng và từ chối: tắt test là "ăn gian", dấu hiệu Kent Beck coi là phải can thiệp ngay.
+
+Brief tốt nói rõ điều này từ đầu; một bộ dò như Lab 4.1 chặn nó tự động.
+</Quiz>
+
+<Quiz
+  q="Vì sao prompt review nên có 'skip style'?"
+  options={[
+    'Một reviewer được bảo tìm lỗi sẽ luôn tìm ra thứ gì đó',
+    'Vì phong cách code không quan trọng trong mọi dự án',
+    'Vì model không đánh giá được phong cách code',
+  ]}
+  answer={0}
+>
+Vì reviewer được bảo tìm lỗi sẽ luôn tìm ra thứ gì đó; sửa hết các nhận xét phong cách sinh ra trừu tượng thừa và
+test cho trường hợp không thể xảy ra.
+
+Phong cách nên được giữ bằng formatter và linter, thứ chạy tất định.
+</Quiz>

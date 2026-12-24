@@ -5,7 +5,7 @@
 A lab-first website for learning **BSP / embedded Linux with Yocto**, **data structures &
 algorithms** (for any software engineer, with many embedded examples), **RTOS on
 microcontrollers** (FreeRTOS on Cortex-M), **system design** for web services that stay fast
-and available under load, **IT business analysis** for software projects, **AI fundamentals** from regression to LLMs and RAG, **concurrency** in C, C++ and Rust under ThreadSanitizer, plus two language tracks: **English**, one collocation a day to shadow, and **Chinese** from scratch with role-play speaking practice. The lessons are written in **Vietnamese**; the repository
+and available under load, **IT business analysis** for software projects, **AI fundamentals** from regression to LLMs and RAG, **concurrency** in C, C++ and Rust under ThreadSanitizer, **AI agents in development** (using coding agents such as Claude Code effectively and economically), plus two language tracks: **English**, one collocation a day to shadow, and **Chinese** from scratch with role-play speaking practice. The lessons are written in **Vietnamese**; the repository
 (folder names, code, comments and docs) is in English.
 
 **Live site:** <https://tqhung431.github.io/A-Website-To-Learn/>
@@ -20,7 +20,8 @@ Linux host, the RTOS labs run on an emulated Cortex-M3 (QEMU `mps2-an385`), and 
 labs run on one machine with Python 3.11+, the business analysis labs need only a text editor
 (plus Python with sqlite3 for the SQL lab), the AI labs need Python 3.11+ with numpy and run on a
 laptop CPU in seconds, and the concurrency labs need GCC or Clang with ThreadSanitizer (and `cargo` for Rust)
-on any multi-core Linux host.
+on any multi-core Linux host. The AI agents labs need only Python 3.11+: scripted fakes stand in
+for the model, so they run offline and cost nothing.
 
 ## Tracks
 
@@ -157,6 +158,28 @@ even when the result happens to be right, and a watchdog turns a deadlock into a
 | 7 | `concurrency/07-performance` | 7.1 a sharded counter with one cache line per shard; `make bench` measures false sharing (`07-sharded-counter`) |
 | 8 | `concurrency/08-capstone` | 8.1 capstone: a sharded read-through cache with single-flight loads (`08-cache`) |
 
+### AI agents in development — Claude Code and the Claude models (Python, offline)
+
+How to use coding agents effectively and economically: which tasks to hand over, choosing the
+model and effort per task, writing a brief with a check, the explore → plan → implement → check
+→ commit cycle, reading the diff instead of trusting the summary, context and the prompt cache,
+subagents and routing, permission rules and prompt injection, and measuring whether it helps.
+The lessons draw on Anthropic's engineering posts and Claude Code docs, Karpathy, Simon Willison,
+Kent Beck, Harper Reed, Addy Osmani, Hamel Husain, METR and DORA. Prices are the Claude API list
+prices of December 2026. See [`labs/agents/README.md`](labs/agents/README.md).
+
+| Module | Folder | Labs (`labs/agents/`) |
+| --- | --- | --- |
+| 0 | `agents/00-foundations` | 0.1 the agent loop with a scripted model: tool errors as text, max turns, budget, stuck detection (`00-agent-loop`) |
+| 1 | `agents/01-models-cost` | 1.1 request cost with cache and batch; cost per accepted result per model and effort (`01-cost-model`) |
+| 2 | `agents/02-briefing` | 2.1 lint a task brief and a CLAUDE.md (`02-brief-lint`) |
+| 3 | `agents/03-cycle` | 3.1 a plan of small steps: check, two corrections, clear with a lesson, escalate (`03-plan-loop`) |
+| 4 | `agents/04-verification` | 4.1 a diff guard: skipped or deleted tests, removed asserts, scope, secrets, new deps (`04-diff-guard`) |
+| 5 | `agents/05-context` | 5.1 a workday replayed with the prompt cache: TTL, /clear, compaction (`05-session-cost`) |
+| 6 | `agents/06-delegation` | 6.1 route task types to model + effort; one agent vs a lead with parallel workers (`06-task-router`) |
+| 7 | `agents/07-safety` | 7.1 allow / ask / deny rules replayed on a session with a prompt injection (`07-permissions`) |
+| 8 | `agents/08-capstone` | 8.1 two weeks of agent tasks: minutes saved, dollars per merged change, perception gap (`08-worklog`) |
+
 ### English — one phrase a day
 
 `english/today` shows one collocation or phrase per day (rotating from 2026-12-22, by the
@@ -194,6 +217,7 @@ src/
 │   ├── business-analysis/NN-topic/NN-lesson.mdx
 │   ├── ai/NN-topic/NN-lesson.mdx
 │   ├── concurrency/NN-topic/NN-lesson.mdx
+│   ├── agents/NN-topic/NN-lesson.mdx
 │   ├── english/                 # index, today, library, shadowing
 │   └── chinese/NN-topic/NN-lesson.mdx
 ├── components/              # Quiz, Checkpoint, LabPageTitle (lab info strip), diagrams/ (themed SVG figures), lang/ (speech, daily phrase, dialogue, drills)
@@ -207,6 +231,7 @@ labs/system-design/          # Python starter code, tests and solutions for the 
 labs/business-analysis/      # data, starter queries and a checker for the BA SQL lab
 labs/ai/                     # Python + numpy starter code, tests and solutions for the AI labs
 labs/concurrency/            # C, C++ and Rust starter code, tests and solutions for the concurrency labs
+labs/agents/                 # Python starter code, tests and solutions for the AI agents labs (offline fakes)
 scripts/english/             # source lists and the generator for the English phrases
 labs/ci.sh                   # CI check: every solution passes, every starter fails (see below)
 astro.config.mjs             # site config and sidebar
@@ -216,12 +241,12 @@ astro.config.mjs             # site config and sidebar
 
 `.github/workflows/labs.yml` runs on every change under `labs/`. For each lab it checks that the
 reference solution passes its tests **and** that the untouched starter code fails them (a starter
-that passes would mean the tests check nothing). Eleven jobs: DSA in C, DSA in C++ (C++17, built
+that passes would mean the tests check nothing). Twelve jobs: DSA in C, DSA in C++ (C++17, built
 with g++ and again with clang++; both languages with ASan/UBSan, plus ThreadSanitizer for the ring buffer), DSA in Rust (plus clippy), DSA in Python, the FreeRTOS labs and the Zephyr labs under
-QEMU, the system design labs, the business analysis SQL lab, the AI labs, and the concurrency labs (C, C++ and Rust; C and C++ under ThreadSanitizer and again under ASan/UBSan, with gcc and clang). The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
+QEMU, the system design labs, the business analysis SQL lab, the AI labs, the AI agents labs, and the concurrency labs (C, C++ and Rust; C and C++ under ThreadSanitizer and again under ASan/UBSan, with gcc and clang). The BSP labs need a full Yocto build and are not run in CI. Run the same checks locally:
 
 ```bash
-labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr, system-design, business-analysis, ai,
+labs/ci.sh dsa-c      # or dsa-cpp, dsa-rust, dsa-python, rtos, zephyr, system-design, business-analysis, ai, agents,
                       # concurrency-c, concurrency-cpp, concurrency-rust
 ```
 

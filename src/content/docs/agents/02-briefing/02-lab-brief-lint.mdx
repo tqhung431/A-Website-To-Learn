@@ -1,0 +1,175 @@
+---
+title: "Lab 2.1: Bộ kiểm tra brief và CLAUDE.md"
+description: Tách một brief markdown thành các mục, báo thiếu mục bắt buộc, mục tiêu quá dài, không có lệnh kiểm tra, không có đường dẫn nào trong ngữ cảnh, từ ngữ mơ hồ; kiểm CLAUDE.md quá dài, không có lệnh build/test, viết hoa để nhấn mạnh, mô tả lại repo.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Cơ bản
+  requires: ['Bài "Giao việc cho agent"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+
+## Mục tiêu
+
+- Biến "brief tốt" từ cảm giác thành các quy tắc kiểm được bằng máy.
+- Thấy vì sao "Done when" phải chứa một **lệnh**, không phải một câu.
+- Có một công cụ nhỏ để dùng thật: chạy trước khi gửi brief cho agent, hoặc trong một hook.
+
+## Lý thuyết cần biết
+
+Đọc bài "Giao việc cho agent". Dữ liệu (`briefs.py`, cho sẵn): ba brief cho cùng một việc sửa lỗi đăng nhập
+(`VAGUE` là một câu, `RAMBLING` có mục nhưng mơ hồ, `BETTER` là brief trong bài giảng), và hai CLAUDE.md
+(`CLAUDE_MD_GOOD` là ví dụ trong tài liệu Claude Code, `CLAUDE_MD_BAD` mô tả repo và hét bằng chữ hoa).
+
+Giao diện bạn viết (`brief.py`):
+
+```python
+sections(text) -> {heading: body}         # các mục "## ..."
+lint_brief(text) -> [(code, detail)]       # missing, goal-too-long, no-check, no-path, vague, too-long
+lint_claude_md(text, max_lines=200) -> [(code, detail)]   # too-long, no-commands, shouting, describes-repo
+```
+
+Thứ tự kết quả có ý nghĩa (test so nguyên danh sách): làm đúng theo docstring.
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/agents/02-brief-lint
+   make
+   ```
+
+   ```text
+   NotImplementedError: lint_brief
+   ...
+   FAILED (errors=11)
+   ```
+
+2. **Tách mục.** Mỗi dòng bắt đầu bằng `"## "` mở một mục; nội dung là các dòng tới mục sau, `strip()` hai đầu. Phần
+   trước mục đầu tiên bỏ qua.
+
+3. **Kiểm brief.** Mục thiếu hoặc rỗng → `missing`. Các kiểm tra trên một mục chỉ chạy khi mục đó có: brief một câu chỉ
+   cần báo bốn lần `missing`, không cần báo thêm "không có lệnh kiểm tra". Đếm câu bằng dấu `.`, `!`, `?` theo sau bởi
+   khoảng trắng hoặc hết chuỗi, để `src/auth/refresh.ts` không thành ba câu. Từ mơ hồ phải khớp **nguyên từ**,
+   không phân biệt hoa thường: `"improvement welcome"` không phải `"improve"`.
+
+4. **Kiểm CLAUDE.md.** Có lệnh nghĩa là: một dòng không rỗng trong khối ```` ``` ````, hoặc một gạch đầu dòng chứa lệnh
+   trong dấu backtick. Viết hoa là các từ `IMPORTANT`, `MUST`, `NEVER`, `ALWAYS` đứng riêng. Mô tả repo là dòng (bỏ
+   `"- "` hay `"# "` ở đầu) bắt đầu bằng `"The project"`, `"This project"`, `"The codebase"` hay `"src/ contains"`.
+
+5. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   brief 'vague': 4 problem(s)
+     missing        Goal
+     missing        Context
+     missing        Done when
+     missing        Out of scope
+   brief 'rambling': 7 problem(s)
+     missing        Out of scope
+     goal-too-long  6
+     no-check       
+     no-path        
+     vague          make it better
+     vague          improve
+     vague          etc
+   brief 'better': 0 problem(s)
+   CLAUDE.md (bad): 5 problem(s)
+     no-commands    
+     shouting       6
+     shouting       7
+     describes-repo 2
+     describes-repo 3
+   CLAUDE.md (good): 0 problem(s)
+   ```
+
+   Brief `rambling` có đủ "dáng" (có mục Goal, Context, Done when) nhưng hỏng đúng những chỗ làm agent đi sai: "Done
+   when: it works and the code looks good" không có gì để chạy, nên agent sẽ dừng khi nó *thấy* ổn; Context "somewhere
+   in the auth code" bắt agent tự tìm mọi thứ; Goal sáu câu là sáu việc. CLAUDE.md (bad) có hai dòng mô tả thứ agent
+   tự đọc được, hai dòng hét, và **không** một lệnh nào để agent tự kiểm việc của nó.
+
+6. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Tìm từ mơ hồ bằng `v in hay` thay vì nguyên từ | `test_vague_is_whole_words` hỏng: "improvement welcome" bị báo là `improve` |
+   | Bỏ chữ thường hoá trước khi tìm | `test_rambling` và `test_vague_is_whole_words` hỏng: "Make it better", "Improve" và "ETC" lọt qua |
+   | Đếm câu bằng `goal.count(".")` | `test_goal_sentences` và `test_rambling` hỏng: `?` và `!` không được đếm, Goal 6 câu thành 5 |
+   | Kiểm "Done when" cả khi mục không có | `test_vague_has_no_sections` hỏng: thêm một `no-check` thừa sau bốn `missing` |
+   | Chỉ coi khối ```` ``` ```` là lệnh | `test_good` hỏng: CLAUDE.md mẫu của Claude Code (lệnh trong gạch đầu dòng) bị báo `no-commands` |
+
+</Steps>
+
+<Aside type="tip" title="Dùng thật">
+Đây là một bộ kiểm tra **tất định**: chạy mọi lần, không phụ thuộc model. Bạn có thể đặt nó trong một hook
+`UserPromptSubmit` để cảnh báo khi prompt không có "Done when", hoặc trong CI để kiểm mọi file `SPEC.md`. Quy tắc cụ thể
+là của bạn: đội bạn có thể bắt buộc thêm mục "Rollback" cho mọi thay đổi chạm vào dữ liệu.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 11 test.
+- Bạn viết lại brief `RAMBLING` cho tới khi `lint_brief` trả về danh sách rỗng, mà không chép `BETTER`.
+- Bạn giải thích được vì sao "no-check" là lỗi nặng nhất trong danh sách, dù nó chỉ là một dòng.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `test_goal_sentences`: Goal 4 câu ("… Two. Three! Four?") không bị báo | Chỉ đếm dấu `.` | Đếm `[.!?]` theo sau bởi khoảng trắng hoặc hết chuỗi, để cả `src/auth/refresh.ts` không thành ba câu |
+| `test_sections`: nội dung mục có `"\n"` ở đầu hay cuối | Chưa `strip()` | `"\n".join(buf).strip()` |
+| `test_good`: `('shouting', 7)` | Tìm từ viết hoa không phân biệt hoa thường, nên "never throw raw strings" bị coi là hét | Bỏ `re.I`: chỉ chữ in hoa toàn bộ mới là nhấn mạnh |
+| `test_too_long`: 212 thay vì 211 | `split("\n")` đếm thêm một dòng rỗng sau ký tự xuống dòng cuối | Dùng `splitlines()` |
+
+## Bài tập mở rộng
+
+1. **Mục bắt buộc theo loại task.** Thêm tham số `kind`: bug cần "Steps to reproduce", migration cần "Rollback". Viết
+   test cho cả hai.
+2. **Lệnh có thật không?** Với `no-check`, kiểm thêm lệnh trong backtick có bắt đầu bằng một lệnh có trong `Makefile`
+   hay `package.json` của repo không. Brief nói `make tests` khi Makefile chỉ có `test` là một lỗi rất hay gặp.
+3. **CLAUDE.md của bạn.** Chạy `lint_claude_md` trên CLAUDE.md (hay AGENTS.md) của một dự án thật. Dòng nào bị báo mà bạn
+   vẫn muốn giữ? Vì sao?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Mục 'Done when' viết: 'It works and the code looks good.' Bộ kiểm tra báo gì, và vì sao đó là vấn đề?"
+  options={[
+    'vague, vì câu có từ mơ hồ nằm trong danh sách VAGUE',
+    'no-check: không có lệnh, agent dừng khi thấy ổn',
+    'Không báo gì cả, vì mục Done when đã có nội dung',
+  ]}
+  answer={1}
+>
+`no-check`: không có lệnh nào để chạy, nên agent dừng khi việc *trông như* xong, và bạn thành bộ test.
+
+"Looks good" không nằm trong danh sách `VAGUE`; đó chính là lý do cần một quy tắc riêng cho "có lệnh hay không".
+</Quiz>
+
+<Quiz
+  q="Vì sao lint_brief không báo no-check cho brief VAGUE (một câu, không có mục nào)?"
+  options={[
+    'Vì brief đó đã có câu nói rõ là cần sửa bug ở login',
+    'Vì brief ngắn hơn MAX_WORDS nên các kiểm tra bị bỏ qua',
+    'Vì mục Done when không có, đã báo missing',
+  ]}
+  answer={2}
+>
+Vì mục Done when không có, và `missing` đã nói đủ: báo thêm `no-check` cho một mục không tồn tại chỉ là nhiễu.
+
+Một công cụ kiểm tra báo trùng lặp sẽ bị người dùng phớt lờ, như một CI đỏ quanh năm.
+</Quiz>

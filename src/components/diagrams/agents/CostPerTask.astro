@@ -1,0 +1,36 @@
+---
+// Module 1 / Lab 1.1: cost per accepted result = tokens + review time, divided by the success rate.
+// Numbers are the Lab 1.1 demo output (made-up runs, real Dec 2026 prices, 10 min review at $60/h).
+import Figure from '../Figure.astro';
+const rows = [
+  { name: 'Haiku 5.5 medium', ok: '2/10', tok: 0.279, all: 50.28 },
+  { name: 'Sonnet 5.6 medium', ok: '7/10', tok: 0.625, all: 14.91 },
+  { name: 'Opus 5.6 low', ok: '8/10', tok: 0.584, all: 13.08 },
+  { name: 'Opus 5.6 high', ok: '9/10', tok: 1.112, all: 12.22 },
+  { name: 'Fable 5.2 high', ok: '10/10', tok: 1.244, all: 11.24 },
+];
+const X0 = 200, SCALE = 420 / 51;
+---
+<Figure id="ag-cost" w={720} h={262} minWidth={620}
+  title="Chi phí cho một kết quả được nhận, chia thành token và thời gian người duyệt"
+  desc="Biểu đồ thanh ngang cho năm cách chạy, cùng một việc sửa test chập chờn, mười lần thử mỗi cách. Phần token rất nhỏ ở mọi thanh, dưới 1,3 đô. Phần lớn là thời gian người duyệt: 10 phút mỗi lần thử với 60 đô một giờ. Haiku 5.5 medium thành công 2 trên 10, tổng 50,28 đô cho mỗi kết quả. Sonnet 5.6 medium 7 trên 10, 14,91 đô. Opus 5.6 low 8 trên 10, 13,08 đô. Opus 5.6 high 9 trên 10, 12,22 đô. Fable 5.2 high 10 trên 10, 11,24 đô."
+  caption="Rẻ nhất theo token (Haiku: 0,28 đô mỗi kết quả) lại đắt nhất khi tính cả 10 phút đọc mỗi lần thử, vì 8 trên 10 lần phải bỏ. Số lần thử là giả lập (Lab 1.1); giá là bảng giá API tháng 12/2026.">
+  <text class="t-sm t-muted" x="4" y="14">cách chạy (đạt)</text>
+  <text class="t-sm t-muted" x={X0} y="14">$ cho một kết quả được nhận</text>
+  {rows.map((r, i) => {
+    const y = 30 + i * 40;
+    return (
+      <>
+        <text class="t-sm" x="4" y={y + 17}>{r.name}</text>
+        <text class="t-sm t-muted t-end" x={X0 - 10} y={y + 17}>{r.ok}</text>
+        <rect class="bx-acc" x={X0} y={y} width={Math.max(2, r.tok * SCALE)} height="24" rx="3" />
+        <rect class="bx" x={X0 + r.tok * SCALE} y={y} width={(r.all - r.tok) * SCALE} height="24" rx="3" />
+        <text class="t-sm t-b" x={X0 + r.all * SCALE + 8} y={y + 17}>{r.all.toFixed(2)}</text>
+      </>
+    );
+  })}
+  <rect class="bx-acc" x={X0} y="236" width="14" height="12" rx="2" />
+  <text class="t-sm" x={X0 + 20} y="246">token</text>
+  <rect class="bx" x={X0 + 80} y="236" width="14" height="12" rx="2" />
+  <text class="t-sm" x={X0 + 100} y="246">thời gian người duyệt mọi lần thử, kể cả lần hỏng</text>
+</Figure>

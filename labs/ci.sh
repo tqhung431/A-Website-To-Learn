@@ -12,6 +12,7 @@
 #   labs/ci.sh system-design  System design labs (Python 3.11 or later)
 #   labs/ci.sh business-analysis  Business analysis SQL lab (Python 3.11 or later)
 #   labs/ci.sh ai         AI fundamentals labs (Python 3.11 or later with numpy)
+#   labs/ci.sh agents     AI agents in development labs (Python 3.11 or later, standard library)
 #   labs/ci.sh concurrency-c     Concurrency labs, C (ThreadSanitizer, plus ASan+UBSan)
 #   labs/ci.sh concurrency-cpp   Concurrency labs, C++17 (the same)
 #   labs/ci.sh concurrency-rust  Concurrency labs, Rust (plus clippy on the solutions)
@@ -127,6 +128,9 @@ business-analysis)
 ai)
 	for d in ai/[0-9][0-9]-*/; do check "${d%/}"; done
 	;;
+agents)
+	for d in agents/[0-9][0-9]-*/; do check "${d%/}"; done
+	;;
 concurrency-c)
 	# make (the default) builds with ThreadSanitizer: a data race fails the lab.
 	for d in concurrency/[0-9][0-9]-*/; do
@@ -151,7 +155,7 @@ concurrency-rust)
 	for d in concurrency/[0-9][0-9]-*/rust/; do check "${d%/rust/}" rust; done
 	;;
 *)
-	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | dsa-python | rtos | zephyr | system-design | business-analysis | ai | concurrency-c | concurrency-cpp | concurrency-rust" >&2
+	echo "usage: $0 dsa-c | dsa-cpp | dsa-rust | dsa-python | rtos | zephyr | system-design | business-analysis | ai | agents | concurrency-c | concurrency-cpp | concurrency-rust" >&2
 	exit 2
 	;;
 esac

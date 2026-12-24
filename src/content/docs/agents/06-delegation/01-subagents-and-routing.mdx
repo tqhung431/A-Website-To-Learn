@@ -1,0 +1,186 @@
+---
+title: Chia việc cho nhiều agent, và chọn model cho từng việc
+description: Subagent tốn gì và được gì; khi nào nhiều agent đáng tiền (song song, giữ output ồn ào ra ngoài, người review mới, ít quyền hơn) và khi nào không; viết một lệnh giao việc cho subagent; worktree, /batch, chạy headless; bảng định tuyến model + effort theo loại việc dựa trên chi phí trên một kết quả.
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import ModelLadder from '../../../../components/diagrams/agents/ModelLadder.astro';
+import Fanout from '../../../../components/diagrams/agents/Fanout.astro';
+
+## Subagent: một agent trong ngữ cảnh riêng
+
+Một subagent là một agent khác, được agent chính giao một phần việc, chạy với **ngữ cảnh riêng** (thường là sạch),
+rồi trả về một kết quả. Trong Claude Code, agent chính tự quyết khi nào giao: tìm kiếm rộng trong codebase cho agent
+Explore có sẵn, nhánh phụ cho một bản sao của hội thoại (fork), và các subagent chạy nền để phiên chính tiếp tục.
+
+Tài liệu Claude Code nói rõ cả hai mặt:
+
+**Subagent đáng tiền khi:**
+
+- chạy **song song** các phần việc độc lập, để cả task xong sớm hơn;
+- giữ **output dài** (cả bộ test, một cuộc tìm kiếm rộng) ra khỏi ngữ cảnh chính, nơi nó sẽ đi theo cả phiên;
+- cần **một người review chưa thấy** code được viết thế nào;
+- giao việc với **ít quyền hơn** phiên chính, như một reviewer chỉ đọc mà không sửa được.
+
+**Cái giá:** chủ yếu là token, vì mỗi subagent gửi request riêng; đôi khi cả thời gian, vì một subagent mới phải tự
+thu thập lại ngữ cảnh mà phiên của bạn đã có, nên có thể **chậm hơn** làm ngay tại chỗ. Và mặc định nó là cùng model
+(hoặc nhỏ hơn) trên cùng task: bạn được song song hay một góc nhìn mới, **không** được một câu trả lời thông minh hơn.
+
+## Nhiều agent tốn bao nhiêu, và khi nào đáng
+
+Anthropic công bố số đo từ hệ thống nghiên cứu nhiều agent của họ
+([How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system),
+6/2025): agent dùng khoảng **4 lần** token so với chat; hệ nhiều agent khoảng **15 lần**. Đổi lại, một lead Claude
+Opus 4 với các subagent Claude Sonnet 4 làm tốt hơn một Opus 4 đơn lẻ **90,2 %** trên bộ đánh giá nghiên cứu nội bộ.
+Kết luận của bài: hệ nhiều agent cần những task **đủ giá trị** để trả cho lượng token đó, và hợp nhất với việc **chia
+được thành nhiều hướng độc lập**. Bài cũng viết thẳng: phần lớn việc code có **ít** phần thật sự song song được hơn
+nghiên cứu, và những việc mà các agent cần chung ngữ cảnh hay phụ thuộc nhau nhiều thì chưa hợp với nhiều agent.
+
+<Fanout />
+
+Lab 6.1 tính đúng hình trên: kiểm 40 trang tài liệu (mỗi trang đọc 6 000 token, trả về 400 token), một agent Opus làm
+lần lượt tốn **$2,71** và 60 phút; một lead Opus chia cho 40 worker Haiku 5.5, 8 cái song song, tốn **$0,21** và khoảng
+10 phút. Nhưng với chỉ 3 trang, chính cách đó đắt gấp đôi một agent: chi phí khởi động mỗi worker không được bù.
+
+<AlgoCard name="Giao một phần việc cho subagent" gist="Subagent không thấy cuộc hội thoại của bạn. Lệnh giao việc là brief duy nhất nó có."
+  facts={[
+    ['Mục tiêu', 'Một câu: nó phải tìm ra hay làm ra cái gì.'],
+    ['Ranh giới', 'Phần của nó là gì, và không phải là gì, để hai worker không làm trùng.'],
+    ['Định dạng trả về', 'Ngắn và cố định: "danh sách file:dòng và một câu lý do, tối đa 20 mục".'],
+    ['Công cụ', 'Chỉ những tool nó cần. Reviewer: Read, Grep, Glob.'],
+    ['Model', 'Việc đơn giản: haiku. Cần phán đoán: model mạnh hơn.'],
+  ]} />
+
+Bài của Anthropic kể lại rằng những lệnh giao việc ngắn kiểu "tìm hiểu về X" làm các subagent làm trùng nhau hoặc bỏ
+sót; mỗi subagent cần mục tiêu, định dạng output, hướng dẫn về công cụ và ranh giới rõ ràng. Họ cũng dạy lead **co giãn
+số subagent theo độ khó**: câu hỏi đơn giản một agent vài lời gọi tool là đủ.
+
+## Hai subagent đáng có trong mọi repo
+
+Một reviewer chỉ đọc (từ tài liệu Claude Code), lưu ở `.claude/agents/reviewer.md`:
+
+```markdown
+---
+name: reviewer
+description: Reviews changed files against the spec they were built from. Use after implementing a feature, before opening the PR.
+tools: Read, Grep, Glob
+---
+You're reviewing code you didn't write. Compare the changed files against the spec you're given,
+check that every requirement is implemented and the listed edge cases have tests,
+and report only the gaps that affect correctness. Skip style.
+```
+
+Giới hạn `tools:` được **harness bắt buộc**, không phải lời dặn: reviewer này không sửa được file, dù nó muốn.
+
+Và một worker rẻ cho việc đơn giản, `.claude/agents/link-checker.md`:
+
+```markdown
+---
+name: link-checker
+description: Checks links and code references in docs pages. Use when docs changed.
+tools: Read, Grep, Glob, Bash
+model: haiku
+---
+For each docs page you are given, list every link and every referenced file or function that does not exist.
+Reply with one line per problem: page, line, what is broken. Nothing else.
+```
+
+## Song song ở mức phiên
+
+Khi có nhiều việc tách biệt cùng lúc, cho mỗi việc **một checkout riêng** để các thay đổi không đè nhau:
+
+- `claude -w feature-auth` mở một phiên trong một git worktree mới (ứng dụng desktop có tuỳ chọn **Worktree**).
+- `/batch migrate every handler to the v2 response helpers` cho một thay đổi cơ học lớn: chia thành 5–30 phần, cho bạn
+  duyệt kế hoạch, rồi mỗi phần một worktree và một PR.
+- Một vòng lặp shell với `claude -p` (headless) cho việc lặp qua nhiều file:
+
+```bash
+for file in $(cat files.txt); do
+  claude --bare -p "Migrate $file to the new logger API and commit. Reply OK or FAIL." \
+    --allowedTools "Read,Edit,Bash(git add *),Bash(git commit *)" \
+    --permission-mode dontAsk \
+    --max-turns 20
+done
+```
+
+Lời khuyên đi kèm trong tài liệu: **chạy thử trên ba file trước**, xem cái gì hỏng, sửa prompt, rồi mới chạy phần còn lại.
+
+## Chọn model và effort cho từng loại việc
+
+<ModelLadder />
+
+Điểm xuất phát hợp lý, theo tài liệu Claude Code và kinh nghiệm chung:
+
+| Loại việc | Thử trước | Vì sao |
+| --- | --- | --- |
+| Tìm file, tìm chỗ dùng, kiểm link, phân loại | Haiku 5.5, effort thấp | Việc đơn giản, tỉ lệ đạt cao ở mọi model; giá bằng 1/20 Sonnet, 1/40 Opus |
+| Sửa theo mẫu có sẵn, đổi tên nhiều file, test cho hàm có sẵn | Sonnet 5.6 | Việc thường ngày có spec rõ |
+| Bug trong code lạ, refactor nhiều file, lên plan | Opus 5.6, effort `high` | Đúng phụ thuộc vào trường hợp dễ bỏ sót |
+| Thiết kế lớn, việc dài tự chạy, bài khó nhất | Fable 5.2 | Đo trước khi dùng làm mặc định: giá gấp đôi Opus |
+
+Rồi **đo**. Lab 6.1 làm đúng việc đó: với mỗi loại việc, chọn setup có chi phí trên một kết quả được nhận thấp nhất
+trong số những setup đạt ngưỡng chất lượng, tính cả thời gian bạn đọc. Trên bộ số liệu của lab, kết quả không phải
+"luôn dùng model rẻ" cũng không phải "luôn dùng model mạnh": tìm chỗ dùng đi Haiku ($1,06 cho một kết quả), đổi tên
+đi Sonnet ($5,53), bug trong code lạ đi Fable 5.2 ($18,95), tính năng từ spec đi Opus 5.6 ($25,00). Và với một việc
+mà không setup nào đạt 90 % (lên kế hoạch migration), câu trả lời đúng là **không giao**: tự làm, hoặc chia nhỏ.
+
+<Aside type="caution" title="Một chuỗi nhiều model có cái giá ẩn">
+Cache gắn với từng model. Một hệ "thử Haiku, hỏng thì chuyển Sonnet, hỏng nữa thì Opus" trả ghi cache lại ở mỗi bậc và
+mất hết phần đọc rẻ. Trước khi dựng nó, đo phương án đơn giản: model mạnh ở effort thấp cho cả việc.
+</Aside>
+
+## Áp dụng tuần này
+
+1. Thêm subagent `reviewer` chỉ đọc vào repo của bạn. Dùng nó cho task kế tiếp: *"have the reviewer compare the change
+   against SPEC.md"*.
+2. Tìm một việc lặp lại đơn giản (kiểm link, gom file import một module) và giao cho một subagent `model: haiku`. So
+   `/usage` với lần làm trong phiên chính.
+3. Bắt đầu bảng định tuyến của chính bạn: loại việc, setup, tỉ lệ đạt, phút đọc. Ba hàng là đủ để bắt đầu.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Giao cùng một task cho một subagent cùng model thay vì làm trong phiên chính. Bạn được gì?"
+  options={[
+    'Một câu trả lời chính xác hơn, vì subagent tập trung hơn vào việc',
+    'Song song hoặc giữ output ngoài ngữ cảnh chính',
+    'Chi phí thấp hơn, vì subagent luôn dùng một model rẻ hơn',
+  ]}
+  answer={1}
+>
+Song song, hoặc giữ output dài ra khỏi ngữ cảnh chính; không phải một câu trả lời thông minh hơn.
+
+Một subagent mới còn phải tự thu thập lại ngữ cảnh, nên có thể chậm và tốn hơn làm tại chỗ.
+</Quiz>
+
+<Quiz
+  q="Việc nào hợp nhất với một lead và nhiều worker song song?"
+  options={[
+    'Kiểm 40 trang docs độc lập, mỗi trang báo lỗi riêng',
+    'Sửa một bug mà nguyên nhân nằm rải rác qua ba module phụ thuộc nhau',
+    'Viết một hàm mới nhỏ cùng với test cho chính hàm đó',
+  ]}
+  answer={0}
+>
+40 trang độc lập: mỗi worker đọc nhiều, trả về ít, và không cần biết các trang khác.
+
+Bug qua ba module phụ thuộc nhau cần một ngữ cảnh chung; một hàm nhỏ thì chi phí khởi động worker lớn hơn việc.
+</Quiz>
+
+<Quiz
+  q="Reviewer subagent có tools: Read, Grep, Glob. Điều đó bảo đảm gì?"
+  options={[
+    'Nó sẽ review nhanh hơn một subagent có đủ mọi tool',
+    'Nó chỉ dùng Haiku nên rẻ hơn phiên chính nhiều lần',
+    'Nó không sửa được file, do harness chặn',
+  ]}
+  answer={2}
+>
+Nó không sửa được file, và điều này do harness bắt buộc, không phụ thuộc model có nghe lời hay không.
+
+Model của subagent đặt bằng trường `model:`, không liên quan tới `tools:`.
+</Quiz>

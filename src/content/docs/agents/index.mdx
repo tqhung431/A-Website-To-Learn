@@ -1,0 +1,117 @@
+---
+title: AI agent trong phát triển phần mềm — tổng quan & lộ trình
+description: Dùng coding agent (Claude Code và các công cụ tương tự) hiệu quả và tiết kiệm — khi nào cần agent, chọn model và effort cho từng việc, viết brief cho một task, chu trình khám phá → kế hoạch → làm → kiểm chứng → commit, đọc diff trước khi tin, ngữ cảnh và cache, chia việc cho nhiều agent, quyền hạn và prompt injection, đo chính cách bạn làm.
+---
+
+import { Aside, LinkCard, CardGrid, Steps } from '@astrojs/starlight/components';
+import AutonomyLadder from '../../../components/diagrams/agents/AutonomyLadder.astro';
+
+Track này dành cho người **đã viết code** và muốn dùng AI agent (Claude Code, hay bất kỳ agent nào chạy lệnh và sửa
+file thay bạn) sao cho **ra kết quả thật, với ít tiền và ít thời gian nhất**. Không phải danh sách mẹo prompt: đây là
+một quy trình làm việc, mỗi phần có lý do, có số đo, và có một lab để bạn tự dựng lại phần máy móc phía sau.
+
+<AutonomyLadder />
+
+## Ba ý xuyên suốt
+
+1. **Đơn vị đo là "một kết quả được nhận", không phải "một request".** Một lần chạy rẻ mà phải làm lại ba lần, cộng
+   ba lần bạn ngồi đọc, là đắt. Thời gian của bạn gần như luôn lớn hơn tiền token (Module 1).
+2. **Agent dừng khi việc *trông như* xong.** Nếu nó không có gì để chạy mà biết đúng hay sai, thì bạn trở thành bộ
+   test. Mọi task cần một phép kiểm tra trả về đạt / không đạt (Module 2–4).
+3. **Thứ gì không được có ngoại lệ thì không để trong prompt.** Prompt và CLAUDE.md là lời dặn; test, hook, luật deny
+   và branch protection là thứ chạy mọi lần (Module 4, 7).
+
+## Cách học
+
+<Steps>
+
+1. **Đọc bài, rồi làm lab.** Mỗi module có một bài giảng và một lab Python. Lab không gọi model thật: một "model giả"
+   phát lại kịch bản cố định, nên chạy offline, không tốn tiền, và kết quả giống nhau mọi lần.
+2. **Tự viết phần máy móc.** Vòng lặp agent, bảng giá và cache, bộ kiểm tra brief, chu trình sửa / xoá ngữ cảnh, bộ
+   đọc diff, bộ định tuyến model, luật quyền hạn, bảng đo năng suất: bạn viết mỗi thứ một lần, nên hiểu nó thật.
+3. **Áp dụng ngay vào việc thật.** Cuối mỗi bài có mục **Áp dụng tuần này**: một thay đổi nhỏ trong cách bạn giao việc
+   cho agent, để thử trên dự án của chính bạn.
+4. **Đo, đừng đoán.** Module 8 là hai tuần ghi lại task thật của bạn. Nghiên cứu của METR (2025) cho thấy cảm giác
+   "nhanh hơn" có thể sai ngược dấu; con số của bạn mới là thứ quyết định.
+
+</Steps>
+
+## Lộ trình
+
+| Module | Nội dung | Lab |
+| --- | --- | --- |
+| 0 | Agent là gì; một lần gọi, workflow, agent, nhiều agent; vòng lặp và cách nó dừng; khi nào *không* nên dùng agent; nghiên cứu nói gì | Lab 0.1 tự viết vòng lặp agent |
+| 1 | Token, giá vào / ra, cache, batch; các model Claude hiện tại và effort; chi phí trên một kết quả được nhận | Lab 1.1 bảng tính chi phí |
+| 2 | Giao việc: brief gồm mục tiêu, ngữ cảnh agent không tự thấy, phép kiểm tra, phạm vi; CLAUDE.md ngắn; phỏng vấn trước khi viết spec | Lab 2.1 bộ kiểm tra brief |
+| 3 | Chu trình cho một task: khám phá → kế hoạch → làm từng bước → kiểm chứng → commit; sửa tối đa hai lần rồi xoá ngữ cảnh | Lab 3.1 vòng lặp theo plan |
+| 4 | Kiểm chứng: đưa agent một phép kiểm tra, đòi bằng chứng, đọc diff, các kiểu "ăn gian" (tắt test, sửa kỳ vọng), người review thứ hai | Lab 4.1 bộ đọc diff |
+| 5 | Ngữ cảnh là tài nguyên: mỗi request gửi lại tất cả; prompt cache và TTL; /clear, /compact; cái giá của CLAUDE.md và tool | Lab 5.1 chi phí một ngày làm việc |
+| 6 | Nhiều agent: subagent tốn gì và được gì, lead + worker, chọn model và effort cho từng loại việc | Lab 6.1 định tuyến task và fan-out |
+| 7 | An toàn: quyền hạn, sandbox, prompt injection, bí mật, chạy không người trông, năm câu hỏi trước khi để agent tự chạy | Lab 7.1 luật quyền hạn |
+| 8 | Ghép lại: đo cách bạn dùng agent trong hai tuần, đọc số liệu, quyết định việc nào giao, việc nào tự làm | Lab 8.1 nhật ký và báo cáo |
+
+## Bạn cần gì?
+
+- **Đã viết code thật** ở bất kỳ ngôn ngữ nào, biết git ở mức commit, branch, diff. Lab viết bằng Python 3.11+, chỉ
+  dùng thư viện chuẩn.
+- **Không cần tài khoản AI** để làm lab. Để áp dụng, bạn cần một coding agent; ví dụ trong bài dùng Claude Code và các
+  model Claude, nhưng các nguyên tắc dùng được với mọi agent.
+- Python **3.11 trở lên** và `make` trên Linux, macOS hoặc WSL2:
+
+  ```bash
+  git clone https://github.com/tqhung431/A-Website-To-Learn.git ~/elab
+  cd ~/elab/labs/agents/00-agent-loop
+  make SOL=1
+  ```
+
+<Aside type="caution" title="Giá và tính năng thay đổi nhanh">
+Giá trong track là bảng giá niêm yết của Claude API vào **tháng 12/2026**, lệnh và tính năng là của Claude Code cùng
+thời điểm. Trước khi dựa vào một con số, xem [trang giá](https://platform.claude.com/docs/en/about-claude/pricing) và
+[tài liệu Claude Code](https://code.claude.com/docs/en/best-practices). Cách nghĩ thì ít đổi hơn nhiều: giá trên một
+kết quả, phép kiểm tra, ngữ cảnh gọn, luật cứng cho thứ không có ngoại lệ.
+</Aside>
+
+## Đọc từ những người làm thật
+
+Track dựa trên tài liệu và kinh nghiệm công khai của các đội và kỹ sư đang dùng agent hằng ngày. Mỗi bài trích
+đúng chỗ cần; danh sách đầy đủ ở đây để bạn đọc bản gốc:
+
+- **Anthropic** — [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents) (12/2024):
+  workflow và agent, năm mẫu ghép LLM, "bắt đầu đơn giản".
+  [How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system)
+  (6/2025): nhiều agent tốn bao nhiêu token và khi nào đáng.
+  [Effective context engineering for AI agents](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents):
+  ngữ cảnh là tài nguyên có hạn.
+  [Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents):
+  file tiến độ, mỗi phiên một phần việc.
+- **Claude Code** — [Best practices](https://code.claude.com/docs/en/best-practices): cho agent thấy thứ nó không tự
+  thấy, cho nó một phép kiểm tra, luật cứng thì dùng hook và deny.
+- **Andrej Karpathy** — bài nói *Software Is Changing (Again)*, YC AI Startup School, 6/2025: "thanh trượt tự chủ",
+  giữ AI "trong dây cương", vòng sinh – kiểm tra phải nhanh.
+- **Simon Willison** — [Vibe engineering](https://simonwillison.net/2025/Oct/7/vibe-engineering/) và
+  [Agentic engineering patterns](https://simonwillison.net/2026/Feb/23/agentic-engineering-patterns/): kỹ sư giỏi dùng
+  agent thì càng cần test, kế hoạch, review.
+- **Kent Beck** — [Augmented coding: beyond the vibes](https://tidyfirst.substack.com/p/augmented-coding-beyond-the-vibes):
+  TDD với "thần đèn", và dấu hiệu nó ăn gian (tắt hoặc xoá test).
+- **Harper Reed** — [My LLM codegen workflow atm](https://harper.blog/2025/02/16/my-llm-codegen-workflow-atm/): spec →
+  plan → làm từng bước.
+- **Addy Osmani** — [The 70% problem](https://addyosmani.com/agentic-engineering/the-70-percent-problem/): 70 % đầu
+  đến rất nhanh, 30 % cuối là kỹ thuật thật.
+- **Hamel Husain** — [Your AI product needs evals](https://hamel.dev/blog/posts/evals/): tự đọc dữ liệu trước, rồi
+  mới viết bộ đo.
+- **METR** — [Early-2025 AI and experienced open-source developers](https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/)
+  (7/2025): một thí nghiệm có đối chứng, kết quả ngược với cảm nhận.
+- **DORA** — [State of AI-assisted software development 2025](https://dora.dev/dora-report-2025/): AI là bộ khuếch
+  đại, của cả điểm mạnh lẫn điểm yếu của đội.
+
+<Aside type="tip" title="Học cùng các track khác">
+Track **AI nền tảng** giải thích bên trong model: token ([Module 5](../ai/05-text/01-text-as-numbers/)), giải mã và
+eval ([Module 7](../ai/07-llms/01-llms-in-practice/)). Track **IT BA** dạy viết tiêu chí chấp nhận, thứ mà một brief
+tốt cho agent cần y hệt. Track **System design** có bài về giới hạn và ngân sách lỗi, cùng cách nghĩ với ngân sách
+token ở đây.
+</Aside>
+
+<CardGrid>
+  <LinkCard title="Bắt đầu: agent là gì, khi nào nên dùng" href="00-foundations/01-agents-and-when/" />
+  <LinkCard title="Vào thẳng Lab 0.1" href="00-foundations/02-lab-agent-loop/" />
+</CardGrid>

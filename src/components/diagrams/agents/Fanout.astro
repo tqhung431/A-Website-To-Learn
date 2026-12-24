@@ -1,0 +1,31 @@
+---
+// Module 6 / Lab 6.1: one agent vs a lead with parallel workers, numbers from the Lab 6.1 demo.
+import Figure from '../Figure.astro';
+---
+<Figure id="ag-fan" w={720} h={250} minWidth={620}
+  title="Một agent làm lần lượt và một lead chia cho các worker"
+  desc="Bên trái: một agent Opus làm lần lượt 40 trang trong một ngữ cảnh dài: 2,71 đô, 60 phút. Bên phải: một lead Opus chia 40 trang cho các worker Haiku, 8 worker chạy song song, mỗi worker có ngữ cảnh sạch và chỉ trả về một bản tóm tắt ngắn; lead đọc 40 bản tóm tắt: 0,21 đô, khoảng 10 phút. Nếu worker cũng là Opus: 1,79 đô. Dưới cùng: với chỉ 3 trang, một agent rẻ hơn lead cộng worker, 0,13 so với 0,26 đô."
+  caption="Fan-out đáng tiền khi việc chia được thành nhiều mảnh độc lập, mỗi mảnh đọc nhiều mà trả về ít. Với việc nhỏ hay việc các bước phụ thuộc nhau, chi phí khởi động mỗi worker ăn hết phần lợi. Số từ Lab 6.1.">
+  <rect class="bx-bad" x="4" y="20" width="250" height="150" rx="10" />
+  <text class="t-b t-mid" x="129" y="46">một agent Opus</text>
+  <text class="t-sm t-mid" x="129" y="70">40 trang, lần lượt,</text>
+  <text class="t-sm t-mid" x="129" y="88">trong một ngữ cảnh dài dần</text>
+  <text class="t-lg t-mid" x="129" y="126">$2,71 · 60 phút</text>
+  <rect class="bx-acc" x="300" y="70" width="110" height="52" rx="10" />
+  <text class="t-b t-mid" x="355" y="94">lead Opus</text>
+  <text class="t-sm t-mid" x="355" y="112">chia, rồi gộp</text>
+  {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+    <>
+      <rect class="bx-ok" x="470" y={10 + i * 21} width="96" height="17" rx="4" />
+      <text class="t-sm t-mid" x="518" y={23 + i * 21}>worker Haiku</text>
+      <line class="ln" x1="410" y1="96" x2="468" y2={18 + i * 21} />
+    </>
+  ))}
+  <text class="t-sm" x="578" y="60">8 song song,</text>
+  <text class="t-sm" x="578" y="78">ngữ cảnh sạch,</text>
+  <text class="t-sm" x="578" y="96">trả về 400 token</text>
+  <text class="t-lg t-ok" x="578" y="130">$0,21</text>
+  <text class="t-sm" x="578" y="150">≈ 10 phút</text>
+  <text class="t-sm t-muted" x="300" y="200">worker cũng là Opus: $1,79</text>
+  <text class="t-sm t-muted" x="300" y="220">việc chỉ có 3 trang: một agent $0,13, lead + worker $0,26</text>
+</Figure>

@@ -141,3 +141,13 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install numpy
       - run: labs/ci.sh ai
+
+  agents:
+    name: AI agents in development (Python)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: labs/ci.sh agents

@@ -1,0 +1,30 @@
+---
+// Modules 4 and 7: what the model decides vs what the harness enforces (after the Claude Code best practices page).
+import Figure from '../Figure.astro';
+const rows = [
+  ['Làm gì', 'prompt, CLAUDE.md, skill', 'hook'],
+  ['Được chạm vào gì', 'bộ phân loại của auto mode', 'luật deny, sandbox'],
+  ['Khi nào là xong', '“chạy test giúp mình”', 'test, Stop hook, CI'],
+  ['Tiêu bao nhiêu', 'mức effort', '--max-turns, --max-budget-usd'],
+  ['Ai nói lời cuối', 'bản tóm tắt của agent', 'branch protection, người duyệt merge'],
+];
+---
+<Figure id="ag-trust" w={720} h={262} minWidth={620}
+  title="Model quyết định và harness bắt buộc"
+  desc="Bảng năm hàng, hai cột. Cột trái: model quyết định, thường làm theo nhưng không bảo đảm. Cột phải: harness bắt buộc, chạy mọi lần. Làm gì: prompt, CLAUDE.md, skill; so với hook. Được chạm vào gì: bộ phân loại của auto mode; so với luật deny và sandbox. Khi nào là xong: lời dặn chạy test; so với test, Stop hook, CI. Tiêu bao nhiêu: mức effort; so với --max-turns và --max-budget-usd. Ai nói lời cuối: bản tóm tắt của agent; so với branch protection và người duyệt merge."
+  caption="Phần lớn thời gian, cứ để model quyết định. Luật nào không được phép có ngoại lệ thì chuyển sang cột phải (theo trang Best practices của Claude Code).">
+  <rect class="bx" x="170" y="4" width="266" height="34" rx="8" />
+  <text class="t-b t-mid" x="303" y="26">model quyết định</text>
+  <rect class="bx-acc" x="446" y="4" width="270" height="34" rx="8" />
+  <text class="t-b t-mid" x="581" y="26">harness bắt buộc</text>
+  {rows.map((r, i) => (
+    <>
+      <text class="t-sm t-b" x="4" y={70 + i * 40}>{r[0]}</text>
+      <text class="t-sm t-mid" x="303" y={70 + i * 40}>{r[1]}</text>
+      <text class="t-sm t-mid t-acc" x="581" y={70 + i * 40}>{r[2]}</text>
+      {i < 4 && <line class="grid" x1="4" y1={86 + i * 40} x2="716" y2={86 + i * 40} />}
+    </>
+  ))}
+  <text class="t-sm t-muted t-mid" x="303" y="254">thường làm theo, không bảo đảm</text>
+  <text class="t-sm t-muted t-mid" x="581" y="254">chạy mọi lần, model nói gì cũng vậy</text>
+</Figure>

@@ -1,0 +1,166 @@
+---
+title: "Lab 5.1: Một ngày làm việc tốn bao nhiêu — cache, /clear, nén"
+description: Phát lại 50 lượt của một ngày làm việc với agent, mỗi request gửi lại cả hội thoại; tính phần đọc và ghi cache theo tiền tố và thời gian sống; so một phiên dài, /clear giữa các task, cache 1 giờ, tự nén ở 150K token; thấy một khoảng nghỉ 400 giây giữa các lượt làm hoá đơn gấp 9.
+sidebar:
+  order: 2
+lab:
+  duration: 1 giờ
+  level: Trung bình
+  requires: ['Bài "Ngữ cảnh là tài nguyên"', 'Lab 1.1']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import ContextGrowth from '../../../../components/diagrams/agents/ContextGrowth.astro';
+
+## Mục tiêu
+
+- Tính đúng tiền của một phiên agent có cache, thay vì nhân token với giá.
+- Thấy bằng số vì sao `/clear` giữa các task là thói quen rẻ nhất có thể có.
+- Hiểu khi nào cache 1 giờ đáng tiền, và khi nào không.
+
+## Lý thuyết cần biết
+
+Đọc bài "Ngữ cảnh là tài nguyên". `pricing.py` cho sẵn `request_cost` của Lab 1.1. `day.py` cho một ngày (số liệu giả
+lập): task `bugfix` 16 lượt, nghỉ trưa 45 phút, task `feature` 24 lượt, task `docs` 10 lượt; một lượt mỗi 90 giây.
+
+Mô hình của lab (đơn giản hoá cách cache tự động của Claude Code):
+
+- prompt = `base` (system, tool, CLAUDE.md) + lịch sử + phần mới của lượt này;
+- nếu request này bắt đầu không quá TTL giây sau request trước, phần **chung tiền tố** với prompt trước được đọc từ
+  cache: cả prompt trước nếu lịch sử còn, chỉ `base` nếu vừa `/clear`;
+- phần còn lại được **ghi** vào cache; sau request, lịch sử thêm phần mới và output.
+
+```python
+simulate(turns, model, *, base=20_000, ttl="5m", clear_between_tasks=False,
+         compact_at=None, summary_tokens=3_000)
+# -> {"cost", "by_task", "requests", "compactions", "hit_rate"}
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/agents/05-session-cost
+   make
+   ```
+
+   ```text
+   NotImplementedError: simulate
+   ...
+   FAILED (errors=7)
+   ```
+
+2. **Một request.** Viết một hàm con `send(t, task, prompt, out, shared)`: còn ấm thì đọc `min(shared, prompt)`, ghi
+   phần còn lại; tính tiền với `ttl` của phiên; cộng vào tổng và vào task; nhớ `t` và `prompt` cho request sau.
+
+3. **Các lượt.** Trước mỗi lượt: đổi task và `clear_between_tasks` thì lịch sử về 0 và tiền tố chung chỉ còn `base`.
+   Vượt `compact_at` thì gửi một request nén (prompt là cả lịch sử, output là bản tóm tắt), rồi lịch sử thành bản tóm
+   tắt và tiền tố chung chỉ còn `base`: bản tóm tắt là văn bản mới.
+
+4. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   50 turns, model claude-opus-5-6
+   
+   strategy                   total   bugfix  feature    docs  requests  cache hit
+   one long session            3.05     0.71     1.79    0.55        50       95%
+   /clear between tasks        2.26     0.71     1.30    0.25        50       92%
+   1-hour cache                3.26     0.92     1.73    0.61        50       97%
+   /clear + 1-hour cache       2.72     0.92     1.48    0.31        50       93%
+   auto-compact at 150K        2.82     0.71     1.82    0.29        51       93%  (1 compaction)
+   
+   the same turns 400 s apart (every request misses the 5-minute cache): $27.53, hit rate 0%
+   ```
+
+   - **`/clear` giữa các task: −26 %**, không mất gì: ba task không liên quan nhau. Task `docs` rẻ hơn một nửa.
+   - **Cache 1 giờ đắt hơn** ở đây. Lượt cách nhau 90 giây, mỗi lần đọc làm mới hạn 5 phút, nên cache 5 phút không bao
+     giờ hết hạn trong lúc làm. Cache 1 giờ chỉ cứu đúng một lần (sau bữa trưa) nhưng trả 2× thay vì 1,25× cho mọi lần
+     ghi. Nó đáng tiền khi các request *thường* cách nhau 5–60 phút.
+   - **Tự nén** cắt chi phí task `docs` từ $0,55 xuống $0,29, nhưng lần nén (một request đọc gần 150 000 token) và việc
+     mất tiền tố làm task `feature` đắt hơn một chút.
+   - **Cách nhau 400 giây: $27,53**, gấp 9 lần, cùng số token, chỉ khác nhịp.
+
+   <ContextGrowth />
+
+5. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Sau `/clear`, coi như không còn gì trong cache (kể cả `base`) | `test_clear_keeps_only_the_base_prefix` và `test_without_clear_history_grows` hỏng: system prompt và tool vẫn giống hệt, vẫn đọc được từ cache |
+   | Cache còn ấm khi `t - prev_t < TTL` (bỏ dấu bằng) | `test_cache_expires` hỏng: request đúng ở giây 300 bị coi là trượt |
+   | Lịch sử chỉ thêm phần vào, quên output của model | `test_warm_cache_reads_the_previous_prompt` và `test_compaction` hỏng: model đọc lại chính câu trả lời của nó ở lượt sau |
+   | Sau khi nén, giữ tiền tố chung như cũ | `test_compaction` hỏng: bản tóm tắt là văn bản mới, không thể có trong cache |
+   | Tính giá ghi luôn theo 5 phút, bỏ qua `ttl` | `test_one_hour_cache_writes_cost_double` hỏng; demo cho cache 1 giờ thành rẻ nhất ($2,71), một kết luận sai rất dễ tin |
+
+</Steps>
+
+<Aside type="note" title="Mô hình này đơn giản hơn thực tế">
+Cache thật có điểm ngắt (breakpoint), kích thước tối thiểu để được cache, và Claude Code còn tự nén một phiên rảnh dài
+khi dùng cache 1 giờ. Con số tuyệt đối vì vậy sẽ khác; **hướng** thì không: lịch sử dài tốn tiền mỗi lượt, cache trượt
+tốn gấp nhiều lần, `/clear` giữa các task gần như luôn lời.
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 7 test.
+- Bạn giải thích được vì sao cache 1 giờ đắt hơn trong demo, và mô tả được một ngày làm việc mà nó rẻ hơn.
+- Bạn ước lượng được, với nhịp làm việc của chính bạn, mỗi lần rời bàn phím quá 5 phút tốn thêm khoảng bao nhiêu.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `KeyError` trong `by_task` | Cộng vào task chưa có khoá | `by_task.get(task, 0.0) + c`, giữ thứ tự gặp lần đầu |
+| `hit_rate` ra 5500.0 thay vì 0,48 | Chia số token đọc cache cho số request thay vì cho tổng số token prompt | `cache_read` cộng dồn / `prompt` cộng dồn |
+| `test_compaction`: `(4, 0)` thay vì `(5, 1)` | Lịch sử thiếu output nên không bao giờ vượt `compact_at` | `history += new + out` |
+
+## Bài tập mở rộng
+
+1. **Keep-alive.** Thay vì cache 1 giờ, gửi một request rẻ (output 0 token, đọc lại tiền tố) ngay trước khi cache 5
+   phút hết hạn trong giờ nghỉ trưa. Tốn bao nhiêu? So với cache 1 giờ.
+2. **Đổi model giữa phiên.** Cho task `docs` chạy trên Sonnet 5.6 thay vì Opus 5.6, trong cùng phiên. Cache gắn với model,
+   nên lượt đầu của `docs` trượt hết. Đổi model có còn lời không?
+3. **Subagent cho test.** Giả sử 6 lượt trong task `feature` là chạy cả bộ test, mỗi lần thêm 15 000 token vào lịch sử.
+   So với giao 6 lần đó cho một subagent chỉ trả về 500 token.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Sau /clear, request đầu của task mới đọc được gì từ cache (nếu còn ấm)?"
+  options={[
+    'Phần base: system prompt, tool, CLAUDE.md',
+    'Không gì cả, vì /clear xoá luôn cả cache',
+    'Toàn bộ prompt trước đó, kể cả hội thoại cũ',
+  ]}
+  answer={0}
+>
+Phần `base`: tiền tố đó giống hệt request trước, nên vẫn khớp. Chỉ phần hội thoại cũ là mất.
+
+`/clear` xoá hội thoại khỏi prompt; nó không xoá cache phía máy chủ.
+</Quiz>
+
+<Quiz
+  q="Cùng 50 lượt, nhưng cách nhau 400 giây thay vì 90. Vì sao hoá đơn tăng gấp 9?"
+  options={[
+    'Vì model tính thêm phí cho các request đến chậm',
+    'Mọi request trượt cache 5 phút và ghi lại cả prompt',
+    'Vì ngữ cảnh dài hơn khi các lượt cách xa nhau hơn',
+  ]}
+  answer={1}
+>
+Mọi request trượt cache 5 phút nên ghi lại cả prompt với 1,25× giá vào, thay vì đọc nó với 0,05×.
+
+Số token y hệt; chỉ có nhịp là khác.
+</Quiz>

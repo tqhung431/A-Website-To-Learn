@@ -1,0 +1,161 @@
+---
+title: Agent là gì, và khi nào nên dùng
+description: Một LLM, vài tool và một vòng lặp; workflow do code điều khiển và agent tự chọn bước; năm mẫu ghép LLM; thanh trượt tự chủ; bốn câu hỏi trước khi giao việc cho agent; nghiên cứu nói gì về năng suất (METR, DORA, bài toán 70 %).
+sidebar:
+  order: 1
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../../components/Quiz.astro';
+import AlgoCard from '../../../../components/algo/AlgoCard.astro';
+import AgentLoop from '../../../../components/diagrams/agents/AgentLoop.astro';
+import AutonomyLadder from '../../../../components/diagrams/agents/AutonomyLadder.astro';
+
+## Cùng một việc, hai cách
+
+`test_add` đỏ. Cách thứ nhất: bạn dán hàm `add` và thông báo lỗi vào một cửa sổ chat, model trả lời "đổi `a - b`
+thành `a + b`", bạn tự sửa, tự chạy test. Model chỉ thấy đúng thứ bạn dán; mọi bước còn lại là của bạn.
+
+Cách thứ hai: bạn gõ cho agent *"test_add đỏ, sửa `add()` trong calc.py, xong khi `pytest` xanh"*. Agent tự đọc file,
+tự chạy test để thấy lỗi, sửa, chạy lại, rồi báo "xong, 1 passed". Bạn đọc diff một dòng và commit.
+
+Khác biệt không nằm ở model (có thể là cùng một model) mà ở **vòng lặp**: agent được phép *làm*, nhìn kết quả việc nó
+làm, rồi quyết định bước tiếp theo.
+
+## Agent = model + tool + vòng lặp
+
+<AgentLoop />
+
+Mỗi lượt, toàn bộ cuộc hội thoại (brief của bạn, các lời gọi tool trước, kết quả của chúng) được gửi lại cho model.
+Model trả về **hoặc** một câu trả lời (vòng lặp dừng), **hoặc** một lời gọi tool như `read_file("calc.py")`. Harness
+(phần mềm bao quanh model: Claude Code, hay đoạn code bạn tự viết ở Lab 0.1) chạy tool, đưa kết quả trở lại, và lặp.
+
+Ba hệ quả mà cả track này xoay quanh:
+
+- **Ngữ cảnh dài dần, và mỗi lượt bạn trả tiền cho cả ngữ cảnh.** Lượt thứ 30 gửi lại 29 lượt trước. Module 5 tính
+  con số này.
+- **Model chỉ biết thứ có trong ngữ cảnh.** Quyết định của đội trong cuộc họp hôm qua, lệnh deploy nằm trong đầu một
+  người: agent không thấy, trừ khi bạn viết ra. Module 2.
+- **Vòng lặp phải biết dừng.** Model nói "xong" chưa chắc là xong; model có thể chạy mãi một lệnh hỏng. Harness tốt
+  có giới hạn lượt, giới hạn tiền, và phát hiện vòng lặp kẹt. Lab 0.1 viết cả bốn cách dừng.
+
+## Bốn bậc, và bậc nào là đủ
+
+<AutonomyLadder />
+
+Anthropic, trong bài [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents),
+phân biệt hai loại hệ thống: **workflow** là khi LLM và tool được điều phối qua *đường đi định sẵn trong code*;
+**agent** là khi LLM *tự điều khiển* quy trình và cách dùng tool. Lời khuyên chính của bài: tìm giải pháp đơn giản
+nhất có thể, và chỉ tăng độ phức tạp khi cần.
+
+Năm mẫu workflow trong bài, với ví dụ trong phát triển phần mềm:
+
+| Mẫu | Ý tưởng | Ví dụ trong một đội phần mềm |
+| --- | --- | --- |
+| Chuỗi prompt | Chia việc thành các bước cố định, có kiểm tra giữa các bước | Sinh changelog từ danh sách PR → kiểm định dạng → dịch |
+| Định tuyến | Phân loại đầu vào, gửi tới xử lý chuyên biệt | Issue mới: câu hỏi → trả lời bằng model nhỏ; bug → gắn nhãn, giao người |
+| Song song | Nhiều lời gọi cùng lúc, gộp kết quả | Ba prompt review cùng một diff: bảo mật, hiệu năng, đúng spec |
+| Lead – worker | Một LLM chia việc động, giao cho worker, gộp lại | Đổi một API dùng ở 40 file: lead lập danh sách, worker sửa từng file |
+| Sinh – chấm | Một LLM viết, một LLM chấm và phản hồi, lặp | Viết thông báo lỗi cho người dùng, bộ chấm kiểm giọng và độ rõ |
+
+Agent đúng nghĩa (bậc 3) đáng tiền khi **số bước không đoán trước được**: sửa một bug trong code bạn chưa đọc, làm
+một tính năng chạm vào nhiều chỗ. Nếu bạn viết được các bước ra trước, một workflow, hay đơn giản là một lần gọi, rẻ
+hơn và dễ kiểm hơn.
+
+## Thanh trượt tự chủ
+
+Andrej Karpathy, trong bài nói *Software Is Changing (Again)* (YC AI Startup School, 6/2025), mô tả các công cụ AI tốt
+như một **thanh trượt tự chủ**: từ gợi ý hoàn thành một dòng, tới sửa một đoạn bạn chọn, tới sửa cả file, tới tự làm
+cả repo. Ý chính của ông: hãy làm "bộ giáp Iron Man" (tăng sức người) hơn là "robot" (thay người), **giữ AI trong dây
+cương**, và làm cho vòng *AI sinh — người kiểm* chạy **thật nhanh**. Một diff 1 000 dòng mà bạn phải mất một giờ đọc
+thì không nhanh, dù agent viết nó trong hai phút.
+
+Trong thực tế, bạn chọn vị trí trên thanh trượt **theo từng task**:
+
+- Việc bạn hiểu rõ, có test tốt, dễ hoàn tác: kéo lên cao, để agent làm cả task, bạn đọc kết quả.
+- Việc bạn chưa hiểu, test yếu, khó hoàn tác (migration dữ liệu, xác thực, thanh toán): kéo xuống, đi từng bước nhỏ,
+  đọc từng diff.
+
+## Bốn câu hỏi trước khi giao việc cho agent
+
+<AlgoCard name="Có nên giao task này cho agent?" gist="Cả bốn câu đều 'có' thì giao. Một câu 'không' thì dùng bậc thấp hơn, hoặc tự làm."
+  facts={[
+    ['Phức tạp?', 'Nhiều bước, khó viết hết ra trước? Nếu viết được các bước, một workflow hay một lần gọi là đủ.'],
+    ['Đáng giá?', 'Kết quả có đáng tiền token và thời gian bạn đọc không? Đổi tên một biến không cần agent.'],
+    ['Làm được?', 'Model có làm tốt loại việc này không? Thử 3–5 task nhỏ trước khi giao task lớn cùng loại.'],
+    ['Sai thì sao?', 'Có test, có review, hoàn tác được không? Không có thì kéo thanh trượt xuống.'],
+  ]} />
+
+## Nghiên cứu nói gì về năng suất
+
+Ba nguồn đáng đọc, vì chúng **không** nói điều bạn muốn nghe:
+
+- **METR (7/2025)** cho 16 lập trình viên mã nguồn mở giàu kinh nghiệm làm 246 issue thật trên repo họ đã quen nhiều năm,
+  mỗi issue được chọn ngẫu nhiên là cho phép hay không cho phép dùng AI (chủ yếu Cursor với Claude 3.5/3.7 Sonnet). Kết
+  quả: có AI thì **chậm hơn 19 %**. Trước khi làm, họ đoán AI sẽ giúp nhanh hơn 24 %; **sau khi làm xong, họ vẫn tin là
+  đã nhanh hơn 20 %**. Các tác giả nhấn mạnh đây là ảnh chụp một thời điểm, một kiểu repo (lớn, lâu năm, người làm rất
+  quen), không phải kết luận chung. Bài học cho bạn: **cảm giác nhanh không phải số đo** (Module 8).
+- **DORA 2025** (gần 5 000 người trả lời): khoảng 90 % đã dùng AI trong công việc; kết luận chính là AI là **bộ khuếch
+  đại**: đội có kiến trúc tách bạch, test tốt, vòng phản hồi nhanh thì được lợi; đội đang rối thì rối nhanh hơn.
+- **Addy Osmani, "The 70 % problem"**: AI đưa bạn tới 70 % rất nhanh; 30 % cuối (trường hợp biên, tích hợp, bảo trì,
+  bảo mật) vẫn là kỹ thuật thật, và người thiếu kinh nghiệm thường kẹt ở đó vì không nhận ra 70 % kia sai chỗ nào.
+
+<Aside type="note" title="Vậy có nên dùng không?">
+Có, nhưng như một kỹ sư dùng một công cụ mạnh và dễ gây hiểu lầm: có kế hoạch, có phép kiểm tra, có số đo. Simon
+Willison gọi đó là [vibe engineering](https://simonwillison.net/2025/Oct/7/vibe-engineering/), đối lập với "vibe
+coding": càng giao nhiều việc cho agent, các thói quen tốt cũ (test tự động, kế hoạch trước, tài liệu, review, version
+control) càng có giá trị, không phải ít đi.
+</Aside>
+
+## Áp dụng tuần này
+
+1. Chọn ba task nhỏ có sẵn test trong dự án của bạn. Với mỗi task, trả lời bốn câu hỏi ở trên trước khi bắt đầu.
+2. Giao task cho agent bằng một câu có **phép kiểm tra**: "…, xong khi `<lệnh test>` xanh".
+3. Ghi lại: bao nhiêu phút bạn bỏ ra (viết yêu cầu, theo dõi, đọc diff), và bạn đoán tự làm thì mất bao lâu. Viết
+   số đoán **trước** khi bắt đầu. Module 8 dùng lại bảng này.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Điều gì làm một agent khác một cửa sổ chat dùng cùng model?"
+  options={[
+    'Agent dùng một model lớn hơn và đắt hơn so với cửa sổ chat',
+    'Agent được gọi tool, thấy kết quả và tự chọn bước tiếp',
+    'Agent nhớ được mọi cuộc trò chuyện trước đó của bạn',
+  ]}
+  answer={1}
+>
+Agent được gọi tool, thấy kết quả và tự chọn bước tiếp: khác biệt là vòng lặp, không phải model.
+
+Model không nhớ gì giữa hai request; mỗi lượt, harness gửi lại toàn bộ ngữ cảnh. Thứ gì không có trong ngữ cảnh,
+agent không biết.
+</Quiz>
+
+<Quiz
+  q="Bạn cần sinh changelog từ danh sách PR mỗi tuần, các bước luôn như nhau. Chọn bậc nào?"
+  options={[
+    'Một workflow cố định, vì bước biết trước',
+    'Một agent tự chủ, để nó tự tìm cách làm tốt nhất mỗi tuần',
+    'Nhiều agent song song, mỗi agent lo một nhóm PR khác nhau',
+  ]}
+  answer={0}
+>
+Một workflow cố định (chuỗi prompt có kiểm tra giữa các bước): bước biết trước thì code điều khiển rẻ hơn, đoán trước
+được và dễ kiểm hơn một agent.
+
+Agent đáng tiền khi số bước không đoán trước được. Ở đây không có gì để "tự tìm".
+</Quiz>
+
+<Quiz
+  q="Trong nghiên cứu của METR (2025), các lập trình viên dùng AI chậm hơn 19 %. Họ đánh giá thế nào sau khi làm xong?"
+  options={[
+    'Họ thấy rõ mình chậm hơn và ước lượng con số gần đúng',
+    'Họ không biết mình nhanh hay chậm và không trả lời được',
+    'Họ vẫn tin AI đã giúp mình nhanh hơn khoảng 20 %',
+  ]}
+  answer={2}
+>
+Họ vẫn tin AI đã giúp họ nhanh hơn khoảng 20 % — ngược dấu với số đo.
+
+Đó là lý do Module 8 bắt bạn ghi số đoán trước khi làm và đo thời gian thật, thay vì dựa vào cảm giác.
+</Quiz>

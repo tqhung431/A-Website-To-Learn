@@ -29,6 +29,14 @@ const PAGES = [
   'concurrency/06-lock-free/02-lab-lockfree-stack/',
   'concurrency/07-performance/01-caches-and-false-sharing/', // bar chart diagram
   'concurrency/08-capstone/02-lab-cache/', // ASan report line
+  'agents/00-foundations/02-lab-agent-loop/', // transcript output
+  'agents/03-cycle/02-lab-plan-loop/', // plan log output
+  'agents/04-verification/02-lab-diff-guard/', // unified diff with long lines
+  'agents/05-context/02-lab-session-cost/', // wide strategy table output
+  'agents/06-delegation/01-subagents-and-routing/', // shell loop, subagent files
+  'agents/06-delegation/02-lab-task-router/', // routing table output
+  'agents/07-safety/02-lab-permissions/', // long shell commands in output
+  'agents/08-capstone/02-lab-worklog/', // worklog table output
   'english/today/', // daily phrase card, speech toolbar
   'chinese/00-pinyin/01-pinyin-tones/', // tone chart, pinyin tables
   'chinese/04-food/02-practice/', // role-play dialogue, word chips

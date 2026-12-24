@@ -1,0 +1,171 @@
+---
+title: "Lab 1.1: Bảng tính chi phí — từ một request tới một kết quả"
+description: Tính tiền một request theo bảng giá Claude (vào, ghi cache 5 phút hoặc 1 giờ, đọc cache, ra, batch, bậc giá prompt dài của Haiku 5.5), cộng thành một lần thử, rồi tính chi phí trên một kết quả được nhận khi có cả thời gian người đọc; thấy setup rẻ nhất theo token thành đắt nhất.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Cơ bản
+  requires: ['Bài "Token, model, effort"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import CostPerTask from '../../../../components/diagrams/agents/CostPerTask.astro';
+
+## Mục tiêu
+
+- Đọc được một hoá đơn API: dòng nào lớn, vì sao.
+- Tính chi phí theo đơn vị đúng: một kết quả được nhận, gồm cả lần thử hỏng và thời gian của người.
+- Thấy cache quan trọng thế nào với agent, bằng con số.
+
+## Lý thuyết cần biết
+
+Đọc bài "Token, model, effort". Dữ liệu cho sẵn:
+
+- `prices.py`: giá niêm yết tháng 12/2026 của bốn model, `$` cho một triệu token; hệ số ghi cache (`1.25` cho 5 phút,
+  `2.0` cho 1 giờ); giảm giá batch; bậc giá `"long"` của Haiku 5.5 cho prompt trên 100 000 token.
+- `runs.py`: mười lần thử của năm setup (model + effort) trên cùng một việc, "sửa test checkout chập chờn". Mỗi lần thử
+  là danh sách request mà agent đã gửi: request đầu **ghi** cache, các request sau **đọc** phần đã có và chỉ thêm phần
+  mới. Setup yếu hơn dùng ít token mỗi request, cần nhiều request hơn mỗi lần thử, và đạt ít hơn. Số lần đạt là giả lập.
+
+Giao diện bạn viết (`cost.py`):
+
+```python
+request_cost(model, input_tokens, output_tokens, *, cache_read=0, cache_write=0, ttl="5m", batch=False)
+attempt_cost(model, requests)                        # tổng của các request trong một lần thử
+cost_per_success(attempts, *, review_minutes=0, hourly_rate=0)   # attempts: [(dollars, đạt?)]
+cheapest(options) -> (name, cost)
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/agents/01-cost-model
+   make
+   ```
+
+   ```text
+   NotImplementedError: request_cost
+   ...
+   FAILED (errors=8)
+   ```
+
+2. **Một request.** Ba loại token vào được tính riêng, như API báo riêng: `input_tokens` (không cache),
+   `cache_read`, `cache_write`. Kích thước prompt để chọn bậc giá là **tổng cả ba**: một prompt 105 000 token mà 95 000
+   nằm trong cache vẫn là prompt dài. Batch nhân cả request với 0,5.
+
+3. **Một lần thử và một kết quả.** `attempt_cost` cộng các request. `cost_per_success` cộng tiền token của **mọi** lần
+   thử, cộng `review_minutes` phút người cho **mỗi** lần thử (lần hỏng cũng phải đọc), rồi chia cho số lần đạt.
+   Không lần nào đạt: `math.inf`.
+
+4. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   one request, 20 000 tokens in, 2 000 out:
+     claude-fable-5-2    $0.2400
+     claude-opus-5-6     $0.1200
+     claude-sonnet-5-6   $0.0600
+     claude-haiku-5-5    $0.0030
+     haiku, 150 000 in   $0.0800  (long-prompt tier)
+     opus, batch         $0.0600
+   
+   setup                       $/attempt   ok  tokens only  + 10 min @ $60/h
+   haiku-5-5 medium                0.056   2/10       0.279             50.28
+   sonnet-5-6 medium               0.438   7/10       0.625             14.91
+   opus-5-6 low                    0.467   8/10       0.584             13.08
+   opus-5-6 high                   1.001   9/10       1.112             12.22
+   fable-5-2 high                  1.244  10/10       1.244             11.24
+   
+   cheapest on tokens alone:    haiku-5-5 medium
+   cheapest with the review:    fable-5-2 high
+   opus low without caching:    $1.777 per success (cached: $0.584)
+   ```
+
+   Ba điều đọc được từ bảng:
+
+   - **Theo token**, Haiku rẻ nhất ($0,28 cho một kết quả) dù chỉ đạt 2/10: một lần thử của nó chỉ tốn khoảng một phần
+     tám so với Sonnet.
+   - **Tính cả 10 phút đọc mỗi lần thử**, thứ tự đảo ngược: Haiku thành $50, Fable 5.2 (đắt nhất mỗi lần thử) thành rẻ
+     nhất. Phần người chiếm từ 89 % (Fable) tới 99 % (Haiku).
+   - **Cache**: cùng các lần thử của Opus `low` mà không có cache tốn $1,78 thay vì $0,58 cho một kết quả, gấp ba.
+
+   <CostPerTask />
+
+5. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Bậc giá của Haiku chỉ nhìn `input_tokens` | `test_haiku_long_tier` hỏng: prompt 105 000 token mà phần lớn nằm trong cache bị tính giá rẻ, $0,00245 thay vì $0,01225 |
+   | Ghi cache với giá vào thường (bỏ hệ số 1,25) | `test_cache` và `test_attempt` hỏng: ghi 1 triệu token ra $4 thay vì $5 |
+   | Đọc cache với giá vào thường | `test_cache`, `test_attempt` và `test_haiku_long_tier` hỏng; demo cho Opus `low` có cache $1,80 cho một kết quả, đắt hơn cả khi không cache ($1,78): ghi cache tốn thêm 25 % mà không đọc được gì rẻ hơn |
+   | Chỉ tính thời gian đọc cho lần đạt | `test_review_time_counts_for_every_attempt` hỏng; demo cho Haiku $10,28 và thành "rẻ nhất khi tính cả người" |
+   | Chia cho số lần thử thay vì số lần đạt | `test_tokens_only` và `test_review_time_counts_for_every_attempt` hỏng: đó là chi phí *một lần thử*, không phải một kết quả |
+
+</Steps>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 8 test.
+- Bạn giải thích được vì sao Haiku vừa rẻ nhất vừa đắt nhất trong cùng một bảng.
+- Bạn nói được, với giá giờ của chính bạn, từ tỉ lệ đạt nào thì setup rẻ token bắt đầu đắt hơn setup mạnh.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `KeyError: 'long'` | Đọc `p["long"]` với model không có bậc giá dài | Kiểm tra `"long" in p` trước |
+| Haiku ra số nhỏ hơn test mong đợi ở prompt dài | Dùng bậc giá thường khi prompt trên 100 000 | So `prompt > p["long"]["above"]` với prompt là tổng ba loại token vào |
+| `ZeroDivisionError` | Chia cho số lần đạt khi bằng 0 | Trả về `math.inf` |
+| `test_cheapest` ra `('c', 1.0)` | So `<=` nên tên sau thắng khi bằng nhau | Chỉ thay khi `c < best[1]` |
+
+## Bài tập mở rộng
+
+1. **Giá giờ của bạn.** Chạy lại demo với `hourly_rate` và `review_minutes` của chính bạn. Với giá nào thì Sonnet rẻ
+   hơn Fable trên việc này?
+2. **Batch.** Viết thêm một cột: nếu cả 10 lần thử chạy qua Batch API (ví dụ một job ban đêm sửa lỗi lint hàng loạt),
+   chi phí token giảm một nửa. Thứ tự các setup có đổi không khi tính cả người? Vì sao?
+3. **Cache 1 giờ.** Đổi `ttl="1h"` cho request đầu của mỗi lần thử. Lần thử nào lỗ, lần nào lời? (Gợi ý: một lần thử
+   chỉ cần cache sống vài phút.)
+
+## Tự kiểm tra
+
+<Quiz
+  q="Prompt 105 000 token trên Haiku 5.5, trong đó 95 000 token đọc từ cache. Áp bậc giá nào?"
+  options={[
+    'Bậc thường, vì chỉ 10 000 token là không cache',
+    'Bậc giá dài, vì cả prompt trên 100 000 token',
+    'Bậc thường cho phần đọc cache và bậc dài cho phần còn lại',
+  ]}
+  answer={1}
+>
+Bậc giá dài: ngưỡng 100 000 token xét cả prompt, phần đọc cache cũng tính.
+
+Đó là lý do một phiên Haiku dài (Lab 1.1, setup Haiku cần 30 request) đắt lên rõ ở các request cuối.
+</Quiz>
+
+<Quiz
+  q="Một setup có 0 lần đạt trên 10 lần thử. cost_per_success nên trả về gì?"
+  options={[
+    'math.inf: không có kết quả nào, chi phí cho một kết quả là vô hạn',
+    'Tổng tiền của 10 lần thử, vì đó là số tiền đã chi ra',
+    '0, vì không có kết quả nào để tính chi phí cho nó',
+  ]}
+  answer={0}
+>
+`math.inf`: bạn đã trả tiền mà không nhận được kết quả nào.
+
+Trả về tổng tiền hay 0 đều làm setup hỏng hoàn toàn trông như một lựa chọn, và `cheapest` có thể chọn nó.
+</Quiz>

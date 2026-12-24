@@ -72,7 +72,15 @@ const THEORY = [
   '06-lock-free/01-cas-and-aba/',
   '07-performance/01-caches-and-false-sharing/',
   '08-capstone/01-designing-a-cache/',
-].map((p) => `concurrency/${p}`), 'chinese/00-pinyin/01-pinyin-tones/', ...[
+].map((p) => `concurrency/${p}`), ...[
+  '00-foundations/01-agents-and-when/',
+  '01-models-cost/01-tokens-models-effort/',
+  '03-cycle/01-the-cycle/',
+  '04-verification/01-trust-but-verify/',
+  '05-context/01-context-and-cache/',
+  '06-delegation/01-subagents-and-routing/',
+  '08-capstone/01-measure-your-practice/',
+].map((p) => `agents/${p}`), 'chinese/00-pinyin/01-pinyin-tones/', ...[
   '00-getting-started/01-what-is-bsp/',
   '01-foundations/01-boot-process/',
   '02-yocto-basics/01-yocto-architecture/',

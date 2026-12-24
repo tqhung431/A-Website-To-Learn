@@ -1,0 +1,42 @@
+---
+// Module 0 / Lab 0.1: the agent loop and the four ways it stops.
+import Figure from '../Figure.astro';
+const stops = [
+  { t: 'xong', a: 'model trả lời', b: 'không gọi tool', cls: 'bx-ok' },
+  { t: 'max_turns', a: 'quá số lượt', b: 'cho phép', cls: 'bx' },
+  { t: 'budget', a: 'quá số tiền', b: 'cho phép', cls: 'bx' },
+  { t: 'kẹt', a: 'cùng một lời gọi', b: '3 lần liền', cls: 'bx-bad' },
+];
+---
+<Figure id="ag-loop" w={720} h={300} minWidth={620}
+  title="Vòng lặp của một agent và bốn cách nó dừng"
+  desc="Bên trái: bạn đưa brief cho agent. Ở giữa: model đọc toàn bộ ngữ cảnh và trả về hoặc câu trả lời, hoặc một lời gọi tool. Bên phải: tool như đọc file, sửa file, chạy test. Mũi tên từ model sang tool ghi lời gọi tool; mũi tên từ tool về model ghi kết quả, cắt bớt nếu quá dài, lỗi cũng trả về dưới dạng văn bản. Mỗi lượt, ngữ cảnh dài thêm. Hàng dưới, bốn cách vòng lặp dừng: xong, khi model trả lời mà không gọi tool; max_turns, khi quá số lượt; budget, khi quá số tiền; kẹt, khi cùng một lời gọi lặp ba lần liền."
+  caption="Một agent chỉ là vòng lặp này. Mọi thứ còn lại (brief, quyền hạn, kiểm chứng, chi phí) là cách bạn điều khiển nó từ bên ngoài. Lab 0.1 viết đúng vòng lặp này.">
+  <rect class="bx" x="4" y="40" width="140" height="80" rx="10" />
+  <text class="t-b t-mid" x="74" y="72">bạn</text>
+  <text class="t-sm t-mid" x="74" y="94">brief + kiểm tra</text>
+  <line class="ln" x1="144" y1="80" x2="238" y2="80" marker-end="url(#ag-loop-arr)" />
+  <rect class="bx-acc" x="240" y="30" width="190" height="100" rx="10" />
+  <text class="t-b t-mid" x="335" y="62">model</text>
+  <text class="t-sm t-mid" x="335" y="84">đọc toàn bộ ngữ cảnh,</text>
+  <text class="t-sm t-mid" x="335" y="101">trả lời hoặc gọi tool</text>
+  <rect class="bx" x="560" y="30" width="156" height="100" rx="10" />
+  <text class="t-b t-mid" x="638" y="62">tool</text>
+  <text class="t-sm t-mid" x="638" y="84">đọc, sửa file,</text>
+  <text class="t-sm t-mid" x="638" y="101">chạy test, git</text>
+  <line class="ln-acc" x1="430" y1="60" x2="558" y2="60" marker-end="url(#ag-loop-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x="494" y="50">lời gọi tool</text>
+  <line class="ln-acc" x1="558" y1="104" x2="432" y2="104" marker-end="url(#ag-loop-arr-acc)" />
+  <text class="t-sm t-acc t-mid" x="494" y="124">kết quả, lỗi</text>
+  <text class="t-sm t-muted t-mid" x="494" y="141">(cắt nếu quá dài)</text>
+  <text class="t-sm t-muted" x="240" y="160">mỗi lượt gửi lại cả ngữ cảnh, và ngữ cảnh dài thêm</text>
+  <path class="ln dash" d="M 335 130 L 335 184" marker-end="url(#ag-loop-arr)" />
+  {stops.map((s, i) => (
+    <>
+      <rect class={s.cls} x={4 + i * 180} y="190" width="172" height="100" rx="10" />
+      <text class="t-b t-mid" x={90 + i * 180} y="218">{s.t}</text>
+      <text class="t-sm t-mid" x={90 + i * 180} y="242">{s.a}</text>
+      <text class="t-sm t-mid" x={90 + i * 180} y="260">{s.b}</text>
+    </>
+  ))}
+</Figure>

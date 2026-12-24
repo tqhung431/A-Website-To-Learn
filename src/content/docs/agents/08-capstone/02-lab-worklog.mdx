@@ -1,0 +1,163 @@
+---
+title: "Lab 8.1: Nhật ký hai tuần — agent giúp bạn ở đâu, và ở đâu thì không"
+description: Phân tích nhật ký 22 task với agent của một lập trình viên — phút tiết kiệm so với ước lượng ghi trước, tỉ lệ merge, tiền trên một task được merge, theo loại việc và theo setup; đo khoảng cách giữa cảm giác nhanh hơn và thật sự nhanh hơn; sinh lời khuyên cho playbook.
+sidebar:
+  order: 2
+lab:
+  duration: 45–60 phút
+  level: Cơ bản
+  requires: ['Bài "Đo cách bạn dùng agent"']
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+import Checkpoint from '../../../../components/Checkpoint.astro';
+import Quiz from '../../../../components/Quiz.astro';
+import CostPerTask from '../../../../components/diagrams/agents/CostPerTask.astro';
+
+## Mục tiêu
+
+- Biến một nhật ký task thành vài con số trả lời được câu "agent có giúp tôi không, ở loại việc nào?".
+- Thấy khoảng cách giữa cảm giác và thực tế trong chính dữ liệu, như nghiên cứu METR.
+- Ra được những dòng đầu tiên của playbook từ số liệu, không phải từ cảm giác.
+
+## Lý thuyết cần biết
+
+Đọc bài "Đo cách bạn dùng agent". `log.py` (cho sẵn, số liệu giả lập) có 22 task trong hai tuần: loại việc, setup, tiền,
+phút của người (`human`), ước lượng tự làm ghi **trước** (`estimate`), có merge không, và có cảm giác nhanh hơn không.
+
+```text
+phút tiết kiệm = estimate − human     nếu task được merge
+               = − human              nếu bị bỏ (mọi phút đã bỏ ra là mất)
+```
+
+## Các bước thực hành
+
+<Steps>
+
+1. **Chạy với code khởi đầu:**
+
+   ```bash
+   cd ~/elab/labs/agents/08-worklog
+   make
+   ```
+
+   ```text
+   NotImplementedError: summarize
+   ...
+   FAILED (errors=5)
+   ```
+
+2. **`saved_minutes`** theo công thức trên.
+
+3. **`summarize`** gom theo `key` (mặc định là loại việc, giữ thứ tự gặp lần đầu): số task, số merge, tỉ lệ merge, tổng
+   tiền, tiền trên một task **được merge**, tổng phút của người, tổng phút tiết kiệm.
+
+4. **`perception_gap`**: tỉ lệ task cảm giác nhanh hơn, và tỉ lệ task thật sự nhanh hơn (phút tiết kiệm > 0).
+
+5. **`advice`**: loại việc chậm hơn tự làm thì "tự làm hoặc chia nhỏ có phép kiểm tra"; còn lại, tỉ lệ merge thấp thì
+   "viết brief tốt hơn hoặc dùng setup mạnh hơn". Mỗi loại tối đa một lời khuyên, vấn đề nặng hơn trước.
+
+6. **Chạy test và demo:**
+
+   ```bash
+   make
+   make demo
+   ```
+
+   ```text
+   category       tasks  merged      $  $/merged  your min  saved min
+   tests              5    4/5    1.86      0.47        97         68
+   boilerplate        4    4/4    0.19      0.05        39         51
+   legacy-bug         5    4/5   14.80      3.70       405       -105
+   own-refactor       4    4/4    3.90      0.98       135        175
+   ui-tweak           4    3/4    0.66      0.22        80        -25
+   all               22          21.41                 756        164
+   
+   felt faster: 82% of tasks; were faster: 64%
+   legacy-bug:  felt faster 100%, were faster 40%
+   
+   legacy-bug: slower than by hand: do it yourself, or split it into tasks with a check
+   ui-tweak: slower than by hand: do it yourself, or split it into tasks with a check
+   ```
+
+   - Tổng cộng agent tiết kiệm **164 phút** trong hai tuần, với $21,41. Nhưng tổng đó giấu hai loại việc **lỗ**.
+   - **Bug trong code lạ**: cảm giác nhanh hơn ở cả 5 task, thật sự nhanh hơn ở 2; cả loại **mất 105 phút** và tốn
+     $3,70 cho mỗi task được merge, đắt nhất bảng. Trong playbook: tự làm, dùng agent để tìm kiếm và đọc code.
+   - **Refactor code của mình**: tiết kiệm **175 phút**, nhiều hơn cả tổng: bạn biết rõ code, viết brief tốt, đọc
+     diff nhanh.
+   - **Chỉnh UI**: lỗ 25 phút: một task bị bỏ sau 25 phút, một task khác mất 30 phút cho việc tự làm chỉ 20. Chỉnh giao diện cần mắt người; chia nhỏ hay dùng ảnh chụp làm
+     phép kiểm tra (Module 4).
+
+   <CostPerTask />
+
+7. **Theo setup.** Gọi `summarize(records(), key="setup")` và in ra. Haiku có thật sự rẻ hơn khi tính tiền trên một task
+   được merge và phút của bạn không?
+
+8. **Phá có chủ đích** (rồi đổi lại):
+
+   | Phá | Kết quả |
+   | --- | --- |
+   | Task bị bỏ tính 0 phút thay vì `−human` | `test_saved`, `test_summarize`, `test_log`, `test_advice` hỏng: `tests` thành +103, `ui-tweak` thành 0, và lời khuyên cho `ui-tweak` biến mất — chính kiểu tự lừa mình mà nhật ký phải tránh |
+   | Tiền chia cho mọi task thay vì task được merge | `test_summarize` và `test_log` hỏng: `legacy-bug` thành $2,96 thay vì $3,70, rẻ hơn thực tế |
+   | "Thật sự nhanh hơn" tính bằng tỉ lệ merge | `test_perception` hỏng: 86 % thay vì 64 %, và khoảng cách với cảm giác gần như biến mất |
+   | `if` thay vì `elif` trong `advice` | `test_advice` hỏng: một loại vừa lỗ vừa ít merge nhận hai lời khuyên |
+
+</Steps>
+
+<Aside type="note" title="Dùng nhật ký thật của bạn">
+Thay `_ROWS` trong `log.py` bằng hai tuần của chính bạn. Hai mươi task là đủ để thấy loại việc nào lỗ; chưa đủ để tin
+từng con số nhỏ. Đọc lại từng task trong loại lỗ trước khi đổi playbook (bài giảng, phần "Nhìn dữ liệu").
+</Aside>
+
+## Checkpoint
+
+<Checkpoint>
+- `make` in `OK` cho 5 test.
+- Bạn giải thích được vì sao tổng +164 phút không có nghĩa "agent giúp ở mọi loại việc".
+- Bạn viết được ba dòng đầu của bảng "Route" trong playbook từ output của demo.
+</Checkpoint>
+
+## Gỡ lỗi thường gặp
+
+| Hiện tượng | Nguyên nhân | Cách sửa |
+| --- | --- | --- |
+| `ZeroDivisionError` trong `test_summarize` | Một nhóm không có task nào được merge | `dollars_per_merged` là `None` khi `merged == 0` |
+| `test_perception`: `0.86 != 0.64` | Đếm task được merge thay vì task có phút tiết kiệm dương | `saved_minutes(r) > 0` |
+| `test_log`: `legacy-bug` ra `2.96` | Chia tiền cho số task thay vì số task được merge | `dollars / merged` |
+
+## Bài tập mở rộng
+
+1. **Theo tuần.** Thêm cột ngày và gom theo tuần: bạn có nhanh hơn ở tuần thứ hai (vì brief tốt hơn, CLAUDE.md tốt
+   hơn) không?
+2. **Giá trị thời gian.** Đổi phút tiết kiệm ra tiền ở lương giờ của bạn, trừ tiền token. Loại việc nào lãi nhất?
+3. **Cảm giác theo loại.** In `perception_gap` cho từng loại việc. Loại nào bạn đánh giá sai nhiều nhất?
+
+## Tự kiểm tra
+
+<Quiz
+  q="Một task bị bỏ sau 40 phút. Vì sao lab tính nó là −40 phút chứ không phải 0?"
+  options={[
+    'Vì 40 phút đó đã bỏ ra mà không thu về gì',
+    'Vì task bị bỏ luôn tốn nhiều token hơn task merge',
+    'Vì quy ước của METR là tính task bỏ là số âm',
+  ]}
+  answer={0}
+>
+Vì 40 phút đó đã bỏ ra và không thu về gì; bạn vẫn phải tự làm task đó sau.
+
+Tính 0 làm các loại việc hay bị bỏ trông tốt hơn thực tế, đúng kiểu tự lừa mình mà nhật ký phải tránh.
+</Quiz>
+
+<Quiz
+  q="Tổng cộng agent tiết kiệm 164 phút. Kết luận nào đúng nhất?"
+  options={[
+    'Nên dùng agent cho mọi loại việc vì tổng là dương',
+    'Tổng là dương, nhưng hai loại lỗ; tách loại ra xem',
+    'Nên chuyển hết sang model rẻ hơn để tăng phần lời',
+  ]}
+  answer={1}
+>
+Tổng dương giấu hai loại việc lỗ (bug trong code lạ, chỉnh UI); lời đến chủ yếu từ refactor code của mình.
+
+Playbook đặt mỗi loại việc ở một vị trí riêng trên thanh trượt tự chủ.
+</Quiz>
