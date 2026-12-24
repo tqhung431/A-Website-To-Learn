@@ -215,8 +215,8 @@ nhất để trả nó lại).
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `close_then_drain`: `pop` thứ nhất trả `-1` dù còn phần tử | `pop` trả `-1` ngay khi `closed`, không xét `count` | Chỉ thất bại khi `count == 0` (sau vòng chờ) |
-| `close_wakes_every_waiter`: producer không thất bại, `push` trả 0 | Sau vòng chờ chỉ kiểm tra "còn chỗ", không kiểm tra `closed` | `if (q->closed) return -1` trước khi ghi |
+| `close_then_drain` và `close_wakes_every_waiter`: `pop` trả `-1` dù còn phần tử đã đưa vào trước khi đóng | `pop` trả `-1` ngay khi `closed`, không xét `count` | Chỉ thất bại khi `count == 0` (sau vòng chờ) |
+| `close_then_drain`: `push` sau khi đóng vẫn trả 0 (và `pop` cuối lấy được nó) | Sau vòng chờ chỉ kiểm tra "còn chỗ", không kiểm tra `closed` | `if (q->closed) return -1` trước khi ghi |
 | Watchdog dừng ở `push_waits_while_full` | `pop` không `signal(not_full)` | Mỗi lần lấy ra, báo cho một producer |
 | TSan báo data race trên `count` | `bq_size` hoặc một nhánh đọc `count` khi chưa khoá | Mọi lần đọc/ghi trạng thái hàng đợi đều dưới `q->lock` |
 | (C++) `wait` báo `no matching function` với `lock_guard` | `condition_variable::wait` cần `std::unique_lock`, vì nó phải nhả và khoá lại | Đổi `lock_guard` thành `unique_lock` trong `push` và `pop` |

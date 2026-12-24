@@ -101,7 +101,9 @@ TEST(destructor_runs_the_queued_tasks)
 	std::atomic<long> n{ 0 };
 	{
 		ThreadPool pool(2);
-		for (int i = 0; i < 1000; i++)
+		for (int i = 0; i < 2; i++) // keep both workers busy, so the rest is still queued
+			pool.submit([&] { std::this_thread::sleep_for(std::chrono::milliseconds(50)); n++; });
+		for (int i = 2; i < 1000; i++)
 			pool.submit([&] { n++; });
 	} // no wait(): the destructor itself must drain the queue
 	CHECK_EQ(n.load(), 1000);

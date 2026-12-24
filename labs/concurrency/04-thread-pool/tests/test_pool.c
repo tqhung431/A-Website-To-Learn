@@ -138,13 +138,21 @@ TEST(tasks_can_submit_tasks)
 	pool_destroy(&tree_pool);
 }
 
+static void nap_then_count(void *arg)
+{
+	sleep_ms(50);
+	count_one(arg);
+}
+
 TEST(destroy_runs_the_queued_tasks)
 {
 	struct pool p;
 
 	atomic_store(&counter, 0);
 	pool_init(&p, 2);
-	for (int i = 0; i < 1000; i++)
+	for (int i = 0; i < 2; i++) /* keep both workers busy, so the rest is still queued */
+		pool_submit(&p, nap_then_count, NULL);
+	for (int i = 2; i < 1000; i++)
 		pool_submit(&p, count_one, NULL);
 	pool_destroy(&p); /* no pool_wait: destroy itself must drain the queue */
 	CHECK_EQ(atomic_load(&counter), 1000);

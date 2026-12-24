@@ -129,9 +129,13 @@ fn drop_runs_the_queued_jobs() {
         let n = Arc::new(AtomicUsize::new(0));
         {
             let pool = ThreadPool::new(2);
-            for _ in 0..1000 {
+            for i in 0..1000 {
                 let n = Arc::clone(&n);
                 pool.execute(move || {
+                    if i < 2 {
+                        // keep both workers busy, so the rest is still queued at drop
+                        thread::sleep(Duration::from_millis(50));
+                    }
                     n.fetch_add(1, SeqCst);
                 })
                 .unwrap();

@@ -85,6 +85,7 @@ Các test:
 | --- | --- |
 | `lifo_in_one_thread` | Thứ tự LIFO, stack rỗng trả `LFS_EMPTY` |
 | `every_change_bumps_the_tag` | Sau một `push` và một `pop`, head lại rỗng nhưng tag phải khác |
+| (Rust) `the_tag_wraps_around` | Tag bắt đầu ở `u32::MAX`: một `push` phải quay nó về 0, không panic |
 | `aba_does_not_corrupt_the_stack` | Tái hiện đúng hình trong bài học: luồng A dừng ở hook, luồng chính pop 0, pop 1, push 0. A phải thất bại CAS lần đầu, thử lại và pop đúng nút 0; stack còn lại đúng một nút 2 |
 | `stress_no_node_lost_or_duplicated` | 64 nút, 4 luồng × 50 000 lần pop rồi push lại. Mỗi nút có một cờ "đang có chủ": không lần pop nào lấy được nút đang có chủ, và cuối cùng stack có đúng 64 nút, mỗi nút một lần |
 
@@ -185,11 +186,11 @@ sau 2³² lần thay đổi nó quay về 0, và trong debug build phép `+` th�
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| Watchdog, `still running: aba_does_not_corrupt_the_stack` | Không gọi `LFS_HOOK()`, hoặc gọi trước khi đọc `next` | Gọi đúng một lần mỗi vòng, giữa lần đọc `next` và CAS |
+| Watchdog, `still running: aba_does_not_corrupt_the_stack` | Không gọi `LFS_HOOK()` trong vòng lặp của `lfs_pop`: test chờ ở hook mãi | Gọi đúng một lần mỗi vòng, giữa lần đọc `next` và CAS (gọi trước khi đọc `next` vẫn qua test, nhưng không còn tạo được cửa sổ ABA để quan sát) |
 | `aba_hook_calls >= 2` sai dù đã có tag | Gọi hook ở ngoài vòng lặp (chỉ một lần cho mọi lần thử) | Hook nằm trong vòng, để lần thử thứ hai cũng gọi nó |
-| `lifo_in_one_thread`: pop ra nút sai | `lfs_pack` với chỉ số thay vì chỉ số của `nxt` | Đỉnh mới là `nxt`, đọc từ `next[top]` |
+| `lifo_in_one_thread`: `lfs_pop(&s) == 0 (got 3, want 0)`, pop trả mãi cùng một nút | CAS đặt lại `top` làm đỉnh thay vì `nxt` (bản C báo `unused variable 'nxt'` trước, nhờ `-Werror`) | Đỉnh mới là `nxt`, đọc từ `next[top]` |
 | `stress_no_node_lost_or_duplicated`: `doubles` khác 0, nút bị mất (chỉ khi nhiều luồng) | Ghi `next[idx]` một lần trước vòng, không cập nhật khi CAS thua | Ghi lại `next[idx] = lfs_index(old)` trong mỗi vòng |
-| (Rust) panic `attempt to add with overflow` | Tag tăng bằng `+ 1` trong debug build | `tag_of(old).wrapping_add(1)` |
+| (Rust) `the_tag_wraps_around` panic `attempt to add with overflow` | Tag tăng bằng `+ 1`: tag đầy (`u32::MAX`) thì debug build panic; test bắt đầu tag ở `u32::MAX` để khỏi chờ bốn tỉ lần đổi | `tag_of(old).wrapping_add(1)` |
 
 ## Bài tập mở rộng
 

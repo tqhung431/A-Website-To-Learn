@@ -223,9 +223,9 @@ Dùng `std::thread::scope`: luồng con được mượn `&data` mà không cầ
 
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
-| `small_inputs` báo `got[0xff]` sai, giá trị rác | `out` không được xoá về 0 trước khi cộng; test cố ý đổ `0xff` vào trước | `memset(out, 0, ...)` trước khi gộp |
-| `random_data_matches_serial` sai với 64 luồng | `local` không được xoá về 0 (mảng `jobs` trên stack chứa rác) | `memset(j->local, 0, ...)` trong luồng, hoặc khởi tạo job bằng `(struct job){ ... }` |
-| `FAIL watchdog: the tests did not finish in time` | Starter chạy dưới TSan rất chậm khi race liên tục; hoặc quên `join` một luồng | Sửa race trước; kiểm tra mỗi `pthread_create` có một `pthread_join` |
+| `small_inputs` báo `got[0] == 0 (got -1, want 0)`; `one_hot_bin_many_threads` thiếu đúng 1 | `out` không được xoá về 0 trước khi cộng; test cố ý đổ `0xff` vào trước (mỗi ô thành `-1` nếu đọc như số có dấu) | `memset(out, 0, ...)` trước khi gộp |
+| `small_inputs` và `random_data_matches_serial` sai, `got['h']` ra 16 với input rỗng | `local` không được xoá về 0 (mảng `jobs` trên stack chứa rác, cả rác của lần gọi trước) | `memset(j->local, 0, ...)` trong luồng, hoặc khởi tạo job bằng `(struct job){ ... }` |
+| TSan báo `data race ... in hist_parallel` khi gộp kết quả | Đọc `jobs[i].local` khi chưa `pthread_join` luồng đó: luồng vẫn đang ghi | Mỗi `pthread_create` có một `pthread_join`, và chỉ đọc `local` sau khi join |
 | `ThreadSanitizer: unexpected memory mapping` | Kernel dùng ASLR cao hơn mức TSan hỗ trợ | `sudo sysctl -w vm.mmap_rnd_bits=28` hoặc `setarch -R make` |
 | (Rust) `closure may outlive the current function` | Dùng `thread::spawn` thay vì `s.spawn` trong `thread::scope` | `thread::spawn` cần `'static`; luồng trong scope được mượn dữ liệu cục bộ |
 

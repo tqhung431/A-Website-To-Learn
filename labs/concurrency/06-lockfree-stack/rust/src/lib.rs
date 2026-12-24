@@ -41,6 +41,14 @@ impl LockFreeStack {
         }
     }
 
+    /// For the tests: an empty stack whose tag starts at `tag`, to reach the wrap-around
+    /// without four billion pushes.
+    pub fn with_tag(n: u32, tag: u32) -> Self {
+        let s = Self::new(n);
+        s.head.store(pack(tag, EMPTY), std::sync::atomic::Ordering::SeqCst);
+        s
+    }
+
     pub fn head(&self) -> u64 {
         self.head.load(std::sync::atomic::Ordering::SeqCst)
     }

@@ -31,6 +31,15 @@ fn every_change_bumps_the_tag() {
     assert_ne!(tag_of(s.head()), t0, "push + pop left the same head word");
 }
 
+#[test]
+fn the_tag_wraps_around() {
+    let s = LockFreeStack::with_tag(2, u32::MAX);
+    s.push(0); // tag u32::MAX + 1 wraps to 0: a debug build panics on a plain `+ 1`
+    assert_eq!(tag_of(s.head()), 0);
+    assert_eq!(s.pop(), 0);
+    assert_eq!(s.pop(), EMPTY);
+}
+
 // ABA replayed step by step. Stack 0 -> 1 -> 2. Thread A reads top 0, next 1, and pauses
 // before its CAS. Main pops 0, pops 1 (main owns node 1 now), pushes 0: the stack is 0 -> 2.
 // Without a tag, A's CAS succeeds and puts node 1 back on top.

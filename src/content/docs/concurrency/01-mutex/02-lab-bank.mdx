@@ -225,7 +225,7 @@ giây với thông báo `did not finish in 30 s: a deadlock, or a thread waiting
 | Hiện tượng | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `rules_in_one_thread` treo rồi watchdog báo | Khoá trước khi kiểm tra `from == to`: cùng mutex khoá hai lần | Kiểm tra tham số trước, khoá sau |
-| Test kế tiếp treo sau một lần `EFUNDS` | `return BANK_EFUNDS` khi chưa nhả khoá | Một điểm thoát: đặt `rc`, nhả cả hai, `return rc` |
+| Watchdog, `still running: rules_in_one_thread`: treo ở lần khoá kế tiếp sau một lần `EFUNDS` | `return BANK_EFUNDS` khi chưa nhả khoá | Một điểm thoát: đặt `rc`, nhả cả hai, `return rc` |
 | `audit_during_transfers...` báo `a.bad` khác 0 | `bank_total` khoá từng tài khoản rồi nhả ngay | Giữ **mọi** khoá cùng lúc khi cộng |
 | TSan báo `lock-order-inversion` giữa `bank_total` và `bank_transfer` | Hai hàm dùng hai thứ tự khác nhau | Cùng thứ tự chỉ số tăng dần ở mọi nơi |
 | (Rust) `cannot borrow ... as mutable more than once` | Lấy hai `&mut` trực tiếp từ `self.accounts` | Khoá hai `Mutex` riêng (`self.accounts[lo].lock()`, `self.accounts[hi].lock()`) rồi chọn guard nào là `from` |

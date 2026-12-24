@@ -189,8 +189,8 @@ lần `load` rồi một lần `store` riêng, nên chỉ có khoá mới giữ 
 | --- | --- | --- |
 | `trylock_in_one_thread`: `trylock` trả ngược (`false` khi lấy được khoá, `true` khi khoá đang bị giữ) | Trả về giá trị cũ của `exchange` thay vì phủ định nó | Lấy được khoá khi giá trị **cũ** là `false`: `return !exchange(...)` |
 | TSan báo race trên `counter` | Thiếu `acquire` khi lấy hoặc `release` khi nhả | `exchange(..., acquire)` và `store(false, release)` |
-| `seqlock_in_one_thread`: `seq` là 1 | Quên lần ghi `s + 2` cuối | Writer luôn để lại `seq` chẵn |
-| Reader treo trong `seq_read` | Writer ghi `s + 1` hai lần (`seq` lẻ mãi) | Lần thứ hai là `s + 2`, tính từ `s` đọc lúc đầu |
+| `seqlock_in_one_thread`: `seq` là 1, rồi watchdog vì `seq_read` chờ mãi một `seq` chẵn | Quên lần ghi `s + 2` cuối | Writer luôn để lại `seq` chẵn |
+| Cũng `seq` là 1 rồi watchdog, dù đã có lần ghi cuối | Writer ghi `s + 1` hai lần (`seq` lẻ mãi) | Lần thứ hai là `s + 2`, tính từ `s` đọc lúc đầu |
 | `torn` khác 0 nhưng TSan im lặng | Thiếu lần so sánh `s1 == s2`, hoặc so sánh với `seq` đọc lại sau khi đã trả kết quả | Đọc lại `seq` sau dữ liệu, đọc lại cả cặp nếu khác |
 
 ## Bài tập mở rộng

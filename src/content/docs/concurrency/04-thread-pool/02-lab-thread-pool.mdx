@@ -94,7 +94,7 @@ Các test:
 | `tasks_run_in_parallel` | 4 việc gặp nhau ở một barrier của 4: chỉ được nếu 4 worker chạy chúng **cùng lúc** |
 | `wait_includes_running_tasks` | 4 việc, mỗi việc ngủ 50 ms, trên 2 worker: `wait` không được trả về khi việc cuối còn đang chạy |
 | `tasks_can_submit_tasks` | Một cây nhị phân sâu 10: mỗi việc nộp hai việc con, `wait` phải chờ cả 2047 việc |
-| `destroy_runs_the_queued_tasks` | Nộp 1 000 việc rồi `destroy` ngay, không `wait`: cả 1 000 việc vẫn phải chạy |
+| `destroy_runs_the_queued_tasks` | Nộp 1 000 việc (hai việc đầu ngủ 50 ms để giữ cả hai worker, nên phần còn lại vẫn nằm trong hàng đợi) rồi `destroy` ngay, không `wait`: cả 1 000 việc vẫn phải chạy |
 
 Bản C++ có thêm `futures_carry_results_and_exceptions`: 1 000 future trả đúng `i*i`, và một việc ném `std::out_of_range`
 thì `get()` ném lại đúng ngoại lệ đó. Bản Rust có `results_come_back_through_a_channel`.
@@ -166,7 +166,7 @@ không bao giờ ném ra ngoài, vì `packaged_task` bắt ngoại lệ và cấ
      WARNING: ThreadSanitizer: data race
      ```
 
-     `wait` trả về khi các việc vẫn đang chạy, và luồng chính đọc mảng trong lúc worker còn ghi.
+     `wait` trả về khi các việc vẫn đang chạy, và luồng chính đọc mảng trong lúc worker còn ghi. Tuỳ lần chạy, TSan có thể báo sớm hơn, ngay ở `runs_every_task_and_wait_orders_results`.
 
    - **Chạy việc khi vẫn giữ khoá**: `tasks_run_in_parallel` treo, watchdog dừng sau 60 giây. Việc đầu tiên giữ mutex
      và chờ ở barrier; ba worker kia không lấy được việc nào để tới barrier.
@@ -190,7 +190,7 @@ không bao giờ ném ra ngoài, vì `packaged_task` bắt ngoại lệ và cấ
 | Watchdog, `still running: tasks_run_in_parallel` | Worker chạy việc khi vẫn giữ `p->m`: chỉ một việc chạy được mỗi lúc, barrier của 4 không bao giờ mở | Nhả khoá trước `t->fn(t->arg)`, khoá lại sau |
 | Watchdog, `still running: runs_every_task_and_wait_orders_results` (trong `pool_wait`) | Quên `broadcast(all_done)` khi `pending` về 0 | Báo khi `--pending == 0` |
 | (C++) test future treo | `enqueue` quên `notify_one` | Báo `has_work_` sau khi `push_back` |
-| (Rust) `cannot borrow ... as mutable` khi gọi `job()` | Vẫn giữ guard `st` trong lúc chạy việc | `drop(st)` trước, rồi khoá lại sau |
+| (Rust) `jobs_run_in_parallel` và `jobs_can_submit_jobs` panic `did not finish in … s` (30 và 60 giây) | Vẫn giữ guard `st` trong lúc chạy việc: các việc chạy lần lượt, và việc nào gọi `execute` thì chờ chính khoá mình đang giữ | `drop(st)` trước khi gọi `job()`, rồi khoá lại sau |
 
 ## Bài tập mở rộng
 

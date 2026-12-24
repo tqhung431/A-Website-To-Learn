@@ -213,8 +213,8 @@ thật, `std::sync::RwLock<T>`, sở hữu dữ liệu và trả về guard, nê
 | --- | --- | --- |
 | Watchdog, `still running: readers_share_the_lock` | `rdlock` chờ cả khi chỉ có reader khác (`readers > 0` trong điều kiện) | Reader chỉ chờ writer: `writer` hoặc `waiting_writers > 0` |
 | Watchdog, `still running: writer_waits_for_readers_and_readers_for_writer` | `rdunlock` không đánh thức writer khi reader cuối ra | `if (--readers == 0) signal(writer_ok)` |
-| `one_thread_lock_and_unlock`: `waiting_writers` khác 0 | Quên giảm `waiting_writers` sau vòng chờ trong `wrlock` | Giảm ngay trước khi đặt `writer = true` |
-| Writer vào trong khi reader đang đọc | Điều kiện chờ của writer chỉ xét `writer` | Writer chờ khi `writer` **hoặc** `readers > 0` |
+| `one_thread_lock_and_unlock`: `waiting_writers` là 1; rồi watchdog ở `writer_waits_for_readers_and_readers_for_writer` (reader chờ mãi một writer không tồn tại) | Quên giảm `waiting_writers` sau vòng chờ trong `wrlock` | Giảm ngay trước khi đặt `writer = true` |
+| `writer_waits_for_readers_and_readers_for_writer` và `waiting_writer_blocks_new_readers`: `w.done` là 1, writer vào trong khi reader đang đọc | Điều kiện chờ của writer chỉ xét `writer` | Writer chờ khi `writer` **hoặc** `readers > 0` |
 | (Rust) test treo dù logic đúng | Giữ guard của `state` trong lúc gọi `wait_while` thứ hai | Mỗi hàm lấy `state.lock()` một lần, `wait_while` nhận và trả guard |
 
 ## Bài tập mở rộng
