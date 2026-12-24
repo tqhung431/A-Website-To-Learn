@@ -29,6 +29,7 @@ const PAGES = [
   'agents/',
   'agents/01-models-cost/01-tokens-models-effort/', // price table, model ladder diagram
   'agents/04-verification/02-lab-diff-guard/', // diff block, break-it table
+  'agents/worked-example/', // prompts, diffs, cost table
   'agents/07-safety/02-lab-permissions/', // permission replay output
   'english/today/', // daily phrase, speech tools
   'english/library/',

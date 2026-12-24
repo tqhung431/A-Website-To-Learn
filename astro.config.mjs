@@ -181,6 +181,7 @@ export default defineConfig({
             mod('Module 6 — Chia việc & chọn model', 'agents/06-delegation'),
             mod('Module 7 — An toàn', 'agents/07-safety'),
             mod('Module 8 — Đo & playbook', 'agents/08-capstone'),
+            { label: 'Ví dụ trọn vẹn: brief → merge', slug: 'agents/worked-example' },
           ],
         },
         {

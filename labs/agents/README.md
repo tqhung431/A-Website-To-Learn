@@ -24,6 +24,7 @@ The lessons themselves are on the website (in Vietnamese):
 | `06-task-router/` | 6.1 | Route task categories to model + effort by expected cost per accepted result; fan-out |
 | `07-permissions/` | 7.1 | Allow / ask / deny rules, compound shell commands, actions suggested by untrusted content |
 | `08-worklog/` | 8.1 | Measure two weeks of agent tasks: minutes saved, dollars per merged change, perception gap |
+| `worked-example/` | – | Not an exercise: one feature from request to merge, replayed with real diffs and tests (`make replay`) |
 
 ## Workflow
 

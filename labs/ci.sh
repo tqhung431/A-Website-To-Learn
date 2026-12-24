@@ -130,6 +130,13 @@ ai)
 	;;
 agents)
 	for d in agents/[0-9][0-9]-*/; do check "${d%/}"; done
+	# The worked example has no starter: only check that its story still plays out as told.
+	if make -s -C agents/worked-example test >"$LOG" 2>&1; then
+		echo "agents/worked-example                  story ok"
+	else
+		fails=$((fails + 1))
+		cat "$LOG"
+	fi
 	;;
 concurrency-c)
 	# make (the default) builds with ThreadSanitizer: a data race fails the lab.

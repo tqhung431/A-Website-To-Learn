@@ -1,0 +1,19 @@
+import unittest
+
+from orders.export import to_csv
+from orders.store import Order
+
+ORDERS = [
+    Order(1, "Lan", "paid", 450_000),
+    Order(2, "Minh; Co", "shipped", 1_200_000),
+    Order(3, "Hoa", "cancelled", 90_000),
+]
+
+
+class TestToCsv(unittest.TestCase):
+    def test_rows(self):
+        self.assertEqual(to_csv(ORDERS).splitlines(), [
+            "id;customer;status;total",
+            "1;Lan;paid;450000",
+            '2;"Minh; Co";shipped;1200000',
+        ])

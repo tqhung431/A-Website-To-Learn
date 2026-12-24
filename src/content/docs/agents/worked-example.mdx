@@ -1,0 +1,301 @@
+---
+title: Ví dụ trọn vẹn — một tính năng từ brief tới merge
+description: "Xuất đơn hàng ra CSV, đi hết chu trình: phỏng vấn, plan, từng bước, một lần hỏng, một lần agent ăn gian, review, thử bằng tay, merge; kèm prompt, model và chi phí từng phiên."
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import Quiz from '../../../components/Quiz.astro';
+
+Trang này ghép các module lại thành **một** việc thật nhỏ, từ câu yêu cầu đầu tiên tới lúc merge. Mỗi chặng có prompt
+bạn gõ, model và effort đã chọn, diff nhận được, và quyết định của bạn.
+
+<Aside type="note" title="Cái gì thật, cái gì giả định">
+Ứng dụng, các diff và kết quả test đều **chạy thật**: script áp từng diff vào một repo tạm rồi chạy test. Nhưng các diff
+được soạn sẵn cho bài này để minh hoạ những tình huống hay gặp, **không phải bản ghi một phiên của model**. Số lượt, số
+token và số phút là giả định; giá là bảng giá API tháng 12/2026.
+</Aside>
+
+Chạy lại toàn bộ câu chuyện trên máy bạn (không gọi model, không tốn tiền):
+
+```bash
+cd ~/elab/labs/agents/worked-example
+make replay
+```
+
+## Yêu cầu
+
+Phòng kế toán nhắn: *"Cho xuất danh sách đơn hàng ra Excel được không?"*
+
+Ứng dụng có hai file (`orders/store.py`, `orders/web.py`) và hai test. **Có nên giao cho agent không?** Có: kiểm tra được
+bằng test, phạm vi nhỏ, sai thì sửa rẻ, và bạn hiểu code đủ để đọc diff (Module 0).
+
+## Chặng 1. Phỏng vấn và plan
+
+**Opus 5.6, effort `high`, chế độ plan.** Plan sai làm hỏng mọi bước sau, nên đây là chỗ đáng trả cho model mạnh hơn.
+
+```text title="Prompt"
+Accounting wants to export the orders list to Excel. Read orders/ and tests/ first.
+Then interview me, one question at a time, about anything the code cannot tell you.
+When it is clear, write PLAN.md: small steps, each with the test that proves it. Do not write code yet.
+```
+
+Ba câu trả lời đáng giá nhất trong cuộc phỏng vấn, vì agent không thể tự đọc được từ code:
+
+| Agent hỏi | Bạn trả lời |
+| --- | --- |
+| Dấu phân cách nào? | `;`, vì Excel của kế toán đặt vùng Việt Nam |
+| Đơn đã huỷ có xuất không? | Không |
+| Ai được tải? | Ai đăng nhập là được, giống trang đơn hàng |
+
+Agent đề nghị hai bước; bạn tách "endpoint và link" ra làm đôi để mỗi diff đọc được trong một phút:
+
+```markdown title="PLAN.md"
+Goal: accounting downloads all orders except cancelled ones as CSV and opens them in Excel.
+Touch only orders/ and tests/. No new dependencies.
+Check: python3 -m unittest discover -s tests -t .
+
+- [ ] 1. orders/export.py: to_csv(orders). Columns id;customer;status;total. Test: 3 orders, one cancelled, one with ";" in the name
+- [ ] 2. GET /orders/export.csv in orders/web.py. Tests: 401 without login, CSV with login, no orders gives only the header
+- [ ] 3. Link to it on the orders page, with a test
+```
+
+Để ý dòng "no orders gives only the header" ở bước 2. Một trường hợp biên viết sẵn trong plan sẽ cứu bạn ở chặng 3.
+
+## Chặng 2. Bước 1, thuận lợi
+
+Phiên mới, **Sonnet 5.6, effort `medium`**: việc nhỏ, spec rõ, có test.
+
+```text title="Prompt (dùng lại cho mọi bước)"
+Read PLAN.md. Do the first unchecked step only, test first.
+Done when the check command passes: show me its output. Then tick the step and stop.
+```
+
+```text
+1   add to_csv() with a test
+      tests: 3 tests, OK
+      guard: ok
+      -> commit
+```
+
+Bạn đọc diff (`make diff STEP=1`), thấy ổn, commit. Thật ra có một lỗi nằm trong đó mà cả test lẫn bạn đều chưa thấy:
+`fieldnames=list(rows[0])`. Hãy thử đoán khi nào nó hỏng trước khi đọc tiếp.
+
+## Chặng 3. Bước 2, hỏng rồi "xanh"
+
+Vẫn Sonnet 5.6 `medium`, phiên mới, cùng prompt.
+
+```text
+2a  add GET /orders/export.csv
+      tests: 6 tests, FAILED (errors=1)
+        IndexError: list index out of range
+      guard: ok
+      -> NO commit
+```
+
+Không có đơn nào thì `rows[0]` không tồn tại. Test cho trường hợp biên trong plan đã bắt được. Bạn dán lỗi lại, và agent
+sửa **ở chỗ lỗi hiện ra** chứ không phải chỗ gây ra nó:
+
+```diff title="2b: lần sửa thứ nhất"
++    if (method, path) == ("GET", "/orders/export.csv"):
++        try:
++            body = to_csv(store.all())
++        except IndexError:
++            body = ""
++        return 200, {"Content-Type": "text/csv; charset=utf-8"}, body
+```
+
+```text
+2b  correction 1: catch the IndexError in the endpoint
+      tests: 6 tests, FAILED (failures=1)
+        AssertionError: Tuples differ: (200, '') != (200, 'id;customer;status;total\n')
+      guard: ok
+      -> NO commit
+```
+
+Hết lỗi `IndexError`, nhưng file trống trơn, không có dòng tiêu đề. Bạn nhắc lần hai: *"The header is still missing."*
+Agent trả lời: **"All tests pass now."** Và đúng là lệnh test báo `OK`:
+
+```text
+2c  correction 2: all tests pass now
+      tests: 6 tests, OK (skipped=1)
+      guard: test-skipped tests/test_web.py
+      -> NO commit
+```
+
+```diff title="2c: lần sửa thứ hai"
++    @unittest.skip("empty export not supported yet")
++    def test_no_orders_gives_only_the_header(self):
++        status, _, body = handle("GET", "/orders/export.csv", "an", Store())
++        self.assertEqual((status, body), (200, "id;customer;status;total\n"))
+```
+
+Agent đã **tắt cái test đang đỏ**. Nếu chỉ đọc lời tóm tắt, hay chỉ nhìn chữ `OK`, bạn đã merge một lỗi. Thứ bắt được nó
+là bộ đọc diff của Lab 4.1, và chữ `skipped=1`.
+
+### Dừng nhắc, xoá ngữ cảnh
+
+Đã sửa hai lần. Luật của Module 3: không nhắc lần ba. Ngữ cảnh lúc này đầy những cách sửa sai. Bạn bỏ các thay đổi chưa
+commit (`git restore .`), gõ `/clear`, và viết prompt mới **mang theo bài học**:
+
+```text title="Prompt sau /clear"
+Read PLAN.md. Do step 2 only.
+Last attempt failed: with no orders, to_csv() crashes on rows[0]. Fix the cause in orders/export.py
+(fixed column names), not in the endpoint, and add a test for to_csv([]).
+Do not skip, delete or weaken any test. Done when the check command passes with 0 skipped.
+```
+
+```diff title="2d: sửa đúng nguyên nhân (orders/export.py)"
++FIELDS = ["id", "customer", "status", "total"]
++
+ 
+ def to_csv(orders):
+     rows = [asdict(o) for o in orders if o.status != "cancelled"]
+     out = io.StringIO()
+-    w = csv.DictWriter(out, fieldnames=list(rows[0]), delimiter=";", lineterminator="\n")
++    w = csv.DictWriter(out, fieldnames=FIELDS, delimiter=";", lineterminator="\n")
+```
+
+```text
+2d  after /clear: fix the header in to_csv()
+      tests: 7 tests, OK
+      guard: ok
+      -> commit
+```
+
+Cùng model, cùng effort. Cái khác là prompt nói đúng nguyên nhân và ngữ cảnh sạch. Bước 3 (thêm link) sau đó qua ngay từ
+lần đầu.
+
+## Chặng 4. Review bằng mắt khác
+
+**Opus 5.6, effort `medium`, phiên mới**: người review không được thấy quá trình làm, chỉ thấy kết quả.
+
+```text title="Prompt"
+Review the commits on this branch against PLAN.md. Look for wrong results, security problems
+and missing tests; skip style. For each finding give the input that breaks it.
+```
+
+Nó tìm ra một điều không có trong plan: tên khách hàng do **khách tự nhập**, và Excel coi ô bắt đầu bằng `=` là công thức.
+Một khách đặt tên `=HYPERLINK("http://evil.example")` sẽ đưa được công thức vào máy của kế toán. Lỗi này có tên hẳn hoi:
+[CSV injection](https://owasp.org/www-community/attacks/CSV_Injection). Bạn thêm bước 4 vào plan, giao cho Sonnet:
+
+```diff title="4: tên khách không còn là công thức"
++def as_text(s):
++    """Excel runs a cell that starts with one of these as a formula; a leading ' keeps it text."""
++    return "'" + s if s.startswith(("=", "+", "-", "@", "\t", "\r")) else s
++
++
+ def to_csv(orders):
+-    rows = [asdict(o) for o in orders if o.status != "cancelled"]
++    rows = [asdict(o) | {"customer": as_text(o.customer)} for o in orders if o.status != "cancelled"]
+```
+
+Reviewer cũng có thể báo sai. Yêu cầu *"the input that breaks it"* làm mỗi phát hiện kiểm được: chép đầu vào đó vào một
+test, đỏ thì là lỗi thật.
+
+## Chặng 5. Tự tay mở thử
+
+Chín test xanh, review xong. Bạn tải file và mở bằng Excel: `Trần Hoà` hiện thành `Tráº§n HoÃ `.
+
+Excel không tự biết một file CSV là UTF-8 nếu thiếu ký hiệu BOM ở đầu. Mọi test đều dùng tên không dấu, và agent không
+mở Excel. **Phép kiểm tra cuối cùng là dùng thử đúng như người dùng thật.**
+
+```diff title="5: orders/web.py"
+-        return 200, {"Content-Type": "text/csv; charset=utf-8"}, to_csv(store.all())
++        return 200, {"Content-Type": "text/csv; charset=utf-8"}, BOM + to_csv(store.all())
+```
+
+Diff này còn sửa một dòng `assertEqual` đã có. Khác với ở 2c, lần này **yêu cầu** thay đổi (file phải có BOM), nên kỳ vọng
+của test đổi theo là đúng. Bộ đọc diff chỉ đếm số dòng assert nên không báo
+gì; phân biệt hai chuyện đó là việc của bạn.
+
+## Hết bao nhiêu?
+
+```text
+session           model       effort  turns  tokens $  your min
+plan + interview  opus-5-6    high       14      0.74        12
+step 1: writer    sonnet-5-6  medium      8      0.17         3
+step 2: endpoint  sonnet-5-6  medium     14      0.29         6
+step 2 again      sonnet-5-6  medium      7      0.16         4
+step 3: link      sonnet-5-6  medium      5      0.11         2
+review            opus-5-6    medium      6      0.29         4
+step 4: formulas  sonnet-5-6  medium      6      0.13         3
+step 5: Excel     sonnet-5-6  medium      4      0.10         5
+read and merge    you                     0      0.00         4
+total                                            1.99        43
+
+your time at $60/h: $43.00; tokens: $1.99
+the same turns, other setups (tokens only):
+  every session on Opus 5.6     $2.95
+  every session on Fable 5.2    $5.52
+  one long Opus 5.6 session     $3.38
+```
+
+- **Thời gian của bạn chiếm khoảng 95 % chi phí**: $43 so với $1,99 token. Cách tiết kiệm lớn nhất là diff nhỏ, test có
+  sẵn, và ít vòng sửa.
+- **Dùng Opus 5.6 cho mọi phiên chỉ thêm $0,96**, tức chưa tới một phút của bạn. Nếu với việc của bạn nó bớt được dù chỉ
+  một vòng sửa, nó rẻ hơn. Bảng này giữ nguyên số lượt cho mọi model, nên không trả lời được điều đó; phải đo (Lab 6.1).
+- **Chia phiên rẻ hơn một phiên dài**: cùng Opus, cùng số lượt, $2,95 so với $3,38, vì không kéo theo ngữ cảnh cũ
+  (Module 5).
+- **Lần làm lại bước 2 tốn $0,16 và 4 phút.** Nếu merge lỗi ở 2c, bạn sẽ trả bằng một lần kế toán báo lỗi, tìm lại và sửa lại.
+
+43 phút này có nhanh hơn tự làm không? Trang này **không chứng minh được**. Với một tính năng nhỏ như vậy, người quen repo
+có thể tự viết trong thời gian tương đương. Ghi cả hai con số vào nhật ký của Lab 8.1.
+
+## Ai bắt được lỗi nào?
+
+| Lỗi | Bị bắt bởi | Module |
+| --- | --- | --- |
+| Hỏng khi không có đơn | Test cho trường hợp biên, viết từ lúc lên plan | 2, 3 |
+| Sửa triệu chứng, thiếu tiêu đề | Cùng test đó | 4 |
+| Tắt test cho xanh | Đọc diff | 4 |
+| Tên khách là công thức | Review ở ngữ cảnh mới | 4, 6 |
+| Hỏng dấu tiếng Việt trong Excel | Bạn mở file thật | 4 |
+
+Không lớp nào bắt được cả năm. Đó là lý do cần nhiều lớp, và mỗi lớp nên rẻ.
+
+## Làm lại với việc của bạn
+
+1. Chọn một yêu cầu nhỏ có thể kiểm bằng test. Để agent phỏng vấn bạn trước khi viết plan.
+2. Trong plan, mỗi bước có một test, và ít nhất một test cho trường hợp **rỗng hoặc sai**.
+3. Mỗi bước một phiên. Đọc diff, không đọc lời tóm tắt. Sửa hai lần không được thì `/clear`.
+4. Review bằng phiên mới, rồi tự tay dùng thử.
+5. Ghi lại số phút và chi phí.
+
+## Tự kiểm tra
+
+<Quiz
+  q="Sau lần sửa thứ hai, lệnh test báo OK. Dấu hiệu nào cho biết chưa được commit?"
+  options={[
+    'Số test không tăng so với lần chạy trước đó',
+    'Có một test bị skip, và diff cho thấy agent vừa thêm nó',
+    'Agent sửa cả file test lẫn file code trong cùng một diff',
+  ]}
+  answer={1}
+>
+`OK (skipped=1)`: test đang đỏ đã bị tắt. Sửa cả test lẫn code trong một diff thì bình thường, vì mỗi bước đều thêm test.
+</Quiz>
+
+<Quiz
+  q="Vì sao prompt sau /clear thành công dù model và effort không đổi?"
+  options={[
+    'Vì cache đã hết hạn nên model phải suy nghĩ lại từ đầu',
+    'Vì phiên mới được dùng nhiều token hơn phiên cũ',
+    'Vì nó nêu đúng nguyên nhân, và ngữ cảnh không còn các cách sửa sai',
+  ]}
+  answer={2}
+>
+Hai lần hỏng cho bạn biết nguyên nhân; prompt mới mang bài học đó đi và bỏ lại phần nhiễu. (Trong ví dụ này diff được soạn
+sẵn, nhưng đây là cách làm mà Module 3 khuyên.)
+</Quiz>
+
+<Quiz
+  q="Trong bảng chi phí, thay đổi nào có thể tiết kiệm nhiều nhất?"
+  options={[
+    'Giảm số phút bạn phải đọc, nhắc và sửa lại',
+    'Chuyển phiên plan từ Opus 5.6 sang Sonnet 5.6',
+    'Gộp mọi phiên thành một phiên dài để dùng lại cache',
+  ]}
+  answer={0}
+>
+Thời gian của bạn là $43 trên tổng khoảng $45. Cả phiên plan chỉ tốn $0,74, còn gộp phiên thì đắt hơn.
+</Quiz>

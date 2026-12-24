@@ -179,6 +179,7 @@ prices of December 2026. See [`labs/agents/README.md`](labs/agents/README.md).
 | 6 | `agents/06-delegation` | 6.1 route task types to model + effort; one agent vs a lead with parallel workers (`06-task-router`) |
 | 7 | `agents/07-safety` | 7.1 allow / ask / deny rules replayed on a session with a prompt injection (`07-permissions`) |
 | 8 | `agents/08-capstone` | 8.1 two weeks of agent tasks: minutes saved, dollars per merged change, perception gap (`08-worklog`) |
+| – | `agents/worked-example` | One feature from request to merge: prompts, models, real diffs and tests, cost per session (`worked-example`) |
 
 ### English — one phrase a day
 

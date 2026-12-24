@@ -36,6 +36,7 @@ const PAGES = [
   'agents/06-delegation/01-subagents-and-routing/', // shell loop, subagent files
   'agents/06-delegation/02-lab-task-router/', // routing table output
   'agents/07-safety/02-lab-permissions/', // long shell commands in output
+  'agents/worked-example/', // long prompt and diff lines, cost table
   'agents/08-capstone/02-lab-worklog/', // worklog table output
   'english/today/', // daily phrase card, speech toolbar
   'chinese/00-pinyin/01-pinyin-tones/', // tone chart, pinyin tables
